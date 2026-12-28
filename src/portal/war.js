@@ -1,0 +1,74 @@
+// The state of the war as the portal shows it. DEMO: every number is computed from the clock, so everyone who opens the page at the same moment sees the same war and a reload never jumps.
+// The page knows only war.state(nowMs). When the real server exists, replace this file and keep the shape (docs/design/TECH.md, "门户"). No words here: reports carry a kind and numbers, text.js says them.
+const HOUR = 3600e3, DAY = 24 * HOUR, SPELL = 8 * HOUR;                                  // an offensive lasts eight hours and the next begins as it ends
+const DAY812 = Date.UTC(2026, 11, 28), ZERO = Date.UTC(2033, 2, 17);                     // 28 December 2026 here is day 812 there
+const TALLY812 = 187402116, LOSS812 = 31208;
+
+/** The six, in the order the user gave. people: share of the tally. calm: usual strength of the Silence. fronts: around the city, clockwise from `from` degrees, a third of the circle each. maker: the arsenal its works build. */
+export const CITIES = [
+  { id: 'shanghai', no: 'I', lat: 31.23, lon: 121.47, people: 0.1562, calm: 74, from: 0, maker: 'cn', open: true, beast: 'dogs' },
+  { id: 'tokyo', no: 'II', lat: 35.68, lon: 139.69, people: 0.1688, calm: 81, from: 0, maker: null, beast: 'crows' },
+  { id: 'newyork', no: 'III', lat: 40.71, lon: -74.0, people: 0.1014, calm: 66, from: 0, maker: 'us', beast: 'rats' },
+  { id: 'paris', no: 'IV', lat: 48.86, lon: 2.35, people: 0.0743, calm: 61, from: -20, maker: null, beast: 'herd' },
+  { id: 'london', no: 'V', lat: 51.51, lon: -0.13, people: 0.1327, calm: 68, from: -30, maker: null, beast: 'dogs' },
+  { id: 'petersburg', no: 'VI', lat: 59.94, lon: 30.31, people: 0.0467, calm: 77, from: 0, maker: 'ru', beast: 'herd' },
+];
+export const STOCK = ['anvil', 'owl', 'rain', 'herd', 'mule'];                             // the five kinds of heavy equipment
+const NEED = { anvil: 5.2, owl: 6.6, rain: 4.1, herd: 7.3, mule: 11 };                     // machines missing for each point of stock below 50
+
+const hash = (...k) => { let h = 0x811c9dc5; for (const v of k) { h = Math.imul(h ^ (v | 0), 0x01000193); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h ^= h >>> 13; } return (h >>> 0) / 4294967296; };
+const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+/** Slow noise, −1..1: one random value every `period`, eased between. */
+const drift = (now, period, ...key) => { const t = now / period, i = Math.floor(t); return 2 * (hash(i, ...key) + (hash(i + 1, ...key) - hash(i, ...key)) * ease(t - i)) - 1; };
+/** 0..n−1 in an order that changes every round. The first of a round is never the last of the round before. */
+const order = (round, n, key) => { const a = [...Array(n).keys()], mix = r => { const b = a.slice(); for (let i = n - 1; i > 0; i--) { const j = Math.floor(hash(r, i, key) * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }, b = mix(round); if (mix(round - 1)[n - 1] === b[0]) [b[0], b[1]] = [b[1], b[0]]; return b; };   // swapping the first two never moves the last (n > 2)
+const mod = (a, n) => ((a % n) + n) % n, pick = (k, n, key) => order(Math.floor(k / n), n, key)[mod(k, n)];
+
+const target = spell => pick(spell, 6, 71);                                                // which city an offensive goes for: each of the six once in two days
+const loss = day => (day === 812 ? LOSS812 : 21000 + Math.floor(hash(day, 5) * 27000));
+const tallies = new Map([[812, TALLY812]]);
+function tally(day) { if (tallies.has(day)) return tallies.get(day); let d = 812, v = TALLY812; while (d < day) v -= loss(++d); while (d > day) v += loss(d--); tallies.set(day, v); return v; }
+
+/** How hard city i is being pressed at that moment, 0..1, and by which offensive. It gives way in the first half hour and is mostly back two hours after the end. */
+function pressed(i, now) { let k = 0, by = 0; const s = Math.floor(now / SPELL); for (let n = s - 1; n <= s + 1; n++) if (target(n) === i) { const t = (now - n * SPELL) / HOUR, v = t < 8 ? ease((t + 1) / 1.5) : Math.max(0, 1 - (t - 8) / 2.5) ** 2; if (v > k) { k = v; by = n; } } return { k, by }; }
+
+function city(i, now, alive) {
+  const c = CITIES[i], hot = target(Math.floor(now / SPELL)) === i, { k, by } = pressed(i, now), weak = Math.floor(hash(by, i, 9) * 3), short = STOCK[Math.floor(hash(by, i, 11) * 5)], mix = (a, b) => Math.round(a + (b - a) * k);
+  const silence = mix(c.calm + 6 * drift(now, 7 * HOUR, i, 1), 36 + 4 * drift(now, 3 * HOUR, i, 2));
+  const fronts = [0, 1, 2].map(f => { const calm = 66 + 17 * drift(now, 11 * HOUR, i, f, 3) + 9 * drift(now, 5 * HOUR, i, f, 4), hold = Math.max(4, Math.min(96, mix(calm, f === weak ? 13 + 4 * drift(now, 2 * HOUR, i, 5) : f === (weak + 1) % 3 ? 40 + 7 * drift(now, 2 * HOUR, i, 6) : calm - 8))); return { hold, state: hold < 20 ? 'lost' : hold < 50 ? 'fought' : 'held' }; });
+  const stock = Object.fromEntries(STOCK.map((s, n) => { const calm = 58 + 17 * drift(now, 19 * HOUR, i, n, 7) + 7 * drift(now, 6 * HOUR, i, n, 8); return [s, Math.max(3, Math.min(98, Math.round(calm + ((s === short ? 19 : calm - 6) - calm) * k)))]; }));
+  const least = STOCK.reduce((a, b) => (stock[b] < stock[a] ? b : a)), gap = Math.max(0, Math.round((50 - stock[least]) * NEED[least]));
+  return { id: c.id, no: c.no, silence, stock, supply: Math.round(62 + 20 * drift(now, 17 * HOUR, i, 12)), people: Math.round(alive * c.people / 1e4) * 1e4, state: silence < 1 ? 'fallen' : silence < 45 ? 'pressed' : 'held', fronts, open: !!c.open,
+    online: Math.round((hot ? 312 : 178) + 34 * drift(now, 40 * 60e3, i, 13)), wanted: Math.round((hot ? 300 : 40) + 36 * drift(now, 50 * 60e3, i, 14)), low: gap ? { kind: least, gap } : null };
+}
+
+// Bulletins: one about every half minute, 20 to 40 seconds apart. Each round of six names every city once; what it says follows from that city's state at that moment.
+const BEAT = 30e3, when = k => k * BEAT + Math.floor(hash(k, 21) * 10) * 1e3;
+const HOT = ['lost', 'rush', 'held', 'gantry', 'lit', 'beast'], CALM = ['made', 'held', 'stele', 'lit', 'convoy', 'beast', 'trucks'];
+function report(k) {
+  const at = when(k), i = pick(k, 6, 31), c = city(i, at, tally(dayOf(at))), round = Math.floor(k / 6), r = (n, a, b) => a + Math.floor(hash(k, n) * (b - a + 1)), hot = target(Math.floor(at / SPELL)) === i, list = hot ? HOT : CALM; let kind = list[mod(round + i, list.length)];
+  const worst = c.fronts.reduce((a, f, n) => (f.hold < c.fronts[a].hold ? n : a), 0), best = c.fronts.reduce((a, f, n) => (f.hold > c.fronts[a].hold ? n : a), 0);
+  if (kind === 'lost' && c.fronts[worst].state !== 'lost') kind = 'gantry'; if (kind === 'rush' && !c.low) kind = 'held'; if (kind === 'made' && !CITIES[i].maker) kind = 'convoy';
+  const unit = STOCK[r(1, 0, 4)], base = { id: k, at, city: c.id, kind, bad: kind === 'lost' || kind === 'rush' || kind === 'gantry' };
+  if (kind === 'made') return { ...base, works: r(2, 1, 3), arsenal: CITIES[i].maker, unit, n: unit === 'mule' ? r(3, 14, 38) : unit === 'owl' ? r(3, 3, 9) : r(3, 6, 18) };
+  if (kind === 'convoy') return { ...base, arsenal: ['cn', 'us', 'ru'][r(4, 0, 2)], unit, n: unit === 'owl' ? r(3, 2, 6) : r(3, 5, 16) };
+  if (kind === 'rush') return { ...base, unit: c.low.kind, n: c.low.gap };
+  if (kind === 'lost' || kind === 'gantry') return { ...base, front: worst, n: r(5, 6, 14) };
+  if (kind === 'stele' || kind === 'trucks') return { ...base, front: best, n: r(6, 4, 6) };
+  return { ...base, block: r(7, 2, 40), n: r(8, 3, 12), beast: CITIES[i].beast };
+}
+
+const dayOf = now => 812 + Math.floor((now - DAY812) / DAY);
+export function state(now) {
+  const day = dayOf(now), midnight = DAY812 + (day - 812) * DAY, alive = tally(day), spell = Math.floor(now / SPELL), hour = (now - midnight) / HOUR, cities = CITIES.map((_, i) => city(i, now, alive)), fight = cities.reduce((n, c) => n + c.online, 0);
+  let k = Math.floor(now / BEAT); while (when(k) > now) k--; const reports = []; for (let n = 0; n < 6; n++) reports.push(report(k - n));
+  return {
+    demo: true, now, day, date: ZERO + day * DAY + (now - midnight),                       // the moment in the world of the story, in milliseconds
+    fallen: 1928, total: 1934, lit: cities.filter(c => c.state !== 'fallen').length, contested: cities.reduce((n, c) => n + c.fronts.filter(f => f.state !== 'held').length, 0),
+    alive, change: -loss(day), fighting: 21406000 + Math.round(180 * drift(now, 5 * HOUR, 41) + 25 * drift(now, 0.4 * HOUR, 42)) * 1e3, forging: 63150000 + Math.round(420 * drift(now, 6 * HOUR, 43) + 40 * drift(now, 0.5 * HOUR, 44)) * 1e3,
+    online: { fight, forge: Math.round(388 + 60 * drift(now, 50 * 60e3, 45)) }, battles: Math.round(fight / 25.6), delivered: Math.floor(908 * hour + 60 * Math.sin(hour * Math.PI / 4) ** 2),
+    cities, offensive: { city: CITIES[target(spell)].id, start: spell * SPELL, end: (spell + 1) * SPELL, next: CITIES[target(spell + 1)].id },
+    foundry: { city: CITIES[target(Math.floor(now / DAY / 9) + 400)].id, km: Math.round(1800 * (1 - mod(now / DAY / 9, 1))) },
+    reports, tally: { at: midnight, n: alive },
+  };
+}

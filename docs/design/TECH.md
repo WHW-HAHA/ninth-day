@@ -349,3 +349,43 @@ sim.drainEvents()                      // 本步产生的事件数组
 4. 弹药显示：连枷 8 枚没有备用；铁砧 16；空袭 3；霰弹 3。升级说明三处（8.7 末）。
 5. 触屏传 `cmd.wide = true`；电脑按住 Ctrl 传 `manual`。
 6. 光柱读 `beams`；丧尸朝向读 `drift`；步速乘 `haste`；空袭落在楼上时爆炸画在屋顶高度。
+
+## 9. 门户（C-076，`src/portal/`）
+
+世界和规则在 `EXPANSION.md` §3、§9、§10，文案在 `WORLD.md`。页面是 `docs/play/portal.html` + `portal.js` + `portal.css`，双击可开，不发任何网络请求。
+
+| 文件 | 内容 |
+|---|---|
+| `main.js` | 五屏、城市卡、说明卡、数字刷新（每秒一次，词变了才写）、三种布局的尺寸、测试钩子 |
+| `globe.js` | 地球。8 次绘制，自己的投影（没有相机和深度），从后往前画；拖动、缩放、回到默认姿态也在这里。大小都是设计图上的像素（半径 326） |
+| `war.js` | 演示战局，`state(nowMs)` |
+| `text.js` | 全部中英文；`serif()` 列出用宋体显示的字 |
+| `portal.css` | 样式。长度写 `24u` = 设计图 1600×900 上的 24 像素，随窗口缩放；颜色变量由 `tokens.js` 的 `portal` 组生成 |
+| `fonts.css`、`fonts.json` | 由 `tools/portal-font.py` 生成，不手改 |
+| `land.js` | 陆地数据 |
+
+**命令**：`node tools/portal-build.mjs` 只打包门户；`portal-check.mjs` 走一遍操作（约 12 秒）；`portal-shots.mjs`（`VER=v2`）出图；`portal-bench.mjs` 量体积、帧、内存；`portal-webkit.mjs` 用 Safari 内核打开。
+
+**改了文案**：先 `python tools/portal-font.py`（重做字体子集，要 `.tmp/py` 里的 fontTools 和 `.tmp/fonts` 里的 Barlow，见 `src/portal/FONTS.md`），再打包。漏跑时 `portal-check` 会报缺哪个字。新加的宋体文字要加进 `serif()`。
+
+**`war.state(nowMs)`**：页面只认这一个函数，接真后端时换掉 `war.js`，形状不变。同一时刻的结果必须一样。
+
+```
+{ demo, now, day, date,                       // 零日后第几天；date 是故事里的时刻（毫秒）
+  fallen, total, lit, contested,              // 1928、1934、还亮几座、没守住的战区数
+  alive, change, fighting, forging,           // 清点数和较昨日；参战、生产
+  online: { fight, forge }, battles, delivered,
+  cities: [{ id, no, silence, stock: { anvil, owl, rain, herd, mule }, supply, people,
+             state: 'held' | 'pressed' | 'fallen', fronts: [{ hold, state: 'held' | 'fought' | 'lost' } × 3],
+             open, online, wanted, low: { kind, gap } | null }],   // 顺序固定：上海、东京、纽约、巴黎、伦敦、圣彼得堡
+  offensive: { city, start, end, next },
+  foundry: { city, km },                      // 行进工厂，页面还没用；supply（后勤）也没用
+  reports: [{ id, at, city, kind, bad, …数字 } × 6],               // 最新的在前；怎么说由 text.js 的 report[kind] 决定
+  tally: { at, n } }                          // 今天零点那条
+```
+
+城市的坐标、战区方位、主厂在 `war.js` 的 `CITIES`；战区的名字在 `text.js` 的 `fronts`。
+
+**存在浏览器里的**：`ls.name`（和游戏共用）、`ls.arsenal`（`cn` / `us` / `ru`）、`ls.intro`（看过开场）、`ls.lang`。`?lang=en` 可以指定语言。进游戏的地址：`index.html?from=portal&city=<id>&arsenal=<cn|us|ru>`，游戏还没读这些参数，也不知道门户里切换过的语言。
+
+**测试钩子**：`__ready`（地球画出第一帧）；`__portal.hold(on)` 停住时钟和动画，`setTime(ms)`、`select(id | null)`、`go('intro' | 'login' | 'globe' | 'arsenal' | 'archive')`、`lang('zh' | 'en')`、`info()`。停住时每次调用都直接跳到最终姿态再画一帧，截图每次一样。
