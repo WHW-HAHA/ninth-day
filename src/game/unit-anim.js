@@ -14,6 +14,7 @@ const DAY = look.time === 'day', [AR, AG, AB] = DAY ? [0.62, 0.5, 0.35] : [0.50,
 
 /** One damped spring in S[i] (value) and S[i + 1] (speed); small sub-steps keep it stable at 10 frames a second. */
 function spring(S, i, goal, w, z, dt) { const n = Math.ceil(dt * w / 0.35) || 1, h = dt / n; for (let k = 0; k < n; k++) { S[i + 1] += ((goal - S[i]) * w * w - 2 * z * w * S[i + 1]) * h; S[i] += S[i + 1] * h; } return S[i]; }
+const LEVEL = 0.03, CLEAR = 0.45;                                // soldiers: a gun that fires points this far down; a muzzle never comes closer to the ground than this, metres
 const MEN = UNITS.wick.main.men ?? 6, SOOT = DAY ? 0.05 : 0.15;   // SOOT: on a black street really black smoke is no smoke at all
 const PITCH = 0, ROLL = 2, HEAVE = 4, RACK = 6;
 
@@ -147,11 +148,15 @@ export function createUnitAnim(fx, ufx, tier) {
       // lying: falls like a cut tree, gets up through a crouch
       let lie = 0, side = m.side; if (down) { const f = q - m.wait; lie = f < 0 ? 0 : f < 0.42 ? (f / 0.42) ** 2.2 : 1 - 0.05 * Math.exp(-(f - 0.42) * 9) * abs(sin((f - 0.42) * 16)); if (m.prone > 0.5) { side = 1; lie = max(lie, smooth(m.prone)); } } else if (up < 2) { const f = up - 0.15 - m.wait * 1.1; lie = 1 - smooth(f / 0.6); side = 1; } const pr = m.prone > 0.01 && !lie ? smooth(m.prone) : 0; if (pr) { lie = pr; side = 1; }
       const crouch = down ? min(0.6, lie) * 0.6 : up < 2 || pr ? sin(min(1, lie) * PI) * 0.75 : 0, kk = max(kn, crouch);
-      b.body.rotation.set(side * lie * 1.5, pr ? 0 : lie * (m.side * 0.5), 0); b.body.position.y = -0.51 * kk * (1 - lie) + 0.05 * abs(cc) * walk * (0.4 + v * 0.1) + (side > 0 ? 0.2 : 0.42) * lie; if (down) b.body.position.y -= sink(q) * 0.5;
+      b.body.rotation.set(side * lie * 1.5, pr ? 0 : lie * (m.side * 0.5), 0); b.body.position.y = -0.51 * kk * (1 - lie) + 0.05 * abs(cc) * walk * (0.4 + v * 0.1) + (side > 0 ? 0.2 + 0.14 * pr : 0.42) * lie; const tall = b.body.position.y; if (down) b.body.position.y -= sink(q) * 0.5;
       for (let j = 0; j < 2; j++) { const [th, sh] = b.legs[j], g = j ? -1 : 1, ths = j ? 0.15 : -1.45, shs = j ? 1.35 : 1.45, sth = j ? 0.2 : -0.22, w = 1 - max(walk, kk), a = max(0, kk - walk); th.rotation.x = sth * w + ths * a - amp * s * g - 0.12 * walk + lie * (j ? 0.25 : -0.3) * (1 - kk); sh.rotation.x = 0.1 * w + shs * a + (0.25 + 1.25 * max(0, cc * g)) * amp * 1.1 + lie * 0.35; }
       m.load = ease(m.load, !down && !gat && (changing(u, i, N) || u.supply === 1) ? 1 : 0, dt, 8); const reload = m.load * (1 - 0.6 * walk), rec = gunner ? 0.35 + 0.3 * sin(t * 90) : kick(age, 0.13), shooting = (age < 0.7 || gunner) && !down, twist = (shooting || fight && !weak) && walk > 0.2 ? clamp(wrap(mine - m.ry), -1.2, 1.2) : 0;
-      b.torso.rotation.set(0.13 * (1 - walk) + (m.back ? 0.05 : 0.14 + 0.02 * v + (run_ ? 0.22 : 0)) * walk + (0.34 + 0.05 * sin(t * 9 + i * 2)) * reload + (gat && !gunner ? 0.12 : 0) - 0.09 * rec + (weak ? 0.38 * (1 - pr) - 0.12 * pr : 0), 0.13 * s * walk + twist, 0);
-      const raise = gat && !gunner ? 0.42 : shooting || engaged && (fight || walk < 0.3) ? -0.02 : 0.5; m.arm = ease(m.arm, reload ? 0.72 : weak ? 0.75 : down ? 0.9 : raise, dt, 13); b.arms.rotation.x = m.arm * (1 - pr) - 1.36 * pr - 0.05 * rec; b.arms.rotation.y = 0.5 * reload; b.arms.position.z = b.arms.userData.p0.z - 0.10 * rec;
+      const lean = 0.13 * (1 - walk) + (m.back ? 0.05 : 0.14 + 0.02 * v + (run_ ? 0.22 : 0)) * walk + (0.34 + 0.05 * sin(t * 9 + i * 2)) * reload + (gat && !gunner ? 0.12 : 0) + (weak ? 0.38 * (1 - pr) - 0.12 * pr : 0), yaw = 0.13 * s * walk + twist; b.torso.rotation.set(lean - 0.09 * rec, yaw, 0);
+      // m.arm is how far the GUN points down, seen from the street, whatever the back does: the barrels are longer than an arm, a little too much and they are in the ground
+      const back = b.body.rotation.x + lean * cos(yaw), raise = i === 0 ? (shooting || gat ? LEVEL : 0.1) : gat ? 0.3 : shooting || engaged && (fight || walk < 0.3) ? LEVEL : 0.42;
+      m.arm = ease(m.arm, down ? back + 0.9 : reload > 0.1 ? 0.42 - 0.75 * reload : weak ? 0.45 * (1 - pr) - 0.1 * pr : raise, dt, 13);
+      const mz = b.muzzle.position, R = hypot(mz.y, mz.z), hs = tall + d.at.size * (0.92 * cos(b.body.rotation.x) + 0.44 * cos(back)), low_ = Math.atan2(mz.y, mz.z) - Math.asin(clamp(((down ? 0.14 : pr ? 0.4 : CLEAR) - hs) / R, -1, 1));
+      b.arms.rotation.x = min(m.arm, low_) - back - 0.05 * rec; b.arms.rotation.y = 0.5 * reload; b.arms.position.z = b.arms.userData.p0.z - 0.10 * rec;
     }
     // the gunner always has the gatling in his hands; for the ability its tripod comes down and the barrels turn
     const g = d.gatling; if (g) { r.deploy = ease(r.deploy, gat && !down ? 1 : 0, dt, 10); g.deploy(r.deploy); if (gat && !down) r.spin += dt; g.spin(r.spin); }
@@ -159,7 +164,8 @@ export function createUnitAnim(fx, ufx, tier) {
   }
   /** Man i fires: false if he cannot (changing his magazine, or badly hurt); leaves the muzzle in out. */
   function rifle(u, i, delay, hp, out, to = u.aim) {
-    const r = u.rig, S = u.model.userData.soldiers, N = S.length; if (i >= N || i >= max(1, N - hurtMen(hp, N)) && ++r.men[i].nth % 3 || changing(u, i, N)) return false; r.men[i].fireT = t + delay; r.men[i].off = wrap(to - u.aim); tip(u, i, S[i].muzzle, 1.45, out); return true;
+    const r = u.rig, S = u.model.userData.soldiers, N = S.length; if (i >= N || i >= max(1, N - hurtMen(hp, N)) && ++r.men[i].nth % 3 || changing(u, i, N)) return false; r.men[i].fireT = t + delay; const m = r.men[i], up = m.arm - LEVEL; if (up > 0.08 && m.prone < 0.3) { S[i].arms.rotation.x -= up; m.arm = LEVEL; }      // the first round does not leave a gun that still hangs down
+    r.men[i].off = wrap(to - u.aim); tip(u, i, S[i].muzzle, 1.45, out); return true;
   }
   /** Where the muzzle of man i really is; for a squad nobody sees, about where it would be. */
   function tip(u, i, o, reach, out) { const m = u.rig.men[i]; if (o && u.shown && m.x < 1e8) { o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements; return out.set(e[12], e[13], e[14]); } const x = m.x > 1e8 ? u.x : m.x, z = m.x > 1e8 ? u.z : m.z; return out.set(x + sin(u.aim) * reach, u.y + 1.5 - 0.5 * m.kn, z + cos(u.aim) * reach); }

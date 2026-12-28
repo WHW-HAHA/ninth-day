@@ -6,6 +6,7 @@ export const ITEMS = [
   { id: 'C-046', v: 1, ready: true, title: '步枪连发的声音', look: '戴耳机听：一发接一发，不像单发，也不刺耳', scene: { kind: 'wick', n: 300, spot: 'road' } },
   { id: 'C-049', v: 1, ready: true, title: '撞倒灯柱和树', look: '开坦克撞人行道上的灯柱和树，会倒下、压扁、灯灭', scene: { kind: 'anvil', n: 0, spot: 'road' } },
   { id: 'C-050', v: 1, ready: true, title: '伤员趴下', look: '站着挨咬，血少了有人趴下还在开枪；补血后站起来', scene: { kind: 'wick', n: 300, spot: 'road', god: false } },
+  { id: 'C-059', v: 1, ready: true, title: '枪不再插进地里', look: '走路、冲刺、开火、按空格放加特林：枪管都露在外面，火光和子弹从枪口出来；趴下的伤兵枪口也离地', scene: { kind: 'wick', n: 900, spot: 'road' } },
   { id: 'C-056a', v: 1, ready: true, title: '步兵边打边后退', look: '交战时往后走：人面朝敌人倒退，枪口不离开敌人；按住 Shift 才转身跑', scene: { kind: 'wick', n: 600, spot: 'road' } },
   { id: 'C-056b', v: 1, ready: true, title: '线头不再跳圆圈', look: '线往远处淡出，尽头一小段淡弧线平稳滑动；命中处不再闪光圈', scene: { kind: 'wick', n: 900, spot: 'road' } },
   { id: 'C-041', v: 2, ready: true, title: '小队脚下的圆圈调暗（第二次）', look: '圆圈不抢眼，但还认得出哪队是自己的；白昼也看一眼', scene: { kind: 'wick', n: 200, spot: 'road', mates: ['wick', 'wick'] } },

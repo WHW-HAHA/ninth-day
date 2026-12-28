@@ -48,7 +48,8 @@ export function wick(team = TEAM.me) {
     if (one >= 0 && one !== i) return; const kn = state === 'gatling' || state === 'aim' && m.kneels, walk = state === 'walk', a = t * 7.5 + i * 1.9, s = Math.sin(a);
     m.body.position.y = (kn ? -.42 * u.at.size : walk ? .04 * Math.abs(s) : 0);
     m.legs.forEach(([th, sh], j) => { const q = j ? -1 : 1; if (kn) { th.rotation.x = j ? .15 : -1.45; sh.rotation.x = j ? 1.35 : 1.45; } else if (walk) { th.rotation.x = -.62 * s * q; sh.rotation.x = .75 * Math.max(0, Math.cos(a) * q); } else { th.rotation.x = j ? .2 : -.22; sh.rotation.x = .1; } });
-    m.torso.rotation.set(walk ? .2 : kn ? .1 : .13, walk ? .12 * s : 0, 0); m.arms.rotation.x = walk ? .45 : state === 'stand' ? .5 : -.02; if (state === 'gatling' && !i) { m.torso.rotation.x = .06; }
+    m.torso.rotation.set(walk ? .2 : kn ? .1 : .13, walk ? .12 * s : 0, 0); m.arms.rotation.x = walk ? (i ? .22 : -.12) : state === 'stand' ? (i ? .28 : -.05) : kn ? -.07 : -.1;      // long barrels: any lower and they are in the ground
+    if (state === 'gatling' && !i) { m.torso.rotation.x = .06; }
     if (!i) { u.gatling.deploy(state === 'gatling' ? 1 : 0); u.gatling.spin(state === 'gatling' ? t : 0); }
   });
   u.gesture(0); u.pose(0, 'aim'); return G;
