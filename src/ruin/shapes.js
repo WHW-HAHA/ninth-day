@@ -1,0 +1,73 @@
+// What broken masonry is made of: outlines cut beforehand, kept in one small texture, so that every piece in the air and on the ground is drawn with one geometry, whatever its shape.
+import * as THREE from 'three';
+import { rng } from '../builder.js';
+
+export const K = 10;                                                  // corners of an outline
+const R = rng(5150), TAU = Math.PI * 2;
+/** Exactly K points round a polygon: the longest edges are split, and the new points pushed about a little so that no edge stays straight. */
+function ragged(poly, amp) { const p = poly.map(q => [...q, 0]); while (p.length < K) { let b = 0, m = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length], d = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]); if (d > m) { m = d; b = i; } } const q = p[(b + 1) % p.length], a = p[b], t = R.range(0.35, 0.65), nx = -(q[1] - a[1]) / m, ny = (q[0] - a[0]) / m, k = R.range(-1, 0.45) * amp * m; p.splice(b + 1, 0, [a[0] + (q[0] - a[0]) * t - nx * k, a[1] + (q[1] - a[1]) * t - ny * k, 1]); } return p.slice(0, K).map(q => [q[0], q[1]]); }
+const half = (poly, nx, ny, c) => { const o = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], da = a[0] * nx + a[1] * ny - c, db = b[0] * nx + b[1] * ny - c; if (da <= 0) o.push(a); if (da * db < 0) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
+const area = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - a[1] * b[0]; } return s / 2; };
+const mid = p => { let x = 0, y = 0, s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - a[1] * b[0]; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; s += c; } return [x / s / 3, y / s / 3]; };
+const RECT = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+/** { pts, cx, cy: middle in the parent's own square, hx, hy: half its size there, share: of the parent's area, kids: shapes that together make this one } */
+export const SHAPES = []; const put = (poly, amp, kids = []) => { const [cx, cy] = mid(poly), pts = ragged(poly.map(([x, y]) => [x - cx, y - cy]), amp); let hx = 0, hy = 0; for (const [x, y] of pts) { hx = Math.max(hx, Math.abs(x)); hy = Math.max(hy, Math.abs(y)); } SHAPES.push({ pts, cx, cy, hx, hy, share: area(poly), kids }); return SHAPES.length - 1; };
+export const PANELS = [], ROCKS = [];
+for (let v = 0; v < 7; v++) {                                          // a panel of wall or floor, and the three to five pieces it breaks into
+  const seeds = [], n = 3 + v % 3; for (let i = 0; i < n; i++) { let b = null, m = -1; for (let t = 0; t < 12; t++) { const q = [R.range(-.42, .42), R.range(-.42, .42)], d = Math.min(9, ...seeds.map(s => Math.hypot(s[0] - q[0], s[1] - q[1]))); if (d > m) { m = d; b = q; } } seeds.push(b); }
+  const kids = seeds.map((s, i) => { let p = RECT; seeds.forEach((o, j) => { if (j !== i) { const nx = o[0] - s[0], ny = o[1] - s[1]; p = half(p, nx, ny, nx * (o[0] + s[0]) / 2 + ny * (o[1] + s[1]) / 2); } }); return put(p, 0.045); });
+  const edge = RECT.map(([x, y]) => [x * R.range(0.93, 1.0), y * R.range(0.94, 1.0)]); PANELS.push(put(edge, 0.035, kids));
+}
+for (let v = 0; v < 7; v++) { const p = []; const n = 5 + v % 3; for (let i = 0; i < n; i++) { const a = (i + R.range(-.3, .3)) / n * TAU, r = R.range(0.34, 0.55); p.push([Math.cos(a) * r, Math.sin(a) * r]); } ROCKS.push(put(p, 0.1)); }
+
+/** x, y of a corner on the face, then on the back, which is a little smaller and crooked: a piece is never a clean slice. */
+export const tShape = (() => { const n = SHAPES.length, a = new Float32Array(K * 2 * n * 4); SHAPES.forEach((s, j) => s.pts.forEach(([x, y], i) => { const rock = ROCKS.includes(j), o = (j * K * 2 + i * 2) * 4, k = rock ? R.range(0.45, 0.95) : R.range(0.88, 1.0); a.set([x, y, rock ? R.range(0.55, 1) : 1, 0, x * k, y * k, rock ? R.range(0.5, 1) : 1, 0], o); })); const t = new THREE.DataTexture(a, K * 2, n, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; })();
+
+/** One piece: face, back, rim and four iron bars. c: corner number (K: the middle), face or back (0, 1), 0 body or 1 + bar; f: which surface, and for a bar how far out and to which side. */
+export function pieceGeometry() {
+  const c = [], f = [], v = (i, s, surf) => { c.push(i, s, 0); f.push(surf, 0, 0); };
+  for (let i = 0; i < K; i++) { const j = (i + 1) % K; v(K, 0, 0); v(i, 0, 0); v(j, 0, 0); v(K, 1, 1); v(j, 1, 1); v(i, 1, 1); v(i, 0, 2); v(i, 1, 2); v(j, 1, 2); v(i, 0, 2); v(j, 1, 2); v(j, 0, 2); }
+  for (let b = 0; b < 4; b++) for (let k = 0; k < 2; k++) for (const [t, s] of [[k, -1], [k, 1], [k + 1, 1], [k, -1], [k + 1, 1], [k + 1, -1]]) { c.push(b, 0, 1 + b); f.push(3, t / 2, s); }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('f', new THREE.Float32BufferAttribute(f, 3)); g.instanceCount = 0; return g;
+}
+
+/** The loose stuff on one 4 x 4 m square of rubble: slabs on edge, blocks, bricks, bent bars. In the order of size, so that drawing only the beginning leaves the big ones. e: x, z of the block it belongs to, height at which it shows, sort (0 concrete, 1 brick, 2 plaster, 3 iron, 4 wood). */
+export function litterGeometry(n = 13) {
+  const p = [], e = [], M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SIZE = [2.3, 1.7, 1.35, 1.0, 0.85, 0.8, 0.62, 0.55, 0.5, 0.42, 0.4, 0.34, 0.3]; let small = 0;
+  for (let i = 0; i < n; i++) {
+    const s = SIZE[i], slab = i < 4 || i === 6, sides = 5 + i % 3, x = i === 0 ? 0.3 : R.range(-1.9, 1.9), z = i === 0 ? -0.4 : R.range(-1.9, 1.9), show = [0.35, 0.6, 0.25, 0.9, 0.12, 0.45, 0.2, 0.08, 0.5, 0.1, 0.3, 0.05, 0.2][i], sort = [0, 2, 0, 1, 1, 0, 2, 1, 0, 1, 4, 0, 1][i];
+    const top = [], bot = []; for (let k = 0; k < sides; k++) { const a = (k + R.range(-.28, .28)) / sides * TAU, r = s * R.range(0.36, 0.56); top.push([Math.cos(a) * r, (slab ? 0.13 : s * R.range(0.18, 0.36)), Math.sin(a) * r]); const q = R.range(0.75, 1.1); bot.push([Math.cos(a) * r * q, -(slab ? 0.13 : s * R.range(0.2, 0.36)), Math.sin(a) * r * q]); }
+    M.compose(V.set(0, slab ? s * 0.12 : s * 0.06, 0), Q.setFromEuler(E.set(R.range(-.55, .55) * (slab ? 1 : 0.7), R() * TAU, R.range(-.55, .55) * (slab ? 1 : 0.7))), new THREE.Vector3(1, 1, 1)); for (const l of [top, bot]) l.forEach((q, k) => { V.set(...q).applyMatrix4(M); l[k] = [V.x, V.y, V.z]; });
+    const tri = (...t) => { for (const q of t) { p.push(...q); e.push(x, z, show, sort); } }; for (let k = 1; k + 1 < sides; k++) { tri(top[0], top[k + 1], top[k]); } for (let k = 0; k < sides; k++) { const j = (k + 1) % sides; tri(top[k], top[j], bot[j]); tri(top[k], bot[j], bot[k]); }
+    if (i === 0 || i === 2) for (let b = 0; b < 3; b++) { const a = top[b], d = R.range(0.5, 1.1), u = [a[0] * 1.0, a[1] - 0.08, a[2]], w = [a[0] * (1.4 + d * 0.3), a[1] + d * 0.35, a[2] * (1.4 + d * 0.2)], t = [w[0] * 1.12, w[1] + R.range(-.35, .4), w[2] * 1.12], k = 0.035; for (const [A, B] of [[u, w], [w, t]]) for (const [ox, oy] of [[k, 0], [0, k]]) { const q = (P, g) => { p.push(P[0] + ox * g, P[1] + oy * g, P[2] + (ox ? k * 0.3 : 0) * g); e.push(x, z, show, 3); }; q(A, -1); q(A, 1); q(B, 1); q(A, -1); q(B, 1); q(B, -1); } }
+    if (i === 4) small = p.length / 3;
+  }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('e', new THREE.Float32BufferAttribute(e, 4)); g.instanceCount = 0; g.userData = { all: p.length / 3, few: small }; return g;
+}
+
+/** 64 x 64 numbers from 0 to 255: how the drawn surface of the rubble differs from the smooth one, every metre. The page's physics and the shaders read the same ones. */
+export const NOISE = Uint8Array.from({ length: 4096 }, () => R() * 256 | 0), tNoise = new THREE.DataTexture(NOISE, 64, 64, THREE.RedFormat); tNoise.needsUpdate = true;
+
+/** Distance to the middle of a crooked block: every stone is turned and stretched its own way, with straight edges. */
+const hexa = (x, y, t) => { const a = t[0] * 1.6, c = Math.cos(a), s = Math.sin(a), u = Math.abs(x * c + y * s), v = Math.abs(y * c - x * s) * (0.75 + t[2] * 0.9); return Math.max(u, v, (u + v) * 0.74) * (0.75 + t[3] * 0.6); };
+
+/** Broken stone seen from above, tiling: slope in x and z, brightness, and which stone it is. Worked out once at start (about 25 ms). */
+export function rubbleTexture() {
+  const S = 256, G = 17, a = new Uint8Array(S * S * 4), h = new Float32Array(S * S), sx = [], sy = [], tilt = []; for (let i = 0; i < G * G; i++) { sx.push(R()); sy.push(R()); tilt.push([R.range(-1, 1), R.range(-1, 1), R(), R()]); } const id = new Uint8Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S * G, v = y / S * G, i = Math.floor(u), j = Math.floor(v); let d1 = 9, d2 = 9, b = 0, bx = 0, by = 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const k = ((j + q + G) % G) * G + (i + p + G) % G, dx = i + p + sx[k] - u, dy = j + q + sy[k] - v, d = hexa(dx, dy, tilt[k]); if (d < d1) { d2 = d1; d1 = d; b = k; bx = dx; by = dy; } else if (d < d2) d2 = d; } h[y * S + x] = Math.min(1, (d2 - d1) * 2.6) * (0.55 + tilt[b][2] * 0.45) + (bx * tilt[b][0] + by * tilt[b][1]) * 0.7; id[y * S + x] = tilt[b][3] * 255; a[(y * S + x) * 4 + 2] = 255 * Math.min(1, Math.max(0, (d2 - d1) * 5.5)); }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = (y * S + x) * 4, gx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], gy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x]; a[o] = Math.max(0, Math.min(255, 127.5 - gx * 190)); a[o + 1] = Math.max(0, Math.min(255, 127.5 - gy * 190)); a[o + 3] = id[y * S + x]; }
+  const t = new THREE.DataTexture(a, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
+/** The inside of one bay on one floor, all parts of it; the vertex shader folds away what an instance does not have (see KIT in skins.js). q: part, side, place along, corner. The parts a small screen can do without come last. */
+export function roomGeometry() {
+  const p = [], q = [], v = (part, side, i, e, x = 0, y = 0, z = 0) => { p.push(x, y, z); q.push(part, side, i, e); }, quad = (part, side, a, b, c, d) => { for (const [i, e] of [a, b, c, a, c, d]) v(part, side, i, e); }, N = 12;
+  for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) { v(0, s, 0, 2); v(0, s, i, 0); v(0, s, i + 1, 0); quad(0, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); }                    // floor slab: a fan to the middle, and its broken edge
+  for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) { quad(1, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); quad(1, s, [i, 1], [i + 1, 1], [i + 1, 2], [i, 2]); }                     // inside of the outer walls, and the top of what is left of them
+  for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { quad(2, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); quad(2, s, [i, 1], [i + 1, 1], [i + 1, 2], [i, 2]); quad(2, s, [i, 3], [i + 1, 3], [i + 1, 2], [i, 2]); }   // two walls across
+  const few = p.length / 3, box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0).toNonIndexed().attributes.position.array;
+  for (let k = 0; k < 4; k++) for (let i = 0; i < box.length; i += 3) v(4, k, 0, 0, box[i], box[i + 1], box[i + 2]);
+  for (let k = 0; k < 4; k++) for (let i = 0; i < box.length; i += 3) v(5, k, 0, 0, box[i], box[i + 1], box[i + 2]);
+  for (let s = 0; s < 4; s++) for (let b = 0; b < 7; b++) for (const [a, c] of [[0, 1], [1, 2]]) quad(3, s, [b, a * 2], [b, a * 2 + 1], [b, c * 2 + 1], [b, c * 2]);
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.instanceCount = 0; g.userData = { all: p.length / 3, few }; return g;
+}

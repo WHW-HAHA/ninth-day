@@ -1,0 +1,8 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>末街 · 建筑毁坏原型</title>
+<style>html,body{margin:0;height:100%;background:#05090e;overflow:hidden;font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif;color:#e8e0d2;touch-action:none;user-select:none}canvas{display:block}
+#hud{position:fixed;left:14px;top:12px;white-space:pre;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000;color:#ffd9a0;pointer-events:none}
+#bar{position:fixed;left:14px;right:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}#bar>div{display:flex;gap:4px}button{font:inherit;color:#f2eadc;background:#10161dd9;border:1px solid #ffffff2b;border-radius:6px;padding:8px 13px;cursor:pointer}button.on{background:#ffb25a;color:#14100a;border-color:#ffb25a}
+#note{position:fixed;right:14px;top:12px;max-width:300px;text-align:right;color:#c9c2b4;text-shadow:0 1px 3px #000;pointer-events:none}.bare #hud,.bare #bar,.bare #note{display:none}</style>
+<body><div id="start" hidden></div><div id="hud">正在打开……</div><div id="note">选一种武器，点房子或街面开火。拖动画面，滚轮缩放。</div>
+<div id="bar"><div id="tools"></div><div id="pace"></div><div id="time"></div><div><button id="many">塌二十栋</button><button id="lead">把尸群叫到这里</button><button id="ways">路线</button><button id="near">近看</button><button id="map">全图</button><button id="reset">重来</button></div></div>
+<script src="assets/models.js" data-pack="models"></script><script src="ruin-test.js"></script></body></html>
