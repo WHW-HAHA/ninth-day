@@ -4,7 +4,7 @@ import { T } from './text.js';
 /** get(): { cost, tier, scale, samples, steps, size, calls, tris, load, worker }. Returns a function to call once per shown frame with the milliseconds since the last one. */
 export function createPerf(get) {
   const box = document.createElement('div'), pre = document.createElement('pre'), btn = document.createElement('button'), KEYS = ['sim', 'horde', 'actors', 'hud', 'draw', 'all'], sum = Object.fromEntries(KEYS.map(k => [k, 0])), gaps = []; let n = 0, script = {}, worst = 0, worstNow = 0, told = 0;
-  box.style = 'position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;background:#05080cd0;color:#eef2f5;padding:6px 10px;border:1px solid #fff3;border-radius:4px;pointer-events:none;max-width:62vw';
+  box.style = 'position:fixed;left:0;right:0;margin:auto;width:max-content;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:9;display:flex;gap:10px;align-items:center;background:#05080cd0;color:#eef2f5;padding:6px 10px;border:1px solid #fff3;border-radius:4px;pointer-events:none;max-width:62vw';
   pre.style = 'margin:0;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;user-select:text;-webkit-user-select:text'; btn.type = 'button'; btn.textContent = T.copy; btn.style = 'font:600 14px system-ui;min-width:88px;height:48px;border:1px solid #ffb25a;border-radius:4px;background:#1b130a;color:#ffb25a;pointer-events:auto;touch-action:manipulation'; box.append(pre, btn); document.body.append(box);
   const q = (s, k) => s[Math.min(s.length - 1, Math.floor(s.length * k))] ?? 0, f = v => v.toFixed(1);
   function text() {

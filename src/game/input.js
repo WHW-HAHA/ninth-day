@@ -1,4 +1,4 @@
-// Keyboard, mouse and touch, all reduced to one command: { mx, mz, ax, az, run, ability, ping, pick, kind }.
+// Keyboard, mouse and touch, all reduced to one command: { mx, mz, ax, az, run, manual, ability, ping, pick, kind }. ax, az: what is pointed at, in metres from the unit; 0, 0 = nothing (a tablet's right stick at rest).
 // Mouse: the cursor aims, the right button sends the unit somewhere, the left button drags the picture.
 import { UNITS } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
@@ -10,12 +10,12 @@ import { TOUCH } from './device.js';
 const SLOP = 5;                                                       // pixels a held button may wander before it counts as a drag
 
 export function createInput(stage, el, on) {
-  const keys = new Set(), mouse = { x: innerWidth / 2, y: innerHeight * 0.35 }, aim = { x: 0, z: 0 }, cmd = { mx: 0, mz: 0, ax: 0, az: -30, run: false, ability: false, ping: 0, pick: 0, kind: null }, tap = { ability: false, ping: 0, pick: 0, kind: null };
-  const S = { l: { id: -1, x: 0, y: 0, el: el.sl }, r: { id: -1, x: 0, y: 0, el: el.sr } }; let touch = TOUCH, wasTouch = false;
+  const keys = new Set(), mouse = { x: innerWidth / 2, y: innerHeight * 0.35 }, aim = { x: 0, z: 0 }, cmd = { mx: 0, mz: 0, ax: 0, az: -30, run: false, manual: false, ability: false, ping: 0, pick: 0, kind: null }, tap = { ability: false, ping: 0, pick: 0, kind: null };
+  const S = { l: { id: -1, x: 0, y: 0, el: el.sl }, r: { id: -1, x: 0, y: 0, el: el.sr } }; let touch = TOUCH;
   const nav = createNav(L), mark = createNavMark(stage.scene), cam = createCam(stage), left = { on: false, x: 0, y: 0 }, right = { on: false, drag: false, x: 0, y: 0, t: 0 }, spot = { x: 0, z: 0 }; let order = false, finger = false, seen = performance.now(); nav.warm();
   const KIND = { KeyZ: 'anvil', KeyX: 'rain', KeyC: 'wick', KeyV: 'owl' };
   addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code); touch = false;
+    if (e.target.tagName === 'INPUT') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.ctrlKey && /^(Key[WASDFQEM]|Digit[1-4])$/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);   // Ctrl is a key of the game: no saving or searching while it is held touch = false;
     if (e.code === 'Space') tap.ability = true; if (e.code === 'KeyM') on.map(true); if (e.code === 'KeyF' || e.code === 'Home') cam.home(); if (e.code === 'KeyQ') tap.pick = 1; if (e.code === 'KeyE') tap.pick = 2; if (KIND[e.code]) tap.kind = KIND[e.code]; const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (n) tap.ping = +n[1];
   });
   addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyM') on.map(false); });
@@ -60,8 +60,8 @@ export function createInput(stage, el, on) {
       mark.update(nav, dt, 2 * Math.tan(stage.camera.fov * Math.PI / 360) * stage.rig.d / stage.H);
       if (touch) {
         const m = UNITS[kind].main, far = m.range, near = m.min ?? 8, sl = Math.hypot(S.r.x, S.r.y);
-        if (sl > 0.2) { const d = near + (far - near) * Math.min(1, (sl - 0.2) / 0.75); cmd.ax = S.r.x / sl * d; cmd.az = S.r.y / sl * d; } else if (!wasTouch) { cmd.ax = 0; cmd.az = -near - 10; } wasTouch = true; aim.x = x + cmd.ax; aim.z = z + cmd.az;
-      } else { wasTouch = false; if (!cam.dragging) stage.ground(mouse.x, mouse.y, aim); cmd.ax = aim.x - x; cmd.az = aim.z - z; }
+        if (sl > 0.2) { const d = near + (far - near) * Math.min(1, (sl - 0.2) / 0.75); cmd.ax = S.r.x / sl * d; cmd.az = S.r.y / sl * d; } else cmd.ax = cmd.az = 0; cmd.manual = false; aim.x = x + cmd.ax; aim.z = z + cmd.az;
+      } else { if (!cam.dragging) stage.ground(mouse.x, mouse.y, aim); cmd.ax = aim.x - x; cmd.az = aim.z - z; cmd.manual = keys.has('ControlLeft') || keys.has('ControlRight'); }
       const hot = tap.ability || tap.ping || tap.pick || tap.kind; cmd.ability = tap.ability || keys.has('Space'); cmd.ping = tap.ping; cmd.pick = tap.pick; cmd.kind = tap.kind; tap.ability = false; tap.ping = tap.pick = 0; tap.kind = null; return !!hot;
     },
   };

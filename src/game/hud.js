@@ -10,7 +10,7 @@ const memo = new WeakMap(), set = (el, key, v) => { let m = memo.get(el); if (!m
 const bar = (el, v) => set(el, 'transform', `scaleX(${clamp(v, 0, 1).toFixed(3)})`), hide = (el, v) => set(el, 'opacity', v ? '0' : '');
 export const ICON = {                                            // ability pictograms, 48 x 48
   anvil: '<path d="M24 34L13 15h22z" stroke-width="1.8" stroke-linejoin="round"/><path d="M24 34V15M24 34l-5.5-19M24 34l5.5-19"/>', rain: '<circle cx="24" cy="29" r="7.5" stroke-width="1.8"/><path d="M24 26v-13m-3 3l3-4 3 4M16 22v-9m-3 3l3-4 3 4M32 22v-9m-3 3l3-4 3 4"/>',
-  wick: '<circle cx="24" cy="22" r="4" stroke-width="1.8"/><path d="M24 12v4M24 28v8M14 22h4M30 22h4M17 15l3 3M31 15l-3 3M17 29l3-3M31 29l-3-3"/>', owl: '<path d="M13 33l9-17M20 34l9-17M27 35l9-17" stroke-width="1.8"/><path d="M19 16h4v4M26 17h4v4M33 18h4v4"/>',
+  wick: '<path d="M22 17h16M22 20.5h16M22 24h16" stroke-width="1.8"/><path d="M34 15v11M22 15v11h-7V15z" stroke-width="1.8" stroke-linejoin="round"/><circle cx="18" cy="31" r="4.5"/><path d="M25 26l-4 11M25 26l6 11M12 18h3"/>', owl: '<path d="M13 33l9-17M20 34l9-17M27 35l9-17" stroke-width="1.8"/><path d="M19 16h4v4M26 17h4v4M33 18h4v4"/>',
 };
 const ring = (id, r = 21) => `<circle cx="24" cy="24" r="${r}" fill="#0008" stroke="#fff3" stroke-width="1.5"/><circle id="${id}" cx="24" cy="24" r="${r}" fill="none" stroke="#ffb25a" stroke-width="2.5" stroke-dasharray="0 132" transform="rotate(-90 24 24)" stroke-linecap="round"/>`;
 
@@ -49,7 +49,7 @@ export function createHud({ stage, input, on, faces }) {
   /* ---------- where the fixed panels are. Measured when the layout changes, never inside the game loop ---------- */
   let mapCss = 200, solid = [];
   const measure = () => { const r = $('map').getBoundingClientRect(), touch = $('hud').classList.contains('touch'); mapCss = mm.clientWidth || mapCss; solid = (touch ? ['map', 'unit', 'score', 'pings', 'sl', 'sr', 'ab'] : ['map']).map(id => $(id).getBoundingClientRect()).filter(b => b.width > 0); if (r.width) mapT = -9; };
-  const watch = new ResizeObserver(measure); watch.observe($('map')); watch.observe($('hud')); watch.observe($('sl'));
+  const watch = new ResizeObserver(measure); for (const id of ['map', 'hud', 'sl', 'unit', 'score']) watch.observe($(id));   // the unit panel and the score change their size with their content
 
   /* ---------- minimap: the light map ---------- */
   function drawMap(s, me, units, power, boss) {
@@ -60,6 +60,7 @@ export function createHud({ stage, input, on, faces }) {
     L.GATES.forEach((q, i) => { const e = s.gates[i], hp = e.hp / e.maxHp, x = q.d[0] ? Math.sign(q.x) * 212 : q.x, z = q.d[1] < 0 ? -212 : q.d[1] > 0 ? 150 : q.z, v = !!q.d[0], N = 26, low = hp < GATE.low; const bar = (f, c) => { g.fillStyle = c; g.beginPath(); v ? g.roundRect(x - 3, z - N / 2, 6, N * f, 2) : g.roundRect(x - N / 2, z - 3, N * f, 6, 2); g.fill(); };
       bar(1, '#0008'); if (!e.broken) bar(Math.max(0.06, hp), low ? '#ff5a48' : '#eef2f5'); else { g.strokeStyle = '#ff5a48'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(x - 7, z - 7); g.lineTo(x + 7, z + 7); g.moveTo(x + 7, z - 7); g.lineTo(x - 7, z + 7); g.stroke(); } if (e.hot && Math.sin(now * 7) > -0.2) { g.strokeStyle = '#ff5a48'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, z, 17, 0, 7); g.stroke(); } });
     const dot = (x, z, r, c) => { g.fillStyle = c; g.strokeStyle = '#05080c'; g.lineWidth = 2; g.beginPath(); g.arc(clamp(x, -214, 214), clamp(z, -214, 154), r, 0, 7); g.fill(); g.stroke(); };
+    L.depots.forEach((d, i) => { if (d.air !== (s.players[me].kind === 'owl')) return; const on = s.depots[i]?.on ?? true, r = on ? 11 : 8; g.fillStyle = on ? '#e8f4ff' : '#55616c'; g.strokeStyle = '#05080c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(d.x, d.z - r); g.lineTo(d.x + r, d.z); g.lineTo(d.x, d.z + r); g.lineTo(d.x - r, d.z); g.closePath(); g.fill(); g.stroke(); });
     units.forEach((u, i) => { if (i !== me && !s.players[i].down) dot(u.x, u.z, 5.5, u.team === 'mate' ? '#39cdea' : '#fff'); }); const m = units[me]; dot(m.x, m.z, 8, '#ff8a2e'); g.strokeStyle = '#ff8a2e'; g.lineWidth = 2; g.beginPath(); g.arc(m.x, m.z, 15, 0, 7); g.stroke();
     if (boss) { dot(boss.x, boss.z, 11, '#ff5a14'); g.strokeStyle = '#ff5a14'; g.beginPath(); g.arc(clamp(boss.x, -214, 214), clamp(boss.z, -214, 154), 15 + 6 * Math.sin(now * 5), 0, 7); g.stroke(); }
     for (const p of pings) { const u = (now - p.t) / 3; if (u < 1) { g.globalAlpha = 1 - u; g.strokeStyle = p.k === 1 || p.k === 2 ? '#ff5a48' : '#39cdea'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.z, 8 + 26 * (u * 3 % 1), 0, 7); g.stroke(); g.globalAlpha = 1; } }
@@ -68,11 +69,19 @@ export function createHud({ stage, input, on, faces }) {
   /* ---------- labels that follow things in the world ---------- */
   const tags = Array.from({ length: 26 }, () => { const e = document.createElement('div'); e.className = 'tag'; e.innerHTML = '<span></span><i><b></b></i>'; $('tags').append(e); return { e, s: e.firstChild, i: e.children[1], b: e.children[1].firstChild }; }); let used = 0;
   const v = stage.camera.position.clone(), at = (x, y, z) => { v.set(x, y, z).project(stage.camera); return [(v.x + 1) / 2 * stage.W, (1 - v.y) / 2 * stage.H]; };
-  function tag(x, y, z, text, color, hp = -1, cls = '') { const [px, py] = at(x, y, z); if (px < -60 || py < 0 || px > stage.W + 60 || py > stage.H + 40 || used >= tags.length) return; const t = tags[used++]; hide(t.e, false); set(t.e, 'class', 'tag ' + cls); set(t.s, 'text', text); set(t.e, 'color', color); set(t.e, 'transform', `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-100%)`); set(t.i, 'hide', hp < 0); if (hp >= 0) bar(t.b, hp); }
+  function tag(x, y, z, text, color, hp = -1, cls = '') { const [px, py] = at(x, y, z); if (px < -60 || py < 0 || px > stage.W + 60 || py > stage.H + 40) return; plate(px, py, text, color, hp, cls); }
+  function plate(px, py, text, color, hp, cls) { if (used >= tags.length) return; const t = tags[used++]; hide(t.e, false); set(t.e, 'class', 'tag ' + cls); set(t.s, 'text', text); set(t.e, 'color', color); set(t.e, 'transform', `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-100%)`); set(t.i, 'hide', hp < 0); if (hp >= 0) bar(t.b, hp); }
+  const clear = (x, y) => { for (const b of solid) if (x > b.left - 72 && x < b.right + 72 && y > b.top - 16 && y < b.bottom + 16) return false; return true; };
+  /** The boss is 22 m tall: its plate hangs over the lamp posts, and stays in the picture as long as any of the body does, under the wave line and beside the panels. */
+  function bossTag(o) {
+    const d = o.G.userData.drawn, there = d && (d.x || d.z), x = there ? d.x : o.x, z = there ? d.z : o.z, W = stage.W, H = stage.H, [fx, fy] = at(x, 0, z); if (v.z > 1 || fx < -30 || fx > W + 30 || fy < 0) return;
+    const [hx, hy] = at(x, 24, z); if (hy > H) return; const X = clamp(hx, 84, W - 84); let Y = Math.max(hy, H < 520 ? 104 : 126); for (let i = 0; i < 40 && !clear(X, Y - 14); i++) Y += 8; if (Y < H - 10) plate(X, Y, T.boss, '#ff5a48', o.hp, 'big');
+  }
   function edge(el, x, z, text, show) {                           // arrow at the rim of the screen, turned towards the place
     if (!show) { hide(el, true); return; } const [px, py] = at(x, 0, z), W = stage.W, H = stage.H, cx = W / 2, cy = H / 2, back = v.z > 1, dx = back ? (x - stage.rig.focus.x) * 9 : px - cx, dy = back ? (z - stage.rig.focus.z) * 7 : py - cy, // behind the camera the projection flips
       small = H < 520, mx = cx - (small ? 90 : 110), my = cy - (small ? 74 : dy > 0 && !touching ? 205 : dy > 0 ? 60 : 150), k = Math.min(mx / Math.abs(dx || 1), my / Math.abs(dy || 1)); if (k >= 1 && Math.abs(dx) < cx * 0.92) { hide(el, true); return; }
-    const q = Math.min(1, k), X = cx + dx * q; let Y = cy + dy * q; for (const b of solid) if (X > b.left - 70 && X < b.right + 70 && Y > b.top - 45 && Y < b.bottom + 45) Y = b.top + b.bottom < H ? b.bottom + 45 : b.top - 45; const left = dx < 0 && Math.abs(dx * q) > mx * 0.6; hide(el, false); set(el, 'class', 'edge' + (left ? '' : ' rev')); set(el, 'transform', `translate(${X.toFixed(0)}px,${Y.toFixed(0)}px) translate(-50%,-50%)`); set(el.firstChild, 'transform', `rotate(${Math.atan2(dy, dx).toFixed(1)}rad)`); set(el.children[1], 'text', text);
+    const q = Math.min(1, k), Y0 = cy + dy * q; let X = cx + dx * q, Y = Y0; seek: for (let i = 0; i < 5; i++, X += X > cx ? -44 : 44) for (let d = 0; d < H; d += 10) for (const e of [Y0 + d, Y0 - d]) if (e > 60 && e < H - 24 && clear(X, e)) { Y = e; break seek; }   // the nearest height where no panel is in the way, else a little further in
+    const left = dx < 0 && Math.abs(dx * q) > mx * 0.6; hide(el, false); set(el, 'class', 'edge' + (left ? '' : ' rev')); set(el, 'transform', `translate(${X.toFixed(0)}px,${Y.toFixed(0)}px) translate(-50%,-50%)`); set(el.firstChild, 'transform', `rotate(${Math.atan2(dy, dx).toFixed(1)}rad)`); set(el.children[1], 'text', text);
   }
   function say(text, cls = '') { feed.unshift({ text, cls, t: now }); if (feed.length > 3) feed.length = 3; paintFeed(); }
   const paintFeed = () => { set($('feed'), 'html', feed.map((f, i) => `<div class="${f.cls} ${i > 1 || now - f.t > 5 ? 'old' : ''}">${f.text.replace(/[<&]/g, '')}</div>`).join('')); };
@@ -113,7 +122,7 @@ export function createHud({ stage, input, on, faces }) {
 
       if (map) L.GATES.forEach((o, i) => { const e = s.gates[i]; tag(o.x, 8, o.z, String(o.id), e.broken ? '#ff5a48' : '#ffb25a', e.broken ? 0 : e.hp / e.maxHp, 'gate'); });
       else units.forEach((o, i) => { const e = s.players[i]; if (e.down || !o.shown || i === slot || (inp.touch && o.team !== 'mate')) return; const top = o.y + (o.kind === 'owl' ? 3 : o.kind === 'wick' ? 3.4 : 4.6); if (o.team === 'mate') tag(o.x, top, o.z, e.name, 'var(--cyan)', e.hp / e.maxHp); else { const [px, py] = at(o.x, top, o.z), m = inp.mouse; if (Math.hypot(px - m.x, py - m.y) < 70) tag(o.x, top, o.z, e.name, '#fff', e.hp / e.maxHp); } });
-      for (const o of actors.foes.values()) if (o.G.parent && (o.hp < 1 || o.type === 'boss') && !map) tag(o.x, o.type === 'boss' ? 13 : 4, o.z, o.type === 'boss' ? T.boss : '', '#ff5a48', o.hp, o.type === 'boss' ? 'big' : '');
+      for (const o of actors.foes.values()) if (o.G.parent && (o.hp < 1 || o.type === 'boss') && !map) { if (o.type === 'boss') bossTag(o); else tag(o.x, 4, o.z, '', '#ff5a48', o.hp); }
       for (const o of pings) { const a = t - o.t; if (a < 4) tag(o.x, 9 + Math.min(1, a * 6) * 1.5, o.z, `${o.n} · ${T.ping[o.k - 1]}`, o.k <= 2 ? '#ff5a48' : '#39cdea', -1, 'big'); }
       for (let i = used; i < tags.length; i++) hide(tags[i].e, true);
 

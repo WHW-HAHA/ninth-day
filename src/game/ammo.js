@@ -27,7 +27,7 @@ body.menu #depots,body.done #depots{opacity:0}`;
 
 export function createAmmo(stage) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.append(css); const hud = document.getElementById('hud'), $ = q => document.querySelector(q);
-  const el = document.createElement('div'); el.id = 'ammo'; $('#unit .bars').insertBefore(el, $('#unit .lbl')); el.innerHTML = '<div class="top"><b></b><em></em><span class="st"></span></div><div class="row"></div>'; const [num, of, st] = el.firstChild.children, row = el.lastChild;
+  const el = document.createElement('div'); el.id = 'ammo'; $('#unit .bars').insertBefore(el, $('#unit .lbl')); el.innerHTML = '<div class="top"><b></b><em></em><em class="un"></em><em class="sp"></em><span class="st"></span></div><div class="row"></div>'; const [num, of, unit, spare, st] = el.firstChild.children, row = el.lastChild;
   const ch = document.createElement('span'); ch.className = 'ch'; $('#ab').append(ch);
   const box = document.createElement('div'); box.id = 'depots'; document.body.insertBefore(box, hud.nextSibling); const plate = (cls, svg) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = svg + '<span></span>'; e.style.display = 'none'; box.append(e); return e; };
   const signs = L.depots.map(d => ({ d, e: plate('sign', CRATE) })), ptr = plate('ptr', ARROW + CRATE), arrow = ptr.firstChild;
@@ -43,7 +43,7 @@ export function createAmmo(stage) {
     const most = UNITS[p.kind].load.ammo, load = loadOf(p), busy = p.reload > 0, dry = p.ammo < 1 && !(p.kind === 'rain' && p.spare > 0), low = load < LOW, fill = p.supply === 1;
     if (!busy) longest = 0.1; else longest = Math.max(longest, p.reload); const done = busy ? 1 - p.reload / longest : 0;
     let word = ''; if (fill) word = T.ammo.filling(Math.round(load * 100)); else if (p.supply === 2) word = T.ammo.queue; else if (dry) word = T.ammo.dry; else if (p.kind === 'rain' && busy) word = T.ammo.pod(Math.ceil(p.reload)); else if (low) word = T.ammo.low; else if (p.kind === 'anvil' && p.reload > 0.05) word = T.ammo.loading; else if (p.kind === 'wick' && p.changing) word = T.ammo.mag;
-    put(num, 'text', String(Math.floor(p.ammo))); put(of, 'text', `/ ${most} ${T.ammo.of[p.kind]}` + (p.kind === 'rain' ? ` · ${T.ammo.spare(p.spare)}` : '')); put(st, 'text', word); put(el, 'class', (dry ? 'low dry' : low ? 'low' : '') + (fill ? ' fill' : ''));
+    put(num, 'text', String(Math.floor(p.ammo))); put(of, 'text', `/ ${most}`); put(unit, 'text', T.ammo.of[p.kind]); put(spare, 'text', p.kind === 'rain' ? `· ${T.ammo.spare(p.spare)}` : ''); put(st, 'text', word); put(el, 'class', (dry ? 'low dry' : low ? 'low' : '') + (fill ? ' fill' : ''));
     const n = cells.length, full = p.ammo / most * n, swap = p.kind === 'rain' && busy; cells.forEach((c, i) => put(c, '--f', (swap ? Math.min(1, Math.max(0, done * n - i)) : Math.min(1, Math.max(0, full - i))).toFixed(2))); pods.forEach((c, i) => put(c, 'class', i < p.spare ? 'on' : ''));
     const left = p.kind === 'rain' ? (busy ? 0 : Math.floor(p.ammo)) : p.charges; put(ch, 'text', String(left)); put(ch, 'class', 'ch' + (left < 1 ? ' no' : ''));
     return { load, dry, low, want: load < WANT || left < 1 && p.kind !== 'rain' || p.hp < p.maxHp * 0.4 };
@@ -60,9 +60,9 @@ export function createAmmo(stage) {
         put(e, 'class', 'sign' + (on ? '' : ' off') + (map ? ' map' : on && want && !here ? ' want' : '')); put(e, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,${map ? '-50%' : '-100%'})`);
       }
       const show = live && !map && best && want && !best.seen && p.supply === 0; put(ptr, 'show', !!show); if (!show) return;
-      const [px, py, back] = at(best.d.x, 0, best.d.z), W = stage.W, H = stage.H, cx = W / 2, cy = H / 2, small = H < 520, dx = back ? (best.d.x - stage.rig.focus.x) * 9 : px - cx, dy = back ? (best.d.z - stage.rig.focus.z) * 7 : py - cy;       // an inner ring: the gate arrows keep the rim
+      const [px, py, back] = at(best.d.x, 0, best.d.z), W = stage.W, H = stage.H, cx = W / 2, cy = H / 2, small = H < 520, dx = back ? (best.d.x - stage.rig.focus.x) * 9 : px - cx, dy = back ? (best.d.z - stage.rig.focus.z) * 7 : py - cy;       // an inner ring: the gate arrows keep the rim; above the unit while the upgrade cards are up below it
       const k = Math.min(1, (cx - (small ? 210 : 270)) / Math.abs(dx || 1), (cy - (small ? 105 : 250)) / Math.abs(dy || 1)); put(ptr.lastChild, 'text', T.ammo.to(Math.round(bd))); put(ptr, 'class', 'ptr' + (dry || low ? ' dry' : '')); put(arrow, 'transform', `rotate(${Math.atan2(dy, dx).toFixed(1)}rad)`);
-      put(ptr, 'transform', `translate(${(cx + dx * k).toFixed(0)}px,${(cy + dy * k).toFixed(0)}px) translate(-50%,-50%)`);
+      put(ptr, 'transform', `translate(${(cx + dx * k).toFixed(0)}px,${(cy + (p.offer >= 0 && dy > 0 ? -1 : 1) * dy * k).toFixed(0)}px) translate(-50%,-50%)`);
     },
   };
 }

@@ -52,6 +52,9 @@ node tools/balance.mjs              # 电脑对打统计
 node tools/controls-test.mjs        # 操作测试
 node tools/play.mjs <脚本>          # 用真实显卡的浏览器跑一段脚本（截图、测帧）
 node tools/game-bench.mjs           # 各画质档帧时间
+node tools/pad-bench.mjs            # 模拟 iPad mini 测帧（处理器降速 2、4 倍）
+node tools/webkit-test.mjs          # Safari 内核里有没有脚本和着色器错误
+node tools/serve.mjs                # 局域网里给真 iPad 打开单机版，Ctrl+C 停
 node server/node.mjs                # 本机联网服务器
 ```
 

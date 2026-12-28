@@ -50,7 +50,8 @@ export function createStage(tierName) {
   holder.updateMatrixWorld = () => { for (const o of holder.children) if (o.isGroup && live.has(o)) o.updateMatrixWorld(); }; const live = new Set();
   /** o: a mesh in place, or a group with its radius r in metres. moving: parts of it are animated, so its matrices are kept up while it is in view. */
   function keep(o, r = 0, moving = false) {
-    o.updateWorldMatrix(true, true); if (!r && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = r ? new THREE.Vector3().setFromMatrixPosition(o.matrixWorld) : o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+    o.updateWorldMatrix(true, false); o.updateMatrixWorld(true);           // not updateWorldMatrix for the children: a skinned mesh only learns where it stands in updateMatrixWorld, and its skeleton is frozen below
+    if (!r && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = r ? new THREE.Vector3().setFromMatrixPosition(o.matrixWorld) : o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
     still.push({ o, x: c.x, y: c.y, z: c.z, r: r || o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() }); scene.remove(o); o.parent = holder; if (moving) live.add(o); else o.traverse(q => { if (q.isSkinnedMesh && !q.skeleton.fixed) { q.skeleton.update(); q.skeleton.fixed = true; q.skeleton.update = () => {}; } });
   }
   function cull() {
@@ -74,20 +75,20 @@ export function createStage(tierName) {
       renderer.renderBufferDirect = function (cam, sc, g, m, o, grp) { const r = renderer.info.render, c = r.calls, t = r.triangles; draw.call(renderer, cam, sc, g, m, o, grp); const key = [cam === camera ? 'scene' : cam.isOrthographicCamera ? 'pass' : 'other', near(o), o.isInstancedMesh ? 'Instanced' + o.count : o.type, m.name || m.type + m.id, g.type === 'InstancedBufferGeometry' ? 'inst' : ''].join(' '), e = by[key] ??= { calls: 0, tris: 0, objs: new Set() }; e.calls += r.calls - c; e.tris += r.triangles - t; e.objs.add(o.id); };
       this.render(); renderer.renderBufferDirect = draw;
       let all = 0, seen = 0; for (const o of scene.children) { let n = 0, v = 0; o.traverse(() => n++); o.traverseVisible(() => v++); all += n; seen += v; const k = `${o.name || o.type}${o.children.length ? '+' + o.children.length : ''}`; const e = graph[k] ??= { of: 0, nodes: 0, visited: 0 }; e.of++; e.nodes += n; e.visited += v; }
-      return { calls: Object.entries(by).map(([k, e]) => ({ k, calls: e.calls, tris: e.tris, objs: e.objs.size })).sort((a, b) => b.calls - a.calls), nodes: all, visited: seen, graph: Object.entries(graph).sort((a, b) => b[1].nodes - a[1].nodes).slice(0, 14), programs: renderer.info.programs.length, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries };
+      return { calls: Object.entries(by).map(([k, e]) => ({ k, calls: e.calls, tris: e.tris, objs: e.objs.size })).sort((a, b) => b.calls - a.calls), nodes: all, visited: seen, graph: Object.entries(graph).sort((a, b) => b[1].nodes - a[1].nodes).slice(0, 14), particles: (() => { let n = 0; scene.traverse(o => { const g = o.geometry?.attributes, a = g?.a0?.data; if (!g?.a3 || a?.stride !== 16) return; const t = o.material.uniforms.uT.value, v = a.array; for (let i = 0; i < v.length; i += 16) if (v[i + 3] >= 0 && t >= v[i + 3] && t < v[i + 3] + v[i + 7]) n++; }); return n; })(), programs: renderer.info.programs.length, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries };
     },
   };
 }
 
 /**
  * Steps quality down when frames stay slow. Never steps up again during a match, so it cannot oscillate. apply() takes one step and names it, or returns null.
- * undo, if given, is for a screen that only shows 30 pictures a second whatever we do (an iPad in low power mode): two steps that change nothing are taken back, for good.
+ * undo, if given, is for a screen that only shows 30 pictures a second whatever we do (an iPad in low power mode): when every step is used up and none of them changed anything, they are all taken back, for good.
  */
 export function createGovernor(apply, goal, undo = null) {
   const steps = [], last = new Float32Array(90); let avg = goal * 0.6, bad = 0, rest = 3, script = 0, k = 0, first = 0, done = false;
   const locked = () => { let n = 0; for (const v of last) if (v > 30.5 && v < 36) n++; return n > 78; };
   return { steps, avg: () => avg, script: () => script, frame(ms, cpu = 0) {
     if (ms > 250) return; avg += (Math.min(ms, 100) - avg) * 0.04; script += (cpu - script) * 0.04; last[k = (k + 1) % 90] = ms; if (done) return; if (rest > 0) { rest -= ms / 1000; bad = 0; return; } bad = avg > goal ? bad + ms / 1000 : 0;
-    if (bad > 2.5) { bad = 0; rest = 3; if (undo && steps.length >= 2 && locked() && avg > first * 0.93) { undo(); steps.push('30 Hz screen, taken back'); done = true; return; } first ||= avg; const s = apply(); if (s) steps.push(s); avg = goal * 0.8; }
+    if (bad > 2.5) { bad = 0; rest = 3; const slow = avg; first ||= avg; const s = apply(); if (s) steps.push(s); else if (undo && locked() && slow > first * 0.93) { undo(); steps.push('30 Hz screen, taken back'); done = true; return; } avg = goal * 0.8; }
   } };
 }
