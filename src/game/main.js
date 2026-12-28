@@ -42,7 +42,7 @@ const stage = createStage(tier), { scene, camera, rig, renderer, look } = stage;
 const audio = createAudio(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.start(), { passive: true });
 
 /* ---------- sky ---------- */
-const NIGHT = { bg: '#0a1018', fog: '#101a26', sky: '#6f8fb5', soil: '#1b1a1c', hemi: 0.95, sun: '#8fb2e0', sunK: 0.95, ex: 1.5, fogK: 0.0018 }, DAWN = { bg: '#a9bccb', fog: '#a3b6c6', sky: '#c4d8ea', soil: '#6a665f', hemi: 1.75, sun: '#ffd2a0', sunK: 3.9, ex: 1.12, fogK: 0.0012 };
+const NIGHT = { bg: '#05090e', fog: '#0a121b', sky: '#6486b0', soil: '#141416', hemi: 0.46, sun: '#86abdc', sunK: 0.36, ex: 1.5, fogK: 0.0018 }, DAWN = { bg: '#a9bccb', fog: '#a3b6c6', sky: '#c4d8ea', soil: '#6a665f', hemi: 1.75, sun: '#ffd2a0', sunK: 3.9, ex: 1.12, fogK: 0.0012 };
 scene.background = new THREE.Color(NIGHT.bg); scene.fog = new THREE.FogExp2(NIGHT.fog, NIGHT.fogK); const hemi = new THREE.HemisphereLight(NIGHT.sky, NIGHT.soil, NIGHT.hemi), moon = new THREE.DirectionalLight(NIGHT.sun, NIGHT.sunK); scene.add(hemi, moon);
 moon.position.set(170, 230, -120); moon.castShadow = DAY || stage.tier.moon; Object.assign(moon.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 700 }); moon.shadow.mapSize.setScalar(stage.tier.shadow); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.12; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 const col = [new THREE.Color(), new THREE.Color()], blend = (out, a, b, k) => out.copy(col[0].set(a)).lerp(col[1].set(b), k); let sunUp = false, sunny = null, storm = 0;   // sunny: the daylight scene, only in daylight
@@ -139,7 +139,7 @@ function frame(dt, draw = true) {
   G.uClk.value = time % 1000; tickModels(time);
   if (s.tick !== seenTick) { seenTick = s.tick; applyWorld(s); actors.sync(s, me, time); }
   react(s, ev); const own = s.players[me], u = actors.units[me];
-  if (!menu && !own.bot) { const m = actors.me.live ? actors.me : own; going.update(time, s, me, m); callin.update(time, s, me); holding.update(time, !own.down); const tapped = input.read(m.x, m.z, own.kind, own.down); if (tapped || time - sentAt > 0.045) { sentAt = time; session.input(input.cmd); } if (actors.me.live) { for (const e of ev) if (e.t === 'shot' && e.slot === me && e.w !== 'pistol') barrel.shot(e, input.cmd); const { call, gat, reload } = own; Object.assign(actors.me, { call, gat, reload }); actors.predict(barrel.lead(input.cmd, own, dt), dt, time); } }
+  if (!menu && !own.bot) { const m = actors.me.live ? actors.me : own; going.update(time, s, me, m); callin.update(time, s, me); holding.update(time, !own.down); const tapped = input.read(m.x, m.z, own.kind, own.down); if (tapped || time - sentAt > 0.045) { sentAt = time; session.input(input.cmd); } if (actors.me.live) { for (const e of ev) if (e.t === 'shot' && e.slot === me && e.w !== 'pistol' && e.w !== 'bazooka' && e.w !== 'drone') barrel.shot(e, input.cmd); const { call, gat, reload } = own; Object.assign(actors.me, { call, gat, reload }); actors.predict(barrel.lead(input.cmd, own, dt), dt, time); } }
   else if (!menu) input.read(u.x, u.z, own.kind, true);
 
   // camera: a little ahead of the unit, towards what the player points at (not what the unit has picked for itself: the picture would sway)

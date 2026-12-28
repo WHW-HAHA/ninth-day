@@ -11,7 +11,7 @@ import { DAY } from './day.js';
 import { PREMUL } from './pool.js';
 import { RING } from './guides.js';
 
-const S = [-1, 1], WHITE = '#dfeaf2', BLUE = '#3e7fa6', STEEL = '#4a5257', DARK = '#24292c', LAMP = '#eef6ff', { sin, cos, hypot, PI, max, min } = Math;
+const S = [-1, 1], WHITE = '#dfeaf2', BLUE = '#3e7fa6', STEEL = '#4a5257', DARK = '#24292c', LAMP = '#eef6ff', TUBE = '#ffd9a6', { sin, cos, hypot, PI, max, min } = Math;
 function crate(k, x, y, z, sx, sy, sz, ry, col) { k.push(x, y, z, ry); k.cbox('paint', col, 0, 0, 0, sx, sy, sz, 0.05); k.cbox('dark', DARK, 0, sy * 0.42, 0, sx + 0.03, sy * 0.12, sz + 0.03, 0); for (const s of S) k.cbox('metal', STEEL, s * sx * 0.32, 0, 0, 0.08, sy + 0.03, sz + 0.04, 0); k.pop(); }
 /** Ground depot. Crates in the middle, truck along the kerb (z), the mast on the side away from the road (+x). */
 function ground() {
@@ -31,8 +31,8 @@ function air() {
 }
 /** What goes out with the power: the lamp face and its shaft. */
 function lights(fly) {
-  const k = new Kit(), [x, y, z] = fly ? [7.3 + 0.4 * cos(0.75) + 0.5 * sin(0.75), 6.44, -6.3 - 0.4 * sin(0.75) + 0.5 * cos(0.75)] : [0, 6.62, -0.8]; k.cbox('glowS', LAMP, x, y, z, 0.6, 0.07, 0.36, 0);
-  if (!DAY) { k.shaft(LAMP, 0.16, [x, y, z], [x, 0.3, z], 0.35, 3.4, 16); k.pool(LAMP, 0.5, x, z, 4.4, 4.4, 0.09); k.halo(LAMP, 0.8, x, y, z, 1.6, 0.006); }
+  const k = new Kit(), [x, y, z] = fly ? [7.3 + 0.4 * cos(0.75) + 0.5 * sin(0.75), 6.44, -6.3 - 0.4 * sin(0.75) + 0.5 * cos(0.75)] : [0, 6.62, -0.8]; k.cbox('glowS', DAY ? LAMP : '#6b5f4c', x, y, z, 0.6, 0.07, 0.36, 0);
+  if (!DAY) { k.shaft(TUBE, 0.05, [x, y, z], [x, 0.3, z], 0.35, 3.4, 16); k.pool(TUBE, 0.2, x, z, 4.4, 4.4, 0.09); k.halo(TUBE, 0.22, x, y, z, 1.2, 0.006); }
   if (fly) for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; k.cbox('glowS', '#ffb25c', sin(a) * 8.6, 0.22, cos(a) * 8.6, 0.2, 0.1, 0.2, 0); if (!DAY) k.halo('#ff9a3c', 0.6, sin(a) * 8.6, 0.35, cos(a) * 8.6, 0.8, 0.003); }
   // by day a lamp says nothing: a balloon on a cable over the crates, above the sign of the interface
   if (DAY) { const bx = fly ? 7.3 : 0, bz = fly ? -6.3 : 0, by = 17; k.push(bx, by, bz); k.lathe('paint', [BLUE, WHITE, BLUE, BLUE, WHITE, WHITE], [[0.25, 0], [1.25, 0.75], [1.9, 1.9], [2.0, 2.5], [1.75, 3.4], [1.05, 4.15], [0, 4.4]], 14); k.pop(); k.tube('metal', '#59636a', [bx, 1.2, bz], [bx, by + 0.1, bz], 0.045, 0.045, 4); }
@@ -58,13 +58,13 @@ export function createDepots(scene, { fx }) {
   /* a column of light over each, all in one draw: upright quads that turn to the camera, no harder than a lit mist. In the map view they keep a width of a few pixels */
   const HIGH = 24, uPx = { value: 0.001 }, cg = new THREE.InstancedBufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); cg.setIndex([0, 1, 2, 0, 2, 3]); cg.setAttribute('p0', A); cg.setAttribute('p1', B); cg.setAttribute('p2', C); cg.instanceCount = D.length;
   const cols = new THREE.Mesh(cg, new THREE.ShaderMaterial({ ...PREMUL, uniforms: { uT, uPx }, vertexShader: `attribute vec4 p0,p1,p2;uniform float uPx;varying vec3 q;varying vec2 st;void main(){float a=p2.z;if(a<.01){gl_Position=vec4(2.,2.,2.,1.);return;}float px=-(viewMatrix*vec4(p0.xyz,1.)).z*uPx;vec4 m=viewMatrix*vec4(p0.x,p0.y+position.y*max(${HIGH}.,px*70.),p0.z,1.);m.x+=position.x*max(4.2,px*13.);q=vec3(position.xy,a);st=p2.xy;gl_Position=projectionMatrix*m;}`,
-    fragmentShader: `varying vec3 q;varying vec2 st;uniform float uT;void main(){float x=q.x*q.x,y=clamp(q.y,0.,1.),e=max(1.-x,0.);float a=(exp(-x*5.)*.7+exp(-x*26.)*.5)*e*pow(1.-y,.8)*smoothstep(0.,.05,y)*(.9+.1*sin(y*22.-uT*1.6))*q.z*(1.+st.y*(.35+.35*sin(uT*2.4)));vec3 c=vec3(.62,.82,1.);gl_FragColor=${DAY ? 'vec4(vec3(.90,.97,1.)*min(a*.95,.8),min(a*.95,.8))' : 'vec4(c*a*.95,a*.3)'};}` }));
+    fragmentShader: `varying vec3 q;varying vec2 st;uniform float uT;void main(){float x=q.x*q.x,y=clamp(q.y,0.,1.),e=max(1.-x,0.);float a=(exp(-x*5.)*.7+exp(-x*26.)*.5)*e*pow(1.-y,.8)*smoothstep(0.,.05,y)*(.9+.1*sin(y*22.-uT*1.6))*q.z*(1.+st.y*(.35+.35*sin(uT*2.4)));vec3 c=${DAY ? 'vec3(.62,.82,1.)' : 'vec3(1.,.74,.42)*(.13+.22*st.y)'};gl_FragColor=${DAY ? 'vec4(vec3(.90,.97,1.)*min(a*.95,.8),min(a*.95,.8))' : 'vec4(c*a*.95,a*.3)'};}` }));
   cols.frustumCulled = false; cols.layers.set(1); cols.renderOrder = 4; cols.name = 'depots'; scene.add(cols);
   return {
     frame(dt, t, state, units, me, focus, R) {
       uT.value = t; uPx.value = fx.uPx.value; let any = false, dirty = false; const far = fx.whole(), mine = state.players[me], low = !mine.down && ((mine.kind === 'wick' && loadOf(mine) < 0.5) || mine.hp < mine.maxHp * 0.5 || mine.supply > 0), fly = mine.kind === 'owl'; any = far;
       sites.forEach((s, i) => { const st = state.depots?.[i], on = st?.on ?? true, near = Math.abs(s.d.x - focus.x) < R * 1.9 + 14 && Math.abs(s.d.z - focus.z) < R * 1.5 + 14; if (on !== s.on) { s.on = on; s.t = t; } const q = t - s.t, lit = on ? q > 0.5 || sin(q * 50) > 0.2 : q < 0.7 && sin(q * 43) > 0; s.o.visible = near && !far; s.lit.visible = lit; any ||= near;
-        if (b[i * 4] !== +on || b[i * 4 + 2] !== +(st?.serving > 0)) { b[i * 4] = +on; b[i * 4 + 2] = +(st?.serving > 0); dirty = true; } { const j = i * 4, can = !!s.d.air === fly, k = on ? (q < 1.2 ? max(0, q / 1.2) : 1) : max(0, 1 - q * 2), st = can ? 1 : 0, wa = can && low && on ? 1 : 0; e[j] += (st - e[j]) * min(1, dt * 4); e[j + 1] += (wa - e[j + 1]) * min(1, dt * 4); e[j + 2] = k * (can ? 1 : 0.2); } if (near && lit && !DAY && !far) fx.hold(s.d.x + (s.d.air ? 6 : 0), s.y + 6.2, s.d.z - (s.d.air ? 5 : 0), 15, 125, 0.86, 0.95, 1); });
+        if (b[i * 4] !== +on || b[i * 4 + 2] !== +(st?.serving > 0)) { b[i * 4] = +on; b[i * 4 + 2] = +(st?.serving > 0); dirty = true; } { const j = i * 4, can = !!s.d.air === fly, k = on ? (q < 1.2 ? max(0, q / 1.2) : 1) : max(0, 1 - q * 2), st = can ? 1 : 0, wa = can && low && on ? 1 : 0; e[j] += (st - e[j]) * min(1, dt * 4); e[j + 1] += (wa - e[j + 1]) * min(1, dt * 4); e[j + 2] = k * (can ? 1 : 0.2); } if (near && lit && !DAY && !far) fx.hold(s.d.x + (s.d.air ? 6 : 0), s.y + 6.2, s.d.z - (s.d.air ? 5 : 0), 15, 42, 1, 0.80, 0.52); });
       C.needsUpdate = true; if (dirty) B.needsUpdate = true; lines.visible = any;
       // the band of light: up and down once every one and a half seconds, seen by everybody
       units.forEach((u, i) => { if (state.players[i].supply !== 1 || state.players[i].down || !u.shown || far) return; const w = (t * 0.7 + i * 0.13) % 1, h = u.kind === 'wick' ? 2 : 3.6, r = u.kind === 'wick' ? 3 : u.kind === 'owl' ? 3.6 : 3.4, y = u.y + 0.3 + h * (1 - Math.abs(w * 2 - 1)); fx.guides.show(RING, u.x, u.z, r, 0.2, [1.1, 0.62, 0.16], { k: 0.95, y }); fx.guides.show(RING, u.x, u.z, r, 0.55, [1.1, 0.5, 0.1], { k: 0.16, y: y - 0.25 }); });
