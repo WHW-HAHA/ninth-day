@@ -1,0 +1,61 @@
+# 末街（Last Street）· 项目规则
+
+网页多人尸潮游戏：30 人守一个 400 米见方的街区，灯亮着的地方是我们的。three.js + esbuild，打包成单个脚本，双击 `docs/play/index.html` 就能玩。
+
+在这个项目里干活的人（包括每个 agent）开工前读完本文件，再读和任务有关的 skill。
+
+## 文档在哪
+
+| 要知道什么 | 读哪里 |
+|---|---|
+| 玩法、数值、单位、关卡 | `docs/design/GDD.md`（附录 B、C 覆盖正文里冲突的内容） |
+| 程序结构、同步协议、接口 | `docs/design/TECH.md` |
+| 整体美术风格、光、颜色、画质档 | `.claude/skills/ls-art-style/SKILL.md` |
+| 单位和敌人怎么设计 | `.claude/skills/ls-unit-design/SKILL.md` |
+| 街区、建筑、地标、破坏 | `.claude/skills/ls-scene-design/SKILL.md` |
+| 界面、触屏、小地图、卡片 | `.claude/skills/ls-ui-design/SKILL.md` |
+| 弹道、爆炸、音效 | `.claude/skills/ls-fx-audio/SKILL.md` |
+| 素材怎么登记、调、烘焙、验收 | `.claude/skills/ls-assets/SKILL.md` |
+| 做过什么、改过什么 | `docs/CHANGELOG.md` |
+
+## 硬性要求
+
+1. **不能卡顿。** 最低设备是 **iPad mini**（按第 6 代、A15 处理器算）：横屏，平均 45 帧以上，不低于 30 帧。普通电脑 60 帧。预算见 `ls-art-style` 的「预算」一节。任何改动不能让这条变差；变差了要在交付报告里写出数字。
+2. **名字、界面、素材全部原创。** 不用真实武器型号，不用参考视频里的名字或近似名字，不照搬它的界面。清单在 `ls-unit-design`。
+3. **不部署、不碰任何账号。** 联网只在本机验证，上线要用户点头。
+4. **资源放 E 盘。** 浏览器、缓存、下载的东西都不要落到 C 盘（Playwright 浏览器装在 `E:\last-street\.tmp\pw`，用环境变量 `PLAYWRIGHT_BROWSERS_PATH`）。
+5. `docs/review/` 里有参考视频的画面，只在本机看，不发布、不进版本库。
+
+## 改动要能追踪
+
+- **每完成一项改动，在 `docs/CHANGELOG.md` 最上面加一条**（格式见该文件开头）。没写记录的改动不算交付。
+- 版本库是本地 git（没有远程）。**agent 不提交**，由主会话验收后提交，提交说明里带记录编号。不要 `git reset`、`git checkout --`、`git stash`、`git clean`：别人正在同一个目录里改文件。
+- 临时文件放 `.tmp/`，截图放 `docs/play/draft/<主题>/` 或 `docs/art/sheets/`，旧图不覆盖（文件名带版本）。
+
+## 多个 agent 同时干活
+
+- 每个任务会写明**你能改哪些文件**。别的文件只读；必须动时，改动要小，并在交付报告里列出。
+- 用精确替换改文件，不要整文件重写别人的文件，不要重排格式。改之前重新读一遍要改的那一段，别人可能刚改过。
+- `node build.mjs` 会把所有人的源码一起打包。别人的半成品让打包失败时，等一两分钟再试，不要去「修」别人的文件。
+- 机器上同时有别的 agent 在跑，**帧时间的绝对值会偏慢且不稳**。性能结论以相对比较（同一时刻前后各测三次）和计数（绘制调用、三角形、像素、内存）为准。
+
+## 常用命令（在 `E:\last-street` 下）
+
+```
+node build.mjs                      # 打包全部页面
+node tools/sim-test.mjs             # 游戏逻辑测试
+node tools/net-test.mjs             # 联网测试
+node tools/balance.mjs              # 电脑对打统计
+node tools/controls-test.mjs        # 操作测试
+node tools/play.mjs <脚本>          # 用真实显卡的浏览器跑一段脚本（截图、测帧）
+node tools/game-bench.mjs           # 各画质档帧时间
+node server/node.mjs                # 本机联网服务器
+```
+
+截图和测帧必须用真实显卡（`tools/play.mjs` 已带好参数），不能用软件渲染。
+
+## 分工
+
+- 主会话（Fable）负责设计和审美：定规则、看图验收、要求返工。
+- 引擎、渲染、联网这类活派给 Opus agent；每个任务开新的 agent，靠文档交接。
+- 交付时给主会话**图**（游戏视角一张、近景一张、iPad 尺寸一张）和**数字**，并老实写出没测到的东西。
