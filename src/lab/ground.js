@@ -1,6 +1,6 @@
 // The test ground: the real match with the waves switched off, one player, and a horde that is as big and as strong as the panel says.
 // Works from outside on the running simulation (window.__sim().debug), so what is tried here is exactly the code of the game.
-import { FOES, UNITS } from '../shared/constants.js';
+import { FOES, UNITS, MERIT } from '../shared/constants.js';
 import { spawnFoe } from '../sim/foes.js';
 import { STORES } from '../sim/supply.js';
 import { navField } from '../sim/field.js';
@@ -53,6 +53,7 @@ export function createGround(set) {
   for (const [x, z] of [[tall.x1 + 6, (tall.z0 + tall.z1) / 2], [tall.x0 - 6, (tall.z0 + tall.z1) / 2], [(tall.x0 + tall.x1) / 2, tall.z1 + 6], [(tall.x0 + tall.x1) / 2, tall.z0 - 6]]) if (!SPOTS.tall && L.unitFree(x, z, 2.4)) SPOTS.tall = [x, z];
   function go(name) { const s = SPOTS[name]; if (!s) return; [p.x, p.z] = s; p.ry = p.aim = Math.atan2(G.d[0], G.d[1]); mates.forEach((m, i) => { if (!m.q.down) { [m.q.x, m.q.z] = beside(i, m.q.kind); m.hold = [m.q.x, m.q.z]; } }); clear(); fill(); }
   function kind(k) { if (p.down) { p.down = false; p.respawnT = 0; } if (p.kind !== k) { const { x, z } = p; S.refit(p, k); if (k === 'owl') { p.x = x; p.z = z; } } full = Object.fromEntries(STORES.map(s => [s, p[s]])); was = k; p.hp = p.maxHp; }
+  const merit = (n = Math.max(...Object.values(MERIT.price))) => { p.merit = n; };      // in bodies, like the rules; the page shows three times as much
   function fill() { const want = set.n / DRAWN, now = field.total(); if (now > want) thin(want); else add(want - now); }
 
   /* ---- computer squads: they stay with me and shoot what they see, with the eyes and the weapons of the game's own computer players ---- */
@@ -101,5 +102,5 @@ export function createGround(set) {
     stats.near = Infinity; field.around(p.x, p.z, 60, (c, r) => { if (field.walkers[c] + field.runners[c] > 0.3 && r < stats.near) stats.near = r; });
   }
   kind(set.kind); go('road'); recall();
-  return { S, p, stats, call, dismiss, recall, hold, get mates() { return mates.map(m => m.q); }, kind, fill, clear, elite, go, spots: Object.keys(SPOTS), get kindNow() { return p.kind; } };
+  return { S, p, stats, call, dismiss, recall, hold, get mates() { return mates.map(m => m.q); }, kind, fill, clear, elite, go, merit, spots: Object.keys(SPOTS), get kindNow() { return p.kind; } };
 }

@@ -12,7 +12,7 @@ import { createBeams } from './beams.js';
 
 const NAMES = ['Ash', 'Birch', 'Cedar', 'Dune', 'Ember', 'Flint', 'Gale', 'Heron', 'Iris', 'Jade', 'Kite', 'Lark', 'Moss', 'Nettle', 'Onyx', 'Pike', 'Quill', 'Reed', 'Sable', 'Thorn', 'Umber', 'Vale', 'Wren', 'Yarrow', 'Zinc', 'Brook', 'Clover', 'Drift', 'Fern', 'Slate'];
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const IDLE = () => ({ mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, manual: false, wide: false, ping: 0, pick: 0 });
+const IDLE = () => ({ mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, manual: false, wide: false, hold: false, ping: 0, pick: 0 });
 
 export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkill = BOTS.skillNormal } = {}) {
   const rand = rng(seed), field = new Field(L), T = towerField(L);
@@ -105,7 +105,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     if (p.down) { p.respawnT -= DT; if (p.respawnT <= 0) { p.down = false; p.respawnT = 0; if (p.kind !== 'wick') { const was = p.kind; S.refit(p, 'wick'); S.ev({ t: 'kind', slot: p.slot, kind: 'wick', was, by: p.slot }); } p.hp = p.maxHp; stock(p); ready(p); home(p); S.ev({ t: 'playerUp', slot: p.slot, x: p.x, z: p.z }); } q.tap = false; return; }
     S.kinds.turn(p); const out = p.call === 'wick';                    // the crew is getting out: nothing fires, nothing drives
     // A human unit takes the enemy its player points at. If there is none it finds its own, firing slower. cmd.manual: at the spot itself, whoever is there; the Gatling is steered the same way.
-    let drive = cmd; q.pace = 1; p.aimed = true; const far = Math.hypot(cmd.ax, cmd.az), points = far > 0.1 && far < 1e4; if (!p.bot) {
+    let drive = cmd; q.hold = !p.bot && cmd.hold; q.pace = 1; p.aimed = true; const far = Math.hypot(cmd.ax, cmd.az), points = far > 0.1 && far < 1e4; if (!p.bot) {
       let t = null; if (cmd.manual || (points && p.gat > 0)) bots.forget(p); else { t = points ? bots.pointed(p, cmd.ax, cmd.az, cmd.wide) : null; if (!t) { t = bots.auto(p); p.aimed = false; q.pace = AUTO.pace; } }
       if (t) { drive = q.drive; drive.mx = cmd.mx; drive.mz = cmd.mz; drive.run = cmd.run; drive.ax = t.tx - p.x; drive.az = t.tz - p.z; }
     }
@@ -198,7 +198,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     /** Latest command wins; taps (ability, ping, pick, kind) are latched so that a short press between two steps still counts. */
     input(slot, cmd) {
       const q = S.priv[slot], p = state.players[slot]; if (!q || !p || p.bot || !cmd) return; const c = q.cmd;
-      c.mx = +cmd.mx || 0; c.mz = +cmd.mz || 0; c.ax = +cmd.ax || 0; c.az = +cmd.az || 0; c.ability = !!cmd.ability; c.run = !!cmd.run; c.manual = !!cmd.manual; c.wide = !!cmd.wide; if (cmd.ability) q.tap = true;
+      c.mx = +cmd.mx || 0; c.mz = +cmd.mz || 0; c.ax = +cmd.ax || 0; c.az = +cmd.az || 0; c.ability = !!cmd.ability; c.run = !!cmd.run; c.manual = !!cmd.manual; c.wide = !!cmd.wide; c.hold = !!cmd.hold; if (cmd.ability) q.tap = true;
       if (cmd.ping >= 1 && cmd.ping <= 4) c.ping = cmd.ping | 0; if (cmd.pick === 1 || cmd.pick === 2) c.pick = cmd.pick; if (KINDS.includes(cmd.kind)) S.kinds.ask(slot, cmd.kind);
     },
     fieldTotal: () => field.total(),

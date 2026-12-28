@@ -20,7 +20,7 @@ export function createDirector(mix, bank, rand = Math.random) {
     },
     /** One round and nothing more: for squads, whose men are drawn shot by shot. The same take as in shot(), with the street behind it cut short: at twelve a second the tails would run into one. */
     round(w, d = 0, mine = false, pan = 0) {
-      const s = bank.get(w); if (!s || s.p.loop) return; const v = mix.play(w, { cls: mine ? 'self' : 'other', d, pan }), t = T() + (mine ? 0 : heard(d, s.p.carry).late); if (mine) mix.dip(0.12); if (v) v.g.gain.setTargetAtTime(0, t + 0.06, 0.028);
+      const s = bank.get(w); if (!s || s.p.loop) return; const v = mix.play(w, { cls: mine ? 'self' : 'other', d, pan }), t = T() + (mine ? 0 : heard(d, s.p.carry).late); if (mine) mix.dip(0.12); const c = s.p.cut ?? [0.06, 0.028]; if (v) v.g.gain.setTargetAtTime(0, t + c[0] * (mine ? 1 : 0.6), c[1] * (mine ? 1 : 0.6));
     },
     blast(size = 'm', d = 0, pan = 0) { const id = SIZE[size] ?? 'blast_m'; mix.play(id, { cls: 'blast', d, pan }); if (size === 'l' || size === 'm') mix.dip(heard(d, 45).g * (size === 'l' ? 1 : 0.45) - MIX.duck.from * 0.3); },
     incoming(d = 0, pan = 0) { if (d < 70) mix.play('incoming', { cls: 'blast', d, pan }); },
@@ -31,7 +31,7 @@ export function createDirector(mix, bank, rand = Math.random) {
       if (!mine && !o) { let n = 0, far = null; for (const g of guns.values()) if (!g.mine) { n++; if (!far || g.d > far.d) far = g; } if (n >= mix.caps.gatling) { if (far.d <= d) return; me.gatling(false, 0, false, 0, far.id); } }
       const g = o ?? { id, mine }; g.d = d; guns.set(id, g); const h = mine ? { g: 1, fc: 14000 } : heard(d, bank.get('gatling_fire')?.p.carry), cls = mine ? 'self' : 'other';
       if (mine) { mix.loop(key + '.m', 'gatling_motor', { cls, rate: 1, from: 0.3, up: 0.3 }); mix.loop(key + '.c', 'gatling_cases', { cls, up: 0.4, wait: 0.45 }); }
-      mix.loop(key, 'gatling_fire', { cls, g: h.g, fc: h.fc, filter: !mine, pan, up: 0.05, wait: mine ? 0.28 : 0.28 + h.late });
+      mix.loop(key, 'gatling_fire', { cls, g: h.g, fc: h.fc, filter: !mine, pan, up: 0.05, wait: mine ? 0.5 : 0.5 + h.late });
     },
     reload(kind) { const [id, r] = RELOAD[kind] ?? RELOAD.wick; mix.play(id, { rate: r }); },
     empty() { const t = T(); if (t - (next.empty ?? -9) < 0.3) return; next.empty = t; mix.play('empty'); },

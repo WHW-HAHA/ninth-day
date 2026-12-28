@@ -150,21 +150,21 @@ export function createUnitAnim(fx, ufx, tier) {
       const crouch = down ? min(0.6, lie) * 0.6 : up < 2 || pr ? sin(min(1, lie) * PI) * 0.75 : 0, kk = max(kn, crouch);
       b.body.rotation.set(side * lie * 1.5, pr ? 0 : lie * (m.side * 0.5), 0); b.body.position.y = -0.51 * kk * (1 - lie) + 0.05 * abs(cc) * walk * (0.4 + v * 0.1) + (side > 0 ? 0.2 + 0.14 * pr : 0.42) * lie; const tall = b.body.position.y; if (down) b.body.position.y -= sink(q) * 0.5;
       for (let j = 0; j < 2; j++) { const [th, sh] = b.legs[j], g = j ? -1 : 1, ths = j ? 0.15 : -1.45, shs = j ? 1.35 : 1.45, sth = j ? 0.2 : -0.22, w = 1 - max(walk, kk), a = max(0, kk - walk); th.rotation.x = sth * w + ths * a - amp * s * g - 0.12 * walk + lie * (j ? 0.25 : -0.3) * (1 - kk); sh.rotation.x = 0.1 * w + shs * a + (0.25 + 1.25 * max(0, cc * g)) * amp * 1.1 + lie * 0.35; }
-      m.load = ease(m.load, !down && !gunner && (changing(u, i, N) || u.supply === 1 && !gat) ? 1 : 0, dt, 8); const reload = m.load * (1 - 0.6 * walk), rec = gunner ? 0.35 + 0.3 * sin(t * 90) : kick(age, 0.13), shooting = (age < 0.7 || gunner) && !down, twist = (shooting || fight && !weak) && walk > 0.2 ? clamp(wrap(mine - m.ry), -1.2, 1.2) : 0;
+      m.load = ease(m.load, !down && !gunner && (changing(u, i, N) || u.supply === 1 && !gat) ? 1 : 0, dt, 8); const reload = m.load * (1 - 0.6 * walk), rec = gunner && r.deploy > 0.98 ? 0.35 + 0.3 * sin(t * 90) : kick(age, 0.13), shooting = (age < 0.7 || gunner) && !down, twist = (shooting || fight && !weak) && walk > 0.2 ? clamp(wrap(mine - m.ry), -1.2, 1.2) : 0;
       const lean = 0.13 * (1 - walk) + (m.back ? 0.05 : 0.14 + 0.02 * v + (run_ ? 0.22 : 0)) * walk + (0.34 + 0.05 * sin(t * 9 + i * 2)) * reload + (weak ? 0.38 * (1 - pr) - 0.12 * pr : 0), yaw = 0.13 * s * walk + twist; b.torso.rotation.set(lean - 0.09 * rec, yaw, 0);
       // m.arm is how far the GUN points down, seen from the street, whatever the back does: the barrels are longer than an arm, a little too much and they are in the ground
-      const back = b.body.rotation.x + lean * cos(yaw), raise = i === 0 ? (shooting || gat ? LEVEL : 0.1) : shooting || engaged && (fight || walk < 0.3) ? LEVEL : 0.42;
+      const back = b.body.rotation.x + lean * cos(yaw), raise = gunner ? LEVEL - 0.7 * sin(PI * r.deploy) : shooting || engaged && (fight || walk < 0.3) ? LEVEL : 0.42;
       m.arm = ease(m.arm, down ? back + 0.9 : reload > 0.1 ? 0.42 - 0.75 * reload : weak ? 0.45 * (1 - pr) - 0.1 * pr : raise, dt, 13);
-      const mz = b.muzzle.position, R = hypot(mz.y, mz.z), hs = tall + d.at.size * (0.92 * cos(b.body.rotation.x) + 0.44 * cos(back)), low_ = Math.atan2(mz.y, mz.z) - Math.asin(clamp(((down ? 0.14 : pr ? 0.4 : CLEAR) - hs) / R, -1, 1));
+      const mz = (i === 0 && r.deploy > 0.4 ? d.gatling : b).muzzle.position, R = hypot(mz.y, mz.z), hs = tall + d.at.size * (0.92 * cos(b.body.rotation.x) + 0.44 * cos(back)), low_ = Math.atan2(mz.y, mz.z) - Math.asin(clamp(((down ? 0.14 : pr ? 0.4 : CLEAR) - hs) / R, -1, 1));
       b.arms.rotation.x = min(m.arm, low_) - back - 0.05 * rec; b.arms.rotation.y = 0.5 * reload; b.arms.position.z = b.arms.userData.p0.z - 0.10 * rec;
     }
-    // the gunner always has the gatling in his hands; for the ability its tripod comes down and the barrels turn
-    const g = d.gatling; if (g) { r.deploy = ease(r.deploy, gat && !down ? 1 : 0, dt, 10); g.deploy(r.deploy); if (gat && !down) r.spin += dt; g.spin(r.spin); }
+    // the gatling rides on the gunner's back; for the ability he slings his rifle and takes it down, and puts it back afterwards
+    const g = d.gatling; if (g) { r.deploy = down ? r.deploy : clamp(r.deploy + (gat ? dt : -dt) / UNITS.wick.ability.draw, 0, 1); g.deploy(r.deploy); if (gat && !down && r.deploy > 0.7) r.spin += dt; g.spin(r.spin); }
     if (moving) { if (r.still > 1.5) r.sign = t; r.still = 0; } else r.still += dt; d.gesture?.(down ? 0 : smooth((t - r.sign) / 0.18) * (1 - smooth((t - r.sign - 0.7) / 0.3)));      // setting off: the leader waves them on
   }
   /** Man i fires: false if he cannot (changing his magazine, or badly hurt); leaves the muzzle in out. */
   function rifle(u, i, delay, hp, out, to = u.aim) {
-    const r = u.rig, S = u.model.userData.soldiers, N = S.length; if (i >= N || i >= max(1, N - hurtMen(hp, N)) && ++r.men[i].nth % 3 || u.gat > 0 && i === 0 || changing(u, i, N)) return false; r.men[i].fireT = t + delay; const m = r.men[i], up = m.arm - LEVEL; if (up > 0.08 && m.prone < 0.3) { S[i].arms.rotation.x -= up; m.arm = LEVEL; }      // the first round does not leave a gun that still hangs down
+    const r = u.rig, S = u.model.userData.soldiers, N = S.length; if (i >= N || i >= max(1, N - hurtMen(hp, N)) && ++r.men[i].nth % 3 || i === 0 && (u.gat > 0 || r.deploy > 0.4) || changing(u, i, N)) return false; r.men[i].fireT = t + delay; const m = r.men[i], up = m.arm - LEVEL; if (up > 0.08 && m.prone < 0.3) { S[i].arms.rotation.x -= up; m.arm = LEVEL; }      // the first round does not leave a gun that still hangs down
     r.men[i].off = wrap(to - u.aim); tip(u, i, S[i].muzzle, 1.45, out); return true;
   }
   /** Where the muzzle of man i really is; for a squad nobody sees, about where it would be. */

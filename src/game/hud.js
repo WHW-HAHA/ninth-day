@@ -1,6 +1,6 @@
 // The interface of docs/design/hud.html, driven by the match state. Text and thin lines only; touches the DOM only when a value changed.
 import { layout as L } from '../shared/layout.js';
-import { MATCH, UNITS, UPGRADES, RESPAWN, ZONE, GATE } from '../shared/constants.js';
+import { MATCH, UNITS, UPGRADES, ZONE, GATE } from '../shared/constants.js';
 import { T, zoneName, upgradeLine } from './text.js';
 import { CROWD_X } from './horde.js';
 
@@ -14,7 +14,7 @@ export const ICON = {                                            // ability pict
 };
 const ring = (id, r = 21) => `<circle cx="24" cy="24" r="${r}" fill="#0008" stroke="#fff3" stroke-width="1.5"/><circle id="${id}" cx="24" cy="24" r="${r}" fill="none" stroke="#ffb25a" stroke-width="2.5" stroke-dasharray="0 132" transform="rotate(-90 24 24)" stroke-linecap="round"/>`;
 
-export function createHud({ stage, input, on, faces }) {
+export function createHud({ stage, input, on }) {
   $('hud').innerHTML = `
     <div id="map"><canvas id="mm"></canvas><div class="cap"><span>${T.lit} <b class="n" id="lit" style="color:var(--amber)"></b>/${L.zones.length}</span><span class="n">M</span></div></div>
     <div id="night"><div class="wave"><span id="wv"></span><small id="wvs"></small></div><div class="bar" id="bar"><i id="pg"></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></div>
@@ -27,14 +27,13 @@ export function createHud({ stage, input, on, faces }) {
     <div id="unit"><div class="who"><b id="un"></b><span id="ug"></span></div><div class="bars"><div class="hp"><i id="hp"></i></div><div class="heat"><i id="ht"></i></div><div class="lbl"><span class="n" id="hv"></span><span id="hs"></span></div><!-- further lines of this unit (ammunition, stamina) go above .lbl, one block each: the panel grows downwards on touch and upwards on a desktop --></div>
       <div class="ability" id="ab"><svg viewBox="0 0 48 48">${ring('cd')}<g id="ai" fill="none" stroke="#eef2f5" stroke-width="1"></g></svg><kbd id="ak"></kbd></div></div>
     <div id="shut"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
-    <div id="pings"><i class="disc"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12h5"/></svg></i>${T.ping.map((p, i) => `<span><b>${i + 1}</b>${p}</span>`).join('')}</div>
+    <div id="pings"><i class="disc"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12h5"/></svg></i>${T.ping.map((p, i) => `<span><b>${'ZXCV'[i]}</b>${p}</span>`).join('')}</div>
     <div id="offer"><div class="cap">${T.pick} <span class="n" id="ot"></span></div><div class="cards"></div></div>
-    <div id="swap"><div class="cap">${T.swap}</div><div class="row">${Object.keys(UNITS).map((k, i) => `<span data-k="${k}"><img alt="" src="${faces[k] ?? ''}"><b>${'ZXCV'[i]}</b>${T.kind[k]}</span>`).join('')}</div></div>
     <div id="fall"><b>${T.down}</b><span class="n"></span></div>
     <div class="stick" id="sl"><i></i></div><div class="stick" id="sr"><i></i></div>`;
-  const mm = $('mm'), g = mm.getContext('2d'), kinds = [...document.querySelectorAll('#swap [data-k]')], feed = [], pings = [], cards = document.querySelector('#offer .cards'); let offerKey = '', mapT = 0, clockT = 0, now = 0;
+  const mm = $('mm'), g = mm.getContext('2d'), feed = [], pings = [], cards = document.querySelector('#offer .cards'); let offerKey = '', mapT = 0, clockT = 0, now = 0;
   $('snd').onclick = () => { $('snd').classList.toggle('mute', on.mute()); }; if (on.muted()) $('snd').classList.add('mute'); $('fs').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : (document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen)?.call(document.documentElement); }; if (!(document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen)) $('fs').style.display = 'none';
-  kinds.forEach(e => e.addEventListener('pointerdown', v => { v.preventDefault(); input().tap.kind = e.dataset.k; })); for (const id of ['map', 'shut']) $(id).addEventListener('pointerdown', e => { e.preventDefault(); on.map(); }); pingDisc();
+  for (const id of ['map', 'shut']) $(id).addEventListener('pointerdown', e => { e.preventDefault(); on.map(); }); pingDisc();
 
   /* ---------- the four calls on touch: hold the disc, slide onto one and let go; or tap it and then tap one ---------- */
   function pingDisc() {
@@ -48,7 +47,7 @@ export function createHud({ stage, input, on, faces }) {
 
   /* ---------- where the fixed panels are. Measured when the layout changes, never inside the game loop ---------- */
   let mapCss = 200, solid = [];
-  const measure = () => { const r = $('map').getBoundingClientRect(), touch = $('hud').classList.contains('touch'); mapCss = mm.clientWidth || mapCss; solid = (touch ? ['map', 'unit', 'score', 'pings', 'sl', 'sr', 'ab'] : ['map']).map(id => $(id).getBoundingClientRect()).filter(b => b.width > 0); if (r.width) mapT = -9; };
+  const measure = () => { const r = $('map').getBoundingClientRect(), touch = $('hud').classList.contains('touch'); mapCss = mm.clientWidth || mapCss; solid = (touch ? ['map', 'unit', 'calls', 'score', 'pings', 'sl', 'sr', 'ab'] : ['map', 'calls']).map(id => $(id)).filter(Boolean).map(e => e.getBoundingClientRect()).filter(b => b.width > 0); if (r.width) mapT = -9; };
   const watch = new ResizeObserver(measure); for (const id of ['map', 'hud', 'sl', 'unit', 'score']) watch.observe($(id));   // the unit panel and the score change their size with their content
 
   /* ---------- minimap: the light map ---------- */
@@ -100,18 +99,18 @@ export function createHud({ stage, input, on, faces }) {
     let line = '', prog = 0; if (!p.down && p.kind !== 'owl') { L.zones.forEach((z, i) => { const e = s.zones[i], d = Math.hypot(z.relay[0] - u.x, z.relay[1] - u.z); if (e.dark && d < 26) { if (d < ZONE.relightR && e.relayProgress > 0) { line = T.relay; prog = e.relayProgress; } else if (!line) line = e.crowd > ZONE.relightMax ? T.full : T.stay; } }); if (!line) { const e = s.gates[p.gate], near = s.gates.findIndex((e, i) => e.hp < e.maxHp && Math.hypot(L.GATES[i].x - u.x, L.GATES[i].z - u.z) < GATE.repairRange), n = s.gates[near]; if (n && (n.broken || !n.hot || p.kind === 'wick')) { line = T.fix; prog = n.hp / n.maxHp; } } }
     set($('work'), 'hide', !line || map); set($('work').firstChild, 'text', line); set($('work').children[1], 'hide', !prog); bar($('work').children[1].firstChild, prog);
   }
-  let touching = false, target = -1, lastTick = -1;
+  let touching = false, target = -1, lastTick = -1, foot = true;
 
   return {
     say,
     call(code, e = {}) { const f = T.call[code]; if (f) say(f((e.gate ?? 0) + 1, e.zone !== undefined ? zoneName(e.zone) : ''), URGENT.has(code) ? 'hot' : code === 'brute' || code === 'spitter' ? '' : 'ok', code === 'zoneLit' || code === 'gateRepaired' || code === 'waveEnd' ? '' : e.zone !== undefined ? 'zone:' + e.zone : e.gate !== undefined ? 'gate:' + e.gate : code.startsWith('tower') || code === 'bossPlaza' ? 'tower:0' : ''); },
     /** The line that answers a click on a notice. */
-    going(k) { const [t, v] = k.split(':'); say(T.going(t === 'gate' ? T.gate(+v + 1) : t === 'zone' ? zoneName(+v) : t === 'depot' ? T.depot : t === 'tower' ? T.tower : T.there), 'ok'); },
+    going(k) { const [t, v] = k.split(':'); say(T.going(t === 'gate' ? T.gate(+v + 1) : t === 'zone' ? zoneName(+v) : t === 'depot' ? (foot ? T.depot : T.mend) : t === 'call' ? T.callin.to(T.kind[v]) : t === 'tower' ? T.tower : T.there), 'ok'); },
     ping(e, p) { pings.push({ x: e.x, z: e.z, k: e.kind, t: now, n: p.name }); if (pings.length > 12) pings.shift(); },
     net(s) { set($('net'), 'text', s === 'live' ? '' : s === 'reconnecting' ? T.reconnect : T.offline); },
     clear() { feed.length = pings.length = 0; offerKey = ''; paintFeed(); },
     update(t, s, slot, actors, power, inp) {
-      now = t; const p = s.players[slot], units = actors.units, u = units[slot], map = stage.rig.map > 0.5; used = 0; set($('hud'), 'class', (map ? 'whole' : '') + (inp.touch ? ' touch' : '')); if (touching !== inp.touch) { touching = inp.touch; clockT = mapT = -9; }
+      now = t; const p = s.players[slot]; foot = p.kind === 'wick'; const units = actors.units, u = units[slot], map = stage.rig.map > 0.5; used = 0; set($('hud'), 'class', (map ? 'whole' : '') + (inp.touch ? ' touch' : '') + (foot ? ' foot' : '')); if (touching !== inp.touch) { touching = inp.touch; clockT = mapT = -9; }
       const fresh = s.tick !== lastTick, fast = t - clockT > (fresh ? 0.2 : 0.1); lastTick = s.tick; if (fast) { // ten times a second: every word, number and bar; not in a frame that already carries a step of the match
         clockT = t; const boss = s.foes.find(f => f.type === 'boss'), end = s.phase === 'dawn' || s.phase === 'lost';
         set($('wv'), 'text', s.phase === 'muster' ? T.muster : s.phase === 'wave' ? T.wave(s.wave) : s.phase === 'lull' ? T.lull : s.phase === 'boss' ? T.boss : ''); set($('wvs'), 'text', s.phase === 'muster' ? T.gate(p.gate + 1) : s.phase === 'wave' ? T.of(MATCH.waves) : s.phase === 'lull' ? T.next(s.wave + 1) : s.phase === 'boss' ? T.bossSub : '');
@@ -120,7 +119,7 @@ export function createHud({ stage, input, on, faces }) {
         set($('un'), 'text', T.kind[p.kind]); set($('ug'), 'text', T.gate(p.gate + 1)); set($('hv'), 'text', `${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}`); bar($('hp'), p.hp / p.maxHp); set($('hp'), 'background', p.hp < p.maxHp * 0.35 ? 'var(--red)' : 'var(--ink)');
         set($('ai'), 'html', ICON[p.kind]); if (feed.length && t - feed.at(-1).t > 14) feed.pop(); paintFeed();
         const k = p.offer ?? -1, key = k >= 0 ? p.kind + k : ''; if (key !== offerKey) { offerKey = key; if (key) { cards.innerHTML = UPGRADES[p.kind][k].map((o, i) => `<button data-i="${i + 1}"><b>${T.up[o.id] ?? o.id}</b><span>${upgradeLine(p.kind, k, i)}</span><kbd>${'QE'[i]}</kbd></button>`).join(''); cards.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); inp.tap.pick = +b.dataset.i; })); } } set($('offer'), 'hide', !key || end);
-        set($('swap'), 'hide', end || !(p.down || Math.hypot(u.x - L.TOWER.x, u.z - L.TOWER.z) < RESPAWN.swapR)); kinds.forEach(e => set(e, 'class', e.dataset.k === p.kind ? 'on' : '')); set($('fall'), 'hide', !p.down || end); if (p.down) set($('fall').children[1], 'text', T.downBy(Math.ceil(p.respawnT)));
+        set($('fall'), 'hide', !p.down || end); if (p.down) set($('fall').children[1], 'text', T.downBy(Math.ceil(p.respawnT), p.kind !== 'wick'));
         const cd = UNITS[p.kind].ability.cd, heat = p.kind === 'owl', q = heat ? p.heat : 1 - p.cd / cd; bar($('ht'), q); set($('ht'), 'background', heat && (p.hot || p.heat > 0.75) ? 'var(--red)' : 'var(--amber)'); set($('hs'), 'text', heat ? T.heat : p.cd > 0 ? T.load : T.ready);
         const done = clamp(1 - p.cd / cd, 0, 1); set($('cd'), 'strokeDasharray', `${(done * 132).toFixed(0)} 132`); set($('ab'), 'class', 'ability' + (p.cd <= 0 && !p.down ? ' go' : '')); set($('ak'), 'text', inp.touch ? (p.cd > 0 ? String(Math.ceil(p.cd)) : T.ability[p.kind]) : p.cd > 0 ? `${T.space} · ${Math.ceil(p.cd)} ${T.sec}` : `${T.space} · ${T.ability[p.kind]}`);
         aid(t, s, p, u, map, inp); target = urgent(t, s, p, u, map);

@@ -1,5 +1,6 @@
 // Turns one parameter file (assets/params/sound.<id>.json) into finished AudioBuffers, off-line, before the match.
 // Playing a sound afterwards is one buffer through a filter and a gain, however many layers it was made of.
+import { sample } from './samples.js';
 const Offline = () => globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
 export const RATE = 48000, effort = { script: 0, longest: 0 };       // milliseconds of the page's own thread spent on baking; the rest is the browser's audio thread
 const TAU = Math.PI * 2, METAL = [1, 1.52, 2.31, 3.17, 4.43, 5.93];
@@ -60,7 +61,8 @@ function street(ctx, t, R) {                                            // the t
 
 function sweepTo(param, l, at, k = 1) { const top = RATE * 0.45, F = v => Math.max(10, Math.min(top, v * k)); param.setValueAtTime(F(l.f0), at); if (l.f1) param.exponentialRampToValueAtTime(F(l.f1), at + (l.sweep ?? l.decay ?? 0.2)); if (l.f2) param.exponentialRampToValueAtTime(F(l.f2), at + (l.sweep ?? 0.2) + (l.sweep2 ?? 0.3)); }
 
-function layer(ctx, l, R, out, noise, loopN) {
+function layer(ctx, l, R, out, noise, loopN, v = 0) {
+  if (l.type === 'sample') { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = sample(ctx, l.id, v); s.playbackRate.value = (l.rate ?? 1) * (1 + (R() - 0.5) * 2 * (l.vary ?? 0)); g.gain.value = l.gain; s.connect(g).connect(out); s.start(l.at ?? 0); return; }      // a recording
   const rate = ctx.sampleRate, near = 1 + (R() - 0.5) * 2 * (l.vary ?? 0.03), at = Math.max(0, l.at ?? 0), loud = l.gain * (1 + (R() - 0.5) * 0.12);
   const g = ctx.createGain(); let head = g, end = at + (l.attack ?? 0) + (l.hold ?? 0) + (l.decay ?? 0) + 0.02;
   if (l.drive) { const s = ctx.createWaveShaper(); s.curve = curve(l.drive); g.connect(s); const post = ctx.createGain(); post.gain.value = loud; s.connect(post).connect(out); } else g.connect(out);
@@ -91,7 +93,7 @@ export async function take(p, v = 0) {
   const R = rng(seedOf(p.id, v * 7919)), loopN = p.loop ? Math.round(len * rate) : 0, noise = hiss(ctx, loopN || rate * 2);
   const mix = ctx.createGain(), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 28; hp.Q.value = -3; let dry = mix; if (p.drive) { const s = ctx.createWaveShaper(); s.curve = curve(p.drive); const half = ctx.createGain(); half.gain.value = 0.5; mix.connect(half).connect(s); dry = s; } dry.connect(hp).connect(ctx.destination);
   if (p.tail?.mix) { const c = ctx.createConvolver(), g = ctx.createGain(); c.buffer = street(ctx, p.tail, R); g.gain.value = p.tail.mix; dry.connect(c).connect(g).connect(hp); }
-  for (const l of p.layers) { if (l.off) continue; if (l.repeat) for (const [t, a = 1, k = 1] of l.repeat) layer(ctx, { ...l, at: (l.at ?? 0) + t, gain: l.gain * a, f0: l.f0 * k, f1: l.f1 && l.f1 * k }, R, mix, noise, loopN); else layer(ctx, l, R, mix, noise, loopN); }
+  for (const l of p.layers) { if (l.off) continue; if (l.repeat) for (const [t, a = 1, k = 1] of l.repeat) layer(ctx, { ...l, at: (l.at ?? 0) + t, gain: l.gain * a, f0: l.f0 * k, f1: l.f1 && l.f1 * k }, R, mix, noise, loopN); else layer(ctx, l, R, mix, noise, loopN, v); }
   const busy = t => { const ms = performance.now() - t; effort.script += ms; effort.longest = Math.max(effort.longest, ms); };
   const done = await new Promise((ok, no) => { ctx.oncomplete = e => ok(e.renderedBuffer); const r = ctx.startRendering(); r?.catch?.(no); busy(began); }), then = performance.now();
   let d = done.getChannelData(0); if (p.loop) d = d.slice(loopN); toOne(d);

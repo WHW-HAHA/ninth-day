@@ -321,9 +321,9 @@ const s8 = v => Math.round(Math.max(-1, Math.min(1, +v || 0)) * 127), AIM = 90, 
 /** 11 bytes, 12 with a tap. seq comes back in snapshots; ack is the last frame the client holds. */
 export function input(o, seq, ack, cmd) {
   const extra = (cmd.ping & 7) | (cmd.pick & 3) << 3 | (KINDS.indexOf(cmd.kind) + 1) << 5;
-  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0) | (cmd.manual ? 8 : 0) | (cmd.wide ? 16 : 0)); if (extra) o.u8(extra); return o.done();
+  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0) | (cmd.manual ? 8 : 0) | (cmd.wide ? 16 : 0) | (cmd.hold ? 32 : 0)); if (extra) o.u8(extra); return o.done();
 }
 export function readInput(i) {
-  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, manual: false, wide: false, ping: 0, pick: 0, kind: null }, f = i.u8(); cmd.ability = !!(f & 1); cmd.run = !!(f & 4); cmd.manual = !!(f & 8); cmd.wide = !!(f & 16);
+  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, manual: false, wide: false, hold: false, ping: 0, pick: 0, kind: null }, f = i.u8(); cmd.hold = !!(f & 32); cmd.ability = !!(f & 1); cmd.run = !!(f & 4); cmd.manual = !!(f & 8); cmd.wide = !!(f & 16);
   if (f & 2) { const e = i.u8(); cmd.ping = e & 7; cmd.pick = e >> 3 & 3; cmd.kind = KINDS[(e >> 5) - 1] ?? null; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; } return { seq, ack, cmd };
 }

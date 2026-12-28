@@ -1,5 +1,5 @@
 // Click a notice, go there: whatever on the screen carries data-go="..." sends the player's own unit to that event by the same route as a right click.
-// Keys: gate:<index>, depot:<index>, zone:<index> (its relay box), tower:0, at:<x>,<z> (a teammate's call), self (only brings the picture back).
+// Keys: gate:<index>, depot:<index>, call:<kind> (the nearest depot, to call in a heavy unit there: callin.js), zone:<index> (its relay box), tower:0, at:<x>,<z> (a teammate's call), self (only brings the picture back).
 // The stick, WASD or a right click take over at any time; clicking the same notice again stops.
 import { UNITS } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
@@ -9,7 +9,7 @@ const CSS = '[data-go]{pointer-events:auto!important;cursor:pointer;touch-action
 
 export function createGoto({ nav, cam, say, shut }) {
   const add = t => { const e = document.createElement('style'); e.textContent = t; document.head.append(e); return e; }; add(CSS); const mark = add('');
-  let key = '', at = [0, 0], next = 0, s = null, me = 0, u = null;
+  let key = '', at = [0, 0], next = 0, s = null, me = 0, u = null, shop = -1, arrived = false;
   const setKey = k => { if (k === key) return; key = k; mark.textContent = k ? `[data-go="${k}"]{outline:2px solid #ffb25a;outline-offset:4px;border-radius:3px}` : ''; };
   /** Where to stand for an event, for this kind of unit, as things are now. */
   function spot(k) {
@@ -19,6 +19,10 @@ export function createGoto({ nav, cam, say, shut }) {
       const air = p.kind === 'owl', far = d => Math.hypot(d.x - u.x, d.z - u.z), open = d => d.air === air && (s.depots[d.id]?.on ?? true), d = L.depots[i] && open(L.depots[i]) ? L.depots[i] : L.depots.filter(open).sort((a, b) => far(a) - far(b))[0]; if (!d) return null;
       const l = far(d) || 1, r = Math.min(l, d.r * 0.4); return [d.x + (u.x - d.x) / l * r, d.z + (u.z - d.z) / l * r];
     }
+    if (t === 'call') {      // on foot, so any ground depot; it stays with the one it has picked as long as that is lit
+      const far = d => Math.hypot(d.x - u.x, d.z - u.z), open = d => !d.air && (s.depots[d.id]?.on ?? true); if (shop < 0 || !open(L.depots[shop])) shop = L.depots.filter(open).sort((a, b) => far(a) - far(b))[0]?.id ?? -1; if (shop < 0) return null;
+      const d = L.depots[shop], l = far(d) || 1, r = Math.min(l, d.r * 0.4); return [d.x + (u.x - d.x) / l * r, d.z + (u.z - d.z) / l * r];
+    }
     if (t === 'zone') return L.zones[i]?.relay ?? null;
     if (t === 'tower') { const l = Math.hypot(u.x - L.TOWER.x, u.z - L.TOWER.z) || 1, r = L.TOWER.r + 9; return [L.TOWER.x + (u.x - L.TOWER.x) / l * r, L.TOWER.z + (u.z - L.TOWER.z) / l * r]; }
     if (t === 'at') { const q = v.split(',').map(Number); return q.every(Number.isFinite) ? q : null; }
@@ -26,15 +30,15 @@ export function createGoto({ nav, cam, say, shut }) {
   }
   const send = q => { at = q; nav.go(s.players[me].kind, u.x, u.z, q[0], q[1]); };
   function press(k) {
-    if (k === 'self') { cam.home(); return; } if (!s || !u || s.players[me].down || s.phase === 'dawn' || s.phase === 'lost') return; if (k === key) { nav.stop(); setKey(''); return; }
-    const q = spot(k); if (!q) return; send(q); setKey(k); cam.home(); shut(); say(k);
+    if (k === 'self') { cam.home(); return; } if (!s || !u || s.players[me].down || s.phase === 'dawn' || s.phase === 'lost') return; arrived = false; if (k === key) { nav.stop(); setKey(''); return; }
+    shop = -1; const q = spot(k); if (!q) return; send(q); setKey(k); cam.home(); shut(); say(k);
   }
   document.addEventListener('pointerdown', e => { const o = e.target.closest?.('[data-go]'); if (!o || !document.body.classList.contains('play')) return; e.preventDefault(); e.stopPropagation(); press(o.dataset.go); }, true);
   return {
-    press, get key() { return key; }, reset() { setKey(''); s = u = null; },
+    press, get key() { return key; }, /** The last walk ended where it was meant to, not by an order of the player's own. */ get arrived() { return arrived; }, reset() { setKey(''); s = u = null; },
     /** Every frame, before the devices are read. A gate that falls or a depot that goes dark on the way moves the destination. */
     update(now, state, slot, unit) {
-      s = state; me = slot; u = unit; if (!key) return; if (!nav.pts || nav.want[0] !== at[0] || nav.want[1] !== at[1]) { setKey(''); return; }
+      s = state; me = slot; u = unit; if (!key) return; if (!nav.pts || nav.want[0] !== at[0] || nav.want[1] !== at[1]) { arrived = !nav.pts && Math.hypot(u.x - at[0], u.z - at[1]) < 2; setKey(''); return; }
       if (now < next) return; next = now + 0.5; const q = spot(key); if (!q) { nav.stop(); setKey(''); } else if (Math.hypot(q[0] - at[0], q[1] - at[1]) > 8) send(q);
     },
   };

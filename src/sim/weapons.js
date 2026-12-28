@@ -160,8 +160,8 @@ export function fire(S, p, q) {
   if (q.safe > 0) { q.ripple = null; return; }                         // arms are slung while running
   if (q.ripple) { const o = q.ripple; o.t -= DT; while (o.n > 0 && p.ammo > 0 && o.t <= 1e-6) { launch(S, p, o); o.n--; o.t += o.every; } if (o.n <= 0 || p.ammo < 1) q.ripple = null; }
   if (p.gat > 0) gatling(S, p, q);                                      // the gunner's hands are full; the other two go on with their rifles
-  if (q.t1 <= 1e-6) { const late = q.t1 > 1e-6 - DT ? q.t1 : 0, t = MAIN[p.kind](S, p, q, M) || 0; q.t1 = t > DT ? t + late : t; }       // a period that is no whole number of steps still comes out right on average
-  if (U.side && q.t2 <= 1e-6 && p.belt >= U.side.use && p.beltT <= 0) {   // hull gun: all round, for whatever gets close
+  if (!q.hold && q.t1 <= 1e-6) { const late = q.t1 > 1e-6 - DT ? q.t1 : 0, t = MAIN[p.kind](S, p, q, M) || 0; q.t1 = t > DT ? t + late : t; }       // a period that is no whole number of steps still comes out right on average
+  if (!q.hold && U.side && q.t2 <= 1e-6 && p.belt >= U.side.use && p.beltT <= 0) {   // hull gun: all round, for whatever gets close
     const M = U.side; let best = -M.range, at = -1; S.field.around(p.x, p.z, M.range, (c, d) => { const n = S.field.walkers[c] + S.field.runners[c], v = -d + Math.min(4, n) * 0.5; if (n > BULLET.blocks && v > best && reaches(S, p, c)) { best = v; at = c; } });
     if (at >= 0) { const a = Math.atan2(S.L.cellX(at) - p.x, S.L.cellZ(at) - p.z), { x, z } = burst(S, p, () => stop(S, p.x, p.z, a, M.range + 4, 0), M.r, M.n * S.up(p, 'side'), 'mg'); shot(S, p, 'mg', x, z); S.hitFoes(x, z, 2, M.foe, p.slot, null, 'mg'); q.t2 = M.period; p.belt -= M.use; }
   }
@@ -189,7 +189,7 @@ export function ability(S, p) {
   } else if (p.kind === 'rain') {                                      // everything left in the pod, in one go
     const [x, z] = mark(p, U.main), d = Math.hypot(x - p.x, z - p.z); q.ripple = { x, z, n: p.ammo, every: A.every, t: 0, skill: true };
     S.ev({ t: 'salvo', slot: p.slot, tx: edge(x), tz: edge(z), r: (U.main.spread + U.main.scatter * S.up(p, 'scatter') * d) * A.wide + U.main.r * S.up(p, 'r') * S.up(p, 'ar'), n: p.ammo, ft: U.main.flight + d / U.main.velocity });
-  } else if (p.kind === 'wick') { p.gat = A.time * S.up(p, 'time'); q.t2 = 0; q.sweep = 0; S.ev({ t: 'gatling', slot: p.slot, on: true }); }
+  } else if (p.kind === 'wick') { p.gat = A.time * S.up(p, 'time') + A.draw; q.t2 = A.draw; q.sweep = 0; S.ev({ t: 'gatling', slot: p.slot, on: true }); }
   else {                                                               // a run of hits marching away from the craft
     shot(S, p, 'strike', p.x + sx * A.len, p.z + sz * A.len, 1);
     for (let k = 0; k < A.count; k++) { const d = 8 + (A.len - 8) * k / (A.count - 1); S.blasts.push({ t: 0.35 + k * 0.1, x: p.x + sx * d, z: p.z + sz * d, r: A.r, foe: A.foe, slot: p.slot, w: 'strike' }); }

@@ -39,5 +39,5 @@
   "unit.anvil": {"version":1,"status":"accepted","shape":"447a2456cb1e"},
   "unit.owl": {"version":1,"status":"accepted","shape":"91d5713cd703"},
   "unit.rain": {"version":1,"status":"accepted","shape":"44762232a769"},
-  "unit.wick": {"version":4,"status":"review","shape":"239c3cee1a70","past":[{"version":1,"status":"accepted","shape":"20f16137a60f"},{"version":2,"status":"review","shape":"04ec428ce7be"},{"version":3,"status":"review","shape":"6acd65ef076f"}]}
+  "unit.wick": {"version":6,"status":"accepted","shape":"cac3a3f9d6f5","past":[{"version":1,"status":"accepted","shape":"20f16137a60f"},{"version":2,"status":"review","shape":"04ec428ce7be"},{"version":3,"status":"review","shape":"6acd65ef076f"},{"version":4,"status":"review","shape":"239c3cee1a70"},{"version":5,"status":"review","shape":"fd2a402fe40f"}]}
 }
