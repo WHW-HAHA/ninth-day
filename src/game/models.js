@@ -65,6 +65,8 @@ export function owl(team = TEAM.me) {
   const G = stamp(proto('unit.owl', { team })), u = G.userData, P = u.parts;
   u.rotors = [P.rotorL, P.rotorR]; u.spin = t => { P.rotorL.rotation.y = t * 24; P.rotorR.rotation.y = -t * 24; };
   // the group sits at flying height; tell it how far the street is below so its light pool lands there
+  /** Searchlight: from the nose to a point `f` metres ahead and `h` below, `w` wide there. The pool straight below goes out; whoever aims it draws the one on the ground. */
+  u.setLight = (f, h, w) => { P.ground.scale.setScalar(0.001); const a = f - 1.15, b = Math.max(0.5, h - 0.8); P.beam.rotation.x = -Math.atan2(a, b); P.beam.scale.set(w, Math.hypot(a, b), w); };
   u.setAltitude = h => { P.ground.position.y = -h; P.beam.scale.set(3.4, h - .8, 3.4); }; u.setAltitude(12); u.fx.frustumCulled = false;                 // its light pool hangs far below the body
   u.lean = (pitch, roll) => { P.body.rotation.set(pitch, 0, roll); };
   u.muzzle = new THREE.Object3D(); u.muzzle.position.set(...u.at.muzzle); P.gun.add(u.muzzle);

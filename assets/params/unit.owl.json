@@ -1,6 +1,6 @@
 {
   "id": "unit.owl",
-  "note": "游隼：双涵道旋翼机。两个大涵道加一根细尾梁，机腹探照灯向下打光圈。",
+  "note": "游隼：双涵道旋翼机。两个大涵道加一根细尾梁，机头探照灯斜着照向前方瞄准的地方，不垂直向下。",
   "params": {
     "hull": {"name": "车体主色", "color": "hullOlive"},
     "hullDark": {"name": "车体暗面", "color": "hullOliveDark"},
@@ -13,6 +13,6 @@
     "teamArea": {"name": "机背队伍色面积", "v": 1, "min": 0.4, "max": 2, "step": 0.01},
     "navHalo": {"name": "航灯光晕亮度", "v": 0.6, "min": 0, "max": 2, "step": 0.01},
     "beamPool": {"name": "探照灯照地亮度", "v": 0.34, "min": 0, "max": 1, "step": 0.01},
-    "beamShaft": {"name": "光柱亮度", "v": 0.085, "min": 0, "max": 0.3, "step": 0.005}
+    "beamShaft": {"name": "光柱亮度", "v": 0.17, "min": 0, "max": 0.3, "step": 0.005}
   }
 }

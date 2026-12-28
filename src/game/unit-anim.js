@@ -6,6 +6,7 @@ import { look } from './look.js';
 import { groundY, roofAt } from './world.js';
 import { FLASH, SPARK, SMOKE, DUST, EMPTY } from './fx.js';
 import { PUFF, FLAME, CHUNK, RING, DROP } from './unit-fx.js';
+import { POOL } from './guides.js';
 
 const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, hypot, random, floor } = Math;
 const wrap = a => a - TAU * floor(a / TAU + 0.5), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k)), smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -185,7 +186,16 @@ export function createUnitAnim(fx, ufx, tier) {
   }
 
   /* ---------- gunship ---------- */
-  function owl(u, r, d, P, dt, hp) {
+  /** The searchlight looks where the gunship aims, ahead and down, never straight below. It follows slowly, and ends on the first roof in its way. */
+  const flatTop = (x, z) => { const h = roofAt(x, z); return h > 30 ? h - 6 : h; };      // roofAt adds the lift housing of the tallest houses
+  function search(u, r, d, p, dt, base) {
+    const own = u.team === 'me', h = u.y - base, s = sin(u.head), c = cos(u.head), reach = (r.far = ease(r.far ?? 30, clamp(p.aimR || 30, 20, 48), dt, 2.2)) * clamp(h / 24, 0.12, 1); let k = 1;
+    for (let i = 4; i < 16; i++) { const q = i / 16; if (u.y * (1 - q) < flatTop(u.x + s * reach * q, u.z + c * reach * q)) { k = q; break; } }
+    k = r.end = ease(r.end ?? 1, k, dt, 9); const f = reach * k, x = u.x + s * f, z = u.z + c * f, y = k > 0.97 ? groundY(x, z) : max(u.y * (1 - k), flatTop(x, z)), w = own ? 7.5 : 5.5; d.setLight(f, u.y - y, w); if (far) return;
+    for (const o of [-0.42, 0, 0.42]) fx.guides.show(POOL, x + s * o * w, z + c * o * w, w, 0, [1, 0.92, 0.76], { k: own ? 0.2 : 0.14, y: y + 0.12 });
+    if (own) fx.hold(x - s * 3, y + 8, z - c * 3, 26, 850, 1, 0.92, 0.76);
+  }
+  function owl(u, r, d, P, dt, hp, p) {
     const S = r.S, m = u.model, base = u.floor ?? 0, q = t - r.downT;
     if (r.downT >= 0) {                                          // one rotor goes, it turns round the dead side and drops
       const y = max(base + 1.25, r.y0 - 11 * q * q), T = Math.sqrt(max(0, r.y0 - base - 1.25) / 11), k = clamp(q / max(T, 0.05), 0, 1), w = smooth(k); if (k === 1 && !r.crashed) { r.crashed = true; if (q < T + 1) crash(u, base); }
@@ -196,7 +206,7 @@ export function createUnitAnim(fx, ufx, tier) {
     const s = sin(u.head), c = cos(u.head), f = u.vx * s + u.vz * c, l = u.vx * c - u.vz * s, sick = hp < 0.3 ? 0.045 : 0; m.position.set(u.x, u.y + sin(t * 1.7 + u.slot) * 0.25, u.z); m.rotation.y = u.head;
     spring(S, PITCH, clamp(f * 0.021, -0.32, 0.36), 6, 0.6, dt); spring(S, ROLL, clamp(-l * 0.026 - r.yaw * f * 0.011, -0.5, 0.5), 6, 0.55, dt); d.lean(S[PITCH] + sick * sin(t * 2.3), S[ROLL] + sick * 1.5 * sin(t * 1.7 + 1));
     P.ductL.rotation.x = clamp(f * 0.013 + r.yaw * 0.07, -0.28, 0.32); P.ductR.rotation.x = clamp(f * 0.013 - r.yaw * 0.07, -0.28, 0.32); r.spin += dt * 24 * (0.35 + 0.65 * r.power); P.rotorL.rotation.y = r.spin; P.rotorR.rotation.y = -r.spin;
-    const a = t - u.shotT, rec = a < 0.3 ? 1 - (a % 0.09) / 0.09 : 0; P.gun.position.z = P.gun.userData.p0.z - 0.16 * rec * rec; P.gun.rotation.x = -0.02 * rec; d.setAltitude(max(1.2, u.y - base));
+    const a = t - u.shotT, rec = a < 0.3 ? 1 - (a % 0.09) / 0.09 : 0; P.gun.position.z = P.gun.userData.p0.z - 0.16 * rec * rec; P.gun.rotation.x = -0.02 * rec; d.setAltitude(max(1.2, u.y - base)); if (!DAY) search(u, r, d, p, dt, base);
     if (low || far || u.flat === false) return; const h = clamp(1.25 - (u.y - base) / 20, 0, 1); if (h <= 0) return; r.wash += dt * (1 + hypot(u.vx, u.vz) * 0.05); // the air it stands on, seen on the street under it
     if (r.wash > 0.42) { r.wash = rnd(0.06); ufx.put(RING, u.x, base + 0.16, u.z, u.vx * 0.3, 0, u.vz * 0.3, 0.95, 2.4, 7.2, AR, AG, AB, (DAY ? 0.3 : 0.17) * h / (1 + hypot(u.vx, u.vz) * 0.07)); }
     if (!DAY && often(9 * h, dt)) { const b = random() * TAU, R = 3 + random() * 1.4; ufx.put(PUFF, u.x + cos(b) * R, base + 0.25, u.z + sin(b) * R, cos(b) * 7 + u.vx * 0.2, 0.35, sin(b) * 7 + u.vz * 0.2, 0.7, 0.45, 1.5, AR, AG, AB, 0.28 * h); }
@@ -208,7 +218,7 @@ export function createUnitAnim(fx, ufx, tier) {
     end() { ufx.end(); },
     pose(u, p, dt, armed) {
       const m = u.model, d = m.userData, P = d.parts, r = u.rig, hp = p.hp / p.maxHp, down = r.downT >= 0; dt_ = dt; run_ = !!p.run && u.speed > 1.5; u.reload = p.reload; u.gat = p.gat; u.changing = p.changing; u.supply = p.supply;
-      if (u.kind === 'owl') owl(u, r, d, P, dt, hp); else if (u.kind === 'wick') wick(u, r, d, dt, hp); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'anvil' ? anvil(u, r, d, P, dt) : rain(u, r, d, P, dt, armed); }
+      if (u.kind === 'owl') owl(u, r, d, P, dt, hp, p); else if (u.kind === 'wick') wick(u, r, d, dt, hp); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'anvil' ? anvil(u, r, d, P, dt) : rain(u, r, d, P, dt, armed); }
       if (!down) { sprint(u, r, dt); emptyMark(u, r, p); } wear(u, r, hp, dt); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, t - r.downT, (u.kind === 'owl' ? u.floor ?? 0 : u.y) - sink(t - r.downT), dt);
     },
     clear() { ufx.clear(); },
