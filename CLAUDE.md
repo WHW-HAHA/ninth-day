@@ -11,6 +11,7 @@
 | 玩法、数值、单位、关卡 | `docs/design/GDD.md`（附录 B、C 覆盖正文里冲突的内容） |
 | 程序结构、同步协议、接口 | `docs/design/TECH.md` |
 | 整体美术风格、光、颜色、画质档 | `.claude/skills/ls-art-style/SKILL.md` |
+| 操作、开火、弹道阻挡、击杀反馈的通用规则 | `.claude/skills/ls-combat/SKILL.md` |
 | 单位和敌人怎么设计 | `.claude/skills/ls-unit-design/SKILL.md` |
 | 街区、建筑、地标、破坏 | `.claude/skills/ls-scene-design/SKILL.md` |
 | 界面、触屏、小地图、卡片 | `.claude/skills/ls-ui-design/SKILL.md` |
@@ -29,6 +30,8 @@
 ## 改动要能追踪
 
 - **每完成一项改动，在 `docs/CHANGELOG.md` 最上面加一条**（格式见该文件开头）。没写记录的改动不算交付。
+- **通用的规则和功能要写进 skill 或项目文件**（用户 12-28 要求）。凡是以后做别的单位、武器、界面、场景也用得上的，交付前写进对应的 `ls-*` skill；玩法数值和一次性的决定写 GDD；程序接口写 `docs/design/TECH.md`；做事的规矩写本文件。没有合适的 skill 就新建一个，并加进上面的表。只写在聊天或交付报告里的不算。
+- **新要求推翻旧规则时，改掉旧的那一句**，不要只在后面追加，否则两处互相矛盾。
 - 版本库是本地 git（没有远程）。**agent 不提交**，由主会话验收后提交，提交说明里带记录编号。不要 `git reset`、`git checkout --`、`git stash`、`git clean`：别人正在同一个目录里改文件。
 - 临时文件放 `.tmp/`，截图放 `docs/play/draft/<主题>/` 或 `docs/art/sheets/`，旧图不覆盖（文件名带版本）。
 
