@@ -3,3 +3,4 @@ node_modules/
 *.mp4
 # 含参考视频的画面，只在本机看，不进版本库
 docs/review/img/
+docs/game/

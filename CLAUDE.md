@@ -1,6 +1,6 @@
 # 末街（Last Street）· 项目规则
 
-网页多人尸潮游戏：30 人守一个 400 米见方的街区，灯亮着的地方是我们的。three.js + esbuild，打包成单个脚本，双击 `docs/play/index.html` 就能玩。
+网页多人尸潮游戏：30 人守一个 400 米见方的街区，灯亮着的地方是我们的。three.js + esbuild，打包成单个脚本，双击就能玩。正式游戏在 `docs/game/index.html`，测试空间在 `docs/play/lab.html`。
 
 在这个项目里干活的人（包括每个 agent）开工前读完本文件，再读和任务有关的 skill。
 
@@ -35,6 +35,14 @@
 - 版本库是本地 git（没有远程）。**agent 不提交**，由主会话验收后提交，提交说明里带记录编号。不要 `git reset`、`git checkout --`、`git stash`、`git clean`：别人正在同一个目录里改文件。
 - 临时文件放 `.tmp/`，截图放 `docs/play/draft/<主题>/` 或 `docs/art/sheets/`，旧图不覆盖（文件名带版本）。
 
+## 先进测试空间，通过了才进正式游戏（用户 12-28 要求）
+
+1. `node build.mjs` 只更新 `docs/play/`（开发版和测试空间 `lab.html`），**不会**动正式游戏。
+2. 每个看得见、摸得着的新功能，交付时在 `src/lab/items.js` 加一行：标题、看什么、怎么摆场景。做完并经主会话验收后才把 `ready` 改成 `true`；返工后把 `v` 加一，用户以前的判断就作废重测。
+3. 用户在测试空间点「通过 / 不行」，点「复制结果」发回来。
+4. 用户通过的，由主会话提交并运行 `node tools/release.mjs <提交编号>` 放进 `docs/game/`。它只从提交打包，不拿工作目录里的半成品；夜战、白昼有一个打不开就不发布。**agent 不运行它，也不手改 `docs/game/`。**
+5. 测试空间用的就是游戏本身的代码，只从外面控制（`src/lab/ground.js`）。它依赖 `sim.debug` 上的 `refit`、`hurt`、`hitGate`、`field.step`、`field.take`、`field.haste`、`field.shut`，改名要同时改它，并跑 `node tools/lab-check.mjs`。
+
 ## 多个 agent 同时干活
 
 - 每个任务会写明**你能改哪些文件**。别的文件只读；必须动时，改动要小，并在交付报告里列出。
@@ -46,6 +54,8 @@
 
 ```
 node build.mjs                      # 打包全部页面
+node tools/lab-check.mjs            # 测试空间的操作测试
+node tools/release.mjs <提交> --try  # 试打正式版；去掉 --try 就是发布（只由主会话做）
 node tools/sim-test.mjs             # 游戏逻辑测试
 node tools/net-test.mjs             # 联网测试
 node tools/balance.mjs              # 电脑对打统计
