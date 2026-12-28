@@ -10,6 +10,7 @@
 |---|---|
 | 世界观（2050 六城）、名词、文风、背景故事的文案、能取和不能取 EVA / 战锤 40k 的什么 | `docs/design/WORLD.md` |
 | 门户（地球）、战局、守城 / 战区 / 工厂、军械体系和六类兵种、分期 | `docs/design/EXPANSION.md`（设计图 `docs/design/portal/sheet.html`） |
+| 三张图（第八街区训练、上海、东京）的布局、地标、预算，三种变异兽 | `docs/design/CITIES.md` |
 | 玩法、数值、单位、关卡 | `docs/design/GDD.md`（附录 B、C 覆盖正文里冲突的内容） |
 | 程序结构、同步协议、接口 | `docs/design/TECH.md` |
 | 整体美术风格、光、颜色、画质档 | `.claude/skills/ls-art-style/SKILL.md` |
