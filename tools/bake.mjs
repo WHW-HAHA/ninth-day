@@ -12,11 +12,11 @@ export async function bake({ ids = [], force = false, quiet = false } = {}) {
     if (!fresh || force || ids.includes(a.id)) {
       did.push(a.id);
       if (a.from === 'parts') { const st = { input: h, format: A.PACK, tris: 0 }; const seen = []; for (const day of a.look === 'day' ? [true] : a.look === 'night' ? [false] : [false, true]) { const b = a.make(pal(day), day); let n = 0; for (const q of Object.values(b.parts)) { n += q.p.length / 9; seen.push(JSON.stringify([q.p.map(v => +v.toFixed(3)), q.c.map(v => +v.toFixed(4))])); } st.tris = Math.max(st.tris, n); st[day ? 'trisDay' : 'trisNight'] = n; } st.shape = sha(...seen); stats[a.id] = st; continue; }
-      const out = A.newOut(), dirs = {}; let tris = 0, fxTris = 0, verts = 0;
+      const out = A.newOut(), dirs = {}, look = []; let tris = 0, fxTris = 0, verts = 0;
       for (const v of A.variantsOf(a)) {
-        const t = A.generate(a.id, a.team ? { ...v, team: '#ffffff' } : v), twin = a.team ? A.generate(a.id, { ...v, team: '#000000' }) : null, o = A.encode(t, twin, out); dirs[A.variantKey(v)] = o; tris = Math.max(tris, t.tris); fxTris = Math.max(fxTris, t.fxTris); verts = Math.max(verts, o.body.n);
+        const t = A.generate(a.id, a.team ? { ...v, team: '#ffffff' } : v), twin = a.team ? A.generate(a.id, { ...v, team: '#000000' }) : null, o = A.encode(t, twin, out); dirs[A.variantKey(v)] = o; for (const g of [t.g, t.fg, twin?.g]) if (g) for (const k in g.attributes) look.push(Buffer.from(g.attributes[k].array.buffer)); look.push(JSON.stringify([t.at, t.bones])); tris = Math.max(tris, t.tris); fxTris = Math.max(fxTris, t.fxTris); verts = Math.max(verts, o.body.n);
       }
-      const raw = out.bytes(); writeFileSync(file + '.bin', raw); writeFileSync(file + '.json', JSON.stringify(dirs)); stats[a.id] = { input: h, format: A.PACK, tris, fxTris, verts, bytes: deflateRawSync(raw, { level: 9 }).length + deflateRawSync(JSON.stringify(dirs)).length, shape: sha(raw, JSON.stringify(dirs)) };
+      const raw = out.bytes(); writeFileSync(file + '.bin', raw); writeFileSync(file + '.json', JSON.stringify(dirs)); stats[a.id] = { input: h, format: A.PACK, tris, fxTris, verts, bytes: deflateRawSync(raw, { level: 9 }).length + deflateRawSync(JSON.stringify(dirs)).length, shape: sha(...look) };
     }
   }
   // 合包：[目录长度][目录 JSON][数据]，整体压缩后转成 base64
