@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>末街 · 门户设计图 v2</title>
+<!-- Design sheet for the portal (the globe screen and its parts). Static: one drawn frame, demo numbers. Rules: docs/design/EXPANSION.md §9–10, words: docs/design/WORLD.md. -->
+<style>
+:root{--ink:#040608;--panel:#0a0e12;--line:#2b323a;--bone:#e9e2d0;--dim:#8b9198;--lamp:#ffb25a;--alarm:#ff4a26;--fallen:#7c1d14;--cold:#cfe6ff;
+ --serif:"Noto Serif SC","Source Han Serif SC","Songti SC",serif;--cond:"Bahnschrift","Barlow Condensed","DIN Condensed","Arial Narrow",sans-serif;--sans:"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;color:var(--bone);font:14px/1.6 var(--sans);padding:36px 0 90px}
+.cap{width:1600px;margin:0 auto 12px;font:400 13px/1.6 var(--sans);color:var(--dim)}.cap b{color:var(--bone);font-weight:600}
+.frame{width:1600px;height:900px;margin:0 auto 64px;position:relative;background:var(--ink);overflow:hidden;outline:1px solid #161b20}
+.row{width:1600px;margin:0 auto 64px;display:flex;gap:40px;align-items:stretch}
+.en{font-family:var(--cond);font-stretch:75%;font-variation-settings:"wdth" 75;text-transform:uppercase;letter-spacing:.18em;font-weight:500}
+.zh{font-family:var(--serif);font-weight:900;letter-spacing:-.02em}
+.num{font-family:var(--cond);font-stretch:75%;font-variation-settings:"wdth" 75;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.dim{color:var(--dim)}.lamp{color:var(--lamp)}.alarm{color:var(--alarm)}
+canvas{position:absolute;left:0;top:0;width:1600px;height:900px}
+
+/* top bar */
+.top{position:absolute;left:0;right:0;top:0;height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 48px;gap:28px}
+.brand{display:flex;align-items:baseline;gap:12px}.brand .zh{font-size:30px}.brand .en{font-size:11px;letter-spacing:.34em;color:var(--dim)}
+.rule{width:1px;height:26px;background:var(--line)}
+.day{display:flex;align-items:baseline;gap:6px;font:500 13px var(--sans)}.day .num{font-size:24px;color:var(--lamp)}.day .en{font-size:11px;color:var(--dim);margin-left:14px}
+.lamps{margin-left:auto;display:flex;gap:18px;align-items:flex-start}
+.lamps span{display:grid;justify-items:center;gap:6px}.lamps i{width:10px;height:10px;border-radius:50%;background:var(--lamp);box-shadow:0 0 12px 3px rgba(255,178,90,.55)}
+.lamps b{font:500 10px var(--cond);letter-spacing:.1em;color:var(--dim)}
+.lamps .hot i{background:#ffe0b8;box-shadow:0 0 0 3px var(--ink),0 0 0 4px var(--alarm),0 0 14px 4px rgba(255,74,38,.6)}.lamps .hot b{color:var(--alarm)}
+.lamps .out i{background:#15191d;box-shadow:inset 0 0 0 1px var(--line)}
+.tools{font-size:11px;color:var(--dim);display:flex;gap:18px}.tools b{color:var(--bone);font-weight:500}
+
+/* four numbers */
+.stats{position:absolute;left:48px;top:104px;width:330px}
+.stat{padding:16px 0 15px;border-top:1px solid var(--line);position:relative}
+.stat:before{content:"";position:absolute;left:0;top:-1px;width:72px;height:5px;background:repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 8px);opacity:.7}
+.stat .lab{display:flex;align-items:baseline;gap:10px}.stat .lab i{width:8px;height:8px;align-self:center}.stat .lab .zh{font-size:20px;letter-spacing:.06em}.stat .lab .en{font-size:10px;color:var(--dim)}
+.stat .val{display:flex;align-items:baseline;gap:10px;margin-top:4px}.stat .num{font-size:60px;line-height:1}.stat .unit{font-size:14px;color:var(--dim)}
+.stat .sub{font-size:12px;color:var(--dim);margin-top:5px}.stat .sub b{color:var(--lamp);font-weight:500}
+
+/* bulletin */
+.feed{position:absolute;right:48px;top:104px;width:292px}
+.feed h3{display:flex;align-items:baseline;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}.feed h3 .zh{font-size:20px;letter-spacing:.06em}.feed h3 .en{font-size:10px;color:var(--dim)}
+.feed .no{margin-left:auto;font:500 10px var(--cond);letter-spacing:.14em;color:var(--dim)}
+.it{display:grid;grid-template-columns:44px 1fr;gap:2px 10px;padding:11px 0;border-bottom:1px solid #151a1f;font-size:13px;line-height:1.45}
+.it .t{font-size:15px;color:var(--dim);font-weight:500}.it .c{font:700 14px var(--serif)}.it p{grid-column:2;color:#b9b6ab}.it.bad .c,.it.bad p{color:var(--alarm)}.it.it0 p{color:var(--cold)}
+
+/* the oath */
+.oath{position:absolute;right:48px;top:640px;width:292px;padding-top:14px;border-top:1px solid var(--line);font:700 17px/1.75 var(--serif);color:#a9a495;letter-spacing:.06em}.oath .lamp{color:var(--lamp)}.oath .en{display:block;margin-top:8px;font-size:10px;color:#5d646b;letter-spacing:.2em}
+/* me, entries, alert */
+.me{position:absolute;left:48px;bottom:84px;display:flex;gap:14px;align-items:center}
+.mark{width:56px;height:56px;display:grid;place-items:center;border:1px solid var(--bone);font:900 34px/1 var(--serif)}
+.me .n{font:700 17px var(--serif)}.me .r{font-size:12px;color:var(--dim)}.me .r b{color:var(--lamp);font-weight:500}
+.entry{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);display:grid;justify-items:center;gap:10px}
+.entry .for{font-size:12px;color:var(--dim)}.entry .for b{font:700 15px var(--serif);color:var(--bone);margin:0 6px}
+.btns{display:flex;gap:10px}
+.btn{width:176px;height:62px;border:1px solid var(--line);background:rgba(10,14,18,.86);display:grid;grid-template-columns:auto 1fr;align-items:center;padding:0 18px;gap:12px;position:relative}
+.btn .zh{font-size:26px}.btn .en{font-size:10px;color:var(--dim);line-height:1.5}.btn .en b{display:block;color:var(--lamp);font-weight:500;letter-spacing:.1em}
+.btn.on{border-color:var(--lamp);box-shadow:inset 0 -3px 0 var(--lamp)}.btn.need:after{content:"急";position:absolute;right:-9px;top:-11px;width:24px;height:24px;display:grid;place-items:center;font:900 14px/1 var(--serif);color:var(--alarm);border:1.5px solid var(--alarm);background:var(--ink);transform:rotate(7deg)}
+.alert{position:absolute;left:0;right:0;bottom:0;height:56px;background:#0d0503;border-top:1px solid var(--alarm);display:flex;align-items:center;gap:22px;padding-right:48px}
+.stripe{width:132px;height:100%;background:repeating-linear-gradient(-45deg,var(--alarm) 0 13px,#0d0503 13px 26px)}
+.alert .zh{font-size:22px;color:var(--alarm);letter-spacing:.06em}.alert .en{font-size:11px;color:#c9634c}.alert .city{font:700 17px var(--serif)}
+.alert .num{font-size:30px;margin-left:auto}.alert .left{font-size:12px;color:var(--dim)}.go{border:1px solid var(--alarm);color:var(--alarm);padding:7px 20px;font:700 15px var(--serif)}
+.demo{position:absolute;right:48px;bottom:66px;font-size:11px;color:#5d646b}
+
+/* parts */
+.card{background:var(--ink);outline:1px solid #161b20;position:relative;padding:34px 36px}
+.side{position:absolute;left:12px;top:36px;writing-mode:vertical-rl;font:500 11px var(--sans);letter-spacing:.42em;color:var(--dim)}
+.seal{position:absolute;right:34px;top:34px;width:58px;height:58px;display:grid;place-items:center;border:2px solid var(--alarm);outline:1px solid var(--alarm);outline-offset:-6px;color:var(--alarm);font:900 30px/1 var(--serif);transform:rotate(-7deg)}
+.seal.ok{border-color:var(--lamp);outline-color:var(--lamp);color:var(--lamp)}.seal.off{border-color:#5a3029;outline-color:#5a3029;color:#5a3029}
+.city h2{font-size:66px;line-height:1;margin-left:14px}.city .sub{margin:8px 0 0 16px;font-size:11px;color:var(--dim)}
+.k{display:flex;align-items:baseline;gap:10px;margin:26px 0 8px;padding-top:12px;border-top:1px solid var(--line)}.k .zh{font-size:15px;letter-spacing:.08em;font-weight:700}.k .en{font-size:10px;color:var(--dim)}.k .num{margin-left:auto;font-size:26px}.k small{font-size:12px;color:var(--dim)}
+.bar{height:10px;background:repeating-linear-gradient(90deg,#1a2026 0 2px,transparent 2px 4px);position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(90deg,var(--lamp) 0 2px,transparent 2px 4px)}.bar.low i{background:repeating-linear-gradient(90deg,var(--alarm) 0 2px,transparent 2px 4px)}
+.st{display:grid;grid-template-columns:92px 1fr 34px;gap:10px;align-items:center;font-size:13px;margin:7px 0}.st b{font:700 14px var(--serif)}.st b small{font:400 11px var(--sans);color:var(--dim);margin-left:6px}.st .num{font-size:16px;text-align:right}.st .bar{height:8px}
+.fr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}.fr div{border:1px solid var(--line);padding:8px 10px;font-size:12px;color:var(--dim)}.fr b{display:block;font:700 15px var(--serif);color:var(--bone)}.fr .num{font-size:20px;color:var(--bone)}.fr .lost{border-color:#5a2218}.fr .lost b,.fr .lost .num{color:var(--alarm)}
+.arsenal{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0}
+.ar{padding:34px 34px 30px;border-left:1px solid #161b20;position:relative}.ar:first-child{border-left:0}
+.ar .big{font:900 150px/0.95 var(--serif);letter-spacing:-.04em}.ar h3{font:700 20px var(--serif);margin-top:14px}.ar h3 span{color:var(--lamp)}.ar .en{font-size:10px;color:var(--dim);margin-top:2px}
+.ar p{font-size:13px;color:#b9b6ab;margin:12px 0 16px;min-height:42px}
+.ar li{list-style:none;display:grid;grid-template-columns:54px 1fr;gap:10px;padding:8px 0;border-top:1px solid #151a1f;font-size:14px}.ar li b{font:700 14px var(--serif);color:var(--dim)}
+.pick{margin-top:18px;height:44px;border:1px solid var(--line);display:grid;place-items:center;font:700 16px var(--serif);color:var(--dim)}.ar.sel .pick{border-color:var(--lamp);color:var(--ink);background:var(--lamp)}.ar.sel{box-shadow:inset 0 3px 0 var(--lamp)}
+.open{flex:1;height:440px;background:#000;outline:1px solid #161b20;position:relative;padding:0 76px;display:grid;align-content:center}
+.open:before{content:"";position:absolute;left:44px;top:120px;bottom:120px;width:2px;background:var(--lamp)}
+.open .code{position:absolute;left:44px;top:34px;font-size:11px;color:var(--dim)}.open .line{font:900 54px/1.18 var(--serif);letter-spacing:-.02em}.open .tr{font-size:13px;color:var(--dim);margin-top:18px}
+.open .skip{position:absolute;left:44px;bottom:32px;font-size:11px;color:var(--dim)}.open .prog{position:absolute;right:44px;bottom:36px;display:flex;gap:6px}.open .prog i{width:26px;height:2px;background:var(--line)}.open .prog i.on{background:var(--bone)}
+.chap{flex:1;height:440px;background:var(--ink);outline:1px solid #161b20;position:relative;padding:40px 48px 0 210px;overflow:hidden}
+.chap .no{position:absolute;left:14px;top:6px;font:900 180px/1 var(--serif);color:#12171c}.chap .yr{font-size:11px;color:var(--dim)}.chap h2{font-size:58px;line-height:1.1;margin:4px 0 16px}
+.chap p{font-size:15px;line-height:1.95;color:#c9c5b8;margin-bottom:8px;max-width:520px}.chap .lit{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font:700 22px var(--serif);color:var(--lamp);letter-spacing:.1em;max-width:520px}
+.tok{flex:1;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:44px}
+.sw{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sw div{height:74px;padding:8px 10px;font:500 11px var(--cond);letter-spacing:.1em;display:flex;flex-direction:column;justify-content:flex-end;outline:1px solid #1c2227}
+.tok h4{font:500 11px var(--sans);letter-spacing:.2em;color:var(--dim);margin-bottom:14px}
+.seals{display:flex;gap:18px}.seals .seal{position:static}
+</style></head><body>
+
+<p class="cap"><b>一 · 地球（登录后的主界面）</b>　六座城是六盏暖色的灯；暗红的点是沦陷的城市；冷白色的点和线是天算的方碑网；金线是补给线。四个大数在左，战报在右，攻势横条在下。数字是演示用的。</p>
+<div class="frame" id="A">
+  <canvas id="g"></canvas>
+  <div class="top">
+    <div class="brand"><span class="zh">末街</span><span class="en">Last Street</span></div><i class="rule"></i>
+    <div class="day">零日后第 <span class="num">812</span> 天<span class="en">Day 812 · 2035-06-07 · 03:12:44 UTC</span></div>
+    <div class="lamps"><span><i></i><b>I</b></span><span><i></i><b>II</b></span><span><i></i><b>III</b></span><span><i></i><b>IV</b></span><span class="hot"><i></i><b>V</b></span><span><i></i><b>VI</b></span></div><i class="rule"></i>
+    <div class="tools en"><span>档案</span><span>军械</span><span><b>中</b> / EN</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="lab"><i style="background:var(--alarm)"></i><span class="zh">沦陷</span><span class="en">Fallen</span></div><div class="val"><span class="num">1,928</span><span class="unit">/ 1,934 座城</span></div><div class="sub">还亮着 6 座 · 争夺中的战区 18 个</div></div>
+    <div class="stat"><div class="lab"><i style="background:var(--bone)"></i><span class="zh">幸存</span><span class="en">Alive</span></div><div class="val"><span class="num">187,402,116</span></div><div class="sub">天算清点 · 今日零点截获 · 较昨日 −31,208</div></div>
+    <div class="stat"><div class="lab"><i style="background:var(--lamp)"></i><span class="zh">参战</span><span class="en">Fighting</span></div><div class="val"><span class="num">21,406,000</span></div><div class="sub">其中在线 <b>1,204</b> 人 · 进行中的战斗 47 场</div></div>
+    <div class="stat"><div class="lab"><i style="background:#c9834a"></i><span class="zh">生产</span><span class="en">Forging</span></div><div class="val"><span class="num">63,150,000</span></div><div class="sub">其中在线 <b>388</b> 人 · 今日交付 2,917 辆</div></div>
+  </div>
+  <div class="feed">
+    <h3><span class="zh">战报</span><span class="en">Bulletin</span><span class="no">NO. 0812</span></h3>
+    <div class="it bad"><span class="t num">03:12</span><span class="c">伦敦</span><p>东郊战区失守，门机进入射程</p></div>
+    <div class="it"><span class="t num">03:09</span><span class="c">上海</span><p>三厂交付 99A 式 14 辆</p></div>
+    <div class="it"><span class="t num">03:02</span><span class="c">巴黎</span><p>第 7 街区守住，塔完好</p></div>
+    <div class="it bad"><span class="t num">02:51</span><span class="c">纽约</span><p>急单：直升机缺口 212 架</p></div>
+    <div class="it"><span class="t num">02:40</span><span class="c">圣彼得堡</span><p>北线战区拔除方碑一座</p></div>
+    <div class="it"><span class="t num">02:33</span><span class="c">东京</span><p>第 12 街区重新点亮 9 个街坊</p></div>
+    <div class="it it0"><span class="t num">00:00</span><span class="c dim">天算</span><p>今日清点：187,402,116</p></div>
+  </div>
+  <div class="oath"><p>我守这条街。</p><p>街后面是塔，塔后面是城。</p><p class="lamp">灯在，城在。</p><span class="en">六城公约 · 誓词</span></div>
+  <div class="me"><div class="mark">中</div><div><div class="n">老周</div><div class="r">上士 · 服役点 <b>4,120</b> · 中系</div></div></div>
+  <div class="entry"><div class="for">已选 <b>V 伦敦</b> 静默强度 38 · 攻势中，战功加 25%</div>
+    <div class="btns"><div class="btn on need"><span class="zh">守城</span><span class="en">Defend<b>缺 312 人</b></span></div><div class="btn"><span class="zh">战区</span><span class="en">Front<b>东郊告急</b></span></div><div class="btn need"><span class="zh">工厂</span><span class="en">Forge<b>缺直升机</b></span></div></div></div>
+  <div class="demo">演示数据，还没接真实战局</div>
+  <div class="alert"><div class="stripe"></div><span class="zh">天算攻势</span><span class="en">Providence offensive</span><span class="city">V 伦敦</span><span class="num">36:12:07</span><span class="left">后结束</span><span class="go">前往</span></div>
+</div>
+
+<p class="cap"><b>二 · 城市卡</b>（点一座城弹出）　和　<b>三 · 军械</b>（登录时选，随时可换）</p>
+<div class="row">
+  <div class="card city" style="width:440px"><div class="side">第五城　CITY V</div><div class="seal">危</div>
+    <h2 class="zh">伦敦</h2><div class="sub en">London · 雾城 · 攻势剩余 36:12:07</div>
+    <div class="k"><span class="zh">静默强度</span><span class="en">Silence</span><span class="num alarm">38</span><small>/ 100</small></div><div class="bar low"><i style="width:38%"></i></div>
+    <div class="k"><span class="zh">库存</span><span class="en">Stock</span><small style="margin-left:auto">人口 24,870,000 · 在线守军 312</small></div>
+    <div class="st"><b>铁砧<small>坦克</small></b><div class="bar"><i style="width:52%"></i></div><span class="num">52</span></div>
+    <div class="st"><b>游隼<small>直升机</small></b><div class="bar low"><i style="width:18%"></i></div><span class="num alarm">18</span></div>
+    <div class="st"><b>连枷<small>火箭车</small></b><div class="bar"><i style="width:61%"></i></div><span class="num">61</span></div>
+    <div class="st"><b>牧犬<small>步兵车</small></b><div class="bar"><i style="width:44%"></i></div><span class="num">44</span></div>
+    <div class="st"><b>驮马<small>吉普车</small></b><div class="bar"><i style="width:70%"></i></div><span class="num">70</span></div>
+    <div class="k"><span class="zh">战区</span><span class="en">Fronts</span></div>
+    <div class="fr"><div><b>北郊</b><span class="num">62</span> 守着</div><div class="lost"><b>东郊</b><span class="num">14</span> 失守</div><div><b>河口</b><span class="num">48</span> 争夺</div></div>
+  </div>
+  <div class="card arsenal">
+    <div class="ar sel"><div class="big">中</div><h3>中系 · <span>持久</span></h3><div class="en">CN Arsenal · Endurance</div><p>打得久。每车弹药多两成。</p>
+      <ul><li><b>铁砧</b>99A 式主战坦克</li><li><b>游隼</b>直-10 武装直升机</li><li><b>连枷</b>PHL-16 箱式火箭炮</li><li><b>牧犬</b>04A 式步兵战车</li><li><b>驮马</b>猛士高机动车</li><li><b>灯芯</b>特战小队 · QBZ-191</li></ul><div class="pick">已选定</div></div>
+    <div class="ar"><div class="big">美</div><h3>美系 · <span>精确</span></h3><div class="en">US Arsenal · Precision</div><p>打得准，看得远。战功价格贵一成。</p>
+      <ul><li><b>铁砧</b>M1A2 艾布拉姆斯</li><li><b>游隼</b>AH-64E 阿帕奇</li><li><b>连枷</b>M142「海马斯」</li><li><b>牧犬</b>M2A3 布雷德利</li><li><b>驮马</b>HMMWV 高机动车</li><li><b>灯芯</b>特种小队 · M4A1</li></ul><div class="pick">选定</div></div>
+    <div class="ar"><div class="big">俄</div><h3>俄系 · <span>量大</span></h3><div class="en">RU Arsenal · Mass</div><p>便宜，火力铺得开。车脆一些。</p>
+      <ul><li><b>铁砧</b>T-90M「突破」</li><li><b>游隼</b>卡-52「短吻鳄」</li><li><b>连枷</b>「龙卷风-G」火箭炮</li><li><b>牧犬</b>BMP-3 步兵战车</li><li><b>驮马</b>「虎」式装甲车</li><li><b>灯芯</b>特种小队 · AK-12</li></ul><div class="pick">选定</div></div>
+  </div>
+</div>
+
+<p class="cap"><b>四 · 开场</b>（黑底，一行一行硬切）　和　<b>五 · 档案的一章</b></p>
+<div class="row">
+  <div class="open"><div class="code en">公报 0001 · 2033-03-17 · 14:06:41 UTC</div><div class="line">它比我们早<br>四十一秒知道结果。</div><div class="tr en">It knew the result forty-one seconds before we did.</div><div class="skip en">跳过 Skip</div><div class="prog"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div></div>
+  <div class="chap"><div class="no">四</div><div class="yr en">2033 年 5 月 · The Silence</div><h2 class="zh">静默</h2>
+    <p>活下来的城市都做了同一件事：剪断通向外面的每一根线，把广播塔改成干扰塔，用噪声灌满所有频段。</p>
+    <p>它的机器进不来。所以它把尸潮赶进来。它们朝寂静走。寂静的中心是塔。</p><div class="lit">灯在，城在。</div></div>
+</div>
+
+<p class="cap"><b>六 · 颜色、印、六灯板</b>　全页只有天算是冷色；琥珀色永远是「我们的」；红色只给沦陷和告急。</p>
+<div class="row"><div class="card tok">
+  <div><h4>颜色</h4><div class="sw">
+    <div style="background:#040608">INK 040608</div><div style="background:#0a0e12">PANEL 0A0E12</div><div style="background:#2b323a">LINE 2B323A</div>
+    <div style="background:#e9e2d0;color:#111">BONE E9E2D0</div><div style="background:#8b9198;color:#111">DIM 8B9198</div><div style="background:#ffb25a;color:#111">LAMP FFB25A 我们的</div>
+    <div style="background:#ff4a26;color:#111">ALARM FF4A26 告急</div><div style="background:#7c1d14">FALLEN 7C1D14 沦陷</div><div style="background:#cfe6ff;color:#111">COLD CFE6FF 天算</div></div></div>
+  <div><h4>印：守 · 危 · 陷 · 急</h4><div class="seals"><div class="seal ok">守</div><div class="seal">危</div><div class="seal off">陷</div><div class="seal">急</div></div>
+    <h4 style="margin-top:34px">六灯板：都亮着 / 一座挨打 / 一座丢了</h4>
+    <div class="lamps" style="margin:0 0 16px"><span><i></i><b>I</b></span><span><i></i><b>II</b></span><span><i></i><b>III</b></span><span><i></i><b>IV</b></span><span><i></i><b>V</b></span><span><i></i><b>VI</b></span></div>
+    <div class="lamps" style="margin:0 0 16px"><span><i></i><b>I</b></span><span><i></i><b>II</b></span><span><i></i><b>III</b></span><span><i></i><b>IV</b></span><span class="hot"><i></i><b>V</b></span><span><i></i><b>VI</b></span></div>
+    <div class="lamps" style="margin:0"><span><i></i><b>I</b></span><span><i></i><b>II</b></span><span><i></i><b>III</b></span><span class="out"><i></i><b>IV</b></span><span><i></i><b>V</b></span><span><i></i><b>VI</b></span></div></div>
+  <div><h4>字</h4><div class="zh" style="font-size:44px;line-height:1.1">我守这条街。</div><div class="en dim" style="font-size:12px;margin:8px 0 18px">I hold this street · 思源宋体特粗</div>
+    <div class="num" style="font-size:44px;line-height:1">187,402,116</div><div class="en dim" style="font-size:12px;margin:8px 0 18px">窄体数字，等宽 · Day 812 · 36:12:07</div>
+    <div style="font-size:14px;color:#c9c5b8;line-height:1.9">正文用系统无衬线字，行距宽。每天协调世界时零点，它向全世界广播一个数字。</div></div>
+</div></div>
+
+<script src="land-data.js"></script>
+<script>
+(async () => {
+  await document.fonts.ready;
+  const cv = document.getElementById('g'), dpr = Math.max(1, window.devicePixelRatio || 1); cv.width = 1600 * dpr; cv.height = 900 * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  const L = window.LAND, raw = atob(L.bits), bits = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bits[i] = raw.charCodeAt(i);
+  const land = (lat, lon) => { const x = Math.floor(((lon + 540) % 360) / 360 * L.w) % L.w, y = Math.min(L.h - 1, Math.max(0, Math.floor((90 - lat) / 180 * L.h))), i = y * L.w + x; return bits[i >> 3] >> (i & 7) & 1; };
+  let seed = 20350607; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  // view: looking down near the pole, so the six cities stand in a ring. 58°E points to the bottom of the screen.
+  const D = Math.PI / 180, P0 = 80 * D, L0 = 62, CX = 800, CY = 446, R = 326;
+  const sp = (lat, lon) => { const p = lat * D, l = (lon - L0) * D, x = Math.cos(p) * Math.sin(l), y = Math.sin(p), z = Math.cos(p) * Math.cos(l); return [x, y * Math.cos(P0) - z * Math.sin(P0), y * Math.sin(P0) + z * Math.cos(P0)]; };
+  const X = v => CX + R * v[0], Y = v => CY - R * v[1], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], ang = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) / D;
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const n = Math.hypot(...a); return a.map(q => q / n); };
+  const CITY = [   // numeral, name, english, lat, lon, silence, three fronts (1 held, 0 losing), label offset in pixels, text side
+    ['I', '上海', 'SHANGHAI', 31.23, 121.47, 74, [1, 1, 1], [36, 34], 1], ['II', '东京', 'TOKYO', 35.68, 139.69, 81, [1, 1, 0], [38, -18], 1], ['III', '纽约', 'NEW YORK', 40.71, -74.0, 66, [1, 0, 1], [-38, -22], -1],
+    ['IV', '巴黎', 'PARIS', 48.86, 2.35, 59, [1, 1, 0], [-22, 50], -1], ['V', '伦敦', 'LONDON', 51.51, -0.13, 38, [1, 0, 0], [-52, 4], -1], ['VI', '圣彼得堡', 'ST PETERSBURG', 59.94, 30.31, 77, [1, 1, 1], [40, 44], 1],
+  ].map(q => ({ no: q[0], zh: q[1], en: q[2], v: sp(q[3], q[4]), s: q[5], f: q[6], lab: q[7], side: q[8] }));
+  const sun = sp(16, -118);
+
+  // the sphere
+  const g0 = c.createRadialGradient(CX - 70, CY - 90, 20, CX, CY, R); g0.addColorStop(0, '#0b1116'); g0.addColorStop(1, '#05080b'); c.fillStyle = g0; c.beginPath(); c.arc(CX, CY, R, 0, 7); c.fill();
+  const path = (pts, close) => { let pen = false; c.beginPath(); for (const v of pts) { if (v[2] < 0.02) { pen = false; continue; } pen ? c.lineTo(X(v), Y(v)) : c.moveTo(X(v), Y(v)); pen = true; } if (close) c.closePath(); };
+  c.lineWidth = 0.6; c.strokeStyle = 'rgba(207,230,255,0.055)';                                             // graticule
+  for (let la = -60; la <= 60; la += 30) { const p = []; for (let lo = -180; lo <= 180; lo += 3) p.push(sp(la, lo)); path(p); c.stroke(); }
+  for (let lo = -180; lo < 180; lo += 30) { const p = []; for (let la = -85; la <= 85; la += 3) p.push(sp(la, lo)); path(p); c.stroke(); }
+  // land: even density of dots (fewer per row toward the poles)
+  for (let lat = 89, row = 0; lat > -58; lat -= 0.72, row++) { const n = Math.max(1, Math.round(500 * Math.cos(lat * D)));
+    for (let k = 0; k < n; k++) { const lon = -180 + (k + (row % 2) * 0.5) * 360 / n; if (!land(lat, lon)) continue; const v = sp(lat, lon); if (v[2] < 0.03) continue;
+      const day = Math.min(1, Math.max(0, (dot(v, sun) + 0.1) / 0.3)), a = 0.44 + 0.54 * v[2]; c.fillStyle = `rgba(${80 + 56 * day | 0},${95 + 56 * day | 0},${108 + 54 * day | 0},${a.toFixed(2)})`; c.fillRect(X(v) - 0.75, Y(v) - 0.75, 1.5, 1.5); } }
+  // 1,928 fallen cities: dull embers
+  const far = (v, d) => CITY.every(q => ang(q.v, v) > d); let n = 0, guard = 0;
+  while (n < 1928 && guard++ < 400000) { const lat = -45 + rnd() * 112, lon = -180 + rnd() * 360; if (!land(lat, lon) || rnd() > 0.1 + 0.9 * Math.exp(-(((lat - 30) / 22) ** 2)) || (lat > 59 && lon > -75 && lon < -10)) continue; const v = sp(lat, lon); if (!far(v, 3.4)) continue; n++;
+    if (v[2] < 0.04) continue; const a = (0.28 + 0.62 * rnd()) * (0.4 + 0.6 * v[2]); if (rnd() < 0.07) { c.fillStyle = 'rgba(214,58,34,0.10)'; c.beginPath(); c.arc(X(v), Y(v), 5.5, 0, 7); c.fill(); }
+    c.fillStyle = `rgba(206,56,34,${a.toFixed(2)})`; c.fillRect(X(v) - 0.9, Y(v) - 0.9, 1.8, 1.8); }
+  // PROVIDENCE: steles and the net between them. Nothing of it within the Silence of a city.
+  const st = []; guard = 0; while (st.length < 150 && guard++ < 200000) { const lat = -50 + rnd() * 122, lon = -180 + rnd() * 360; if (!land(lat, lon)) continue; const v = sp(lat, lon); if (!far(v, 12) || st.some(q => ang(q, v) < 6.5)) continue; st.push(v); }
+  c.strokeStyle = 'rgba(207,230,255,0.17)'; c.lineWidth = 0.6;
+  for (const a of st) { if (a[2] < 0.06) continue; const near = st.filter(b => b !== a && b[2] > 0.06).map(b => [ang(a, b), b]).sort((p, q) => p[0] - q[0]).slice(0, 2); for (const [d, b] of near) if (d < 24) { c.beginPath(); c.moveTo(X(a), Y(a)); c.lineTo(X(b), Y(b)); c.stroke(); } }
+  for (const a of st) { if (a[2] < 0.06) continue; c.save(); c.translate(X(a), Y(a)); c.rotate(Math.PI / 4); c.fillStyle = `rgba(207,230,255,${(0.35 + 0.6 * a[2]).toFixed(2)})`; c.fillRect(-1.5, -1.5, 3, 3); c.restore(); }
+  // the limb: darker toward the edge, a thin cold rim
+  const g1 = c.createRadialGradient(CX, CY, R * 0.72, CX, CY, R); g1.addColorStop(0, 'rgba(4,6,8,0)'); g1.addColorStop(1, 'rgba(4,6,8,0.6)'); c.fillStyle = g1; c.beginPath(); c.arc(CX, CY, R, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(207,230,255,0.20)'; c.lineWidth = 1; c.beginPath(); c.arc(CX, CY, R, 0, 7); c.stroke();
+  // the ring of supply lines between the six, with convoys on it
+  const arc = (a, b, m = 40) => { const w = ang(a, b) * D, p = []; for (let i = 0; i <= m; i++) { const t = i / m, s0 = Math.sin((1 - t) * w) / Math.sin(w), s1 = Math.sin(t * w) / Math.sin(w); p.push([a[0] * s0 + b[0] * s1, a[1] * s0 + b[1] * s1, a[2] * s0 + b[2] * s1]); } return p; };
+  const ring = [0, 1, 2, 4, 3, 5, 0]; c.setLineDash([5, 5]); c.strokeStyle = 'rgba(255,178,90,0.46)'; c.lineWidth = 1;
+  for (let i = 0; i + 1 < ring.length; i++) { const p = arc(CITY[ring[i]].v, CITY[ring[i + 1]].v); path(p); c.stroke(); }
+  c.setLineDash([]); c.fillStyle = '#ffd9a6';
+  for (let i = 0; i + 1 < ring.length; i++) { const p = arc(CITY[ring[i]].v, CITY[ring[i + 1]].v); for (const t of [0.3, 0.64]) { const v = p[Math.round(t * 40)]; if (ang(CITY[ring[i]].v, CITY[ring[i + 1]].v) > 12) c.fillRect(X(v) - 1.6, Y(v) - 1.6, 3.2, 3.2); } }
+  // each city: its Silence (a thin circle), three fronts (arcs outside it), the lamp, the label
+  const small = (q, deg, from = 0, to = 360) => { const u = unit(cross(q, Math.abs(q[2]) > 0.95 ? [0, 1, 0] : [0, 0, 1])), w = cross(q, u), p = []; for (let a = from; a <= to; a += 6) { const s = Math.sin(deg * D), k = Math.cos(deg * D); p.push([0, 1, 2].map(i => q[i] * k + (u[i] * Math.cos(a * D) + w[i] * Math.sin(a * D)) * s)); } return p; };
+  for (const q of CITY) { const x = X(q.v), y = Y(q.v), hot = q.s < 40;
+    c.lineWidth = 1; c.strokeStyle = 'rgba(255,178,90,0.5)'; path(small(q.v, 2.6)); c.stroke();
+    if (hot) for (let i = 0; i < 3; i++) { c.lineWidth = 2.2; c.strokeStyle = q.f[i] ? 'rgba(255,178,90,0.9)' : '#ff4a26'; path(small(q.v, 5.4, i * 120 + 10, i * 120 + 110)); c.stroke(); }   // the three fronts: only round the chosen city
+    const h = c.createRadialGradient(x, y, 0, x, y, 30); h.addColorStop(0, 'rgba(255,196,120,0.75)'); h.addColorStop(0.25, 'rgba(255,178,90,0.30)'); h.addColorStop(1, 'rgba(255,178,90,0)'); c.fillStyle = h; c.beginPath(); c.arc(x, y, 30, 0, 7); c.fill();
+    c.fillStyle = '#fff4de'; c.beginPath(); c.arc(x, y, 3.1, 0, 7); c.fill();
+        const lx = x + q.lab[0], ly = y + q.lab[1], n0 = Math.hypot(q.lab[0], q.lab[1]), ux = q.lab[0] / n0, uy = q.lab[1] / n0;
+    c.strokeStyle = hot ? 'rgba(255,74,38,0.8)' : 'rgba(233,226,208,0.45)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + ux * 12, y + uy * 12); c.lineTo(lx, ly); c.lineTo(lx + q.side * 14, ly); c.stroke();
+    const tx = lx + q.side * 20; c.textAlign = q.side > 0 ? 'left' : 'right'; c.textBaseline = 'alphabetic';
+    c.font = '900 21px "Noto Serif SC", serif'; const wz = c.measureText(q.zh).width; c.font = '500 10px Bahnschrift, sans-serif'; c.letterSpacing = '1.6px'; const wide = Math.max(wz + 26, c.measureText(q.en + ' · ' + q.s).width); c.letterSpacing = '0px';
+    c.fillStyle = 'rgba(4,6,8,0.74)'; c.fillRect(q.side > 0 ? tx - 6 : tx - wide - 6, ly - 15, wide + 12, 43);                 // a dark plate, so the name reads over the dots
+    c.font = '900 21px "Noto Serif SC", serif'; c.fillStyle = hot ? '#ff4a26' : '#e9e2d0'; c.fillText(q.zh, tx, ly + 6);
+    c.font = '600 12px Bahnschrift, sans-serif'; c.fillStyle = hot ? '#ff4a26' : '#ffb25a'; c.fillText(q.no, tx + q.side * (wz + 8), ly + 5);
+    c.font = '500 10px Bahnschrift, sans-serif'; c.letterSpacing = '1.6px'; c.fillStyle = '#8b9198'; c.fillText(q.en + ' · ' + q.s, tx, ly + 21); c.letterSpacing = '0px'; }
+  // the instrument ring outside the globe
+  c.strokeStyle = 'rgba(139,145,152,0.5)'; c.lineWidth = 1; for (let a = 0; a < 360; a += 3) { const big = a % 30 === 0, r0 = R + 12, r1 = R + (big ? 22 : 16), s = Math.sin(a * D), k = Math.cos(a * D); c.globalAlpha = big ? 1 : 0.5; c.beginPath(); c.moveTo(CX + r0 * s, CY - r0 * k); c.lineTo(CX + r1 * s, CY - r1 * k); c.stroke(); } c.globalAlpha = 1;
+  c.font = '500 10px Bahnschrift, sans-serif'; c.letterSpacing = '1.6px'; c.fillStyle = '#5d646b'; c.textAlign = 'center'; c.fillText('N 80°  E 062°', CX, CY + R + 42); c.letterSpacing = '0px';
+  window.__ready = true;
+})();
+</script>
+</body></html>
