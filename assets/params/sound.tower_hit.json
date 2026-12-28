@@ -1,0 +1,21 @@
+{
+  "id": "tower_hit",
+  "name": "Boss 砸灯塔",
+  "group": "爆炸和倒塌",
+  "note": "整座铁塔像钟一样被撞响。全场都要听见。",
+  "version": 1,
+  "level": 1,
+  "length": 2.8,
+  "variants": 1,
+  "pitch": 0.02,
+  "carry": 260,
+  "drive": 1.9,
+  "tail": { "mix": 0.35, "time": 1.8, "low": 1000, "echoes": [[0.2,0.5],[0.42,0.35]] },
+  "layers": [
+    { "name": "撞击", "type": "tone", "f0": 110, "f1": 40, "sweep": 0.16, "attack": 0.001, "hold": 0.06, "decay": 0.9, "gain": 0.75, "drive": 1.8 },
+    { "name": "钟鸣", "type": "metal", "f0": 146, "ratios": [1,1.19,1.56,2,2.51,2.66,3.76,5.1,6.4], "decay": 2.7, "gain": 0.95 },
+    { "name": "钢架", "type": "metal", "f0": 410, "decay": 1.1, "at": 0.03, "gain": 0.45 },
+    { "name": "爆响", "type": "noise", "filter": "lowpass", "f0": 3000, "f1": 220, "sweep": 0.3, "attack": 0.001, "decay": 0.7, "gain": 1.1 },
+    { "name": "玻璃和碎块", "type": "grains", "count": 80, "span": 1.6, "f0": 1500, "f1": 6500, "short": 0.008, "long": 0.05, "ping": true, "at": 0.2, "gain": 0.16 }
+  ]
+}

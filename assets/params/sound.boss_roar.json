@@ -1,0 +1,19 @@
+{
+  "id": "boss_roar",
+  "name": "Boss 登场低吼",
+  "group": "尸群和 Boss",
+  "note": "比人的喉咙大几十倍的低吼，地面跟着抖。",
+  "version": 1,
+  "level": 0.9,
+  "length": 3.4,
+  "variants": 1,
+  "carry": 300,
+  "drive": 1.9,
+  "tail": { "mix": 0.35, "time": 1.8, "low": 900, "echoes": [[0.25,0.4]] },
+  "layers": [
+    { "name": "喉咙", "type": "tone", "wave": "sawtooth", "f0": 58, "f1": 92, "f2": 40, "sweep": 0.6, "sweep2": 1.9, "attack": 0.25, "hold": 0.7, "decay": 1.7, "gain": 0.8, "fm": {"rate": 23, "depth": 16}, "formants": [[230,2,1.3],[540,3,1],[1050,4,0.55]] },
+    { "name": "第二个喉咙", "type": "tone", "wave": "sawtooth", "f0": 41, "f1": 69, "f2": 31, "sweep": 0.7, "sweep2": 1.9, "attack": 0.3, "hold": 0.6, "decay": 1.7, "gain": 0.7, "fm": {"rate": 17, "depth": 11}, "formants": [[180,2,1.4],[430,3,1]] },
+    { "name": "气流", "type": "noise", "filter": "bandpass", "f0": 420, "f1": 900, "f2": 260, "sweep": 0.6, "sweep2": 1.8, "q": 1, "attack": 0.3, "hold": 0.5, "decay": 1.8, "gain": 0.4 },
+    { "name": "地面的抖", "type": "tone", "f0": 46, "f1": 34, "sweep": 2, "attack": 0.2, "hold": 0.8, "decay": 1.5, "gain": 0.6 }
+  ]
+}

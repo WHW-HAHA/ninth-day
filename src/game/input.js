@@ -5,12 +5,13 @@ import { layout as L } from '../shared/layout.js';
 import { createNav } from './nav.js';
 import { createNavMark } from './nav-mark.js';
 import { createCam } from './cam.js';
+import { TOUCH } from './device.js';
 
 const SLOP = 5;                                                       // pixels a held button may wander before it counts as a drag
 
 export function createInput(stage, el, on) {
   const keys = new Set(), mouse = { x: innerWidth / 2, y: innerHeight * 0.35 }, aim = { x: 0, z: 0 }, cmd = { mx: 0, mz: 0, ax: 0, az: -30, run: false, ability: false, ping: 0, pick: 0, kind: null }, tap = { ability: false, ping: 0, pick: 0, kind: null };
-  const coarse = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).get('touch') === '1', S = { l: { id: -1, x: 0, y: 0, el: el.sl }, r: { id: -1, x: 0, y: 0, el: el.sr } }; let touch = coarse, wasTouch = false;
+  const S = { l: { id: -1, x: 0, y: 0, el: el.sl }, r: { id: -1, x: 0, y: 0, el: el.sr } }; let touch = TOUCH, wasTouch = false;
   const nav = createNav(L), mark = createNavMark(stage.scene), cam = createCam(stage), left = { on: false, x: 0, y: 0 }, right = { on: false, drag: false, x: 0, y: 0, t: 0 }, spot = { x: 0, z: 0 }; let order = false, finger = false, seen = performance.now(); nav.warm();
   const KIND = { KeyZ: 'anvil', KeyX: 'rain', KeyC: 'wick', KeyV: 'owl' };
   addEventListener('keydown', e => {
@@ -19,6 +20,10 @@ export function createInput(stage, el, on) {
   });
   addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyM') on.map(false); });
   addEventListener('blur', () => { keys.clear(); on.map(false); release(); });
+  addEventListener('visibilitychange', () => { if (document.hidden) for (const s of [S.l, S.r]) letGo(s); });
+  // Safari on a tablet: no zoom by double tap or pinch, no loupe or menu after a long press, no rubber band
+  for (const k of ['gesturestart', 'gesturechange', 'dblclick']) addEventListener(k, e => e.preventDefault(), { passive: false });
+  for (const o of [stage.renderer.domElement, el.sl, el.sr, el.ability]) for (const k of ['touchstart', 'touchmove']) o.addEventListener(k, e => { if (document.body.classList.contains('play')) e.preventDefault(); }, { passive: false });
   const view = stage.renderer.domElement, playing = () => document.body.classList.contains('play');
   // Mouse events, not pointer events: with one button already down a second one sends no pointerdown.
   function release() { left.on = right.on = false; cam.drop(); view.style.cursor = ''; }
@@ -28,11 +33,17 @@ export function createInput(stage, el, on) {
     if (left.on) { if (!cam.dragging && far(left) && cam.grab(left.x, left.y)) view.style.cursor = 'grabbing'; if (cam.dragging) cam.move(e.clientX, e.clientY); else if (far(left)) left.on = false; } if (right.on && far(right)) right.drag = true;
   });
   addEventListener('mouseup', e => { if (e.button === 0) { left.on = false; cam.drop(); view.style.cursor = ''; } if (e.button === 2) right.on = false; });
-  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; if (!coarse) touch = false; return; } for (const s of [S.l, S.r]) if (s.id === e.pointerId) drag(s, e); });
-  view.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; if (!finger) return; touch = true; if (e.clientY > innerHeight * 0.3) { const s = e.clientX < innerWidth * 0.42 ? S.l : e.clientX > innerWidth * 0.58 ? S.r : null; if (s && s.id < 0) { s.id = e.pointerId; s.ox = e.clientX; s.oy = e.clientY; drag(s, e); } } }); // a thumb that misses the ring still steers, from where it landed
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; if (!TOUCH) touch = false; return; } for (const s of [S.l, S.r]) if (s.id === e.pointerId) drag(s, e); });
+  view.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; if (!finger) return; touch = true; if (e.clientY > innerHeight * 0.4) { const s = e.clientX < innerWidth * 0.45 ? S.l : e.clientX > innerWidth * 0.55 ? S.r : null; if (s) hold(s, e); } }); // a thumb that misses the ring still steers: the ring comes to it
   addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }); view.addEventListener('wheel', e => { e.preventDefault(); stage.rig.zoom = Math.min(1.5, Math.max(0.35, stage.rig.zoom * Math.exp(e.deltaY * 0.0011))); }, { passive: false });
-  function drag(s, e) { const r = s.el.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - s.ox) / R, y = (e.clientY - s.oy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } s.x = x; s.y = y; s.el.style.setProperty('--x', x * R * 0.6 + 'px'); s.el.style.setProperty('--y', y * R * 0.6 + 'px'); }
-  for (const s of [S.l, S.r]) { s.el.addEventListener('pointerdown', e => { e.preventDefault(); const r = s.el.getBoundingClientRect(); s.ox = r.left + r.width / 2; s.oy = r.top + r.height / 2; s.id = e.pointerId; touch = true; drag(s, e); }); const end = e => { if (e.pointerId !== s.id) return; s.id = -1; s.x = s.y = 0; s.el.style.setProperty('--x', '0px'); s.el.style.setProperty('--y', '0px'); }; addEventListener('pointerup', end); addEventListener('pointercancel', end); }
+  /** Takes the thumb. The ring is measured here, once a touch, and not while it moves. */
+  function hold(s, e, stay = false) {
+    if (s.id >= 0) return; const r = s.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; s.id = e.pointerId; s.R = r.width / 2; touch = true; s.ox = stay ? cx : Math.min(innerWidth - s.R, Math.max(s.R, e.clientX)); s.oy = stay ? cy : Math.min(innerHeight - s.R, e.clientY);
+    s.el.style.transform = stay ? '' : `translate(${s.ox - cx}px,${s.oy - cy}px)`; s.el.classList.add('held'); drag(s, e);
+  }
+  function drag(s, e) { const { R } = s; let x = (e.clientX - s.ox) / R, y = (e.clientY - s.oy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } s.x = x; s.y = y; s.el.firstChild.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; if (s === S.l) s.el.classList.toggle('run', l >= 0.95); }
+  const letGo = s => { s.id = -1; s.x = s.y = 0; s.el.style.transform = s.el.firstChild.style.transform = ''; s.el.classList.remove('held', 'run'); };
+  for (const s of [S.l, S.r]) { s.el.addEventListener('pointerdown', e => { e.preventDefault(); hold(s, e, true); }); const end = e => { if (e.pointerId === s.id) letGo(s); }; addEventListener('pointerup', end); addEventListener('pointercancel', end); }
   el.ability.addEventListener('pointerdown', e => { e.preventDefault(); tap.ability = true; });
   const axis = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0);
   return {

@@ -1,0 +1,16 @@
+{
+  "id": "feet",
+  "name": "加速：脚步",
+  "group": "氛围和移动",
+  "note": "三个人在湿路面上快跑，脚步不齐。",
+  "version": 1,
+  "level": 0.7,
+  "length": 1.92,
+  "loop": true,
+  "carry": 12,
+  "layers": [
+    { "name": "鞋底", "type": "pulses", "rate": 9.375, "f0": 150, "decay": 0.05, "grit": 0.6, "wobble": 0.55, "uneven": 0.5, "vary": 0.3, "gain": 0.9 },
+    { "name": "踩水", "type": "grains", "count": 46, "span": 1.92, "f0": 900, "f1": 3800, "short": 0.012, "long": 0.045, "gain": 0.32 },
+    { "name": "装备晃动", "type": "grains", "count": 16, "span": 1.92, "f0": 1900, "f1": 4200, "short": 0.01, "long": 0.04, "ping": true, "gain": 0.09 }
+  ]
+}

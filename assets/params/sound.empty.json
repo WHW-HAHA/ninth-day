@@ -1,0 +1,18 @@
+{
+  "id": "empty",
+  "name": "打光了（空击）",
+  "group": "换弹、弹药、补给",
+  "note": "干巴巴的一下「咔」，只有自己听得到。",
+  "version": 1,
+  "level": 0.5,
+  "length": 0.14,
+  "variants": 2,
+  "pitch": 0.04,
+  "carry": 8,
+  "demo": { "repeat": 3, "every": 0.35 },
+  "layers": [
+    { "name": "撞针", "type": "metal", "f0": 1700, "decay": 0.05, "gain": 0.7 },
+    { "name": "咔", "type": "noise", "filter": "bandpass", "f0": 2900, "q": 1.4, "attack": 0.0004, "decay": 0.022, "gain": 0.9 },
+    { "name": "闷底", "type": "tone", "f0": 240, "f1": 150, "sweep": 0.02, "attack": 0.0008, "decay": 0.04, "gain": 0.5 }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "blast_s",
+  "name": "爆炸（小）",
+  "group": "爆炸和倒塌",
+  "note": "机炮弹、枪榴弹：一声闷「嘭」，很快就没了。",
+  "version": 1,
+  "level": 0.5,
+  "length": 0.7,
+  "variants": 3,
+  "pitch": 0.08,
+  "carry": 60,
+  "drive": 1.5,
+  "tail": { "mix": 0.2, "time": 0.45, "low": 1500 },
+  "layers": [
+    { "name": "低频", "type": "tone", "f0": 150, "f1": 62, "sweep": 0.06, "attack": 0.001, "decay": 0.22, "gain": 0.8, "drive": 1.5 },
+    { "name": "爆响", "type": "noise", "filter": "lowpass", "f0": 2800, "f1": 260, "sweep": 0.16, "attack": 0.001, "decay": 0.28, "gain": 0.85 },
+    { "name": "碎屑", "type": "grains", "count": 26, "span": 0.4, "f0": 1200, "f1": 5000, "at": 0.03, "gain": 0.25 }
+  ]
+}

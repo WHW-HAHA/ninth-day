@@ -1,0 +1,15 @@
+{
+  "id": "gatling_motor",
+  "name": "加特林：转起来和停转",
+  "group": "己方武器",
+  "note": "电机的呜呜声：0.3 秒升起来，松开后 0.5 秒落下去。",
+  "version": 1,
+  "level": 0.3,
+  "length": 1,
+  "loop": true,
+  "carry": 25,
+  "layers": [
+    { "name": "电机", "type": "hum", "f0": 310, "harmonics": 6, "fall": 1.1, "gain": 0.7, "am": {"rate": 25, "depth": 0.3} },
+    { "name": "枪管转动", "type": "pulses", "rate": 25, "f0": 1100, "decay": 0.012, "grit": 0.7, "wobble": 0.4, "gain": 0.5 }
+  ]
+}

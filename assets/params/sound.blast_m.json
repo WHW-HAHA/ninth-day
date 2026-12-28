@@ -1,0 +1,20 @@
+{
+  "id": "blast_m",
+  "name": "爆炸（中）",
+  "group": "爆炸和倒塌",
+  "note": "坦克炮末端、游隼火箭落地：更厚，带一阵碎石。",
+  "version": 1,
+  "level": 0.78,
+  "length": 1.4,
+  "variants": 3,
+  "pitch": 0.06,
+  "carry": 85,
+  "drive": 1.8,
+  "tail": { "mix": 0.32, "time": 1, "low": 1200, "echoes": [[0.12,0.6],[0.26,0.4]] },
+  "layers": [
+    { "name": "低频轰响", "type": "tone", "f0": 130, "f1": 46, "sweep": 0.11, "attack": 0.001, "hold": 0.03, "decay": 0.55, "gain": 0.8, "drive": 1.9 },
+    { "name": "爆响", "type": "noise", "filter": "lowpass", "f0": 2800, "f1": 240, "sweep": 0.32, "attack": 0.001, "hold": 0.03, "decay": 0.7, "gain": 1.15 },
+    { "name": "撕开", "type": "noise", "filter": "bandpass", "f0": 2600, "f1": 900, "sweep": 0.08, "q": 0.6, "attack": 0.0006, "decay": 0.09, "gain": 0.55 },
+    { "name": "碎石", "type": "grains", "count": 85, "span": 1, "f0": 700, "f1": 4800, "short": 0.004, "long": 0.02, "at": 0.08, "gain": 0.55 }
+  ]
+}

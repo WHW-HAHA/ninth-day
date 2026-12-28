@@ -1,0 +1,16 @@
+{
+  "id": "supply_done",
+  "name": "补给：补满",
+  "group": "换弹、弹药、补给",
+  "note": "往上扬的三个音，后面一声扣上箱盖。",
+  "version": 1,
+  "level": 0.3,
+  "length": 0.95,
+  "carry": 15,
+  "tail": { "mix": 0.12, "time": 0.5, "low": 3500 },
+  "layers": [
+    { "name": "三个音", "type": "tone", "wave": "triangle", "notes": [[0,523,0.7],[0.09,659,0.8],[0.18,988,1]], "attack": 0.006, "decay": 0.55, "gain": 0.55 },
+    { "name": "箱盖", "type": "noise", "filter": "bandpass", "f0": 1500, "q": 1.2, "at": 0.18, "attack": 0.0006, "decay": 0.05, "gain": 0.35 },
+    { "name": "箱体", "type": "tone", "f0": 200, "f1": 110, "sweep": 0.04, "at": 0.18, "attack": 0.001, "decay": 0.1, "gain": 0.45 }
+  ]
+}

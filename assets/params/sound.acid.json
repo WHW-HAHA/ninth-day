@@ -1,0 +1,17 @@
+{
+  "id": "acid",
+  "name": "喷吐者吐酸",
+  "group": "尸群和 Boss",
+  "note": "湿漉漉的一口，喉咙里咕噜一下再喷出来。",
+  "version": 1,
+  "level": 0.4,
+  "length": 0.55,
+  "variants": 3,
+  "pitch": 0.1,
+  "carry": 50,
+  "layers": [
+    { "name": "咕噜", "type": "tone", "wave": "sawtooth", "f0": 210, "f1": 120, "sweep": 0.2, "attack": 0.02, "decay": 0.24, "gain": 0.5, "fm": {"rate": 31, "depth": 70}, "filter": {"type": "lowpass", "f0": 900, "q": 2} },
+    { "name": "喷出", "type": "noise", "filter": "bandpass", "f0": 700, "f1": 1900, "f2": 600, "sweep": 0.1, "sweep2": 0.25, "q": 2.2, "at": 0.1, "attack": 0.02, "decay": 0.32, "gain": 0.8 },
+    { "name": "水滴", "type": "grains", "count": 14, "span": 0.35, "f0": 600, "f1": 1900, "short": 0.01, "long": 0.035, "ping": true, "at": 0.12, "gain": 0.3 }
+  ]
+}

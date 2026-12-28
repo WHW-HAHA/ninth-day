@@ -1,0 +1,18 @@
+{
+  "id": "lost",
+  "name": "灯塔倒了（输了）",
+  "group": "警报、灯、提示",
+  "note": "所有的电一起断掉，一直往下沉。",
+  "version": 1,
+  "level": 0.75,
+  "length": 5,
+  "rate": 24000,
+  "late": true,
+  "drive": 1.3,
+  "tail": { "mix": 0.3, "time": 2, "low": 900 },
+  "layers": [
+    { "name": "下沉", "type": "tone", "wave": "sawtooth", "f0": 116, "f1": 28, "sweep": 4, "attack": 0.05, "hold": 0.4, "decay": 4.2, "gain": 0.5, "filter": {"type": "lowpass", "f0": 1400, "f1": 120, "sweep": 3.5, "q": 1.5} },
+    { "name": "下沉五度", "type": "tone", "wave": "sawtooth", "f0": 77, "f1": 19, "sweep": 4, "attack": 0.05, "hold": 0.4, "decay": 4.2, "gain": 0.4, "filter": {"type": "lowpass", "f0": 900, "f1": 100, "sweep": 3.5} },
+    { "name": "低频", "type": "tone", "f0": 70, "f1": 30, "sweep": 3, "attack": 0.02, "decay": 4, "gain": 0.7 }
+  ]
+}

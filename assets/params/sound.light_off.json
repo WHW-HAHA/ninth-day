@@ -1,0 +1,16 @@
+{
+  "id": "light_off",
+  "name": "街坊失守，灭灯",
+  "group": "警报、灯、提示",
+  "note": "电闸跳掉，电流声一路掉下去，然后空了。",
+  "version": 1,
+  "level": 0.55,
+  "length": 1.7,
+  "carry": 300,
+  "tail": { "mix": 0.2, "time": 1, "low": 1200 },
+  "layers": [
+    { "name": "跳闸", "type": "noise", "filter": "bandpass", "f0": 2800, "f1": 900, "q": 0.9, "attack": 0.0006, "decay": 0.09, "gain": 0.8 },
+    { "name": "掉电", "type": "tone", "wave": "sawtooth", "f0": 150, "f1": 31, "sweep": 1.15, "attack": 0.01, "hold": 0.1, "decay": 1.15, "gain": 0.6, "filter": {"type": "lowpass", "f0": 1500, "f1": 160, "sweep": 1.1, "q": 2} },
+    { "name": "沉下去", "type": "tone", "f0": 76, "f1": 38, "sweep": 0.9, "at": 0.05, "attack": 0.02, "decay": 1.1, "gain": 0.6 }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "reload_rain",
+  "name": "换发射巢（连枷）",
+  "group": "换弹、弹药、补给",
+  "note": "液压臂的呜——加一口泄气，最后哐当一声锁住。",
+  "version": 1,
+  "level": 0.5,
+  "length": 1.3,
+  "variants": 1,
+  "carry": 20,
+  "tail": { "mix": 0.15, "time": 0.4, "low": 2000 },
+  "layers": [
+    { "name": "液压泵", "type": "tone", "wave": "sawtooth", "f0": 88, "f1": 132, "sweep": 0.7, "attack": 0.08, "hold": 0.55, "decay": 0.15, "gain": 0.42, "filter": {"type": "lowpass", "f0": 700, "f1": 1100, "sweep": 0.7, "q": 1} },
+    { "name": "泄气", "type": "noise", "filter": "bandpass", "f0": 4200, "f1": 2600, "q": 0.8, "at": 0.55, "attack": 0.03, "hold": 0.08, "decay": 0.3, "gain": 0.35 },
+    { "name": "锁扣重击", "type": "tone", "f0": 170, "f1": 72, "sweep": 0.05, "at": 0.88, "attack": 0.001, "decay": 0.2, "gain": 0.95, "drive": 2 },
+    { "name": "锁扣金属", "type": "metal", "f0": 520, "decay": 0.3, "at": 0.88, "gain": 0.45 }
+  ]
+}

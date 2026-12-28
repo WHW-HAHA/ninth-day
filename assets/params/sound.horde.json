@@ -1,0 +1,17 @@
+{
+  "id": "horde",
+  "name": "尸群嗡鸣",
+  "group": "尸群和 Boss",
+  "note": "远处一大片低沉的喉音叠在一起。数量越多越厚、越亮。不应该听得出单独哪一只。",
+  "version": 1,
+  "level": 0.78,
+  "length": 8,
+  "loop": true,
+  "rate": 24000,
+  "carry": 60,
+  "layers": [
+    { "name": "喉音", "type": "moans", "count": 30, "short": 1.1, "long": 2.8, "f0": 62, "f1": 128, "throat": [320,620], "mouth": [850,1350], "bend": 0.45, "rough": 0.3, "gain": 0.75 },
+    { "name": "低沉的底", "type": "noise", "filter": "lowpass", "f0": 170, "gain": 0.35, "am": {"rate": 0.25, "depth": 0.35} },
+    { "name": "脚步的沙沙", "type": "grains", "count": 640, "span": 8, "f0": 300, "f1": 1600, "short": 0.02, "long": 0.07, "gain": 0.22 }
+  ]
+}

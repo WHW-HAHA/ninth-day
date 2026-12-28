@@ -1,0 +1,20 @@
+{
+  "id": "boss_step",
+  "name": "Boss 的脚步",
+  "group": "尸群和 Boss",
+  "note": "每一步都是一次小地震，后面掉一点灰土。",
+  "version": 1,
+  "level": 0.72,
+  "length": 1.1,
+  "variants": 3,
+  "pitch": 0.06,
+  "carry": 90,
+  "drive": 1.7,
+  "tail": { "mix": 0.25, "time": 0.8, "low": 700 },
+  "demo": { "repeat": 3, "every": 0.9 },
+  "layers": [
+    { "name": "踏地", "type": "tone", "f0": 120, "f1": 36, "sweep": 0.12, "attack": 0.002, "hold": 0.03, "decay": 0.55, "gain": 0.65, "drive": 2.8 },
+    { "name": "压碎", "type": "noise", "filter": "lowpass", "f0": 2000, "f1": 380, "sweep": 0.2, "attack": 0.002, "decay": 0.45, "gain": 1.7 },
+    { "name": "灰土", "type": "grains", "count": 40, "span": 0.7, "f0": 500, "f1": 2600, "at": 0.08, "gain": 0.9 }
+  ]
+}

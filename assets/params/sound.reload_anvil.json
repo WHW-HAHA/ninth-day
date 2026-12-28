@@ -1,0 +1,19 @@
+{
+  "id": "reload_anvil",
+  "name": "炮弹入膛（铁砧）",
+  "group": "换弹、弹药、补给",
+  "note": "炮弹滑进去，炮闩「哐」地合上。听到它就知道能开炮了。",
+  "version": 1,
+  "level": 0.6,
+  "length": 0.85,
+  "variants": 2,
+  "pitch": 0.03,
+  "carry": 20,
+  "tail": { "mix": 0.18, "time": 0.5, "low": 1900 },
+  "layers": [
+    { "name": "滑入", "type": "noise", "filter": "bandpass", "f0": 900, "f1": 2100, "sweep": 0.16, "q": 1.4, "attack": 0.06, "decay": 0.14, "gain": 0.35 },
+    { "name": "炮闩重击", "type": "tone", "f0": 190, "f1": 70, "sweep": 0.05, "at": 0.2, "attack": 0.001, "decay": 0.2, "gain": 1, "drive": 2 },
+    { "name": "炮闩金属", "type": "metal", "f0": 430, "decay": 0.45, "at": 0.2, "gain": 0.55 },
+    { "name": "锁紧", "type": "noise", "filter": "bandpass", "f0": 2600, "q": 1.2, "at": 0.29, "attack": 0.0005, "decay": 0.035, "gain": 0.5 }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "supply_tick",
+  "name": "补给：一格",
+  "group": "换弹、弹药、补给",
+  "note": "一格一格的滴答，越接近补满音越高。",
+  "version": 1,
+  "level": 0.36,
+  "length": 0.12,
+  "variants": 2,
+  "carry": 15,
+  "demo": { "repeat": 8, "every": 0.22, "rise": 0.06 },
+  "layers": [
+    { "name": "棘轮", "type": "metal", "f0": 980, "decay": 0.07, "gain": 0.5 },
+    { "name": "木箱", "type": "tone", "f0": 420, "f1": 330, "sweep": 0.03, "attack": 0.001, "decay": 0.06, "gain": 0.7 }
+  ]
+}

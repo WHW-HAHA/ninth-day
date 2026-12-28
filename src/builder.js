@@ -1,6 +1,9 @@
 // Collects simple shapes into one vertex-coloured mesh per material class, so a whole city block is a handful of draw calls.
 import * as THREE from 'three';
 
+// 每加一个形状都要用到的临时对象，反复用同一份（一座城要加两万多个形状）
+const M4 = new THREE.Matrix4(), M3 = new THREE.Matrix3(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), QT = new THREE.Quaternion(), EU = new THREE.Euler(), COLS = new Map();
+const linear = v => { if (typeof v !== 'string') return new THREE.Color(v); let c = COLS.get(v); if (!c) COLS.set(v, c = new THREE.Color(v)); return c; };
 const flat = g => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
 const smooth = g => (g.index ? g.toNonIndexed() : g);
 const SHAPES = {
@@ -46,15 +49,12 @@ export class Builder {
   // y is the bottom of the shape (except ball / rock / ring, which are centred)
   add(cls, shape, col, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
     const part = (this.parts[cls] ??= { p: [], n: [], c: [] });
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));
-    m.premultiply(this.top);
-    const nm = new THREE.Matrix3().getNormalMatrix(m), g = SHAPES[this.swap[shape] ?? shape];
-    const P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Color(col);
-    for (let i = 0; i < P.count; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(m); part.p.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); part.n.push(v.x, v.y, v.z);
-      part.c.push(c.r, c.g, c.b);
+    const m = M4.compose(V1.set(x, y, z), QT.setFromEuler(EU.set(rx, ry, rz, 'YXZ')), V2.set(sx, sy, sz)).premultiply(this.top), g = SHAPES[this.swap[shape] ?? shape];
+    const nm = M3.getNormalMatrix(m), P = g.attributes.position.array, N = g.attributes.normal.array, v = V3, { r, g: gr, b } = linear(col), { p, n, c } = part;
+    for (let i = 0; i < P.length; i += 3) {
+      v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m); p.push(v.x, v.y, v.z);
+      v.set(N[i], N[i + 1], N[i + 2]).applyMatrix3(nm).normalize(); n.push(v.x, v.y, v.z);
+      c.push(r, gr, b);
     }
     return this;
   }

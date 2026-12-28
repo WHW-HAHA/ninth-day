@@ -1,0 +1,18 @@
+{
+  "id": "horde_cry",
+  "name": "尸群里的嘶叫",
+  "group": "尸群和 Boss",
+  "note": "近处偶尔冒出来的一声，夹在嗡鸣里。",
+  "version": 1,
+  "level": 0.34,
+  "length": 1.5,
+  "variants": 5,
+  "pitch": 0.14,
+  "carry": 40,
+  "tail": { "mix": 0.35, "time": 0.6, "low": 1600 },
+  "demo": { "repeat": 3, "every": 1.1 },
+  "layers": [
+    { "name": "嗓子", "type": "moans", "count": 1, "short": 0.55, "long": 1.05, "f0": 150, "f1": 290, "throat": [650,950], "mouth": [1500,2300], "bend": 1.1, "rough": 0.75, "lean": 0.45, "gain": 1 },
+    { "name": "气声", "type": "noise", "filter": "bandpass", "f0": 1500, "f1": 900, "sweep": 0.7, "q": 1.2, "attack": 0.12, "decay": 0.7, "gain": 0.22 }
+  ]
+}

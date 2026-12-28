@@ -1,0 +1,23 @@
+{
+  "id": "foe.boss",
+  "note": "噬灯者：四肢着地的黑山，背上插着拔下来的路灯，胸口是炉火。",
+  "params": {
+    "hide": {"name": "皮", "color": "bossHide"},
+    "hideTop": {"name": "朝上的皮", "color": "bossHideTop"},
+    "rib": {"name": "肋条", "color": "bossRib"},
+    "tooth": {"name": "牙", "color": "bossTooth"},
+    "pole": {"name": "灯杆", "color": "bossPole"},
+    "poleRust": {"name": "锈灯杆", "color": "bossPoleRust"},
+    "lampHead": {"name": "灭了的灯头", "color": "bossLampHead"},
+    "cable": {"name": "断电线", "color": "bossCable"},
+    "fire": {"name": "炉火", "color": "furnace"},
+    "size": {"name": "整体大小", "v": 1, "min": 0.8, "max": 2.6, "step": 0.01},
+    "lamps": {"name": "背上灯杆数量", "v": 13, "min": 0, "max": 13, "step": 1},
+    "lampLength": {"name": "灯杆长度", "v": 1, "min": 0.5, "max": 1.6, "step": 0.01},
+    "lampThick": {"name": "灯杆粗细", "v": 1, "min": 0.5, "max": 2, "step": 0.01},
+    "wound": {"name": "胸口裂口宽度", "v": 1, "min": 0.6, "max": 1.5, "step": 0.01},
+    "firePool": {"name": "炉火照地亮度", "v": 0.55, "min": 0, "max": 1.5, "step": 0.01},
+    "lump": {"name": "皮肤起伏", "v": 0.16, "min": 0, "max": 0.4, "step": 0.01},
+    "tris": {"name": "身体三角形数", "v": 2050, "min": 1200, "max": 4500, "step": 50}
+  }
+}

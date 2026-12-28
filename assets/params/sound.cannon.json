@@ -1,0 +1,22 @@
+{
+  "id": "cannon",
+  "name": "铁砧开炮",
+  "group": "己方武器",
+  "note": "全游戏最重的一声：胸口一震，紧接一声脆响，最后是炮管的金属回响和街道里的尾音。",
+  "version": 1,
+  "level": 1,
+  "length": 1.7,
+  "variants": 3,
+  "pitch": 0.03,
+  "carry": 110,
+  "drive": 1.8,
+  "tail": { "mix": 0.5, "time": 1.4, "low": 2400, "echoes": [[0.09,0.8],[0.19,0.55],[0.34,0.35]] },
+  "demo": { "repeat": 1 },
+  "layers": [
+    { "name": "低频重击", "type": "tone", "f0": 140, "f1": 46, "sweep": 0.09, "attack": 0.001, "hold": 0.04, "decay": 0.8, "gain": 0.72, "drive": 1.6 },
+    { "name": "胸口一震", "type": "tone", "wave": "triangle", "f0": 420, "f1": 125, "sweep": 0.09, "attack": 0.001, "hold": 0.03, "decay": 0.4, "gain": 0.75, "drive": 3 },
+    { "name": "炮口气浪", "type": "noise", "filter": "lowpass", "f0": 3600, "f1": 260, "sweep": 0.35, "attack": 0.001, "hold": 0.04, "decay": 0.7, "gain": 1.25 },
+    { "name": "脆响", "type": "noise", "filter": "bandpass", "f0": 4200, "f1": 2600, "q": 0.5, "attack": 0.0004, "hold": 0.012, "decay": 0.07, "gain": 1.4 },
+    { "name": "金属回响", "type": "metal", "f0": 330, "decay": 0.8, "at": 0.012, "gain": 0.3 }
+  ]
+}

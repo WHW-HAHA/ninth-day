@@ -1,0 +1,20 @@
+{
+  "id": "dawn",
+  "name": "天亮（守住了）",
+  "group": "警报、灯、提示",
+  "note": "雨慢慢停，一个和弦从低处升起来。",
+  "version": 1,
+  "level": 0.42,
+  "length": 15,
+  "rate": 24000,
+  "late": true,
+  "tail": { "mix": 0.35, "time": 2.5, "low": 2800 },
+  "layers": [
+    { "name": "第一个音", "type": "tone", "wave": "triangle", "f0": 65.4, "f1": 130.8, "sweep": 7, "attack": 4, "hold": 1.5, "decay": 9.2, "gain": 0.3, "vary": 0.002 },
+    { "name": "第二个音", "type": "tone", "wave": "triangle", "f0": 98, "f1": 196, "sweep": 7, "attack": 4.7, "hold": 1.5, "decay": 8.5, "gain": 0.27499999999999997, "vary": 0.002 },
+    { "name": "第三个音", "type": "tone", "wave": "triangle", "f0": 130.8, "f1": 261.6, "sweep": 7, "attack": 5.4, "hold": 1.5, "decay": 7.799999999999999, "gain": 0.25, "vary": 0.002 },
+    { "name": "第四个音", "type": "tone", "wave": "sine", "f0": 164.8, "f1": 329.6, "sweep": 7, "attack": 6.1, "hold": 1.5, "decay": 7.1, "gain": 0.22499999999999998, "vary": 0.002 },
+    { "name": "第五个音", "type": "tone", "wave": "sine", "f0": 196, "f1": 392, "sweep": 7, "attack": 6.8, "hold": 1.5, "decay": 6.3999999999999995, "gain": 0.19999999999999998, "vary": 0.002 },
+    { "name": "第六个音", "type": "tone", "wave": "sine", "f0": 261.65, "f1": 523.3, "sweep": 7, "attack": 7.5, "hold": 1.5, "decay": 5.699999999999999, "gain": 0.175, "vary": 0.002 }
+  ]
+}

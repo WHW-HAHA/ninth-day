@@ -1,37 +1,55 @@
-// All sound is synthesised. Starts after the first key or click, as browsers require.
+// The sound of the game, for the browser. What it sounds like: assets/params/sound.*.json. How it is made and mixed: src/audio/. How to call it: docs/design/AUDIO.md.
+import { SOUNDS } from '../audio/bank.js';
+import { takes, tidy } from '../audio/synth.js';
+import { createMixer } from '../audio/mixer.js';
+import { createDirector } from '../audio/director.js';
+import { DAY } from './day.js';
+
+const SOON = ['click', 'rain', 'wind', 'rifle', 'gun', 'cannon', 'mg', 'rocket', 'blast_m', 'blast_l', 'alarm'], LATE = ['boss_roar', 'boss_step', 'tower_hit', 'dawn', 'lost']; // the order of baking: what the first minute needs, the rest, what only the end needs
+const rank = p => (SOON.includes(p.id) ? SOON.indexOf(p.id) : LATE.includes(p.id) ? 99 : 50);
+const EVENTS = ['shot', 'blast', 'incoming', 'gatling', 'reload', 'empty', 'supply', 'rotor', 'sprint', 'hordeBed', 'bossStep', 'towerHit', 'roar', 'crash', 'alarm', 'lightOn', 'lightOff', 'click', 'ping', 'lost'];
+
 export function createAudio() {
-  let ac = null, out, noise, rainG, muted = localStorage.getItem('ls.mute') === '1', lastGun = 0, lastAlarm = 0; const recent = [];
+  const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+  const tier = new URLSearchParams(location.search).get('tier'); let light = tier ? tier === 'low' || tier === 'pad' : matchMedia('(pointer: coarse)').matches;
+  let ac = null, mix = null, dir = null, muted = keep('ls.mute') === '1', level = +(keep('ls.vol') ?? 1), born = 0, sky = true, baked = 0, spent = 0; if (!(level >= 0 && level <= 1)) level = 1;
+  const bank = new Map(), sorted = [...SOUNDS].sort((a, b) => rank(a) - rank(b)), vol = () => (muted ? 0 : level * level);
+
+  // The layers are put together once, off-line, while the page loads; it needs no touch and runs on the browser's own audio thread.
+  const ready = (async () => {
+    if (!(window.OfflineAudioContext || window.webkitOfflineAudioContext)) return;
+    for (const p of sorted) { try { bank.set(p.id, { p, takes: await takes(p, light ? (p.length > 0.9 ? 2 : 3) : 9) }); baked++; } catch (e) { console.warn('sound', p.id, e); } if (p.id === 'rain' || p.id === 'wind') weather(); await new Promise(r => setTimeout(r)); }
+    tidy();
+  })();
+  const weather = () => { if (dir && sky) dir.weather(DAY ? 'wind' : 'rain', true, 2); };
+
   function start() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C();
-    out = ac.createGain(); out.gain.value = muted ? 0 : 0.7; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; out.connect(comp).connect(ac.destination);
-    noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    rainG = ac.createGain(); rainG.gain.value = 0; rainG.connect(out); rainG.gain.linearRampToValueAtTime(1, ac.currentTime + 2);
-    for (const [type, f, q, g] of [['highpass', 2600, 0.4, 0.035], ['bandpass', 700, 0.5, 0.05], ['lowpass', 140, 0.7, 0.12]]) { const s = src(true), fl = ac.createBiquadFilter(), v = ac.createGain(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; v.gain.value = g; s.connect(fl).connect(v).connect(rainG); s.start(0, Math.random()); }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    if (!ac) { try { ac = new C({ latencyHint: 'interactive' }); } catch { ac = new C(); } born = performance.now(); mix = createMixer(ac, bank, { pad: light, volume: vol() }); dir = createDirector(mix, bank); weather(); }
+    wake();
   }
-  const src = loop => { const s = ac.createBufferSource(); s.buffer = noise; s.loop = !!loop; return s; };
-  function burst(t, len, f0, f1, vol, type = 'lowpass', q = 0.7) { const s = src(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 1.5, len + 0.02); }
-  function tone(t, len, f0, f1, vol, type = 'sine', attack = 0.004) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.03); }
-  // no more than a dozen shots and blasts start in any tenth of a second; beyond that they only make mud
-  const room = () => { const t = ac.currentTime; while (recent.length && recent[0] < t - 0.1) recent.shift(); if (recent.length > 11) return false; recent.push(t); return true; };
-  const near = d => Math.min(1, 1 / (1 + (d / 45) ** 2));
-  const play = {
-    cannon(v, t) { burst(t, 0.34, 1400, 70, 0.75 * v); tone(t, 0.3, 120, 34, 0.7 * v); }, canister(v, t) { burst(t, 0.55, 3200, 90, 0.95 * v); tone(t, 0.45, 140, 30, 0.8 * v); }, rocket(v, t) { burst(t, 0.6, 500, 2600, 0.22 * v, 'bandpass', 1.2); }, salvo(v, t) { for (let i = 0; i < 5; i++) burst(t + i * 0.07, 0.6, 450, 2400, 0.3 * v, 'bandpass', 1.2); },
-    strike(v, t) { for (let i = 0; i < 4; i++) burst(t + i * 0.1, 0.35, 700, 2600, 0.3 * v, 'bandpass', 1); }, rifle(v, t) { for (let i = 0; i < 2; i++) burst(t + i * 0.085, 0.07, 3800, 700, 0.20 * v, 'bandpass', 0.8); }, mg(v, t) { for (let i = 0; i < 3; i++) burst(t + i * 0.08, 0.06, 2600, 500, 0.15 * v, 'bandpass', 0.8); }, gun(v, t) { for (let i = 0; i < 3; i++) burst(t + i * 0.09, 0.08, 1900, 260, 0.2 * v, 'bandpass', 0.8); },
-    flare(v, t) { burst(t, 1.2, 1200, 3400, 0.18 * v, 'bandpass', 2); }, acid(v, t) { burst(t, 0.3, 900, 300, 0.2 * v, 'bandpass', 3); }, blast(v, t) { burst(t, 0.8, 900, 45, 0.7 * v); tone(t, 0.5, 78, 26, 0.55 * v); },
+  const wake = () => { if (!ac) return; if (muted || document.hidden) { if (ac.state === 'running') ac.suspend().catch(() => {}); } else if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); };
+  /** Nothing is queued on a context that stands still, or it would all go off at once when it wakes. */
+  const live = () => ac && !muted && !document.hidden && (ac.state === 'running' || performance.now() - born < 300);
+
+  // Safari only lets sound begin inside a finished touch or click; after a phone call or a trip to another app it has to be asked again
+  for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => { if (!ac || ac.state !== 'running') start(); }, { passive: true });
+  document.addEventListener('visibilitychange', wake); addEventListener('pagehide', () => ac?.suspend().catch(() => {})); addEventListener('pageshow', wake);
+
+  const api = {
+    start, ready, get muted() { return muted; },
+    toggle() { muted = !muted; keep('ls.mute', muted ? '1' : '0'); if (mix) mix.volume(vol()); if (muted) setTimeout(wake, 150); else wake(); return muted; },
+    /** 0..1, remembered in the browser. Without an argument: tells the present setting. */
+    volume(v) { if (v === undefined) return level; level = Math.max(0, Math.min(1, +v || 0)); keep('ls.vol', String(level)); mix?.volume(vol()); return level; },
+    /** 'low' and 'pad' use the smaller voice limits. */
+    tier(name) { light = name === 'low' || name === 'pad'; mix?.setPad(light); },
+    dawn() { if (!ac) return; sky = false; dir.hush(); dir.weather(DAY ? 'wind' : 'rain', false, 6); if (live()) dir.dawn(); },
+    reset() { sky = true; if (!ac) return; dir.hush(); weather(); },
+    stats: () => ({ baked, of: sorted.length, scriptMs: spent, state: ac?.state ?? 'none', light, ...(mix ? { nodes: mix.nodes(), now: mix.voices(), ...mix.stats } : {}) }),
   };
-  return {
-    start, get muted() { return muted; },
-    toggle() { muted = !muted; localStorage.setItem('ls.mute', muted ? '1' : '0'); if (out) out.gain.setTargetAtTime(muted ? 0 : 0.7, ac.currentTime, 0.05); return muted; },
-    shot(w, d, mine) { if (!ac || muted || !play[w]) return; const v = near(d) * (mine ? 1 : 0.55); if (v < 0.03) return; if (!mine && (w === 'rifle' || w === 'mg' || w === 'gun')) { if (ac.currentTime - lastGun < 0.05) return; lastGun = ac.currentTime; } if (mine || room()) play[w](v, ac.currentTime); },
-    alarm() { if (!ac || muted || ac.currentTime - lastAlarm < 1.5) return; const t = lastAlarm = ac.currentTime; for (let i = 0; i < 3; i++) { tone(t + i * 0.32, 0.17, 620, 610, 0.10, 'square', 0.01); tone(t + i * 0.32 + 0.16, 0.15, 465, 460, 0.10, 'square', 0.01); } },
-    crash() { if (!ac || muted) return; const t = ac.currentTime; burst(t, 1.3, 1600, 60, 0.7); burst(t + 0.1, 0.9, 4200, 600, 0.25, 'bandpass', 2); tone(t, 0.9, 64, 24, 0.7); },
-    lightOn() { if (!ac || muted) return; const t = ac.currentTime; [262, 392, 523, 784].forEach((f, i) => tone(t + i * 0.09, 1.1, f, f, 0.09, 'triangle', 0.02)); burst(t, 0.12, 5200, 1800, 0.12, 'bandpass', 3); },
-    lightOff() { if (!ac || muted) return; const t = ac.currentTime; tone(t, 1.4, 118, 30, 0.35, 'sawtooth', 0.01); burst(t, 0.2, 3800, 300, 0.2, 'bandpass', 2); },
-    click() { if (!ac || muted) return; tone(ac.currentTime, 0.09, 880, 1180, 0.07, 'triangle'); },
-    ping(k) { if (!ac || muted) return; const t = ac.currentTime, f = [660, 420, 520, 740][k - 1] ?? 600; tone(t, 0.16, f, f, 0.10, 'triangle'); tone(t + 0.13, 0.22, f * (k === 2 ? 0.75 : 1.33), f * (k === 2 ? 0.75 : 1.33), 0.10, 'triangle'); },
-    roar() { if (!ac || muted) return; const t = ac.currentTime; tone(t, 2.4, 72, 33, 0.55, 'sawtooth', 0.3); burst(t, 2.2, 420, 90, 0.5, 'lowpass', 4); },
-    dawn() { if (!ac) return; const t = ac.currentTime; rainG.gain.setTargetAtTime(0.0, t + 3, 2.2); if (muted) return; [130.8, 196, 261.6, 329.6, 392].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * 0.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 7); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 4 + i * 0.7); g.gain.exponentialRampToValueAtTime(0.0008, t + 14); o.connect(g).connect(out); o.start(t); o.stop(t + 14.2); }); },
-    lost() { if (!ac || muted) return; const t = ac.currentTime; tone(t, 4, 110, 27, 0.5, 'sawtooth', 0.05); tone(t, 4, 82, 20, 0.5); },
-    reset() { if (ac) rainG.gain.setTargetAtTime(1, ac.currentTime, 0.5); },
-  };
+  // on/off sounds must be able to end while muted; the rest is simply not played
+  const ENDS = { gatling: a => !a[0], rotor: a => !a[0], sprint: a => !a[0], hordeBed: a => !a[0] };
+  for (const name of EVENTS) api[name] = (...a) => { if (!dir || !(live() || ENDS[name]?.(a))) return; const t = performance.now(); try { dir[name](...a); } catch (e) { console.warn('sound', name, e); } spent += performance.now() - t; };
+  window.__sound = api;                                                // for tools, like __info
+  return api;
 }

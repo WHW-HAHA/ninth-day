@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>末街 · 试听页</title>
+<style>
+:root{--bg:#0e1114;--panel:#171b20;--line:#2a3138;--ink:#e9edf0;--dim:#9aa6b1;--amber:#ffb25a;--cyan:#39cdea;--red:#ff6a58}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 120px}h1{font-size:28px;margin:0 0 6px;font-weight:600}h2{font-size:19px;margin:38px 0 10px;font-weight:600}p{margin:.4em 0;max-width:46em}.dim{color:var(--dim)}
+button{font:inherit;color:var(--ink);background:#222930;border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer}button:hover{border-color:var(--dim)}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 0;margin-top:18px;display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.on{background:var(--amber)!important;color:#1a1205;border-color:var(--amber)!important}.bar label{display:flex;gap:10px;align-items:center;color:var(--dim)}input[type=range]{accent-color:var(--amber);width:150px}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr) 230px 128px 148px;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.row b{font-weight:600}.row p{margin:0;font-size:14px;color:var(--dim);line-height:1.5}.row canvas{width:230px;height:46px;display:block}.play{padding:10px 0;width:76px}.play.go{background:var(--amber);color:#1a1205}
+.num{font-size:14px;font-variant-numeric:tabular-nums;color:var(--dim)}.num i{font-style:normal;color:var(--ink);display:inline-block;min-width:3.4em}.vote{display:flex;gap:6px;flex-wrap:wrap}.vote button{font-size:13px;padding:4px 9px}.vote .bad.on{background:var(--red)!important;border-color:var(--red)!important}
+.tune{grid-column:1/-1;background:var(--panel);border-radius:8px;padding:16px 18px;margin-top:4px}.tune fieldset{border:0;border-top:1px solid var(--line);margin:0 0 6px;padding:10px 0 4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 22px}.tune legend{padding:0 12px 0 0;font-size:14px;color:var(--amber)}.tune label{display:grid;grid-template-columns:7.2em 1fr 4.2em;gap:8px;align-items:center;font-size:13px;color:var(--dim)}.tune legend label{display:flex;color:inherit}.tune input[type=range]{width:100%}.tune output{color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}textarea{width:100%;min-height:110px;background:#0b0e11;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px;font:13px/1.5 ui-monospace,Consolas,"Microsoft YaHei UI",monospace;margin-top:10px}
+#wait{color:var(--amber)}@media(max-width:900px){.row{grid-template-columns:76px 1fr}.row canvas,.row .num,.row .vote{grid-column:2}}
+</style></head><body><main>
+<h1>末街 · 试听页</h1>
+<p>做这些声音的人听不到声音，只能看数字和图。<b>好不好听，由你的耳朵决定。</b>请戴耳机听一遍，再用 iPad 的喇叭听一遍（小喇叭放不出很低的声音，会差很多）。</p>
+<p class="dim">怎么用：点「播放」听一声；觉得行就点「可以」，不行就点「不行」；页面最下面会自动整理出一段话，复制给我就行。想自己动手调，点「调一调」。</p>
+<div class="bar"><div class="seg" id="far"></div><label>音量 <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label><button id="stop">全部停下</button><span id="wait" role="status">正在准备声音…</span></div>
+<div id="list"></div>
+<h2>你的意见</h2><p class="dim">上面点过的会出现在这里，也可以直接往里写。</p><textarea id="says" aria-label="意见"></textarea><div class="acts"><button id="copy">复制意见</button></div>
+<h2>数字是什么意思</h2>
+<p class="dim">「响度」是按人耳的感觉算的，最响是 0，越小越轻；差 10 听起来大约响一倍。「时长」是听得见的长度。波形图从左到右是时间，越高越响：左边一下子冲高的听起来「脆、狠」，慢慢鼓起来的听起来「远、软」。</p>
+</main><script src="sounds.js"></script></body></html>

@@ -1,0 +1,19 @@
+{
+  "id": "pistol",
+  "name": "灯芯手枪（步枪打光后）",
+  "group": "己方武器",
+  "note": "比步枪更薄、更稀，一听就知道火力不够了。",
+  "version": 1,
+  "level": 0.42,
+  "length": 0.22,
+  "variants": 4,
+  "pitch": 0.08,
+  "carry": 35,
+  "burst": { "n": 2, "gap": 0.21, "loose": 0.3 },
+  "tail": { "mix": 0.12, "time": 0.18, "low": 2600 },
+  "demo": { "repeat": 4, "every": 0.5 },
+  "layers": [
+    { "name": "脆响", "type": "noise", "filter": "bandpass", "f0": 2500, "f1": 1500, "q": 1, "attack": 0.0004, "decay": 0.05, "gain": 0.9, "vary": 0.08 },
+    { "name": "枪身", "type": "tone", "wave": "triangle", "f0": 520, "f1": 230, "sweep": 0.03, "attack": 0.0005, "decay": 0.05, "gain": 0.5 }
+  ]
+}

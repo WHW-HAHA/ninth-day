@@ -1,0 +1,21 @@
+{
+  "id": "rifle",
+  "name": "灯芯步枪",
+  "group": "己方武器",
+  "note": "短、脆、干净，几个人错开着打。每发音高随机，不应该像缝纫机。",
+  "version": 1,
+  "level": 0.6,
+  "length": 0.32,
+  "variants": 6,
+  "pitch": 0.08,
+  "carry": 45,
+  "drive": 1.5,
+  "burst": { "n": 5, "gap": 0.092, "loose": 0.35 },
+  "tail": { "mix": 0.32, "time": 0.28, "low": 3200, "echoes": [[0.05,0.5]] },
+  "demo": { "repeat": 4, "every": 0.5 },
+  "layers": [
+    { "name": "脆响", "type": "noise", "filter": "bandpass", "f0": 3400, "f1": 1700, "q": 0.55, "attack": 0.0004, "hold": 0.004, "decay": 0.075, "gain": 1, "vary": 0.08 },
+    { "name": "枪身", "type": "noise", "filter": "lowpass", "f0": 1500, "f1": 320, "sweep": 0.06, "attack": 0.0006, "decay": 0.085, "gain": 0.6 },
+    { "name": "小重击", "type": "tone", "f0": 260, "f1": 105, "sweep": 0.03, "attack": 0.0006, "decay": 0.07, "gain": 0.55 }
+  ]
+}

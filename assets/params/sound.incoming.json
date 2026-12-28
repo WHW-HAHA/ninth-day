@@ -1,0 +1,16 @@
+{
+  "id": "incoming",
+  "name": "火箭下坠的哨音",
+  "group": "己方武器",
+  "note": "落点在近处时，落地前半秒多一点的下坠哨音，由高到低。提醒躲开。",
+  "version": 1,
+  "level": 0.26,
+  "length": 0.72,
+  "variants": 2,
+  "pitch": 0.06,
+  "carry": 45,
+  "layers": [
+    { "name": "哨音", "type": "tone", "f0": 2100, "f1": 820, "sweep": 0.62, "attack": 0.5, "decay": 0.12, "gain": 0.5, "fm": {"rate": 17, "depth": 22} },
+    { "name": "风声", "type": "noise", "filter": "bandpass", "f0": 2300, "f1": 900, "sweep": 0.62, "q": 3, "attack": 0.55, "decay": 0.12, "gain": 0.7 }
+  ]
+}

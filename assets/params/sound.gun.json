@@ -1,0 +1,21 @@
+{
+  "id": "gun",
+  "name": "游隼机炮",
+  "group": "己方武器",
+  "note": "比步枪低沉得多的连续重击，每秒十来发，像在头顶捶门。",
+  "version": 1,
+  "level": 0.44,
+  "length": 0.42,
+  "variants": 5,
+  "pitch": 0.04,
+  "carry": 65,
+  "drive": 1.8,
+  "burst": { "n": 4, "gap": 0.075, "loose": 0.02 },
+  "tail": { "mix": 0.2, "time": 0.32, "low": 1400 },
+  "demo": { "repeat": 6, "every": 0.3 },
+  "layers": [
+    { "name": "重击", "type": "tone", "f0": 230, "f1": 74, "sweep": 0.05, "attack": 0.0006, "hold": 0.008, "decay": 0.14, "gain": 0.75, "drive": 2.2 },
+    { "name": "爆响", "type": "noise", "filter": "lowpass", "f0": 3000, "f1": 380, "sweep": 0.09, "attack": 0.0006, "decay": 0.13, "gain": 1 },
+    { "name": "脆响", "type": "noise", "filter": "bandpass", "f0": 2000, "f1": 1200, "q": 0.7, "attack": 0.0004, "decay": 0.04, "gain": 0.8 }
+  ]
+}

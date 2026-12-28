@@ -1,0 +1,20 @@
+{
+  "id": "strike",
+  "name": "游隼火箭（一枚）",
+  "group": "己方武器",
+  "note": "一串八枚，每枚短促地「咻」一声，比连枷的火箭轻快。",
+  "version": 1,
+  "level": 0.36,
+  "length": 0.6,
+  "variants": 4,
+  "pitch": 0.08,
+  "carry": 65,
+  "burst": { "n": 8, "gap": 0.1, "loose": 0.08 },
+  "tail": { "mix": 0.15, "time": 0.45, "low": 2000 },
+  "demo": { "repeat": 1 },
+  "layers": [
+    { "name": "点火脆响", "type": "noise", "filter": "bandpass", "f0": 3600, "f1": 1900, "q": 0.7, "attack": 0.0005, "decay": 0.05, "gain": 0.8 },
+    { "name": "呼啸", "type": "noise", "filter": "bandpass", "f0": 900, "f1": 3000, "f2": 1100, "sweep": 0.12, "sweep2": 0.32, "q": 1.8, "attack": 0.02, "decay": 0.45, "gain": 0.8 },
+    { "name": "低频", "type": "tone", "f0": 150, "f1": 75, "sweep": 0.08, "attack": 0.001, "decay": 0.14, "gain": 0.45 }
+  ]
+}

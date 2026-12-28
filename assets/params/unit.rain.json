@@ -1,0 +1,22 @@
+{
+  "id": "unit.rain",
+  "note": "连枷：六轮火箭车。细长卡车，后面一个抬起一角的方形发射箱。",
+  "params": {
+    "hull": {"name": "车体主色", "color": "hullOlive"},
+    "hullDark": {"name": "车体暗面", "color": "hullOliveDark"},
+    "deep": {"name": "车体最暗处", "color": "hullDeep"},
+    "metal": {"name": "枪炮和支架", "color": "gunmetal"},
+    "steel": {"name": "裸钢", "color": "steel"},
+    "cloth": {"name": "帆布", "color": "canvas"},
+    "lamp": {"name": "车灯", "color": "headlight"},
+    "tail": {"name": "尾灯", "color": "tailRed"},
+    "warn": {"name": "警示灯", "color": "warnAmber"},
+    "box": {"name": "发射箱大小", "v": 1, "min": 0.7, "max": 1.4, "step": 0.01},
+    "tube": {"name": "发射管粗细", "v": 1, "min": 0.6, "max": 1.15, "step": 0.01},
+    "teamArea": {"name": "队伍色面积", "v": 1, "min": 0.4, "max": 1.4, "step": 0.01},
+    "lampHalo": {"name": "车灯光晕亮度", "v": 0.7, "min": 0, "max": 2, "step": 0.01},
+    "lampThrow": {"name": "车灯照地亮度", "v": 0.32, "min": 0, "max": 1, "step": 0.01},
+    "warnHalo": {"name": "警示灯光晕亮度", "v": 0.7, "min": 0, "max": 2, "step": 0.01},
+    "warnPool": {"name": "警示灯照地亮度", "v": 0.13, "min": 0, "max": 0.6, "step": 0.01}
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "alarm",
+  "name": "警报",
+  "group": "警报、灯、提示",
+  "note": "老式手摇警报的感觉，两个音交替三次。响但不刺耳。",
+  "version": 1,
+  "level": 0.34,
+  "length": 1.5,
+  "carry": 300,
+  "tail": { "mix": 0.3, "time": 0.8, "low": 1800, "echoes": [[0.13,0.4]] },
+  "layers": [
+    { "name": "号角", "type": "tone", "wave": "sawtooth", "notes": [[0,587],[0.16,440],[0.32,587],[0.48,440],[0.64,587],[0.8,440]], "attack": 0.015, "hold": 0.09, "decay": 0.12, "gain": 0.5, "filter": {"type": "lowpass", "f0": 1700, "q": 1} },
+    { "name": "低八度", "type": "tone", "wave": "square", "notes": [[0,293.5],[0.16,220],[0.32,293.5],[0.48,220],[0.64,293.5],[0.8,220]], "attack": 0.015, "hold": 0.09, "decay": 0.12, "gain": 0.25, "filter": {"type": "lowpass", "f0": 900} }
+  ]
+}

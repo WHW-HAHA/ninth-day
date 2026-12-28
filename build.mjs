@@ -6,4 +6,5 @@ await build({ entryPoints: ['src/game/horde-test.js'], bundle: true, minify: tru
 await build({ entryPoints: ['src/game/models-page.js'], bundle: true, minify: true, format: 'iife', outfile: 'docs/play/models.js' });
 await build({ entryPoints: ['src/net/client.js'], bundle: true, minify: true, format: 'iife', outfile: 'docs/play/net.js' });
 await build({ entryPoints: ['src/game/main.js'], bundle: true, minify: true, format: 'iife', outfile: 'docs/play/game.js', metafile: false });
+await build({ entryPoints: ['src/audio/page.js'], bundle: true, minify: true, format: 'iife', outfile: 'docs/art/sounds.js' });
 console.log('built');

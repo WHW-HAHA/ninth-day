@@ -1,0 +1,12 @@
+{
+  "id": "click",
+  "name": "界面点击",
+  "group": "警报、灯、提示",
+  "note": "很轻的一下。",
+  "version": 1,
+  "level": 0.2,
+  "length": 0.12,
+  "layers": [
+    { "name": "点", "type": "tone", "wave": "triangle", "f0": 880, "f1": 1180, "sweep": 0.05, "attack": 0.003, "decay": 0.09, "gain": 0.8 }
+  ]
+}

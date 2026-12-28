@@ -1,17 +1,15 @@
 // 末街: assembles session, city, horde, actors, effects, interface and sound into the page docs/play/index.html.
-// ?tier=high|mid|low  ?bots=1 (watch a computer play my seat)  ?seed=  ?t=seconds (skip ahead)  ?kind=  ?slot=  ?name=  ?touch=1  ?lang=en  ?perf=1
+// ?tier=high|mid|pad|low  ?bots=1 (watch a computer play my seat)  ?seed=  ?t=seconds (skip ahead)  ?kind=  ?slot=  ?name=  ?touch=1  ?lang=en  ?perf=1
 import * as THREE from 'three';
 import { layout as L } from '../shared/layout.js';
 import { UNITS, HORDE, MATCH, KINDS } from '../shared/constants.js';
 import { STYLES } from '../styles.js';
 import { M, G, GATE0, C_TOWER } from './look.js';
-import { buildWorld, groundY, zoneCirc } from './world.js';
+import { worldSteps, groundY, zoneCirc } from './world.js';
 import { createStage, createGovernor, TIERS } from './stage.js';
 import { createFx, MOTE, SMOKE, FLASH } from './fx.js';
 import { createActors } from './actors.js';
-import { createHorde } from './horde.js';
-import { createSwarm } from './swarm.js';
-import { uRim } from './walker.js';
+import { createHorde, CROWD_X, TIERS as CROWD } from './horde.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -19,37 +17,44 @@ import { LocalSession, openSession } from './session.js';
 import { tickModels } from './models.js';
 import { T, ZH } from './text.js';
 import { DAY, SUN } from './day.js';
+import { MOBILE } from './device.js';
+import { createPerf } from './perf.js';
 import { createDay, repaintRings } from './day-scene.js';
+import { compileAll, enterButton, face, painted, rehearse, unroll, until } from './start.js';
+import { loadModels, stats as modelStats } from '../art/baked.js';
+import { DT } from '../shared/constants.js';
 
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), P = STYLES.A.pal, N = 160, C = N * N, TAU = Math.PI * 2;
-const coarse = matchMedia('(pointer:coarse)').matches, DIRECT = Q.get('bots') === '1' || Q.has('t') || Q.get('go') === '1', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k);
+const DIRECT = Q.get('bots') === '1' || Q.has('t') || Q.get('go') === '1', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k);
 const hash = x => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); }, breathe = () => new Promise(r => setTimeout(r));
-document.documentElement.lang = ZH ? 'zh-CN' : 'en'; document.title = T.title; if (DAY) document.body.classList.add('daylight');
+document.documentElement.lang = ZH ? 'zh-CN' : 'en'; document.title = T.title; if (MOBILE) { document.documentElement.classList.add('mob'); $('turn').lastElementChild.textContent = T.turn; } if (DAY) document.body.classList.add('daylight');
 
-let tier = TIERS[Q.get('tier')] ? Q.get('tier') : coarse ? 'mid' : 'high'; const forced = TIERS[Q.get('tier')] !== undefined;
+let tier = TIERS[Q.get('tier')] ? Q.get('tier') : MOBILE ? 'pad' : 'high'; const forced = TIERS[Q.get('tier')] !== undefined;
 const stage = createStage(tier), { scene, camera, rig, renderer, look } = stage; stage.resize(); addEventListener('resize', stage.resize);
 const audio = createAudio(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.start(), { passive: true });
 
 /* ---------- sky ---------- */
 const NIGHT = { bg: '#0a1018', fog: '#101a26', sky: '#6f8fb5', soil: '#1b1a1c', hemi: 0.95, sun: '#8fb2e0', sunK: 0.95, ex: 1.5, fogK: 0.0018 }, DAWN = { bg: '#a9bccb', fog: '#a3b6c6', sky: '#c4d8ea', soil: '#6a665f', hemi: 1.75, sun: '#ffd2a0', sunK: 3.9, ex: 1.12, fogK: 0.0012 };
 scene.background = new THREE.Color(NIGHT.bg); scene.fog = new THREE.FogExp2(NIGHT.fog, NIGHT.fogK); const hemi = new THREE.HemisphereLight(NIGHT.sky, NIGHT.soil, NIGHT.hemi), moon = new THREE.DirectionalLight(NIGHT.sun, NIGHT.sunK); scene.add(hemi, moon);
-moon.position.set(170, 230, -120); moon.castShadow = true; Object.assign(moon.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 700 }); moon.shadow.mapSize.setScalar(stage.tier.shadow); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.12; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+moon.position.set(170, 230, -120); moon.castShadow = DAY || stage.tier.moon; Object.assign(moon.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 700 }); moon.shadow.mapSize.setScalar(stage.tier.shadow); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.12; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 const col = [new THREE.Color(), new THREE.Color()], blend = (out, a, b, k) => out.copy(col[0].set(a)).lerp(col[1].set(b), k); let sunUp = false, sunny = null, storm = 0;   // sunny: the daylight scene, only in daylight
 function sky(day, gloom) {
   if (DAY) return sunny.sky(day, gloom, storm);
   const k = soft(day); blend(scene.background, NIGHT.bg, DAWN.bg, k); blend(scene.fog.color, NIGHT.fog, DAWN.fog, k); blend(hemi.color, NIGHT.sky, DAWN.sky, k); blend(hemi.groundColor, NIGHT.soil, DAWN.soil, k); hemi.intensity = mix(NIGHT.hemi, DAWN.hemi, k) * (1 - 0.55 * gloom);
   const up = day > 0.42; if (up !== sunUp) { sunUp = up; moon.position.set(...(up ? [250, 120, -90] : [170, 230, -120])); renderer.shadowMap.needsUpdate = true; } moon.color.set(up ? DAWN.sun : NIGHT.sun); moon.intensity = (up ? DAWN.sunK * soft(clamp((day - 0.42) / 0.5, 0, 1)) : NIGHT.sunK * (1 - soft(clamp(day / 0.42, 0, 1)))) * (1 - 0.5 * gloom);
-  look.ex.value = mix(NIGHT.ex, DAWN.ex, k) * (1 - 0.15 * gloom); look.day.value = k; look.sat.value = mix(0.92, 1.0, k); G.uDay.value = k; uRim.value = 1 - k; scene.fog.density = mix(NIGHT.fogK, DAWN.fogK, k) * 190 / rig.d; fx.rain.k.value = 0.1 * (1 - 0.8 * rig.map) * (1 - clamp(day * 1.7, 0, 1));
+  look.ex.value = mix(NIGHT.ex, DAWN.ex, k) * (1 - 0.15 * gloom); look.day.value = k; look.sat.value = mix(0.92, 1.0, k); G.uDay.value = k; scene.fog.density = mix(NIGHT.fogK, DAWN.fogK, k) * 190 / rig.d; fx.rain.k.value = 0.1 * (1 - 0.8 * rig.map) * (1 - clamp(day * 1.7, 0, 1));
 }
 
 /* ---------- match ---------- */
-let fx, swarm, world, actors, horde, hud, input, session = null, time = 0, menu = !DIRECT, finish = -1, result = '', mapHeld = false, seenTick = -1, cost = { sim: 0, horde: 0, actors: 0, hud: 0, draw: 0, all: 0 };
+let fx, world, actors, horde, hud, input, session = null, time = 0, menu = !DIRECT, finish = -1, result = '', mapHeld = false, seenTick = -1, cost = { sim: 0, horde: 0, actors: 0, hud: 0, draw: 0, all: 0 };
 const zoneDark = new Uint8Array(C), shut = new Uint8Array(C), pace = new Float32Array(C).fill(1), lamps = []; let cellsDark = '';
 const bearing = new Int16Array(C).fill(-1), sweepBins = Array.from({ length: 360 }, () => []), swept = new Float32Array(360).fill(-99); let lastBeam = null;
 for (let c = 0; c < C; c++) if (L.grid.walk[c]) { const dx = L.cellX(c) - L.TOWER.x, dz = L.cellZ(c) - L.TOWER.z; if (Math.hypot(dx, dz) < HORDE.beamRange) { const b = bearing[c] = Math.floor((Math.atan2(dx, dz) + Math.PI) / TAU * 360) % 360; sweepBins[b].push(c); } }
 const feed = { walkers: null, runners: null, flow: null, camera, events: [], time: 0, height: 1080, shut, zoneDark, pace }, gone = { on: false, walkers: new Float32Array(C), runners: new Float32Array(C) };
 
-function newHorde() { horde?.dispose(); horde = createHorde({ scene, materials: M, palette: P, tier, walk: L.grid.walk, blocked: (x, z) => world.fleet.solid(x, z), groundY, speed: { walker: HORDE.walker, runner: HORDE.runner }, cap: HORDE.cap, seed: 7 }); }
+/** The crowd asks once about every metre of the map whether a parked car stands there. Only cells near a car need the exact answer. */
+function carAt() { const near = new Uint8Array(C); for (const o of world.fleet.list) for (const a of [-2.7, 0, 2.7]) for (const b of [-2.7, 0, 2.7]) { const c = L.cellOf(o.x + a, o.z + b); if (c >= 0) near[c] = 1; } return (x, z) => { const c = L.cellOf(x, z); return c >= 0 && near[c] === 1 && world.fleet.solid(x, z); }; }
+function newHorde() { horde?.dispose(); horde = createHorde({ renderer, scene, materials: M, tier: CROWD[tier] ? tier : 'low', walk: L.grid.walk, blocked: carAt(), houses: L.buildings, groundY, speed: { walker: HORDE.walker, runner: HORDE.runner }, cap: HORDE.cap, seed: 7 }); }
 
 /* Lamps: every circuit has a little life of its own. It browns out while its block is being overrun, stutters and dies, or surges back on. */
 class Lamp {
@@ -70,6 +75,7 @@ function applyWorld(s) {
   // the crowd slows where the beam has just passed and inside flares, exactly as in the simulation
   const b = Math.floor((s.tower.beam + Math.PI) / TAU * 360) % 360; if (lastBeam !== null) for (let k = lastBeam, g = 0; g < 12; k = (k + 1) % 360, g++) { swept[k] = swept[(k + 180) % 360] = time; if (k === b) break; } lastBeam = b;
   pace.fill(1); if (s.phase !== 'lost') for (let k = 0; k < 360; k++) if (time - swept[k] < HORDE.beamLinger) for (const c of sweepBins[k]) pace[c] = HORDE.beam;
+  if (s.phase === 'lull' || (s.phase === 'boss' && s.phaseT < MATCH.hush)) for (let c = 0; c < C; c++) if (L.grid.outside[c]) pace[c] *= HORDE.ebb;   // the tide outside slackens, as in the simulation
   for (const f of s.flares) for (let z = f.z - f.r; z <= f.z + f.r; z += 4) for (let x = f.x - f.r; x <= f.x + f.r; x += 4) { const c = L.cellOf(x, z); if (c >= 0 && Math.hypot(x - f.x, z - f.z) < f.r) pace[c] = Math.min(pace[c], HORDE.flare * (pace[c] < 1 ? HORDE.beam : 1)); }
 }
 function light(s, dt) {
@@ -119,7 +125,7 @@ function conclude(kind, s) {
     gone.on = true; gone.walkers.set(s.field.walkers); gone.runners.set(s.field.runners); for (let c = 0; c < C; c++) { const n = gone.walkers[c] + gone.runners[c]; if (n < 0.3) continue; const x = L.cellX(c), z = L.cellZ(c); fx.later(1 + Math.hypot(x - L.TOWER.x, z - L.TOWER.z) / 45 + Math.random() * 1.5, () => { gone.walkers[c] = gone.runners[c] = 0; late.push({ type: 'kills', x, z, r: 2, n }); }); }
   }
   if (menu) return; const p = s.players[session.me], e = $('end'); e.className = kind === 'dawn' ? 'won' : 'lost'; e.querySelector('h2').textContent = kind === 'dawn' ? T.won : T.lost; e.querySelector('p').textContent = kind === 'dawn' ? T.wonSub : T.lostSub; const f = n => Math.round(n).toLocaleString('en-US');
-  e.querySelector('.sum').innerHTML = [[f(p.kills), T.youEnd], [f(s.stats.killed), T.teamEnd], [`${s.zones.filter(z => !z.dark).length}/27`, T.litEnd]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join(''); const mine = session; setTimeout(() => { if (session === mine && finish >= 0) { document.body.classList.remove('play'); document.body.classList.add('over'); } }, kind === 'dawn' ? 9000 : 4500);
+  e.querySelector('.sum').innerHTML = [[f(p.kills * CROWD_X), T.youEnd], [f(s.stats.killed * CROWD_X), T.teamEnd], [`${s.zones.filter(z => !z.dark).length}/27`, T.litEnd]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join(''); const mine = session; setTimeout(() => { if (session === mine && finish >= 0) { document.body.classList.remove('play'); document.body.classList.add('over'); } }, kind === 'dawn' ? 9000 : 4500);
 }
 
 /* ---------- one frame ---------- */
@@ -142,7 +148,7 @@ function frame(dt, draw = true) {
   if (!menu && !own.bot && !own.down && own.kind === 'rain' && input.cmd) { const d = clamp(actors.me.aimR, UNITS.rain.main.min, UNITS.rain.main.range), r = UNITS.rain.main.spread + 2; fx.ring(u.x + Math.sin(u.aim) * d, u.z + Math.cos(u.aim) * d, r, 0.034, 0.55, 0.24, 0.05); }
   light(s, dt); const ta = performance.now();
 
-  feed.walkers = gone.on ? gone.walkers : s.field.walkers; feed.runners = gone.on ? gone.runners : s.field.runners; feed.flow = s.field.flow; feed.time = time; feed.height = renderer.domElement.height; horde.update(dt, feed); swarm.update(feed, soft(clamp(rig.map * 2 - 1, 0, 1)), time); const t2 = performance.now();
+  feed.walkers = gone.on ? gone.walkers : s.field.walkers; feed.runners = gone.on ? gone.runners : s.field.runners; feed.flow = s.field.flow; feed.time = time; feed.height = renderer.domElement.height; feed.map = soft(clamp(rig.map * 1.5 - 0.5, 0, 1)); horde.update(dt, feed); const t2 = performance.now();
   fx.far.d = rig.d; const c = fx.rain.c.value, q = clamp(rig.d / 200, 0.5, 3); c.copy(rig.focus); fx.rain.box.value.set(125 * q, 70 * q, 85 * q); fx.rain.len.value = 0.95 * Math.min(q, 1.3); const lit = fx.update(time, camera, renderer.domElement.height);
   const mood = s.zones[zoneCirc(u.x, u.z)]?.dark && !menu && finish < 0 ? 1 : 0; blindness += (mood - blindness) * Math.min(1, dt * 1.5); look.vg.value = DAY ? mix(mix(0.42, 1.15, blindness), 0.3, rig.map) : mix(mix(0.85, 2.3, blindness), 0.3, Math.max(rig.map, look.day.value)); look.hurt.value = finish >= 0 || menu || own.bot && !DIRECT ? 0 : clamp(1 - (time - (u.hurt || -9)) / 0.6, 0, 1) * 0.3 + (own.down ? 0.5 : own.hp < own.maxHp * 0.3 ? 0.35 + 0.12 * Math.sin(time * 6) : 0);
   if (!menu) hud.update(time, s, me, actors, world.power.power, input); const t3 = performance.now();
@@ -152,11 +158,16 @@ function frame(dt, draw = true) {
 }
 
 /* ---------- quality ---------- */
-const governor = createGovernor(() => {                          // resolution first, then the crowd, then bloom
+const setTier = n => { tier = n; stage.setTier(n); audio.tier?.(n); newHorde(); };
+const governor = MOBILE ? createGovernor(() => {                  // smoother edges first, then the crowd and the low tier, resolution last; when the scripts are what is slow, fewer pixels would not help
+  const busy = governor.script() > 13; if (stage.samples && !busy) { stage.setSamples(0); return 'aa off'; }
+  if (tier !== 'low') { setTier('low'); return 'tier low'; }
+  if (stage.scale > 0.75 && !busy) { stage.setScale(stage.scale > 0.9 ? 0.85 : 0.7); return 'scale ' + stage.scale; } return null;
+}, 22.2, () => { stage.setScale(1); if (tier !== 'pad') setTier('pad'); stage.setSamples(TIERS.pad.aa); }) : createGovernor(() => {                          // resolution first, then the crowd, then bloom
   if (stage.scale > 0.75) { stage.setScale(stage.scale > 0.9 ? 0.85 : 0.7); return 'scale ' + stage.scale; }
-  if (tier !== 'low') { tier = tier === 'high' ? 'mid' : 'low'; const bloom = stage.bloom.enabled; stage.setTier(tier); stage.bloom.enabled = bloom; newHorde(); return 'horde ' + tier; }
+  if (tier !== 'low') { const bloom = stage.bloom.enabled; setTier(tier === 'high' ? 'mid' : 'low'); stage.bloom.enabled = bloom; return 'horde ' + tier; }
   if (stage.bloom.enabled) { stage.bloom.enabled = false; return 'bloom off'; } return null;
-}, coarse ? 38 : 21);
+}, 21);
 function sync() { const g = renderer.getContext(), q = new Uint8Array(4); renderer.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); return performance.now(); }
 let hold = false;
 /** Average whole-frame time in ms with the GPU forced to finish at both ends. */
@@ -169,7 +180,7 @@ window.__benchDetail = n => {
 window.__step = (dt = 1 / 30, n = 1, draw = true) => { hold = true; for (let i = 0; i < n; i++) frame(dt, draw && i === n - 1); return info(); }; window.__hold = v => { hold = v; };
 
 function info() { const s = session.state, u = actors.units[session.me]; return { tier, scale: stage.scale, phase: s.phase, wave: s.wave, time: s.time, me: session.me, x: u.x, z: u.z, dark: s.zones.map((z, i) => (z.dark ? i : -1)).filter(i => i >= 0), gates: s.gates.map(g => Math.round(g.hp)), tower: Math.round(s.tower.hp), alive: Math.round(s.stats.alive), horde: horde.stats, foes: s.foes.length, ms: governor.avg(), steps: governor.steps }; }
-window.__info = info; window.__sim = () => session.sim; window.__view = v => Object.assign(rig, v); // for the test scripts
+window.__info = info; window.__cost = () => ({ ...cost, programs: renderer.info.programs.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }); window.__census = () => { for (const k in M) M[k].name = k; return stage.census(); }; window.__sim = () => session.sim; window.__shaders = () => { const g = renderer.getContext(), all = renderer.info.programs; return { count: all.length, failed: all.filter(p => !g.getProgramParameter(p.program, g.LINK_STATUS)).map(p => p.name + ' ' + g.getProgramInfoLog(p.program)) }; }; window.__crowd = () => horde; window.__view = v => Object.assign(rig, v); // for the test scripts
 
 /** By day the portraits are cut out: a black backdrop that vanishes at night would sit on a sunlit street as a dark halo. */
 function blackout(c) { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data, r = p[0] + 5, q = p[1] + 5, b = p[2] + 5; for (let i = 0; i < p.length; i += 4) { p[i] = Math.max(0, p[i] - r); p[i + 1] = Math.max(0, p[i + 1] - q); p[i + 2] = Math.max(0, p[i + 2] - b); p[i + 3] = Math.min(255, Math.max(p[i], p[i + 1], p[i + 2]) * 9); } g.putImageData(d, 0, 0); }
@@ -183,6 +194,13 @@ async function portraits() {
 }
 
 /* ---------- start ---------- */
+/** Hands everything that stands still to the stage, which then only walks what the camera sees. */
+function settle() {
+  // A material shared by plain and by instanced meshes makes three look its program up again on every switch, several times a frame. Each sort gets its own copy; the programs are the same ones.
+  const twins = new Map(); for (const o of scene.children) if (o.isInstancedMesh) { const k = o.material.uuid + !!o.instanceColor; let m = twins.get(k); if (!m) { m = o.material.clone(); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; m.name = o.material.name; twins.set(k, m); } o.material = m; }
+  for (const o of [...scene.children]) if (o.isMesh && !o.isInstancedMesh && !o.matrixAutoUpdate && o.frustumCulled) stage.keep(o);
+  world.gates.forEach((o, i) => stage.keep(o, L.GATES[i].half + 16)); for (const o of world.relays) stage.keep(o, 8, true); stage.keep(world.mark, 22);
+}
 const seed = Q.has('seed') ? +Q.get('seed') : undefined, slot = Q.has('slot') ? +Q.get('slot') : null;
 let started = false;                                                     // ?seed and ?t only shape the first match
 async function enter(kind, name) {
@@ -197,21 +215,27 @@ function timeSwitch() {
 }
 async function boot() {
   const marks = window.__load = {}; let t0 = performance.now(); const mark = k => { const n = performance.now(); marks[k] = Math.round(n - t0); t0 = n; };
-  const start = $('start'); start.querySelector('h1').textContent = T.title; start.querySelector('p').textContent = T.sub; $('enter').textContent = T.loading; $('again').textContent = T.again; $('nick').placeholder = T.name; $('nick').value = localStorage.getItem('ls.name') ?? ''; $('hint').textContent = coarse ? T.touch : T.keys; if (DIRECT) setBody('play'); timeSwitch(); await breathe(); await breathe();
-  mark('page'); fx = createFx(scene, { dust: stage.tier.dust }); world = buildWorld(scene, renderer); for (let i = 0; i < 38; i++) lamps.push(new Lamp(i)); swarm = createSwarm(scene); await breathe();
-  mark('city'); actors = createActors(scene, fx, () => tier); if (DAY) { repaintRings(scene); sunny = createDay({ scene, stage, fx, world, sun: moon, hemi }); } for (const _ of actors.warm()) await breathe(); newHorde(); mark('models'); const faces = await portraits(); mark('faces');
+  const start = $('start'); start.querySelector('h1').textContent = T.title; start.querySelector('p').textContent = T.sub; $('again').textContent = T.again; $('nick').placeholder = T.name; $('nick').value = localStorage.getItem('ls.name') ?? ''; $('hint').textContent = MOBILE ? T.touch : T.keys; if (DIRECT) setBody('play'); timeSwitch();
+  // the start screen can be used from here on; everything below happens behind it, in pieces (start.js)
+  const faces = Object.fromEntries(KINDS.map(k => [k, face(k)])), button = enterButton($('enter'), T, () => go()), quick = () => DIRECT || button.wanted; window.__portraits = portraits;
   $('kinds').innerHTML = KINDS.map((k, i) => `<label><input type="radio" name="kind" value="${k}" ${k === (localStorage.getItem('ls.kind') ?? 'anvil') ? 'checked' : ''}><img alt="" src="${faces[k]}"><b>${T.kind[k]}</b><span>${T.role[k]}</span><i></i></label>`).join('');
+  $('enter').onclick = button.press; $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') button.press(); }); await painted();
+  mark('page'); await loadModels(); button.step(0.05); fx = createFx(scene, { dust: stage.tier.dust }); await breathe(); let part = 0; world = await unroll(worldSteps(scene, renderer), () => button.step(0.05 + 0.05 * ++part)); for (let i = 0; i < 38; i++) lamps.push(new Lamp(i)); await breathe();
+  mark('city'); actors = createActors(scene, fx, () => (tier === 'pad' ? 'low' : tier)); if (DAY) { repaintRings(scene); sunny = createDay({ scene, stage, fx, world, sun: moon, hemi }); } for (const _ of actors.warm()) await breathe(); button.step(0.5); newHorde(); mark('models'); marks.live = modelStats.live;
   hud = createHud({ stage, faces, input: () => input, on: { mute: () => audio.toggle(), muted: () => audio.muted, map: () => { mapHeld = !mapHeld; } } }); input = createInput(stage, { sl: $('sl'), sr: $('sr'), ability: $('ab') }, { map: v => { mapHeld = v; } });
-  if (DAY) sunny.moved();
-  if (DIRECT) await enter(Q.get('kind') ?? 'anvil', Q.get('name') ?? localStorage.getItem('ls.name') ?? T.you); else session = new LocalSession({ seed: 11, watch: true, skip: 96, slot: 3 });
-  mark('session');
+  // one of every kind of thing stands in the scene while the driver builds the shaders, on its own threads
+  const all = actors.showcase(rig.focus), none = { walkers: new Float32Array(C), runners: new Float32Array(C), flow: new Int8Array(C * 2) }, away = camera.clone(); away.position.y = 5000;
+  const shaders = compileAll(stage, () => { horde.update(0, { ...feed, ...none, camera: away }); fx.paint(renderer); if (DAY) sunny.castShadows([actors.root], horde); stage.render(); }); settle(); if (DAY) sunny.moved(); mark('compile'); button.step(0.55); await breathe();
+  if (DIRECT) await enter(Q.get('kind') ?? 'anvil', Q.get('name') ?? localStorage.getItem('ls.name') ?? T.you); else { session = new LocalSession({ seed: 11, watch: true, slot: 3 }); await rehearse(session.sim, 96, DT, quick, k => button.step(0.55 + 0.25 * k)); }
+  mark('session'); await until(shaders.ready); await shaders.collect(); mark('link'); button.step(0.85);
   // draw every kind of thing once, so that no shader is compiled in the middle of a fight
-  const all = actors.showcase(rig.focus); frame(1 / 60); renderer.shadowMap.needsUpdate = true; frame(1 / 60); all(); fx.blast(rig.focus.x, rig.focus.z, 4, 'cannon'); fx.tracer(0, 1, 0, 1, 1, 1, 10, 1, 1, 1, 1); frame(1 / 60); await breathe();
-  mark('shaders'); if (!forced) { const probe = () => { window.__bench(4); return Math.min(window.__bench(6), window.__bench(6), window.__bench(6)); }; let ms = probe(); if (ms > (coarse ? 26 : 10)) { tier = tier === 'high' ? 'mid' : 'low'; stage.setTier(tier); newHorde(); frame(1 / 60); ms = probe(); if (ms > (coarse ? 26 : 13) && tier === 'mid') { tier = 'low'; stage.setTier(tier); newHorde(); } } }
-  mark('probe'); document.body.classList.add('ready'); $('enter').disabled = false; $('enter').textContent = T.enter;
-  const go = async () => { if ($('enter').disabled) return; $('enter').disabled = true; const kind = document.querySelector('[name=kind]:checked')?.value ?? 'anvil', name = $('nick').value.trim(); localStorage.setItem('ls.kind', kind); localStorage.setItem('ls.name', name); audio.start(); audio.click(); await enter(kind, name || T.you); $('enter').disabled = false; };
-  $('enter').onclick = go; $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); $('again').onclick = () => { const p = session.state.players[session.me]; audio.click(); if (session.local) enter(p.kind, p.name); else { setBody('play ready'); if (session.state.phase === 'dawn' || session.state.phase === 'lost') return; } };
-  let prev = performance.now(), n = 0; const perf = Q.get('perf') === '1' && document.body.appendChild(Object.assign(document.createElement('pre'), { style: 'position:fixed;left:8px;bottom:50px;color:#fff;font:12px monospace;pointer-events:none' }));
-  requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const ms = now - prev; prev = now; if (hold) return; frame(Math.min(0.1, Math.max(0.001, ms / 1000))); if (!forced && n > 30) governor.frame(ms); if (++n === 5) window.__ready = info(); if (perf && n % 15 === 0) perf.textContent = `${governor.avg().toFixed(1)} ms · cpu ${cost.all.toFixed(1)} · horde ${cost.horde.toFixed(1)} · ${tier} ×${stage.scale}`; });
+  frame(1 / 60); await breathe(); renderer.shadowMap.needsUpdate = true; frame(1 / 60); all(); await breathe(); fx.blast(rig.focus.x, rig.focus.z, 4, 'cannon'); fx.tracer(0, 1, 0, 1, 1, 1, 10, 1, 1, 1, 1); frame(1 / 60); await breathe();
+  mark('shaders'); if (!forced && !MOBILE) { const probe = () => { let ms = window.__bench(4); for (let i = 0; i < 3 && ms > 7; i++) ms = Math.min(ms, window.__bench(6)); return ms; /* a fast machine is recognised at once */ }; let ms = probe(); if (ms > 10) { tier = tier === 'high' ? 'mid' : 'low'; stage.setTier(tier); newHorde(); frame(1 / 60); ms = probe(); if (ms > 13 && tier === 'mid') { tier = 'low'; stage.setTier(tier); newHorde(); } } }
+  mark('probe'); document.body.classList.add('ready');
+  async function go() { if ($('enter').disabled) return; $('enter').disabled = true; const kind = document.querySelector('[name=kind]:checked')?.value ?? 'anvil', name = $('nick').value.trim(); localStorage.setItem('ls.kind', kind); localStorage.setItem('ls.name', name); audio.start(); audio.click(); await enter(kind, name || T.you); $('enter').disabled = false; }
+  $('again').onclick = () => { const p = session.state.players[session.me]; audio.click(); if (session.local) enter(p.kind, p.name); else { setBody('play ready'); if (session.state.phase === 'dawn' || session.state.phase === 'lost') return; } };
+  let prev = performance.now(), n = 0; const perf = Q.get('perf') === '1' && createPerf(() => ({ cost, tier, scale: stage.scale, samples: stage.samples, steps: governor.steps, size: `${renderer.domElement.width}x${renderer.domElement.height}`, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, load: marks, worker: !!session.worker })), upright = matchMedia('(orientation:portrait)');
+  requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const ms = now - prev; prev = now; if (hold || (MOBILE && upright.matches && session.local)) return; frame(Math.min(0.1, Math.max(0.001, ms / 1000))); if (!forced && n > 30) governor.frame(ms, cost.all); if (++n === 5) window.__ready = info(); if (perf) perf(ms); });
+  button.ready();                                                        // pressed while still loading: goes in now
 }
 boot().catch(e => { console.error(e); $('enter').textContent = String(e.message ?? e); throw e; });

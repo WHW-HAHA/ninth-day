@@ -1,22 +1,36 @@
-// The crowd as seen on the whole-district view, where single bodies are too small to draw: specks for eyes over a red haze, straight from the density field.
+// The ground under the crowd: where single bodies are close, the darkness between their feet; where they are too small to tell apart, the crowd itself,
+// drawn straight from the density field and drifting the way it walks. One quad per occupied 4 m cell, lit like everything else on the street.
 import * as THREE from 'three';
-import { HORDE } from '../shared/constants.js';
-import { DAY } from './day.js';
+import { DAY, CAST } from './day.js';
 
-export function createSwarm(scene) {
-  const N = 160, data = new Uint8Array(N * N), t = new THREE.DataTexture(data, N, N, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
-  const g = new THREE.PlaneGeometry(640, 640).rotateX(-Math.PI / 2), u = { t: { value: t }, k: { value: 0 }, uT: { value: 0 } };
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: u,
-    vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 p;uniform sampler2D t;uniform float k,uT;float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-      void main(){float d=texture2D(t,p/640.+.5).r;if(d<.01)discard;vec2 g=p/1.9,c=floor(g),o=vec2(h(c),h(c+7.3))*.5+.25;float r=h(c+3.1),on=step(r,d*1.5)*(.65+.35*sin(uT*(2.+3.*r)+r*50.));
-      float s=distance(g-c,o),w=fwidth(g.x)*.95;gl_FragColor=vec4((vec3(1.35,1.2,.62)*on*(1.-smoothstep(w*.6,w*1.2,s))+vec3(.36,.024,.012)*smoothstep(0.,.8,d))*k,1.);}` }));
-  if (DAY) { // a dark stain creeping over pale streets
-    m.material.blending = THREE.NormalBlending;
-    m.material.fragmentShader = `varying vec2 p;uniform sampler2D t;uniform float k,uT;float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-      void main(){float d=texture2D(t,p/640.+.5).r;if(d<.01)discard;vec2 g=p/1.7,c=floor(g),o=vec2(h(c),h(c+7.3))*.5+.25;float r=h(c+3.1),on=step(r,d*1.7);
-      float s=distance(g-c,o),w=max(fwidth(g.x)*.95,.2),dot1=on*(1.-smoothstep(w*.7,w*1.4,s)),a=smoothstep(0.,.45,d)*.80;gl_FragColor=vec4(mix(vec3(.215,.022,.012),vec3(.035,.012,.010),dot1),max(a,dot1)*k);}`;
-  }
-  m.position.y = 0.4; m.updateMatrix(); g.translate(0, 0.4, 0); m.layers.set(1); m.renderOrder = 2; m.visible = false; m.frustumCulled = false; scene.add(m);
-  return { update(field, amount, time) { m.visible = amount > 0.02; if (!m.visible) return; u.k.value = amount; u.uT.value = time % 1000; for (let c = 0; c < data.length; c++) data[c] = Math.min(255, (field.walkers[c] + field.runners[c]) / HORDE.cap * 255); t.needsUpdate = true; } };
+const put = (src, tag, code) => { if (!src.includes(tag)) throw new Error('crowd carpet: missing ' + tag); return src.replace(tag, code); };
+// glow: at night the district view shows the crowd as a dull red pressure on the dark streets, the way a map would. Street view never glows.
+const LOOK = DAY ? { near: 'vec3(.055,.034,.022)', far: 'vec3(.085,.040,.026)', head: 'vec3(.20,.13,.085)', top: '.93', glow: 'vec3(0.)' } : { near: 'vec3(.004,.004,.005)', far: 'vec3(.012,.012,.014)', head: 'vec3(.075,.068,.062)', top: '.95', glow: 'vec3(.115,.026,.016)' };
+
+/** uniforms: those of the simulation plus f1, f2, uMap (0 street view .. 1 whole district), uT, uFill (how much the ground makes up for bodies not drawn). max: cells that can be drawn. */
+export function createCarpet(base, uniforms, { max = 7000, cast = false } = {}) {
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
+  const cells = new THREE.InstancedBufferAttribute(new Uint8Array(max * 4), 4); cells.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aCell', cells); g.instanceCount = 0;
+  const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false });
+  mat.onBeforeCompile = (sh, r) => {
+    base.onBeforeCompile(sh, r); Object.assign(sh.uniforms, uniforms);
+    let v = put(sh.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aCell;varying vec2 vAt;');
+    // lit as if at chest height, because that is where a crowd catches the light
+    sh.vertexShader = put(v, '#include <project_vertex>', 'transformed=vec3((aCell.x+position.x)*4.-320.,.235,(aCell.y+position.z)*4.-320.);vAt=transformed.xz;vWP=vec3(vAt.x,1.3,vAt.y);vWN=vec3(0.,1.,0.);\n#include <project_vertex>');
+    const f = put(sh.fragmentShader, '#include <common>', `#include <common>
+      varying vec2 vAt;uniform sampler2D tDen,f1,f2;uniform vec4 uWin;uniform float uMap,uT,uFill;float gM;
+      float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+      float heads(vec2 p,float s,float d){vec2 g=p/s,c=floor(g),o=vec2(h21(c),h21(c+7.3))*.6+.2;return step(h21(c+3.1),d*1.25)*(1.-smoothstep(.18,.46,distance(g-c,o)));}`);
+    sh.fragmentShader = put(put(f, '#include <color_fragment>', `
+      vec2 cu=(vAt+320.)/640.,cw=(vAt-uWin.xy)/uWin.z;float mass=textureLod(f2,cu,0.).g,crowd=textureLod(tDen,cw,0.).g;
+      ${cast ? `crowd=max(crowd,textureLod(tDen,cw-vec2(${CAST[0].toFixed(3)},${CAST[1].toFixed(3)})*1.0/uWin.z,0.).g*.8);` : ''}
+      float foot=1.-exp(-crowd*1.3*uFill),body=smoothstep(.015,.42,mass),al=mix(foot*.78,body*${LOOK.top},uMap);if(al<.02)discard;
+      vec3 tone=${LOOK.near};gM=0.;
+      if(uMap>.01){vec2 fl=textureLod(f1,cu,0.).rg*2.-1.;fl/=max(length(fl),.05);float s=max(1.5,fwidth(vAt.x)*3.2),t=uT*.32,a=fract(t),b=fract(t+.5);                      // two layers take turns, so the drift never tears
+        float m=mix(heads(vAt-fl*a*4.2,s,mass),heads(vAt-fl*b*4.2+17.,s,mass),abs(a*2.-1.));gM=.45+m*1.1;tone=mix(tone,mix(${LOOK.far},${LOOK.head},m),uMap);}
+      diffuseColor=vec4(tone,al);`), '#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (DAY ? '' : `reflectedLight.directDiffuse*=.8;totalEmissiveRadiance+=${LOOK.glow}*gM*uMap;`));
+  };
+  mat.customProgramCacheKey = () => 'carpet' + cast + base.customProgramCacheKey();
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.layers.set(1); mesh.renderOrder = -1; mesh.receiveShadow = false; mesh.name = 'crowd-ground';
+  return { mesh, max, cells: cells.array, set(n) { g.instanceCount = n; mesh.visible = n > 0; if (n) { cells.clearUpdateRanges(); cells.addUpdateRange(0, n * 4); cells.needsUpdate = true; } }, dispose() { g.dispose(); mat.dispose(); } };
 }

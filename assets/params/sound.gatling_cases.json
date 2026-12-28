@@ -1,0 +1,14 @@
+{
+  "id": "gatling_cases",
+  "name": "加特林：弹壳落地",
+  "group": "己方武器",
+  "note": "细碎的铜壳声，叠在开火下面。",
+  "version": 1,
+  "level": 0.16,
+  "length": 2,
+  "loop": true,
+  "carry": 15,
+  "layers": [
+    { "name": "弹壳", "type": "grains", "count": 70, "span": 2, "f0": 2600, "f1": 6800, "short": 0.015, "long": 0.07, "ping": true, "gain": 1 }
+  ]
+}

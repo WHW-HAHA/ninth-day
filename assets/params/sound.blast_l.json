@@ -1,0 +1,21 @@
+{
+  "id": "blast_l",
+  "name": "爆炸（大）",
+  "group": "爆炸和倒塌",
+  "note": "连枷火箭落地、Boss 砸地：先是沉到地底的一轰，然后滚一阵，最后碎石和土哗啦啦落下。",
+  "version": 1,
+  "level": 0.98,
+  "length": 2.3,
+  "variants": 3,
+  "pitch": 0.05,
+  "carry": 115,
+  "drive": 2.2,
+  "tail": { "mix": 0.42, "time": 1.7, "low": 1300, "echoes": [[0.14,0.7],[0.31,0.5],[0.52,0.3]] },
+  "layers": [
+    { "name": "低频轰响", "type": "tone", "f0": 105, "f1": 36, "sweep": 0.2, "attack": 0.001, "hold": 0.09, "decay": 1.15, "gain": 0.95, "drive": 2 },
+    { "name": "胸口一震", "type": "tone", "wave": "triangle", "f0": 330, "f1": 95, "sweep": 0.14, "attack": 0.001, "hold": 0.05, "decay": 0.6, "gain": 0.75, "drive": 2.6 },
+    { "name": "爆响", "type": "noise", "filter": "lowpass", "f0": 2600, "f1": 190, "sweep": 0.6, "attack": 0.001, "hold": 0.07, "decay": 1.25, "gain": 1.4 },
+    { "name": "撕开", "type": "noise", "filter": "bandpass", "f0": 2200, "f1": 700, "sweep": 0.12, "q": 0.6, "attack": 0.0006, "decay": 0.14, "gain": 0.8 },
+    { "name": "碎石和土", "type": "grains", "count": 230, "span": 1.7, "early": 1.15, "f0": 450, "f1": 4200, "short": 0.004, "long": 0.026, "at": 0.16, "gain": 0.8 }
+  ]
+}

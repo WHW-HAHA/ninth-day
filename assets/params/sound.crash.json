@@ -1,0 +1,22 @@
+{
+  "id": "crash",
+  "name": "路障倒塌",
+  "group": "爆炸和倒塌",
+  "note": "钢板扭曲、木头折断、整堵墙砸下来。",
+  "version": 1,
+  "level": 0.9,
+  "length": 1.9,
+  "variants": 2,
+  "pitch": 0.04,
+  "carry": 130,
+  "drive": 1.6,
+  "tail": { "mix": 0.25, "time": 1.1, "low": 1300, "echoes": [[0.13,0.5]] },
+  "layers": [
+    { "name": "砸地", "type": "tone", "f0": 105, "f1": 40, "sweep": 0.14, "at": 0.05, "attack": 0.002, "hold": 0.04, "decay": 0.7, "gain": 0.9, "drive": 1.8 },
+    { "name": "木头折断", "type": "grains", "count": 24, "span": 0.5, "early": 1, "f0": 500, "f1": 2200, "short": 0.012, "long": 0.05, "gain": 0.7 },
+    { "name": "钢板", "type": "metal", "f0": 170, "ratios": [1,1.41,2.19,2.83,3.7,5.1,6.6], "decay": 1.3, "at": 0.06, "gain": 0.42 },
+    { "name": "钢板二次弹起", "type": "metal", "f0": 236, "ratios": [1,1.37,2.4,3.3,4.9], "decay": 0.6, "at": 0.42, "gain": 0.24 },
+    { "name": "尘土", "type": "noise", "filter": "lowpass", "f0": 1800, "f1": 160, "sweep": 0.8, "at": 0.04, "attack": 0.02, "decay": 1.2, "gain": 0.7 },
+    { "name": "碎块", "type": "grains", "count": 110, "span": 1.4, "f0": 500, "f1": 4500, "short": 0.005, "long": 0.03, "at": 0.15, "gain": 0.4 }
+  ]
+}

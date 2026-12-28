@@ -1,0 +1,16 @@
+{
+  "id": "engine",
+  "name": "加速：引擎",
+  "group": "氛围和移动",
+  "note": "按住加速时，发动机转速升上去。轻，垫在下面。",
+  "version": 1,
+  "level": 0.62,
+  "length": 1,
+  "loop": true,
+  "carry": 25,
+  "layers": [
+    { "name": "发动机", "type": "pulses", "rate": 38, "f0": 145, "decay": 0.024, "grit": 0.45, "wobble": 0.18, "uneven": 0.05, "gain": 0.8 },
+    { "name": "机体共鸣", "type": "hum", "f0": 76, "harmonics": 12, "fall": 0.6, "gain": 0.5 },
+    { "name": "涡轮增压", "type": "noise", "filter": "bandpass", "f0": 1900, "q": 3, "gain": 0.1 }
+  ]
+}

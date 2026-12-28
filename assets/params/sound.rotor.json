@@ -1,0 +1,16 @@
+{
+  "id": "rotor",
+  "name": "游隼旋翼",
+  "group": "氛围和移动",
+  "note": "持续的拍打声，自己开游隼时才明显。",
+  "version": 1,
+  "level": 0.9,
+  "length": 1,
+  "loop": true,
+  "carry": 25,
+  "layers": [
+    { "name": "桨叶拍打", "type": "pulses", "rate": 13, "f0": 74, "decay": 0.07, "grit": 0.45, "wobble": 0.12, "gain": 0.9 },
+    { "name": "气流", "type": "noise", "filter": "bandpass", "f0": 620, "q": 0.7, "gain": 0.35, "am": {"rate": 13, "depth": 0.8, "sharp": 1.5} },
+    { "name": "涡轮", "type": "hum", "f0": 640, "harmonics": 3, "fall": 1.3, "gain": 0.05 }
+  ]
+}

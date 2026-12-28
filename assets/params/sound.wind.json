@@ -1,0 +1,15 @@
+{
+  "id": "wind",
+  "name": "风（白昼用）",
+  "group": "氛围和移动",
+  "note": "白天没有雨，只有空街上的风。",
+  "version": 1,
+  "level": 0.42,
+  "length": 8,
+  "loop": true,
+  "rate": 24000,
+  "layers": [
+    { "name": "低风", "type": "noise", "filter": "lowpass", "f0": 210, "gain": 0.7, "am": {"rate": 0.25, "depth": 0.55} },
+    { "name": "穿过街口", "type": "noise", "filter": "bandpass", "f0": 520, "q": 2.2, "gain": 0.3, "am": {"rate": 0.125, "depth": 0.85} }
+  ]
+}

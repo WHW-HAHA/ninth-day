@@ -1,0 +1,17 @@
+{
+  "id": "acid_hit",
+  "name": "酸液落地",
+  "group": "尸群和 Boss",
+  "note": "「啪」地摊开，接着滋滋地烧。",
+  "version": 1,
+  "level": 0.42,
+  "length": 1.1,
+  "variants": 2,
+  "pitch": 0.08,
+  "carry": 40,
+  "layers": [
+    { "name": "摊开", "type": "noise", "filter": "lowpass", "f0": 1700, "f1": 240, "sweep": 0.12, "attack": 0.002, "decay": 0.2, "gain": 0.9 },
+    { "name": "滋滋", "type": "noise", "filter": "highpass", "f0": 3800, "at": 0.05, "attack": 0.08, "hold": 0.15, "decay": 0.75, "gain": 0.3 },
+    { "name": "冒泡", "type": "grains", "count": 34, "span": 0.8, "early": 1, "f0": 350, "f1": 1500, "short": 0.012, "long": 0.04, "ping": true, "at": 0.08, "gain": 0.4 }
+  ]
+}

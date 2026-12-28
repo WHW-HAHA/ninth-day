@@ -5,8 +5,15 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
-// px: most pixels drawn (a 4K or phone screen is scaled up from this), aa: samples, bloom, dust: share of rain and smoke
-export const TIERS = { high: { px: 3.7e6, aa: 4, bloom: true, dust: 1, shadow: 4096 }, mid: { px: 2.1e6, aa: 2, bloom: true, dust: 0.6, shadow: 4096 }, low: { px: 1.0e6, aa: 0, bloom: false, dust: 0.35, shadow: 2048 } };
+// px: most pixels drawn (a 4K or phone screen is scaled up from this), aa: samples, bloom, dust: share of rain and smoke, shadow: size of the map that is drawn once,
+// cast: shadows that move, moon: shadows by night, sunGap: seconds between two redraws of the fixed shadows, pass: post passes at most besides the picture itself.
+// pad is the lowest machine the game must run well on (iPad mini 6), low is where a slow one ends up.
+export const TIERS = {
+  high: { px: 3.7e6, aa: 4, bloom: true, dust: 1, shadow: 4096, cast: true, moon: true, sunGap: 0.3 },
+  mid: { px: 2.1e6, aa: 2, bloom: true, dust: 0.6, shadow: 4096, cast: true, moon: true, sunGap: 0.3 },
+  pad: { px: 1.5e6, aa: 2, bloom: false, dust: 0.3, shadow: 1024, cast: false, moon: false, sunGap: 2 },
+  low: { px: 1.0e6, aa: 0, bloom: false, dust: 0.3, shadow: 1024, cast: false, moon: false, sunGap: 2 },
+};
 const FOV = 30, TAN = Math.tan(FOV * Math.PI / 360), PITCH = 55 * Math.PI / 180, MAP_PITCH = 64 * Math.PI / 180;
 
 export function createStage(tierName) {
@@ -36,19 +43,51 @@ export function createStage(tierName) {
       camera.userData.px = 2 * TAN / renderer.domElement.height; this.radius = this.d * TAN * 1.3;
     },
   };
+  /* ---------- things that never move ----------
+     Left alone, the renderer walks every node of the city twice a frame (matrices, then frustum). These hang under one holder whose child list
+     holds only what the camera sees. While the fixed shadows are redrawn everything is back in the list. */
+  const still = [], holder = new THREE.Object3D(), seen = [], fr = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere(); holder.matrixAutoUpdate = false; holder.name = 'still'; scene.add(holder);
+  holder.updateMatrixWorld = () => { for (const o of holder.children) if (o.isGroup && live.has(o)) o.updateMatrixWorld(); }; const live = new Set();
+  /** o: a mesh in place, or a group with its radius r in metres. moving: parts of it are animated, so its matrices are kept up while it is in view. */
+  function keep(o, r = 0, moving = false) {
+    o.updateWorldMatrix(true, true); if (!r && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = r ? new THREE.Vector3().setFromMatrixPosition(o.matrixWorld) : o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+    still.push({ o, x: c.x, y: c.y, z: c.z, r: r || o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() }); scene.remove(o); o.parent = holder; if (moving) live.add(o); else o.traverse(q => { if (q.isSkinnedMesh && !q.skeleton.fixed) { q.skeleton.update(); q.skeleton.fixed = true; q.skeleton.update = () => {}; } });
+  }
+  function cull() {
+    const all = renderer.shadowMap.needsUpdate, cam = composer.passes[0].camera; fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let n = 0;
+    for (const e of still) { ball.center.set(e.x, e.y, e.z); ball.radius = e.r; if (all || fr.intersectsSphere(ball)) seen[n++] = e.o; } seen.length = n; holder.children = seen;
+  }
+
   const ray = new THREE.Vector3();
   return {
     renderer, scene, camera, composer, look, rig, resize, tiers: TIERS, get W() { return W; }, get H() { return H; }, get tier() { return T; }, bloom: bl,
     setScale(s) { scale = s; resize(); }, get scale() { return scale; },
-    setTier(n) { T = TIERS[n]; bl.enabled = T.bloom; for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.samples = T.aa; t.dispose(); } resize(); },
+    setTier(n) { T = TIERS[n]; bl.enabled = T.bloom; this.setSamples(T.aa); resize(); },
+    setSamples(n) { for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); } }, get samples() { return composer.renderTarget1.samples; },
     /** Street point under a screen pixel. */
     ground(px, py, out) { ray.set(px / W * 2 - 1, 1 - py / H * 2, 0.5).unproject(camera).sub(camera.position); const k = (0.3 - camera.position.y) / Math.min(-0.05, ray.y); out.x = camera.position.x + ray.x * k; out.z = camera.position.z + ray.z * k; return out; },
-    render() { renderer.info.reset(); composer.render(); },
+    keep,
+    render() { renderer.info.reset(); cull(); composer.render(); renderer.shadowMap.needsUpdate = false; },   // three leaves the flag up when no light casts
+    /** For tools: one frame taken apart. Which kind of thing was submitted how often, and how much of the scene graph the renderer has to walk to find it. */
+    census() {
+      const by = {}, graph = {}, near = o => { for (let q = o; q; q = q.parent) if (q.name) return q.name; return ''; }, draw = renderer.renderBufferDirect;
+      renderer.renderBufferDirect = function (cam, sc, g, m, o, grp) { const r = renderer.info.render, c = r.calls, t = r.triangles; draw.call(renderer, cam, sc, g, m, o, grp); const key = [cam === camera ? 'scene' : cam.isOrthographicCamera ? 'pass' : 'other', near(o), o.isInstancedMesh ? 'Instanced' + o.count : o.type, m.name || m.type + m.id, g.type === 'InstancedBufferGeometry' ? 'inst' : ''].join(' '), e = by[key] ??= { calls: 0, tris: 0, objs: new Set() }; e.calls += r.calls - c; e.tris += r.triangles - t; e.objs.add(o.id); };
+      this.render(); renderer.renderBufferDirect = draw;
+      let all = 0, seen = 0; for (const o of scene.children) { let n = 0, v = 0; o.traverse(() => n++); o.traverseVisible(() => v++); all += n; seen += v; const k = `${o.name || o.type}${o.children.length ? '+' + o.children.length : ''}`; const e = graph[k] ??= { of: 0, nodes: 0, visited: 0 }; e.of++; e.nodes += n; e.visited += v; }
+      return { calls: Object.entries(by).map(([k, e]) => ({ k, calls: e.calls, tris: e.tris, objs: e.objs.size })).sort((a, b) => b.calls - a.calls), nodes: all, visited: seen, graph: Object.entries(graph).sort((a, b) => b[1].nodes - a[1].nodes).slice(0, 14), programs: renderer.info.programs.length, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries };
+    },
   };
 }
 
-/** Steps quality down when frames stay slow. Never steps up again during a match, so it cannot oscillate. */
-export function createGovernor(apply, goal) {
-  const steps = []; let avg = goal * 0.6, bad = 0, rest = 3;
-  return { steps, avg: () => avg, frame(ms) { if (ms > 250) return; avg += (Math.min(ms, 100) - avg) * 0.04; if (rest > 0) { rest -= ms / 1000; bad = 0; return; } bad = avg > goal ? bad + ms / 1000 : 0; if (bad > 2.5) { bad = 0; rest = 3; const s = apply(); if (s) steps.push(s); avg = goal * 0.8; } } };
+/**
+ * Steps quality down when frames stay slow. Never steps up again during a match, so it cannot oscillate. apply() takes one step and names it, or returns null.
+ * undo, if given, is for a screen that only shows 30 pictures a second whatever we do (an iPad in low power mode): two steps that change nothing are taken back, for good.
+ */
+export function createGovernor(apply, goal, undo = null) {
+  const steps = [], last = new Float32Array(90); let avg = goal * 0.6, bad = 0, rest = 3, script = 0, k = 0, first = 0, done = false;
+  const locked = () => { let n = 0; for (const v of last) if (v > 30.5 && v < 36) n++; return n > 78; };
+  return { steps, avg: () => avg, script: () => script, frame(ms, cpu = 0) {
+    if (ms > 250) return; avg += (Math.min(ms, 100) - avg) * 0.04; script += (cpu - script) * 0.04; last[k = (k + 1) % 90] = ms; if (done) return; if (rest > 0) { rest -= ms / 1000; bad = 0; return; } bad = avg > goal ? bad + ms / 1000 : 0;
+    if (bad > 2.5) { bad = 0; rest = 3; if (undo && steps.length >= 2 && locked() && avg > first * 0.93) { undo(); steps.push('30 Hz screen, taken back'); done = true; return; } first ||= avg; const s = apply(); if (s) steps.push(s); avg = goal * 0.8; }
+  } };
 }

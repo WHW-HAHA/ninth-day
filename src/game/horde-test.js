@@ -1,5 +1,5 @@
 // Test bench for the horde renderer: a made-up density field, no game rules.
-// ?tier=high|mid|low  ?view=near|far|top|front  ?field=street|full  ?rain=1  ?t=seconds to run before the first frame  ?manual=1 (advance only through __step)
+// ?tier=high|mid|pad|low  ?view=game|near|far|top|front  ?field=street|full  ?rain=1  ?t=seconds to run before the first frame  ?manual=1 (advance only through __step)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Builder, rng } from '../builder.js';
@@ -11,6 +11,8 @@ import { createHorde } from './horde.js';
 
 const Q = new URLSearchParams(location.search), P = STYLES.A.pal, FULL = Q.get('field') === 'full', TIER = Q.get('tier') ?? 'high', MANUAL = Q.get('manual') === '1';
 const VIEWS = {
+  game: { pos: [-8, 130, 92], look: [-14, 0, 0], fov: 30, fog: 0.0018, exposure: 1.5 },                 // the camera of the match, turned so that the street runs across
+  gate: { pos: [-6, 46, 33], look: [-9, 0, 0], fov: 30, fog: 0.0018, exposure: 1.5 },
   near: { pos: [10, 10, 4.5], look: [-9, 0.5, -1], fov: 38, fog: 0.005, exposure: 1.4 },
   front: { pos: [4.5, 3.2, 3.5], look: [-6, 1.2, -1], fov: 45, fog: 0.005, exposure: 1.4 },          // eye level, to judge poses
   side: { pos: [-60, 2.2, 7.4], look: [-61, 1, 0], fov: 50, fog: 0.004, exposure: 2.2 },                  // walkers passing by, to check that planted feet stay put
@@ -23,10 +25,10 @@ const VKEY = VIEWS[Q.get('view')] ? Q.get('view') : FULL ? 'full' : 'near', view
 Object.assign(VOL, { min: [-220, 0, -90], size: [260, 14, 180], cell: 2 });
 
 /* ---------- the field: same grid and rules of thumb as the simulation (upwind push, 10 per cell) ---------- */
-const N = 160, CAP = 10, walkers = new Float32Array(N * N), runners = new Float32Array(N * N), flow = new Int8Array(N * N * 2), walk = new Uint8Array(N * N), at = (i, j) => j * N + i;
+const N = 160, CAP = 15.5, shut = new Uint8Array(N * N), walkers = new Float32Array(N * N), runners = new Float32Array(N * N), flow = new Int8Array(N * N * 2), walk = new Uint8Array(N * N), at = (i, j) => j * N + i;
 const I0 = FULL ? 44 : 30, WALL = 79, J0 = FULL ? 62 : 78, J1 = FULL ? 97 : 81, R = rng(11); let I1 = WALL;                 // street: x -200..0, z -8..8, shut at x = 0
-for (let j = J0; j <= J1; j++) for (let i = I0; i <= I1; i++) { walk[at(i, j)] = 1; flow[at(i, j) * 2] = 127; }
-for (let j = J0; j <= J1; j++) for (let i = I0; i <= I1; i++) { const x = (i - I0) / (I1 - I0); if (FULL) walkers[at(i, j)] = 9.4; else { const n = x > 0.82 ? 9 : x > 0.35 ? 3 + 2.5 * Math.sin(i * 0.7 + j) : 5; walkers[at(i, j)] = Math.max(0, n) * 0.88; runners[at(i, j)] = Math.max(0, n) * 0.12; } }
+for (let j = J0; j <= J1; j++) for (let i = I0; i <= 96; i++) { walk[at(i, j)] = 1; flow[at(i, j) * 2] = 127; if (i === WALL + 1) shut[at(i, j)] = 1; }
+for (let j = J0; j <= J1; j++) for (let i = I0; i <= I1; i++) { const x = (i - I0) / (I1 - I0); if (FULL) walkers[at(i, j)] = 14.6; else { const n = x > 0.82 ? 14 : x > 0.35 ? 5 + 3 * Math.sin(i * 0.7 + j) : 6; walkers[at(i, j)] = Math.max(0, n) * 0.88; runners[at(i, j)] = Math.max(0, n) * 0.12; } }
 let simT = 0, events = [], nextBlast = 1.2, nextShot = 0.1;
 function push(A, B, v) { for (let i = I1 - 1; i >= I0; i--) for (let j = J0; j <= J1; j++) { const c = at(i, j), room = Math.max(0, CAP - A[c + 1] - B[c + 1]), m = Math.min(A[c] * v * 0.1 / 4, room); A[c] -= m; A[c + 1] += m; } }
 function kill(x, z, r, n) {
@@ -59,21 +61,21 @@ const fx = new THREE.Group(); scene.add(fx); for (const p of lamps) cone(fx, p, 
 scene.add(streaks(lamps.map(p => ({ p, c: '#ff9d45', k: 0.55, w: 0.9, l: 3.6 })), N3, 'if(abs(w.z)>8.)discard;'));
 
 /* ---------- horde ---------- */
-const horde = createHorde({ scene, materials: M, palette: P, tier: TIER, walk });
+const horde = createHorde({ renderer, scene, materials: M, tier: TIER, walk, cap: CAP });
 const live = []; function boom(x, z) { const g = new THREE.Group(), L = []; for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = R() * 2.6; L.push({ x: x + Math.cos(a) * r, y: 0.8 + R() * 2.6, z: z + Math.sin(a) * r, s: R.range(2, 4), a: 0.55, c: ['#ffd080', '#ff9a3a', '#ff6a20'][i % 3] }); } sprites(g, L, true); fx.add(g); live.push({ g, t: 0 }); flash.position.set(x, 3.5, z); flash.userData.t = 0; }
 let time = 0, acc = 0;
 function advance(dt) {
   acc += dt; time += dt; while (acc >= 0.1 - 1e-6) { acc -= 0.1; simStep(); } for (const [x, z] of booms.splice(0)) boom(x, z);
   flash.userData.t = (flash.userData.t ?? 9) + dt; flash.intensity = 260 * Math.exp(-flash.userData.t * 7);
   for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; o.t += dt; const k = Math.max(0, 1 - o.t / 0.55); o.g.children.forEach(s => { s.material.opacity = 0.55 * k * k; }); o.g.position.y = o.t * 2.5; if (k === 0) { fx.remove(o.g); o.g.children.forEach(s => s.material.dispose()); live.splice(i, 1); } }
-  const e = events; events = []; horde.update(dt, { walkers, runners, flow, camera, events: e, time, height: renderer.domElement.height });
+  const e = events; events = []; horde.update(dt, { walkers, runners, flow, shut, camera, events: e, time, height: renderer.domElement.height });
 }
 for (let k = 0, m = +(Q.get('t') ?? 6) * 30; k < m; k++) advance(1 / 30);
 
 let prev = 0, frames = 0; const hud = document.getElementById('hud');
-const draw = () => composer.render(), ready = () => ({ tier: TIER, view: VKEY, triPerLod: horde.tris, figures: horde.figures, ...horde.stats });
-(function loop(t = 0) { requestAnimationFrame(loop); if (window.__hold || (MANUAL && frames > 5)) return; const dt = Math.min(0.05, (t - prev) / 1000 || 0.016); prev = t; if (!MANUAL) advance(dt); draw(); if (++frames === 2) renderer.shadowMap.autoUpdate = false; if (frames === 6) window.__ready = ready(); if (hud && frames % 20 === 0) hud.textContent = `${horde.stats.alive * horde.figures} 只 · ${horde.stats.corpses} 尸体 · ${(horde.stats.tris / 1000).toFixed(0)}k 三角形 · 更新 ${horde.stats.ms.toFixed(2)} ms`; })();
-window.__breach = () => { I1 = 96; for (let j = J0; j <= J1; j++) for (let i = WALL + 1; i <= I1; i++) { walk[at(i, j)] = 1; flow[at(i, j) * 2] = 127; } wallGroup.visible = false; };   // the barricade gives way
+const draw = () => composer.render(), ready = () => ({ tier: TIER, view: VKEY, triPerLod: horde.tris, figures: horde.x, ...horde.stats });
+(function loop(t = 0) { requestAnimationFrame(loop); if (window.__hold || (MANUAL && frames > 5)) return; const dt = Math.min(0.05, (t - prev) / 1000 || 0.016); prev = t; if (!MANUAL) advance(dt); draw(); if (++frames === 2) renderer.shadowMap.autoUpdate = false; if (frames === 6) window.__ready = ready(); if (hud && frames % 20 === 0) hud.textContent = `${horde.stats.alive} 只 · ${horde.stats.corpses} 尸体 · ${(horde.stats.tris / 1000).toFixed(0)}k 三角形 · 更新 ${horde.stats.ms.toFixed(2)} ms`; })();
+window.__breach = () => { I1 = 96; shut.fill(0); wallGroup.visible = false; };   // the barricade gives way
 window.__horde = horde; window.__camera = camera; window.__field = { walkers, runners, flow, walk };
 window.__step = (dt, n = 1) => { for (let i = 0; i < n; i++) advance(dt); draw(); return { ...horde.stats }; };
 const sync = () => { const g = renderer.getContext(), q = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); return performance.now(); };
@@ -82,4 +84,4 @@ window.__bench = n => { window.__hold = true; for (let i = 0; i < 5; i++) { adva
 window.__benchDetail = n => { window.__hold = true; const u = []; let tris = 0; for (let i = 0; i < n; i++) { advance(1 / 60); u.push(horde.stats.ms); draw(); tris += horde.stats.tris; } horde.group.visible = false; draw(); const a = sync(); for (let i = 0; i < n; i++) draw(); const empty = (sync() - a) / n; horde.group.visible = true; window.__hold = false; u.sort((x, y) => x - y); return { updateAvg: u.reduce((s, v) => s + v, 0) / n, updateP95: u[Math.floor(n * 0.95)], updateMax: u[n - 1], sceneWithoutHorde: empty, tris: tris / n, ...horde.stats }; };
 addEventListener('resize', () => location.reload());
 const bar = document.getElementById('bar');
-if (Q.get('ui') === '0') document.body.classList.add('bare'); else if (bar) { const link = (o, name, on) => { const q = new URLSearchParams(location.search); for (const k in o) q.set(k, o[k]); return `<a class="${on ? 'on' : ''}" href="?${q}">${name}</a>`; }; bar.innerHTML = [['near', '近'], ['front', '平视'], ['far', '远'], ['top', '俯视']].map(([k, m]) => link({ view: k }, m, k === VKEY)).join('') + '<i></i>' + [['high', '高'], ['mid', '中'], ['low', '低']].map(([k, m]) => link({ tier: k }, m, k === TIER)).join(''); }
+if (Q.get('ui') === '0') document.body.classList.add('bare'); else if (bar) { const link = (o, name, on) => { const q = new URLSearchParams(location.search); for (const k in o) q.set(k, o[k]); return `<a class="${on ? 'on' : ''}" href="?${q}">${name}</a>`; }; bar.innerHTML = [['game', '游戏'], ['gate', '关口'], ['near', '近'], ['front', '平视'], ['far', '远'], ['top', '俯视']].map(([k, m]) => link({ view: k }, m, k === VKEY)).join('') + '<i></i>' + [['high', '高'], ['mid', '中'], ['pad', '平板'], ['low', '低']].map(([k, m]) => link({ tier: k }, m, k === TIER)).join(''); }

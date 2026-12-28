@@ -1,0 +1,17 @@
+{
+  "id": "light_on",
+  "name": "夺回街坊，亮灯",
+  "group": "警报、灯、提示",
+  "note": "合上电闸，灯一盏盏亮起来，四个往上的音。整局最让人安心的声音。",
+  "version": 1,
+  "level": 0.42,
+  "length": 1.9,
+  "carry": 300,
+  "tail": { "mix": 0.3, "time": 1.2, "low": 3500 },
+  "layers": [
+    { "name": "电闸", "type": "tone", "f0": 180, "f1": 80, "sweep": 0.04, "attack": 0.001, "decay": 0.14, "gain": 0.7, "drive": 1.6 },
+    { "name": "电闸金属", "type": "metal", "f0": 620, "decay": 0.18, "gain": 0.28 },
+    { "name": "四个音", "type": "tone", "wave": "triangle", "notes": [[0.08,261.6,0.8],[0.17,392,0.85],[0.26,523.3,0.9],[0.35,784,1]], "attack": 0.015, "hold": 0.05, "decay": 1.2, "gain": 0.32 },
+    { "name": "电流声", "type": "tone", "wave": "sawtooth", "f0": 100, "attack": 0.25, "hold": 0.2, "decay": 0.8, "gain": 0.07, "filter": {"type": "lowpass", "f0": 800} }
+  ]
+}

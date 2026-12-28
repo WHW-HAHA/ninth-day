@@ -1,0 +1,16 @@
+{
+  "id": "rain",
+  "name": "雨",
+  "group": "氛围和移动",
+  "note": "一直在的雨声，底下垫一点风。别的声音都压在它上面。",
+  "version": 1,
+  "level": 0.3,
+  "length": 5,
+  "loop": true,
+  "layers": [
+    { "name": "雨幕", "type": "noise", "filter": "highpass", "f0": 2600, "q": 0.7, "gain": 0.3, "am": {"rate": 0.4, "depth": 0.15} },
+    { "name": "打在车顶和街面", "type": "noise", "filter": "bandpass", "f0": 750, "q": 0.5, "gain": 0.3 },
+    { "name": "近处的水滴", "type": "grains", "count": 150, "span": 5, "f0": 1300, "f1": 4500, "short": 0.006, "long": 0.02, "ping": true, "gain": 0.22 },
+    { "name": "风", "type": "noise", "filter": "lowpass", "f0": 140, "gain": 0.45, "am": {"rate": 0.2, "depth": 0.5} }
+  ]
+}
