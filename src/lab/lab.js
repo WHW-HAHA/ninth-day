@@ -33,7 +33,7 @@ function start() {
   let rate = 1, last = 0; const clock = r => { rate = r; window.__hold(r !== 1); }; (function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (rate !== 1 && rate > 0 && dt > 0) window.__step(dt * rate); })(0);
   const day = Q.get('time') === 'day', turn = t => { save('ls.lab.time', t); Q.set('time', t); location.search = Q.toString(); };
 
-  const power = () => (set.tough === set.bite && set.bite === set.speed ? set.tough : Math.cbrt(set.tough * set.bite * set.speed)), rd = Object.fromEntries(['rate', 'alive', 'near', 'hit', 'ms', 'hp'].map(k => [k, el('b')]));
+  const power = () => (set.tough === set.bite && set.bite === set.speed ? set.tough : Math.cbrt(set.tough * set.bite * set.speed)), troop = el('b'), rd = Object.fromEntries(['mates', 'rate', 'alive', 'near', 'hit', 'ms', 'hp'].map(k => [k, el('b')]));
   const setup = el('div', {},
     el('h3', {}, '兵种'), seg([['wick', '步兵'], ['anvil', '坦克'], ['rain', '火箭车'], ['owl', '直升机']], () => g.kindNow, k => { set.kind = k; g.kind(k); const far = { wick: 45, anvil: 60, rain: 90, owl: 45 }[k]; if (far !== set.far) { set.far = far; g.clear(); g.fill(); } }),
     ...slide('僵尸数量', 0, 6000, 50, () => set.n, v => { set.n = v; g.fill(); }, v => v + ' 只'),
@@ -44,13 +44,17 @@ function start() {
     el('div', { className: 'ck' }, flip('still', '站着不动当靶子'), flip('refill', '死了自动补'), btn('重新摆一批', () => { g.clear(); g.fill(); }), btn('清空', () => { set.n = 0; g.clear(); })),
     el('h3', {}, '加一只特殊的'), el('div', { className: 'seg' }, btn('巨汉', () => g.elite('brute')), btn('喷吐者', () => g.elite('spitter')), btn('Boss', () => g.elite('boss'))),
     el('h3', {}, '我自己'), el('div', { className: 'ck' }, flip('god', '无敌'), flip('ammo', '无限弹药'), flip('cd', '技能无冷却'), flip('safe', '灯和路障不坏')),
+    el('h3', {}, 'AI 小队', troop), el('div', { className: 'seg' }, ...[['wick', '＋步兵'], ['anvil', '＋坦克'], ['rain', '＋火箭车'], ['owl', '＋直升机']].map(([k, t]) => btn(t, () => { if (set.mates.length < 29) { set.mates = [...set.mates, k]; g.call(k); } }))),
+    el('div', { style: 'height:2px' }), seg([['follow', '跟着我'], ['stay', '守在原地']], () => set.order, k => { set.order = k; g.hold(); }), el('div', { style: 'height:2px' }), el('div', { className: 'seg' }, btn('撤走一队', () => { if (set.mates.length) { set.mates = set.mates.slice(0, -1); g.dismiss(1); } }), btn('全部撤走', () => { set.mates = []; g.dismiss(); })),
     el('h3', {}, '场地'), seg([['road', '大路'], ['tall', '高楼旁'], ['tower', '灯塔'], ['depot', '补给点']], () => '', k => g.go(k)), el('div', { style: 'height:2px' }), seg([['open', '路障打开'], ['shut', '路障关上']], () => set.gate, k => { set.gate = k; }), el('div', { style: 'height:2px' }), seg([['night', '夜战'], ['day', '白昼']], () => (day ? 'day' : 'night'), t => { if ((t === 'day') !== day) turn(t); }),
     el('h3', {}, '时间'), seg([[0, '暂停'], [0.1, '1/10'], [0.3, '1/3'], [1, '正常']], () => rate, clock), el('div', { style: 'height:2px' }), btn('走一帧', () => { clock(0); window.__step(1 / 30); }),
-    el('h3', {}, '读数'), el('div', { className: 'rd' }, ...[['rate', '每秒击杀'], ['alive', '场上丧尸'], ['near', '最近的丧尸'], ['hit', '打中的平均距离'], ['ms', '每帧耗时'], ['hp', '我的血量']].map(([k, t]) => el('span', {}, t, rd[k]))),
+    el('h3', {}, '读数'), el('div', { className: 'rd' }, ...[['rate', '我每秒击杀'], ['mates', '队友每秒击杀'], ['alive', '场上丧尸'], ['near', '最近的丧尸'], ['hit', '打中的平均距离'], ['ms', '每帧耗时'], ['hp', '我的血量']].map(([k, t]) => el('span', {}, t, rd[k]))),
     el('p', { className: 'note', textContent: '强度只影响子弹、咬人和速度。炮弹和火箭范围内的仍然全死，这是游戏规则。' }));
 
+  paint.push(() => { troop.textContent = set.mates.length ? set.mates.length + ' 队' : '没有'; });
+
   /* ---- verdicts ---- */
-  const key = i => `${i.id}/${i.v}`, scene = s => { const { spot, foe, low, ...o } = s; Object.assign(set, DEFAULTS, o); g.kind(set.kind); g.go(spot ?? 'road'); if (foe) g.elite(foe); if (low) g.p.ammo = Math.ceil(g.p.ammo * 0.3); };
+  const key = i => `${i.id}/${i.v}`, scene = s => { const { spot, foe, low, ...o } = s; Object.assign(set, DEFAULTS, o); g.kind(set.kind); g.go(spot ?? 'road'); g.recall(); if (foe) g.elite(foe); if (low) g.p.ammo = Math.ceil(g.p.ammo * 0.3); };
   const row = i => {
     const st = el('i'), note = el('textarea', { placeholder: '哪里不对？写一句就行' }), mark = v => { const m = marks[key(i)] ??= {}; m.v = m.v === v ? '' : v; save('ls.lab.marks', marks); }, now = () => marks[key(i)]?.v ?? '';
     note.value = marks[key(i)]?.note ?? ''; note.oninput = () => { (marks[key(i)] ??= {}).note = note.value; save('ls.lab.marks', marks); }; paint.push(() => { const v = now(); st.className = v === 'ok' ? 'y' : v === 'no' ? 'n' : ''; st.textContent = !i.ready ? '还在做' : v === 'ok' ? '通过' : v === 'no' ? '不行' : '待测'; note.hidden = v !== 'no'; });
@@ -62,6 +66,6 @@ function start() {
 
   let tab = 'setup'; panel.append(el('div', { className: 'tabs' }, btn('调场地', () => { tab = 'setup'; }, () => tab === 'setup'), btn(`待测功能 ${ITEMS.filter(i => i.ready).length}`, () => { tab = 'list'; }, () => tab === 'list'), btn('收起', () => hide(true))), setup, list); paint.push(() => { setup.hidden = tab !== 'setup'; list.hidden = tab !== 'list'; });
   const shy = el('button', { id: 'labt', type: 'button' }), hide = v => { body.classList.toggle('shy', v); }; shy.textContent = '打开面板'; for (const t of ['pointerdown', 'mousedown', 'touchstart']) shy.addEventListener(t, e => e.stopPropagation()); shy.onclick = () => { hide(false); shy.blur(); }; hide(false); body.append(panel, shy);
-  let ms = 0; setInterval(() => { const s = g.stats, f = n => Math.round(n).toLocaleString('en-US'); ms = window.__cost().all; rd.rate.textContent = s.rate.toFixed(1); rd.alive.textContent = f(s.alive); rd.near.textContent = s.near < 1e3 ? s.near.toFixed(0) + ' 米' : '—'; rd.hit.textContent = s.hit ? s.hit.toFixed(0) + ' 米' : '—'; rd.ms.textContent = ms.toFixed(1) + ' ms'; rd.hp.textContent = `${Math.ceil(g.p.hp)}/${Math.round(g.p.maxHp)}`; if (g.kindNow !== start.k) { start.k = g.kindNow; for (const p of paint) p(); } }, 250);
+  let ms = 0; setInterval(() => { const s = g.stats, f = n => Math.round(n).toLocaleString('en-US'); ms = window.__cost().all; rd.rate.textContent = s.rate.toFixed(1); rd.mates.textContent = s.mates.toFixed(1); rd.alive.textContent = f(s.alive); rd.near.textContent = s.near < 1e3 ? s.near.toFixed(0) + ' 米' : '—'; rd.hit.textContent = s.hit ? s.hit.toFixed(0) + ' 米' : '—'; rd.ms.textContent = ms.toFixed(1) + ' ms'; rd.hp.textContent = `${Math.ceil(g.p.hp)}/${Math.round(g.p.maxHp)}`; if (g.kindNow !== start.k) { start.k = g.kindNow; for (const p of paint) p(); } }, 250);
   keep(); g.ready = true;
 }

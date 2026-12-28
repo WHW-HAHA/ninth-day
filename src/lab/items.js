@@ -1,6 +1,7 @@
 // What waits for the user's verdict in the test ground. One line per thing that can be seen or felt; put new ones on top.
 // id: change-log number (C-0xx); while it is still being made, the section of the GDD (C.xx). v: raise it after a rework, the old verdict then no longer counts. ready: false = still being made, shown grey. scene: what the "摆好场景" button sets.
 export const ITEMS = [
+  { id: 'C-041', v: 1, ready: true, title: '小队脚下的圆圈调暗', look: '圆圈不抢眼，但还认得出哪队是自己的；白昼也看一眼', scene: { kind: 'wick', n: 200, spot: 'road', mates: ['wick', 'wick'] } },
   { id: 'C-039', v: 1, ready: true, title: '点提示自动前往', look: '点屏幕边的补给点指示，单位自己走过去；再点一次停下', scene: { kind: 'wick', n: 60, spot: 'road', ammo: false, low: true } },
   { id: 'C-035', v: 1, ready: true, title: '弹药量和补给提示', look: '打几梭子，弹药数在减；快空时变色，并指向补给点', scene: { kind: 'wick', n: 200, spot: 'road', ammo: false, low: true } },
   { id: 'C-032', v: 1, ready: true, title: '击杀跳动数字', look: '打死几只就跳几只，跳在它们倒下的地方', scene: { kind: 'wick', n: 300, spot: 'road' } },

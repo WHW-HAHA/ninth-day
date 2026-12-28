@@ -1,27 +1,31 @@
 // The test ground: the real match with the waves switched off, one player, and a horde that is as big and as strong as the panel says.
 // Works from outside on the running simulation (window.__sim().debug), so what is tried here is exactly the code of the game.
-import { FOES } from '../shared/constants.js';
+import { FOES, UNITS } from '../shared/constants.js';
 import { spawnFoe } from '../sim/foes.js';
 import { STORES } from '../sim/supply.js';
+import { navField } from '../sim/field.js';
+import { clear as straight } from '../sim/weapons.js';
+import { landing } from '../sim/units.js';
 
 export const DRAWN = 3;                                                  // one body in the rules is drawn as three (CROWD_X in game/horde.js); the panel counts drawn ones
-export const DEFAULTS = { kind: 'wick', n: 300, tough: 1, bite: 1, speed: 1, runners: 0.15, from: 'front', far: 45, still: false, refill: true, god: true, ammo: true, cd: true, safe: true, gate: 'open' };
+export const DEFAULTS = { kind: 'wick', n: 300, tough: 1, bite: 1, speed: 1, runners: 0.15, from: 'front', far: 45, still: false, refill: true, god: true, ammo: true, cd: true, safe: true, gate: 'open', mates: [], order: 'follow' };
 const GATE = 1, C = 160 * 160;                                           // the north road: straight, wide, houses on both sides
 
 export function createGround(set) {
   const sim = window.__sim(), S = sim.debug, { L, state, field } = S, me = window.__info().me, p = state.players[me], zero = new Int8Array(C * 2);
-  const G = L.GATES[GATE], stats = { rate: 0, near: Infinity, hit: 0, alive: 0 }, log = []; let full = null, was = '', still = null, topT = 0;
+  const G = L.GATES[GATE], stats = { rate: 0, mates: 0, near: Infinity, hit: 0, alive: 0 }, log = []; let full = null, was = '', still = null, topT = 0;
 
   state.difficulty = 0;                                                  // the first wave is already planned when the panel arrives: nobody comes of it
   const mine = new Set();                                                // the special ones I asked for
-  /* ---- only me ---- */
-  const alone = () => { for (const q of state.players) if (q !== p) { q.down = true; q.respawnT = 1e9; q.x = q.z = 2000; q.ammo = q.charges = 0; } };
+  /* ---- only me, and the computer squads I called in (mates: { q, full, was, hold, cmd, goes }) ---- */
+  let mates = []; const mateOf = q => mates.find(m => m.q === q);
+  const alone = () => { for (const q of state.players) if (q !== p && !mateOf(q)) { q.down = true; q.respawnT = 1e9; q.x = q.z = 2000; q.ammo = q.charges = 0; } };
 
   /* ---- how strong they are ---- */
   const step = field.step, take = field.take, hurt = S.hurt, hitGate = S.hitGate;
   field.step = function (tick) { if (set.still) return; this.haste *= set.speed; state.field.haste = this.haste; step.call(this, tick); };
   field.take = function (avail, n, share) { return take.call(this, avail, n / set.tough, share / set.tough); };            // bullets; explosions still kill everybody inside, that is the rule of the game
-  S.hurt = (q, dmg) => { if (!(q === p && set.god)) hurt(q, dmg * set.bite); };
+  S.hurt = (q, dmg) => { if (!((q === p || mateOf(q)) && set.god)) hurt(q, dmg * set.bite); };
   S.hitGate = (i, dmg) => { if (!set.safe || dmg > 1e6) hitGate(i, dmg); };
 
   /* ---- where they come from ---- */
@@ -47,9 +51,36 @@ export function createGround(set) {
   const SPOTS = { road: [G.x - G.d[0] * 34, G.z - G.d[1] * 34], tower: [L.TOWER.x + 4, L.TOWER.z - 30], depot: [L.depots[1].x, L.depots[1].z + 2] };
   const tall = L.buildings.filter(b => Math.hypot((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) < 150).reduce((a, b) => (b.h > a.h ? b : a));
   for (const [x, z] of [[tall.x1 + 6, (tall.z0 + tall.z1) / 2], [tall.x0 - 6, (tall.z0 + tall.z1) / 2], [(tall.x0 + tall.x1) / 2, tall.z1 + 6], [(tall.x0 + tall.x1) / 2, tall.z0 - 6]]) if (!SPOTS.tall && L.unitFree(x, z, 2.4)) SPOTS.tall = [x, z];
-  function go(name) { const s = SPOTS[name]; if (!s) return; [p.x, p.z] = s; p.ry = p.aim = Math.atan2(G.d[0], G.d[1]); clear(); fill(); }
+  function go(name) { const s = SPOTS[name]; if (!s) return; [p.x, p.z] = s; p.ry = p.aim = Math.atan2(G.d[0], G.d[1]); mates.forEach((m, i) => { if (!m.q.down) { [m.q.x, m.q.z] = beside(i, m.q.kind); m.hold = [m.q.x, m.q.z]; } }); clear(); fill(); }
   function kind(k) { if (p.down) { p.down = false; p.respawnT = 0; } if (p.kind !== k) { const { x, z } = p; S.refit(p, k); if (k === 'owl') { p.x = x; p.z = z; } } full = Object.fromEntries(STORES.map(s => [s, p[s]])); was = k; p.hp = p.maxHp; }
   function fill() { const want = set.n / DRAWN, now = field.total(); if (now > want) thin(want); else add(want - now); }
+
+  /* ---- computer squads: they stay with me and shoot what they see, with the eyes and the weapons of the game's own computer players ---- */
+  const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  /** Place number i around me: rings of six, on open ground I can see. */
+  function beside(i, kind) {
+    const r = UNITS[kind].r, R = 9.5 * (1 + Math.floor(i / 6)), a0 = (i % 6 + 0.5) / 6 * Math.PI * 2; if (kind === 'owl') return [p.x + Math.sin(a0) * (R + 5), p.z + Math.cos(a0) * (R + 5)];
+    for (const k of [1, 0.75, 1.3, 1.7]) for (const t of [0, 0.35, -0.35, 0.7, -0.7]) { const x = p.x + Math.sin(a0 + t) * R * k, z = p.z + Math.cos(a0 + t) * R * k; if (L.unitFree(x, z, r) && straight(L, p.x, p.z, x, z)) return [x, z]; }
+    return landing(L, p.x, p.z, r);
+  }
+  function call(kind) {
+    const q = state.players.find(q => q !== p && !mateOf(q)); if (!q) return; const m = { q, full: null, was: kind, hold: null, goes: false, cmd: { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 } };
+    q.down = false; q.respawnT = 0; q.gate = p.gate; [q.x, q.z] = beside(mates.length, kind); S.refit(q, kind); q.ry = q.aim = p.aim; m.hold = [q.x, q.z]; mates.push(m); if (p.down) q.hp = q.maxHp;
+  }
+  function dismiss(n = mates.length) { mates.splice(mates.length - n, n); alone(); }
+  function recall() { dismiss(); for (const k of set.mates) call(k); }
+  function hold() { for (const m of mates) m.hold = [m.q.x, m.q.z]; }
+  function lead(m) {
+    const q = m.q, c = m.cmd; c.mx = c.mz = 0; c.run = c.ability = false; c.pick = q.offer >= 0 ? 1 : 0; if (q.down) return c;
+    const t = S.bots.auto(q); if (t) { c.ax = t.tx - q.x; c.az = t.tz - q.z; c.ability = q.cd <= 0 && (state.tick + q.slot) % 5 === 0 && field.count(t.tx, t.tz, 10) > 8; } else { c.ax = Math.sin(p.aim) * 30; c.az = Math.cos(p.aim) * 30; }
+    const [x, z] = set.order === 'stay' ? m.hold : beside(mates.indexOf(m), q.kind); let dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d < (m.goes ? 1.5 : 4)) { m.goes = false; return c; } m.goes = true; c.run = d > 24;
+    if (q.kind !== 'owl' && (d > 40 || !straight(L, q.x, q.z, x, z))) {   // round the houses. The map of ways is kept for every goal, so goals are rounded to 12 m
+      const D = navField(L, Math.round(x / 12) * 12, Math.round(z / 12) * 12), at = L.cellOf(q.x, q.z); let best = D[at], to = -1; for (const [u, v] of NB) { const k = at + u + v * 160; if (D[k] < best && (!u || !v || (L.grid.nav[at + u] && L.grid.nav[at + v * 160]))) { best = D[k]; to = k; } }
+      if (to >= 0) { dx = L.cellX(to) - q.x; dz = L.cellZ(to) - q.z; d = Math.hypot(dx, dz) || 1; c.mx = dx / d; c.mz = dz / d; return c; }
+    }
+    const k = Math.min(1, d / 5) / d; c.mx = dx * k; c.mz = dz * k; return c;
+  }
+  const think = S.bots.cmd; S.bots.cmd = q => { const m = mateOf(q); return m ? lead(m) : think.call(S.bots, q); };
 
   /* ---- one step ---- */
   const run = sim.step;
@@ -57,17 +88,18 @@ export function createGround(set) {
     state.phase = 'wave'; state.wave = 1; state.phaseT = 0; state.phaseLen = 64; alone(); gate(); if (set.safe) mend(); else state.tower.hp = Math.max(state.tower.hp, state.tower.maxHp * 0.2);       // the match must never end in here
     if (p.kind !== was) { full = null; was = p.kind; }                   // out of ammunition: the crew got out, as in the game
     if (set.ammo) { full ??= Object.fromEntries(STORES.map(s => [s, p[s]])); for (const k of STORES) p[k] = Math.max(p[k], full[k]); } if (set.cd) p.cd = 0;
+    for (const m of mates) { const q = m.q; if (q.down) { m.full = null; continue; } if (q.kind !== m.was) { m.was = q.kind; m.full = null; } if (set.ammo) { m.full ??= Object.fromEntries(STORES.map(s => [s, q[s]])); for (const k of STORES) q[k] = Math.max(q[k], m.full[k]); } }
     run(); state.foes = state.foes.filter(f => mine.has(f.id));
     if (still !== set.still) { still = set.still; field.version++; state.field.flowVersion = field.version; state.field.driftVersion = field.version * 1000; }
     if (set.still) { state.field.flow = state.field.drift = zero; } else if (state.field.flow === zero) { state.field.flow = field.flow; state.field.drift = field.hunt.drift; }
     if (set.refill && state.tick >= topT) { topT = state.tick + 5; trim(); const lack = set.n / DRAWN - field.total(); if (lack > Math.max(1, set.n / DRAWN * 0.04)) add(lack); }
     measure();
   };
-  const ev = S.ev; S.ev = e => { if (e.t === 'kills' && e.slot === me) log.push({ at: state.time, n: e.n, d: Math.hypot(e.x - p.x, e.z - p.z) }); ev(e); };
+  const ev = S.ev; S.ev = e => { if (e.t === 'kills' && (e.slot === me || mates.some(m => m.q.slot === e.slot))) log.push({ mine: e.slot === me, at: state.time, n: e.n, d: Math.hypot(e.x - p.x, e.z - p.z) }); ev(e); };
   function measure() {
-    while (log.length && log[0].at < state.time - 5) log.shift(); let n = 0, d = 0; for (const o of log) { n += o.n; d += o.n * o.d; } stats.rate = n * DRAWN / 5; stats.hit = n ? d / n : 0; stats.alive = field.total() * DRAWN;
+    while (log.length && log[0].at < state.time - 5) log.shift(); let n = 0, d = 0, others = 0; for (const o of log) if (o.mine) { n += o.n; d += o.n * o.d; } else others += o.n; stats.mates = others * DRAWN / 5; stats.rate = n * DRAWN / 5; stats.hit = n ? d / n : 0; stats.alive = field.total() * DRAWN;
     stats.near = Infinity; field.around(p.x, p.z, 60, (c, r) => { if (field.walkers[c] + field.runners[c] > 0.3 && r < stats.near) stats.near = r; });
   }
-  kind(set.kind); go('road');
-  return { S, p, stats, kind, fill, clear, elite, go, spots: Object.keys(SPOTS), get kindNow() { return p.kind; } };
+  kind(set.kind); go('road'); recall();
+  return { S, p, stats, call, dismiss, recall, hold, get mates() { return mates.map(m => m.q); }, kind, fill, clear, elite, go, spots: Object.keys(SPOTS), get kindNow() { return p.kind; } };
 }
