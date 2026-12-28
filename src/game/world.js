@@ -99,7 +99,9 @@ export function* worldSteps(scene, renderer) {
 
   /* ---------------- light ---------------- */
   const baked = lamps.map(({ p, circ }) => ({ p, circ, c: '#ff9d45', k: p[1] > 5 ? 290 : 90, r: 34, ...(p[1] > 5 ? { to: [p[0], 0, p[2]], ang: 1.2, pen: 0.7 } : {}) }));
-  GATES.forEach((g, i) => { const [dx, dz] = g.d; for (const s of [-1, 1]) { const w = g.half + 3.5, x = g.x - dz * s * w + dx * 1.5, z = g.z + dx * s * w + dz * 1.5; baked.push({ p: [x, 6, z], circ: GATE0 + i, c: '#dfeaff', k: 900, r: 62, to: [x + dx * 20 + dz * s * 6, 0, z + dz * 20 - dx * s * 6], ang: 0.8, pen: 0.65 }); } });
+  GATES.forEach((g, i) => { const [dx, dz] = g.d; for (const s of [-1, 1]) { const w = g.half + 3.5, x = g.x - dz * s * w + dx * 1.5, z = g.z + dx * s * w + dz * 1.5; baked.push({ p: [x, 6, z], circ: GATE0 + i, c: '#dfeaff', k: 900, r: 62, to: [x + dx * 20 + dz * s * 6, 0, z + dz * 20 - dx * s * 6], ang: 0.8, pen: 0.65 });
+    // the long beams: they lie on the street outside, so that a crowd is seen coming while the gate still stands. Bodies stay dark by themselves; a fallen gate is black
+    baked.push({ p: [x, 9, z], circ: GATE0 + i, c: '#dfeaff', k: 2400, r: 95, to: [g.x + dx * 46, 0, g.z + dz * 46], ang: 0.42, pen: 0.8 }); } });
   for (const [x, z] of [[0, 13], [0, -13], [14, 0], [-14, 0]]) baked.push({ p: [T.x + x, 14, T.z + z], circ: C_TOWER, c: '#ffd9a0', k: 420, r: 60 });
   yield; const power = DAY ? { power: new Float32Array(CIRCUITS).fill(1), set(i, v) { this.power[i] = v; }, flush() {} } : bakeLights(baked, L.zoneAt);
   const cones = lampCones(lamps.filter(l => l.p[1] > 5)); if (!DAY) scene.add(cones);

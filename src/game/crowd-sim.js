@@ -14,12 +14,15 @@ uniform vec2 uSpd;
 float gait(float seed,float run,float v){float a=mix(.32+.18*hh(seed+5.),.6+.14*hh(seed+5.),run);return .1+(a-.1)*min(1.,v/(mix(uSpd.x,uSpd.y,run)*.8));}
 float stride(float a,float run){return 2.*LEG*sin(a)/mix(STANCE_W,STANCE_R,run);}`;
 
+// DEAD: thrown, tumbling while in the air. DROP: fell where it stood. FLAT: run over.
 // s0: x, z, vx, vz.  s1: height, vertical speed, clock, and packed: mode 3, runner 1, phase (or direction of fall) 9, heading 9, seed 10 bits
 export const STATE_GLSL = `
 #define FREE 0
 #define ALIVE 1
 #define RISE 2
 #define DEAD 3
+#define DROP 4
+#define FLAT 5
 float hh(float x){return fract(sin(x*91.73+.37)*4375.85);}
 struct Body{int mode;float run,ph,head,seed,y,vy,t,air;vec2 p,v;};
 Body unpack(uvec4 a,uvec4 b){Body o;vec4 f=uintBitsToFloat(a);o.p=f.xy;o.v=f.zw;o.y=uintBitsToFloat(b.x);o.vy=uintBitsToFloat(b.y);o.t=uintBitsToFloat(b.z);uint k=b.w;
@@ -48,10 +51,13 @@ void save(Body b){uint k=uint(b.mode)|(uint(b.run)<<3)|((uint(fract(b.ph)*512.+r
   o0=floatBitsToUint(vec4(b.p,b.v));o1=uvec4(floatBitsToUint(b.y),floatBitsToUint(b.vy),floatBitsToUint(b.t),k);}
 uvec4 A0,A1;void load(int i){if(i>=uB0){A0=uvec4(0u);A1=uvec4(0u);return;}ivec2 q=ivec2(i%${COLS},i/${COLS});A0=texelFetch(s0,q,0);A1=texelFetch(s1,q,0);}
 float ground(vec2 p){return textureLod(tWall,fuv(p),0.).g*.5+textureLod(f2,fuv(p),0.).r*1.6;}
-void die(inout Body b,vec2 from,vec2 dir,float power,float wait){
-  vec2 q=b.p-from;float d=length(q)+.01;b.mode=DEAD;b.t=-wait;vec2 f;
-  if(power>.05){float v=power*(3.+rnd()*3.5);f=q/d+dir*1.5;b.v=q/d*v+dir*power*(3.+4.*rnd());b.vy=power*(2.2+rnd()*4.5);}
-  else{float a=b.head+(rnd()<.7?3.1416:0.)+(rnd()-.5)*1.6;f=vec2(sin(a),cos(a));b.v*=.35;b.vy=0.;}
+// how: 0 bullets and everything without a cause, 1 explosion, 2 the shell passing through, 3 run over. Only an explosion lifts anyone, and less and less towards its rim.
+void die(inout Body b,vec2 from,vec2 dir,float r,float power,float how){
+  vec2 q=b.p-from;float d=length(q)+.01,u=min(d/max(r,.1),1.),a=b.head+(rnd()<.7?3.1416:0.)+(rnd()-.5)*1.6;b.mode=DROP;b.t=-rnd()*.12;b.vy=0.;vec2 f=vec2(sin(a),cos(a)),own=b.v*.15;
+  if(how<.5){if(dot(dir,dir)>.1&&rnd()<.75)f=dir+f*.45;b.v=own+dir*(.5+1.7*rnd());}                       // slides less than half a metre
+  else if(how<1.5){b.t=-d*.012;f=q/d+dir;if(u<.62+.2*rnd()){float k=power*(1.-u);b.mode=DEAD;b.v=(q/d*(4.+4.*rnd())+dir*(3.+4.*rnd()))*(power*.25+k*.75);b.vy=1.2+k*(4.+4.*rnd());}else b.v=f/max(length(f),.1)*(2.+3.*rnd());}
+  else if(how<2.5){b.t=0.;f=dir+f*.25;b.v=dir*(3.+4.*rnd());}
+  else{b.t=0.;b.mode=FLAT;b.v=vec2(0.);}
   if(wall(b.p+normalize(f+1e-4)*1.7)<.1){f=-f;}b.ph=atan(f.x,f.y)/6.2831853+1.;}
 void main(){
   ivec2 q=ivec2(gl_FragCoord.xy);int i=q.y*${COLS}+q.x;o0=uvec4(0u);o1=uvec4(0u);if(i>=uB)return;rs=uint(i)*2654435769u^uSeed;rnd();
@@ -68,19 +74,20 @@ void main(){
     b.mode=vis?RISE:ALIVE;b.p=p;b.run=rnd()<f.g?1.:0.;b.seed=rnd();b.ph=rnd();b.t=0.;b.vy=0.;vec2 fl=flowAt(p);b.v=fl*mix(uSpd.x,uSpd.y,b.run)*f.a*3.*(1.-f.b);b.head=atan(fl.x,fl.y)+(rnd()-.5)*.7;b.y=ground(p)-(vis?1.95:0.);save(b);return;
   }
   if(!inWin(b.p))return;
-  if(b.mode==DEAD){
-    for(int k=0;k<uEv;k++)if(uE1[k].x>.45&&b.t>.25&&distance(b.p,uE0[k].xy)<uE0[k].z*.9){float s=b.ph;die(b,uE0[k].xy,uE1[k].yz,uE1[k].x*.8,0.);b.t=.43;}   // a blast throws the fallen too
+  if(b.mode>=DEAD){
+    for(int k=0;k<uEv;k++)if(abs(uE1[k].w-1.)<.5&&b.t>.25&&distance(b.p,uE0[k].xy)<uE0[k].z*.9){float s=b.ph;die(b,uE0[k].xy,uE1[k].yz,uE0[k].z,uE1[k].x*.8,1.);b.ph=s;b.t=.43;}   // a blast throws the fallen too
     b.t+=dt;if(b.t>0.){
       vec2 n=b.p+b.v*dt;float w=wall(n);if(w<.25){n=b.p;b.v*=0.;}b.p=n;float g=ground(n);
-      if(b.vy!=0.||b.y>g+.02){b.vy-=13.*dt;b.y+=b.vy*dt;if(b.y<=g&&b.vy<=0.){b.y=g;b.vy=0.;}}else b.v*=exp(-dt*7.);
+      if(b.mode!=DEAD){b.v*=exp(-dt*7.);b.y=max(g,b.y-dt*(1.+9.*b.t));}
+      else if(b.vy!=0.||b.y>g+.02){b.vy-=13.*dt;b.y+=b.vy*dt;if(b.y<=g&&b.vy<=0.){b.y=g;b.vy=0.;}}else b.v*=exp(-dt*7.);
       float life=(4.5+hh(b.seed+7.)*3.)*uLife;if(b.t>life){b.vy=0.;b.y=g-(b.t-life)*.3;if(b.t>life+1.6)return;}
     }save(b);return;
   }
   vec4 f=textureLod(f0,fuv(b.p),0.);float J=f.b,want4=texelFetch(f0,ivec2((b.p+320.)*.25),0).r*64.,h=b.seed,cnt=max(count(b.p,0.).x,1.),want8=max(textureLod(f0,fuv(b.p),1.).r*64.,0.);
   bool vis=uSnap<.5&&seen(b.p);
   if(!vis){if(rnd()<(cnt-want4-.5)/cnt)return;}                           // out of sight the numbers are simply put right
-  else{float over=-gap(b.p);if(over>1.+.25*want8&&cnt>want4&&rnd()<over/cnt*dt*.45){die(b,b.p,vec2(0.),0.,0.);save(b);return;}}
-  for(int k=0;k<uEv;k++){vec2 d=b.p-uE0[k].xy;float l=length(d);if(l<uE0[k].z&&rnd()<uE0[k].w){float pw=uE1[k].x;die(b,uE0[k].xy,uE1[k].yz,pw*clamp(1.15-l/(uE0[k].z+1.),.12,1.),l*.012+(pw>.05?0.:rnd()*.15));save(b);return;}}
+  else{float over=-gap(b.p);if(over>1.+.25*want8&&cnt>want4&&rnd()<over/cnt*dt*.45){die(b,b.p,vec2(0.),1.,0.,0.);save(b);return;}}
+  for(int k=0;k<uEv;k++){vec2 d=b.p-uE0[k].xy;float l=length(d);if(l<uE0[k].z&&rnd()<uE0[k].w){die(b,uE0[k].xy,uE1[k].yz,uE0[k].z,uE1[k].x,uE1[k].w);save(b);return;}}
 
   vec2 fl=flowAt(b.p);float edge=textureLod(f2,fuv(b.p),0.).a,top=mix(uSpd.x,uSpd.y,b.run),base=top*(.84+.32*hh(h+9.))*f.a*3.;
   // Hurry when there is room ahead, hang back when it is full: this is what makes the bodies follow the field, and what makes them pour through a breach.
@@ -141,7 +148,7 @@ export function createCrowdSim(renderer, { size, den, fields, speed }) {
     /** Tests only: waits for the graphics card. */
     read() {
       const n = COLS * H * 4, a = new Uint32Array(n), b = new Uint32Array(n), f = new Float32Array(a.buffer), y = new Float32Array(b.buffer), l = []; renderer.readRenderTargetPixels(cur, 0, 0, COLS, H, a, undefined, 0); renderer.readRenderTargetPixels(cur, 0, 0, COLS, H, b, undefined, 1);
-      for (let i = 0; i < live; i++) { const o = i * 4, k = b[o + 3]; if (k & 7) l.push({ i, mode: k & 7, run: (k >> 3) & 1, x: f[o], z: f[o + 1], vx: f[o + 2], vz: f[o + 3], y: y[o], vy: y[o + 1], t: y[o + 2] }); } return l;
+      for (let i = 0; i < live; i++) { const o = i * 4, k = b[o + 3]; if (k & 7) l.push({ i, mode: k & 7, run: (k >> 3) & 1, seed: k >>> 22, x: f[o], z: f[o + 1], vx: f[o + 2], vz: f[o + 3], y: y[o], vy: y[o + 1], t: y[o + 2] }); } return l;
     },
     dispose() { cur.dispose(); old.dispose(); map.dispose(); one.dispose(); dots.dispose(); move.material.dispose(); splat.material.dispose(); },
   };

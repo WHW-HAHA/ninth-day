@@ -114,13 +114,26 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   const E0 = sim.move.uE0.value, E1 = sim.move.uE1.value, dead = new Float32Array(24); let ev = 0, deadT = 0;
   /** Bodies shown inside a circle, by the field as it was before the hit. */
   function around(x, z, r) { let s = 0; const i0 = Math.max(0, Math.floor((x - r - ORG) / 4)), i1 = Math.min(N - 1, Math.floor((x + r - ORG) / 4)), j0 = Math.max(0, Math.floor((z - r - ORG) / 4)), j1 = Math.min(N - 1, Math.floor((z + r - ORG) / 4)), area = Math.min(1, Math.PI * r * r / 16); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i * 4 - 318 - x, j * 4 - 318 - z); if (d < r + 2) s += want[j * N + i] * Math.min(area, (r + 2 - d) / 4); } return s; }
-  function hit(x, z, r, n, power, dx, dz) {
-    if (ev >= EVENTS || !inside(x, 1, z, r + 14)) return; const have = around(x, z, r); if (have < 0.2) return; let p = n * X * share / have; if (p > 1) { r *= Math.min(1.6, Math.sqrt(p)); p = 1; }
-    E0[ev].set(x, z, r, p); E1[ev].set(power, dx, dz, 0); ev++; const m = p * have; dying += m; dead[deadT | 0] += m; bury(x, z, r, m);
+  function hit(x, z, r, n, how, power = 0, dx = 0, dz = 0, real = 1) {
+    if (ev >= EVENTS || !inside(x, 1, z, r + 14)) return; const have = around(x, z, r); if (have < 0.2) return; let p = n * X * share / have; if (p > 1) { if (n < 1e5) r *= Math.min(1.6, Math.sqrt(p)); p = 1; }
+    E0[ev].set(x, z, r, p); E1[ev].set(power, dx, dz, how); ev++; const m = p * have * real; dying += m; dead[deadT | 0] += m; if (real === 1) bury(x, z, r, m);         // real: below 1 for effects, whose dead are counted by the kills that come with them
   }
-  const strike = e => hit(e.x, e.z, Math.max(1.5, e.r ?? 1.5), e.n, (e.r ?? 0) >= 2.5 && e.w !== 'mg' ? 1 : 0, 0, 0);
-  /** For explosions that want to show their force: throws everyone within r, standing or fallen, away from x, z and along dir. n: how many (in the numbers of the rules; leave it out for all). Shows, never kills: the field stays as it is. */
-  function fling(x, z, r, { dir = [0, 0], power = 1, n = 1e6 } = {}) { for (let k = H.length - 1; k >= 0; k--) if (Math.hypot(H[k].x - x, H[k].z - z) < r * 0.7) unbury(k); heapDirty = true; hit(x, z, r, n, Math.max(0.5, power), dir[0], dir[1]); }
+  // How people die goes by the weapon, never by the size of the circle: only explosions throw bodies. Anything not listed is a bullet or has no cause: they drop where they stand.
+  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1 }, shells = [];
+  const strike = e => { const how = e.w === 'crush' ? CRUSH : e.w === 'cannon' && !e.burst ? LINE : FORCE[e.w] ? BLAST : DROP, push = how === BLAST && e.w !== 'canister' ? 0 : 1; hit(e.x, e.z, Math.max(1.5, e.r ?? 1.5), e.n, how, how === BLAST ? FORCE[e.w] : 0, (e.dx ?? 0) * push, (e.dz ?? 0) * push); };
+  /** Before a tick's events are acted out: notes on each kill where the shot came from, and for the cannon whether it is the burst at the end of the shell's path (it sits exactly on the end of the shot; the event itself does not say). */
+  function brief(list, players) {
+    for (const e of list) if (e.t === 'shot' && e.w === 'cannon' && e.slot !== undefined) { const l = Math.hypot(e.tx - e.x, e.tz - e.z) || 1; shells[e.slot] = { tx: e.tx, tz: e.tz, dx: (e.tx - e.x) / l, dz: (e.tz - e.z) / l }; }
+    for (const e of list) if (e.t === 'kills' && e.slot !== undefined) {
+      const p = players?.[e.slot], x = p ? e.x - p.x : 0, z = p ? e.z - p.z : 0, l = Math.hypot(x, z); if (l > 0.5) { e.dx = x / l; e.dz = z / l; }
+      if (e.w === 'cannon') { const s = shells[e.slot]; if (s) { e.dx = s.dx; e.dz = s.dz; e.burst = Math.hypot(e.x - s.tx, e.z - s.tz) < 0.3; } }
+    }
+  }
+  /** For effects that want to show their force. An explosion throws everyone within r, standing or fallen, away from x, z and along dir; towards the rim they only fall over. With a dir and a power of 1 or less it is a shove: knocked down along dir, nobody leaves the ground (the path of a shell). n: how many (in the numbers of the rules; leave it out for all). Shows, never kills: the field stays as it is. */
+  function fling(x, z, r, { dir = [0, 0], power = 1, n = 1e6 } = {}) {
+    if (power <= 1 && (dir[0] || dir[1])) { const l = Math.hypot(dir[0], dir[1]); hit(x, z, r, n, LINE, 0, dir[0] / l, dir[1] / l, power * 0.6); return; }
+    for (let k = H.length - 1; k >= 0; k--) if (Math.hypot(H[k].x - x, H[k].z - z) < r * 0.7) unbury(k); heapDirty = true; hit(x, z, r, n, BLAST, Math.max(0.5, power), dir[0], dir[1], 0.6);
+  }
 
   /* ---------- the fallen that stay: they heap up where the fighting is, above all at the gates; the oldest go first ---------- */
   const H = []; let heapN = 0, heapDirty = false, heapAt = new THREE.Vector3(1e9, 0, 0), now = 0;
@@ -140,17 +153,18 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   const stats = { alive: 0, corpses: 0, particles: 0, drawn: [0, 0, 0, 0], tris: 0, inView: 0, share: 1, passes: 2, ms: 0 }; let wait = 1, A = 0, B = 0, peak = 0, calm = 0;
   function update(dt, input) {
     const t0 = performance.now(), height = input.height ?? 1080; dt = Math.min(dt, 0.1); now = input.time ?? now + dt; look(input.camera, height); own.uT.value = now % 3600; uMap.value = input.map ?? 0;
-    const cut = cam.distanceTo(last) > 25; last.copy(cam); ev = 0; if (input.events) for (const e of input.events) if (e.type === 'kills' && e.n > 0) strike(e); for (const f of flung.splice(0)) fling(...f);
+    const cut = cam.distanceTo(last) > 25; last.copy(cam); ev = 0; if (input.events) for (const e of input.events) if (e.type === 'kills' && e.n > 0) strike(e); for (const f of flung.splice(0)) Array.isArray(f) ? fling(...f) : strike(f);
     if ((deadT += dt * 3) >= 24) deadT = 0; { const k = (deadT + 1) % 24 | 0; dying -= dead[k]; dead[k] = 0; }                                                       // a fallen body leaves the list after about eight seconds
     if ((wait += dt) >= 0.095 || cut || ev) { wait = 0; if (cut) { jam.fill(1); for (let k = 0; k < 5; k++) encode(input); } encode(input); }
     // A places are in use. When the crowd thins out, B stays up for a moment until everyone past A has found a lower place.
     A = Math.min(MAX - heapN, Math.ceil(total * X * share * 1.05 + Math.max(0, dying) * 1.1 + 96)); if (A >= B) { B = A; calm = peak = 0; } else { calm += dt; peak = Math.max(peak, A); if (calm > 0.7) { B = Math.max(A, Math.min(B, peak)); calm = peak = 0; } if (B > A * 2) B = A * 2; }
     sim.move.uLife.value = dying > MAX * 0.15 ? 0.45 : 1; for (let k = cut ? 5 : 1; k > 0; k--) { sim.step(cut ? 1 / 60 : dt, now % 3600, win, A, B, ev, cut); if (cut) ev = 0; }
     if (heapDirty || heapAt.distanceTo(cam) > 5) layHeaps();
-    const L = T.lod, k = lod === 0 ? 0.92 : 1.05, m = lod === 3 ? 1.05 : 0.95, all = B + heapN; lod = pxm > L[0] * k ? 0 : pxm <= L[1] * m ? 3 : all * cost[1] > T.tris * (lod === 2 ? 0.8 : 1) ? 2 : 1; own.uGrow.value = clamp(3.4 / pxm, 1, 1.5) * (X < 2 ? 1.1 : 1); body.geometry = geo[lod]; own.uLive.value = B; geo[lod].instanceCount = all; body.visible = all > 0; if (cast) { cast.visible = lod < 3; geo[2].instanceCount = all; }
+    const L = T.lod, k = lod === 0 ? 0.92 : 1.05, m = lod === 3 ? 1.05 : 0.95, all = B + heapN; lod = pxm > L[0] * k ? 0 : pxm <= L[1] * m ? 3 : all * cost[1] > T.tris * (lod === 2 ? 0.8 : 1) ? 2 : 1; own.uGrow.value = clamp(3.4 / pxm, 1, 1.5) * (X < 2 ? 1.1 : 1) * (DAY ? 1 : clamp(1.6 - uMap.value * 1.6, 0, 1)); body.geometry = geo[lod]; own.uLive.value = B; geo[lod].instanceCount = all; body.visible = all > 0 && (DAY || uMap.value < 0.995);           // at night dark figures would only hide the glow of the district view
+    if (cast) { cast.visible = lod < 3; geo[2].instanceCount = all; }
     stats.particles = all; stats.corpses = heapN; stats.alive = Math.round(total * X * share); stats.drawn.fill(0); stats.drawn[lod] = all; stats.tris = all * cost[lod]; stats.inView = inView; stats.share = share; stats.ms = performance.now() - t0;
   }
   const flung = [];
   function dispose() { scene.remove(group); for (const g of geo) g.dispose(); mat.dispose(); cast?.material.dispose(); carpet.dispose(); sim.dispose(); for (const t of [f0, f1, f2, tTable, tHeap]) t.dispose(); }
-  return { update, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { read: () => sim.read(), want, jam, sp, heaps: H, uniforms: own } };
+  return { update, brief, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { read: () => sim.read(), strike: e => { flung.push(e); }, want, jam, sp, heaps: H, uniforms: own } };
 }

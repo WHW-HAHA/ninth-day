@@ -5,7 +5,7 @@ import { DAY, CAST } from './day.js';
 
 const put = (src, tag, code) => { if (!src.includes(tag)) throw new Error('crowd carpet: missing ' + tag); return src.replace(tag, code); };
 // glow: at night the district view shows the crowd as a dull red pressure on the dark streets, the way a map would. Street view never glows.
-const LOOK = DAY ? { near: 'vec3(.055,.034,.022)', far: 'vec3(.085,.040,.026)', head: 'vec3(.20,.13,.085)', top: '.93', glow: 'vec3(0.)' } : { near: 'vec3(.004,.004,.005)', far: 'vec3(.012,.012,.014)', head: 'vec3(.075,.068,.062)', top: '.95', glow: 'vec3(.115,.026,.016)' };
+const LOOK = DAY ? { near: 'vec3(.055,.034,.022)', far: 'vec3(.105,.018,.012)', head: 'vec3(.34,.085,.05)', top: '.93', glow: 'vec3(0.)' } : { near: 'vec3(.0008,.0008,.001)', far: 'vec3(.012,.012,.014)', head: 'vec3(.075,.068,.062)', top: '.95', glow: 'vec3(.27,.050,.030)' };
 
 /** uniforms: those of the simulation plus f1, f2, uMap (0 street view .. 1 whole district), uT, uFill (how much the ground makes up for bodies not drawn). max: cells that can be drawn. */
 export function createCarpet(base, uniforms, { max = 7000, cast = false } = {}) {
@@ -24,10 +24,10 @@ export function createCarpet(base, uniforms, { max = 7000, cast = false } = {}) 
     sh.fragmentShader = put(put(f, '#include <color_fragment>', `
       vec2 cu=(vAt+320.)/640.,cw=(vAt-uWin.xy)/uWin.z;float mass=textureLod(f2,cu,0.).g,crowd=textureLod(tDen,cw,0.).g;
       ${cast ? `crowd=max(crowd,textureLod(tDen,cw-vec2(${CAST[0].toFixed(3)},${CAST[1].toFixed(3)})*1.0/uWin.z,0.).g*.8);` : ''}
-      float foot=1.-exp(-crowd*1.3*uFill),body=smoothstep(.015,.42,mass),al=mix(foot*.78,body*${LOOK.top},uMap);if(al<.02)discard;
+      float foot=1.-exp(-crowd*${DAY ? 1.3 : "2.4"}*uFill),body=smoothstep(.015,.42,mass),al=mix(foot*${DAY ? .78 : .96},body*${LOOK.top},uMap);if(al<.02)discard;
       vec3 tone=${LOOK.near};gM=0.;
       if(uMap>.01){vec2 fl=textureLod(f1,cu,0.).rg*2.-1.;fl/=max(length(fl),.05);float s=max(1.5,fwidth(vAt.x)*3.2),t=uT*.32,a=fract(t),b=fract(t+.5);                      // two layers take turns, so the drift never tears
-        float m=mix(heads(vAt-fl*a*4.2,s,mass),heads(vAt-fl*b*4.2+17.,s,mass),abs(a*2.-1.));gM=.45+m*1.1;tone=mix(tone,mix(${LOOK.far},${LOOK.head},m),uMap);}
+        float m=mix(heads(vAt-fl*a*4.2,s,mass),heads(vAt-fl*b*4.2+17.,s,mass),abs(a*2.-1.));gM=(.45+m*1.1)*(.4+.9*mass);tone=mix(tone,mix(${LOOK.far},${LOOK.head},m),uMap);}
       diffuseColor=vec4(tone,al);`), '#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (DAY ? '' : `reflectedLight.directDiffuse*=.8;totalEmissiveRadiance+=${LOOK.glow}*gM*uMap;`));
   };
   mat.customProgramCacheKey = () => 'carpet' + cast + base.customProgramCacheKey();

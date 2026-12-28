@@ -84,11 +84,11 @@ void rY(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xz=vec2(p.x
 // x: foot position -1..1, linear while planted so the sole does not slide; y: lift while swinging forward
 vec2 step1(float u,float d){if(u<d)return vec2(1.-2.*u/d,0.);float w=(u-d)/(1.-d);return vec2(-1.+2.*w*w*(3.-2.*w),sin(w*PI));}
 void horde(){
-  vec4 at;float ph=0.,A=.1,cl=0.,run=0.,sd,dead=0.,fall=0.,off=0.,up1=0.;                              // at: x, y, z, heading
+  vec4 at;float ph=0.,A=.1,cl=0.,run=0.,sd,dead=0.,fall=0.,off=0.,up1=0.,buck=0.,flat_=0.;                              // at: x, y, z, heading
   if(gl_InstanceID<uLive){
     Body b=body(s0,s1,gl_InstanceID);if(b.mode==FREE){hP=vec3(0.,-9e3,0.);hN=vec3(0.,1.,0.);hC=vec3(0.);return;}
     at=vec4(b.p.x,b.y,b.p.y,b.head);sd=b.seed;run=b.run;
-    if(b.mode==DEAD){dead=max(b.t,0.);fall=b.ph*PI2;off=max(b.air,0.);if(b.t<=0.)A=.12;}
+    if(b.mode>=DEAD){dead=max(b.t,0.);fall=b.ph*PI2;off=max(b.air,0.);buck=b.mode==DROP?1.:0.;if(b.mode==FLAT){flat_=min(dead*8.,1.);dead*=3.;}if(b.t<=0.)A=.12;}
     else{ph=b.ph;A=gait(sd,run,length(b.v));vec2 q=(b.p+320.)/640.;float J=textureLod(f0,q,0.).b,E=textureLod(f2,q,0.).a;up1=clamp((b.y-.5)*1.6,0.,1.)*E;cl=max(smoothstep(.45,.8,E),smoothstep(.4,.8,J)*(fract(sd*7.)<.3?.7:.12));}
   }else{
     int k=(gl_InstanceID-uLive)*2;vec4 a=texelFetch(tHeap,ivec2(k&127,k>>7),0),c=texelFetch(tHeap,ivec2((k&127)+1,k>>7),0);
@@ -133,8 +133,8 @@ void horde(){
   p.y-=drop;p.xz+=vec2(wob,sin(uT*1.3+sd*70.))*.02*p.y*(1.-limp);p*=sc;
   if(dead>0.){
     // topple towards fall; while still in the air the body keeps turning, by its height, so that it always lands flat
-    float q=fall-at.w,an=k*1.5+off*(1.1+h3)*(h4<.5?-1.:1.);vec2 F=vec2(sin(q),cos(q));p.y-=.8*min(off,1.);float c=cos(an),s=sin(an),a=dot(p.xz,F),na=dot(n.xz,F);
-    p.xz+=F*(a*c+p.y*s-a);p.y=p.y*c-a*s+.17*k+.8*min(off,1.);n.xz+=F*(na*c+n.y*s-na);n.y=n.y*c-na*s;
+    float q=fall-at.w,an=k*1.5+off*(1.1+h3)*(h4<.5?-1.:1.);vec2 F=vec2(sin(q),cos(q));p.y-=.8*min(off,1.)+buck*1.5*k*max(1.-k,0.);float c=cos(an),s=sin(an),a=dot(p.xz,F),na=dot(n.xz,F);
+    p.xz+=F*(a*c+p.y*s-a);p.y=p.y*c-a*s+.17*k+.8*min(off,1.);n.xz+=F*(na*c+n.y*s-na);n.y=n.y*c-na*s;p.y*=1.-.6*flat_;p.xz*=1.+.12*flat_;
   }
   rY(p,n,at.w);hP=p+at.xyz;hN=n;
 }`;
@@ -150,7 +150,7 @@ export function walkerMaterial(base, uniforms) {
     let v = put(sh.vertexShader, '#include <common>', '#include <common>\n' + VERT_PARS); v = put(v, '#include <color_vertex>', '#include <color_vertex>\nhorde();vColor.rgb*=hC;'); v = put(v, '#include <beginnormal_vertex>', 'vec3 objectNormal=hN;');
     sh.vertexShader = put(v, '#include <project_vertex>', 'transformed=hP;vWP=hP;vWN=hN;\n#include <project_vertex>');
     // at night the sky gives a body almost nothing: what is left is an outline, and a little on heads and shoulders so that a mass still reads as many, until a lamp, a fire or the beam finds it
-    if (!DAY) sh.fragmentShader = put(put(sh.fragmentShader, '#include <common>', '#include <common>\nuniform float uSky;'), '#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat up=max(normalize(vWN).y,0.);up*=up*up;reflectedLight.directDiffuse*=uSky*(.9+.15*up);reflectedLight.indirectDiffuse*=uSky*(.95+7.*up);');
+    if (!DAY) sh.fragmentShader = put(put(sh.fragmentShader, '#include <common>', '#include <common>\nuniform float uSky;'), '#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat up=max(normalize(vWN).y,0.);up*=up*up;reflectedLight.directDiffuse*=uSky*(.9+.15*up);reflectedLight.indirectDiffuse*=uSky*(.45+9.*up);');
   };
   mat.customProgramCacheKey = () => 'walker' + base.customProgramCacheKey(); return mat;
 }
