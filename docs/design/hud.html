@@ -1,0 +1,102 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>末街：界面样稿</title>
+<style>
+/* HUD spec: no boxes. Text and thin lines sit directly on the picture, with a soft dark halo for legibility.
+   Amber = ours / light. Cyan = squad mates. Red = danger only. Numbers are monospace and never jump in width. */
+:root{--amber:#ffb25a;--amber-dim:#ffb25a66;--cyan:#39cdea;--me:#ff8a2e;--red:#ff5a48;--ink:#eef2f5;--dim:#aab6c2;--halo:0 0 6px #000c,0 1px 2px #000;
+  --num:ui-monospace,"Cascadia Mono",Consolas,monospace;--u:clamp(11px,1.3vmin + 5px,18px)}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#05080c;overflow:hidden}
+#hud{position:fixed;inset:0;font:var(--u)/1.35 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:var(--ink);text-shadow:var(--halo);user-select:none;
+  background:url(../district/img/gate.jpg) center/cover}
+#hud::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,#0000 55%,#0009)}
+#hud>*{position:absolute}.n{font-family:var(--num);font-variant-numeric:tabular-nums}
+svg{overflow:visible;filter:drop-shadow(0 1px 2px #000a)}
+
+/* top centre: the night */
+#night{top:1.1em;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#night .wave{font-size:1.5em;font-weight:600;letter-spacing:.08em}#night .wave small{font-size:.6em;color:var(--dim);font-weight:400;margin-left:.6em;letter-spacing:0}
+#night .bar{width:17em;height:2px;background:#fff3;margin:.45em auto .5em;position:relative}#night .bar i{position:absolute;inset:0 38% 0 0;background:var(--amber);box-shadow:0 0 8px var(--amber)}
+#night .bar b{position:absolute;top:-3px;width:1px;height:8px;background:#fff8}
+#night .row{display:flex;gap:1.6em;justify-content:center;font-size:.95em;color:var(--dim)}#night .row b{color:var(--ink);font-weight:500}
+.tw{display:inline-block;width:5em;height:.42em;background:#fff2;vertical-align:.12em;margin-left:.45em}.tw i{display:block;height:100%;width:82%;background:var(--amber)}
+
+/* top left: the map is the light map */
+#map{top:1em;left:1em;width:15em}#map .cap{font-size:.82em;color:var(--dim);margin-top:.3em;display:flex;justify-content:space-between}
+
+/* top right */
+#score{top:1em;right:1.1em;text-align:right}#score .k{font-size:1.5em;font-weight:600}#score .l{font-size:.82em;color:var(--dim)}
+#score .ic{display:flex;gap:.9em;justify-content:flex-end;margin-top:.7em;pointer-events:auto}#score .ic svg{width:1.3em;height:1.3em;stroke:var(--dim);fill:none;stroke-width:1.6}
+
+/* right: callouts, newest on top, three at most */
+#feed{right:1.1em;top:34%;text-align:right;display:grid;gap:.5em}#feed div{font-size:.95em}#feed .hot{color:var(--red);font-weight:600}#feed .ok{color:var(--amber)}#feed .old{opacity:.5}
+#feed .hot::before{content:"";display:inline-block;width:.5em;height:.5em;background:var(--red);border-radius:50%;margin-right:.5em;box-shadow:0 0 8px var(--red);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+
+/* screen-edge pointer to a gate that needs help */
+#sos{top:50%;left:1.2em;color:var(--red);display:flex;align-items:center;gap:.5em;font-size:.95em;font-weight:600}#sos svg{width:1.3em;height:1.3em;fill:var(--red)}
+
+/* bottom centre: my unit */
+#unit{bottom:1.3em;left:50%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:1.3em}
+#unit .who{text-align:right}#unit .who b{display:block;font-size:1.15em;letter-spacing:.1em;color:var(--me)}#unit .who span{font-size:.82em;color:var(--dim)}
+#unit .bars{width:15em}#unit .hp{height:.5em;background:#fff2;position:relative}#unit .hp i{position:absolute;inset:0 26% 0 0;background:var(--ink)}
+#unit .heat{height:2px;background:#fff2;margin-top:.35em;position:relative}#unit .heat i{position:absolute;inset:0 45% 0 0;background:var(--amber)}
+#unit .lbl{display:flex;justify-content:space-between;font-size:.82em;color:var(--dim);margin-top:.3em}
+.ability{width:4.2em;height:4.2em;position:relative;pointer-events:auto}.ability svg{width:100%;height:100%}.ability kbd{position:absolute;left:50%;bottom:-1.5em;transform:translateX(-50%);font:inherit;font-size:.78em;color:var(--dim);white-space:nowrap}
+
+/* bottom left: pings */
+#pings{left:1.1em;bottom:1.2em;display:flex;gap:1.1em;font-size:.85em;color:var(--dim)}#pings b{color:var(--ink);font-family:var(--num);margin-right:.35em;font-weight:500}
+
+/* world-space tags (drawn by the game over units): shown here as a sample */
+.tag{font-size:.8em;transform:translate(-50%,-100%);text-align:center;white-space:nowrap}.tag i{display:block;width:3.2em;height:2px;background:#fff3;margin:.2em auto 0}.tag i b{display:block;height:100%;background:currentColor}
+
+/* touch layout */
+.stick{width:8.5em;height:8.5em;border:1.5px solid #fff4;border-radius:50%;bottom:1.6em;display:none}.stick::after{content:"";position:absolute;inset:32%;border-radius:50%;background:#fff3;border:1.5px solid #fff7}
+#sl{left:2.2em}#sr{right:2.2em}#sr::after{transform:translate(18%,-22%)}
+@media (pointer:coarse),(max-height:520px){
+  .stick{display:block}#pings{display:none}.ability kbd{display:none}#map{width:10em}
+  #unit{left:auto;right:12.5em;bottom:1.2em;transform:none;flex-direction:row-reverse}#unit .who{display:none}#unit .bars{width:9em}
+  #feed{top:30%}#night .row{gap:1em}
+}
+</style></head><body>
+<div id="hud">
+  <div id="map"><svg id="mm" viewBox="-226 -226 452 392"></svg><div class="cap"><span>亮着 <b class="n" style="color:var(--amber)">21</b>/27</span><span class="n">M</span></div></div>
+
+  <div id="night"><div class="wave">第 5 波<small>共 8 波</small></div>
+    <div class="bar"><i></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></div>
+    <div class="row"><span>灯塔<span class="tw"><i></i></span></span><span>还剩 <b class="n">0:47</b></span><span>在场 <b class="n">11,482</b></span></div></div>
+
+  <div id="score"><div class="k n">1,274</div><div class="l">你的击杀 · 全队 <span class="n">41,906</span></div>
+    <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6"/></svg><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></div></div>
+
+  <div id="feed"><div class="hot">3 号关口路障快破了</div><div class="ok">东北街坊重新亮了</div><div class="old">巨汉出现在 7 号桥</div></div>
+  <div id="sos"><svg viewBox="0 0 24 24"><path d="M3 12l10-8v5h8v6h-8v5z"/></svg>3 号 · 140 米</div>
+
+  <div class="tag" style="left:47.5%;top:44%;color:var(--me)">你<i><b style="width:74%"></b></i></div>
+  <div class="tag" style="left:56%;top:39%;color:var(--cyan)">Mika<i><b style="width:55%"></b></i></div>
+  <div class="tag" style="left:37%;top:30%;color:var(--cyan)">电脑 07<i><b style="width:90%"></b></i></div>
+
+  <div id="unit"><div class="who"><b>铁砧</b><span>2 号关口</span></div>
+    <div class="bars"><div class="hp"><i></i></div><div class="heat"><i></i></div><div class="lbl"><span class="n">666 / 900</span><span>装填</span></div></div>
+    <div class="ability"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#0008" stroke="#fff3" stroke-width="1.5"/><circle cx="24" cy="24" r="21" fill="none" stroke="#ffb25a" stroke-width="2.5" stroke-dasharray="92 132" transform="rotate(-90 24 24)" stroke-linecap="round"/><path d="M24 34L13 15h22z" fill="none" stroke="#eef2f5" stroke-width="1.8" stroke-linejoin="round"/><path d="M24 34V15M24 34l-5.5-19M24 34l5.5-19" stroke="#eef2f5" stroke-width="1"/><text x="24" y="45" text-anchor="middle" font-size="0"></text></svg><kbd>空格 · <span class="n">6</span> 秒</kbd></div></div>
+
+  <div id="pings"><span><b>1</b>求援</span><span><b>2</b>撤</span><span><b>3</b>安全</span><span><b>4</b>谢谢</span></div>
+  <div class="stick" id="sl"></div><div class="stick" id="sr"></div>
+</div>
+<script>
+// minimap: 27 neighbourhoods, lit or dark; gates as bars (length = barricade left); dots = players
+const NS='http://www.w3.org/2000/svg',mm=document.getElementById('mm'),el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);mm.append(e);return e};
+const BX=[[-204,-145],[-135,-68],[-56,-9],[9,64],[76,137],[147,204]],BZ=[[-204,-150],[-140,-76],[-64,-9],[9,66],[78,116]];
+const dark=new Set(['4,0','5,0','4,1','5,1','5,2','3,0']),flick=new Set(['3,1']);
+el('rect',{x:-216,y:-216,width:432,height:372,fill:'#060a10cc',rx:4});
+el('rect',{x:-216,y:118,width:432,height:22,fill:'#1d3140'});
+BX.forEach(([x0,x1],i)=>BZ.forEach(([z0,z1],j)=>{const core=(i==2||i==3)&&(j==2||j==3);if(core&&!(i==2&&j==2))return;const k=i+','+j,d=dark.has(k);
+  el('rect',core?{x:-56,y:-64,width:120,height:130,rx:3,fill:'#ffb25a',opacity:.95}:{x:x0,y:z0,width:x1-x0,height:z1-z0,rx:3,fill:d?'#141c26':'#ffb25a',opacity:d?1:flick.has(k)?.4:.7,stroke:d?'#2a3644':'none','stroke-width':1.5})}));
+el('circle',{cx:2,cy:0,r:9,fill:'#fff'});el('circle',{cx:2,cy:0,r:20,fill:'none',stroke:'#fff','stroke-width':2,opacity:.6});
+el('path',{d:'M2 0L120 -150',stroke:'#fff','stroke-width':7,opacity:.25,'stroke-linecap':'round'});
+const G=[[-62,-212,0,1],[0,-212,0,.7],[70,-212,0,.12],[212,-70,1,0],[212,0,1,.6],[212,72,1,.9],[70,150,0,.8],[-62,150,0,1],[-212,72,1,.85],[-212,-70,1,1]];
+G.forEach(([x,z,v,hp],i)=>{const L=26;el('rect',v?{x:x-3,y:z-L/2,width:6,height:L,fill:'#0008',rx:2}:{x:x-L/2,y:z-3,width:L,height:6,fill:'#0008',rx:2});
+  if(hp>0)el('rect',v?{x:x-3,y:z-L/2,width:6,height:L*hp,fill:hp<.3?'#ff5a48':'#eef2f5',rx:2}:{x:x-L/2,y:z-3,width:L*hp,height:6,fill:hp<.3?'#ff5a48':'#eef2f5',rx:2});
+  else el('path',{d:`M${x-7} ${z-7}l14 14m0-14l-14 14`,stroke:'#ff5a48','stroke-width':3.5})});
+const P=[[-66,-178],[-58,-176],[-62,-186],[-4,-178,'m'],[6,-176,'m'],[0,-172,'me'],[62,-150],[70,-140],[78,-150],[84,-76],[90,-64],[80,-70],[190,2],[184,-6],[186,8],[188,70],[182,76],[190,78],[66,136],[74,130],[70,126],[-58,132],[-66,134],[-62,126],[-190,70],[-186,78],[-184,66],[-188,-72],[-184,-66],[-120,-30]];
+P.forEach(([x,z,t])=>el('circle',{cx:x,cy:z,r:t=='me'?8:5.5,fill:t=='me'?'#ff8a2e':t?'#39cdea':'#fff',stroke:'#05080c','stroke-width':2}));
+el('circle',{cx:0,cy:-172,r:15,fill:'none',stroke:'#ff8a2e','stroke-width':2});
+</script></body></html>

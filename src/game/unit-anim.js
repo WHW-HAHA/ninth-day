@@ -1,0 +1,186 @@
+// How the players' own units move: suspension, tracks and wheels, soldiers as single people, banking, damage, wrecks and the way back.
+// Everything is worked out from the smoothed state the client already has. Poses are absolute every frame, so a unit that was off screen needs no catching up.
+import { RESPAWN } from '../shared/constants.js';
+import { SQUAD } from './models.js';
+import { look } from './look.js';
+import { groundY, roofAt } from './world.js';
+import { FLASH, SPARK, SMOKE } from './fx.js';
+import { PUFF, FLAME, CHUNK, RING, DROP } from './unit-fx.js';
+
+const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, hypot, random, floor } = Math;
+const wrap = a => a - TAU * floor(a / TAU + 0.5), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k)), smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const kick = (age, len) => (age < 0 || age > len ? 0 : age < 0.03 ? age / 0.03 : (1 - (age - 0.03) / (len - 0.03)) ** 2), rnd = n => (random() - 0.5) * n, often = (rate, dt) => random() < rate * dt;
+const DAY = look.time === 'day', [AR, AG, AB] = DAY ? [0.62, 0.5, 0.35] : [0.50, 0.54, 0.58];      // what the street throws up: dust or spray
+
+/** One damped spring in S[i] (value) and S[i + 1] (speed); small sub-steps keep it stable at 10 frames a second. */
+function spring(S, i, goal, w, z, dt) { const n = Math.ceil(dt * w / 0.35) || 1, h = dt / n; for (let k = 0; k < n; k++) { S[i + 1] += ((goal - S[i]) * w * w - 2 * z * w * S[i + 1]) * h; S[i] += S[i + 1] * h; } return S[i]; }
+const LAG = [0, 0.05, 0.3, 0.45, 0.8, 1], SOOT = DAY ? 0.05 : 0.15;   // SOOT: on a black street really black smoke is no smoke at all
+const PITCH = 0, ROLL = 2, HEAVE = 4, RACK = 6;
+
+export function makeRig() {
+  return { S: new Float32Array(8), known: false, ry: 0, yaw: 0, fwd: 0, acc: 0, trk: 0, trkL: 0, trkR: 0, steer: 0, spin: random() * 6, power: 1, downT: -1, upT: -99, landed: true, code: -1, pulseT: -9, salvoT: -9, y0: 0, crashed: false, form: 0, turning: false, flip: false, next: 0, aimed: 0, wash: 0, seed: random() * 99, twist: 0,
+    men: SQUAD.map((s, i) => ({ x: 0, z: 0, vx: 0, vz: 0, ry: 0, ph: i * 1.9, kn: 0, fireT: -9, shots: i * 2, loadT: -9, arm: 0.5, side: i % 3 ? 1 : -1, wait: 0.05 + (i * 0.37 % 1) * 0.5 })) };
+}
+
+export function createUnitAnim(fx, ufx, tier) {
+  let t = 0, low = false, far = false, wx = 0, wz = 0, fires = 0;
+  const at = (u, a, x, z) => { const s = sin(a), c = cos(a); wx = u.x + x * c + z * s; wz = u.z - x * s + z * c; };
+  const smoke = (x, y, z, dark, k, must) => dark ? ufx.put(PUFF, x, y, z, 0.7 + rnd(0.8), 2.6 + random(), rnd(0.8), 1.5 + random() * 0.7, 0.7 * k, 3 * k, SOOT, SOOT * 0.93, SOOT * 0.88, 0.8, 0, 0, must) : ufx.put(PUFF, x, y, z, 0.7 + rnd(0.6), 1.9 + random() * 0.7, rnd(0.6), 1.1 + random() * 0.5, 0.5 * k, 1.9 * k, 0.46, 0.46, 0.47, 0.45, 0, 0, must);
+  const flame = (x, y, z, s, must) => ufx.put(FLAME, x, y, z, 0.25, 1.1, 0, 0.3 + random() * 0.25, s, s * 0.75, 1.25, 1.1, 1, 1, 0, 0, must);
+  /** Ring of spray or dust pushed outwards along the ground. */
+  const burst = (x, y, z, n, v, s) => { if (!low) for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(0.5), c = cos(a), q = sin(a); ufx.put(PUFF, x + c * s, y + 0.25, z + q * s, c * v, 0.9, q * v, (DAY ? 1.2 : 0.65) + random() * 0.3, s * 0.35, s * 0.95, AR, AG, AB, 0.42, 0, 0, true); } };
+  const debris = (x, y, z, ground, n, v, s) => { for (let i = 0; i < n; i++) { const a = random() * TAU, r = v * (0.35 + random() * 0.65); ufx.put(CHUNK, x + cos(a) * 0.8, y + random() * 0.8, z + sin(a) * 0.8, cos(a) * r, v * (0.7 + random() * 0.8), sin(a) * r, 2.6 + random() * 1.8, s * (0.5 + random() * 0.8), ground, 0.04, 0.038, 0.035, 0.5 + random() * 0.5, -21, 0, true); } };
+
+  /* ---------- the end and the way back ---------- */
+  function dies(u) {
+    const r = u.rig, g = u.floor ?? groundY(u.x, u.z);
+    if (u.kind === 'wick') { fx.boom(u.x, u.y, u.z, 0.38, 6); burst(u.x, u.y, u.z, 7, 4, 1.1); return; }
+    if (u.kind === 'owl') { fx.boom(u.x, u.y, u.z, 0.6, 8); debris(u.x, u.y, u.z, g, 5, 5, 0.22); return; }
+    fx.boom(u.x, u.y + 0.8, u.z, 1.15, 16); fx.scorch(u.x, u.z, 4); debris(u.x, u.y + 1.4, u.z, g, 13, 9, 0.27); burst(u.x, u.y, u.z, 9, 8, 1.7);
+    r.S[HEAVE + 1] = -2; r.S[PITCH + 1] = rnd(1.4); r.S[ROLL + 1] = 0.9; r.twist = 0.35 + random() * 0.5; if (random() < 0.5) r.twist *= -1;
+    fx.later(0.4 + random() * 0.4, () => { if (r.downT >= 0 && u.shown) { fx.put(FLASH, u.x, u.y + 2, u.z, 0, 0, 0, 0.12, 2, 3, 2.6, 1.6, 0.7); for (let i = 0; i < 9; i++) fx.put(SPARK, u.x, u.y + 1.6, u.z, rnd(9), 6 + random() * 7, rnd(9), 0.7, 0.05, 0.05, 2.4, 1.1, 0.3, -18, 0.4); fx.light(u.x, u.y + 4, u.z, 20, 420, 1, 0.55, 0.2, 0.3); } });
+  }
+  function crash(u, y) { fx.boom(u.x, y, u.z, 1.0, 14); if (y < 1) fx.scorch(u.x, u.z, 3.4); debris(u.x, y + 0.6, u.z, y, 10, 8, 0.24); burst(u.x, y, u.z, 9, 8, 1.8); u.rig.S[HEAVE + 1] = -1.5; }
+  function returns(u) { fx.wave(u.x, u.z, 7, 0.8, 1.2, 0.7, 0.25); fx.light(u.x, 5, u.z, 22, 420, 1, 0.7, 0.35, 0.7); }
+
+  /** Every unit, seen or not: notices what changed since the last frame. */
+  function notice(u, p, vis) {
+    const r = u.rig, code = (p.upgrades?.[0] ?? -1) * 4 + (p.upgrades?.[1] ?? -1);
+    if (p.down && r.downT < 0) { r.downT = r.known ? t : t - max(2, RESPAWN.time - p.respawnT); r.y0 = u.y; r.crashed = !r.known; r.twist = 0.5; if (r.known && vis) dies(u); }
+    else if (!p.down && r.downT >= 0) { r.downT = -1; r.upT = t; r.landed = false; r.S.fill(0); r.yaw = r.acc = r.fwd = 0; r.ry = u.ry; r.men[0].x = 1e9; if (u.kind === 'owl') u.y = (u.floor ?? 0) + 1.6; if (vis) returns(u); }
+    if (code !== r.code) { if (r.known && !p.down) r.pulseT = t; r.code = code; } r.known = true;
+  }
+
+  /** Lamps, soot, the glow of a pick; shared by all four. */
+  function wear(u, r, hp, dt) {
+    const par = u.model.userData.par, up = t - r.upT, since = t - r.pulseT; let ch = clamp((0.62 - hp) * 0.95, 0, 0.55), em = 0, lamp = 1;
+    if (hp < 0.3 && sin(t * 23 + r.seed) * sin(t * 7.1 + r.seed * 3) > 0.45) lamp = 0.3; if (up < 1) lamp = up < 0.45 ? 0 : sin(up * 60) > 0.2 || up > 0.8 ? 1 : 0.15;
+    if (r.downT >= 0) { const q = t - r.downT; ch = min(1, 0.4 + q * 2); em = q < 0.3 ? q / 0.3 : max(0.25, 1 - q / 7); lamp = q < 0.3 && sin(q * 70) > 0 ? 0.8 : 0; if (u.kind === 'wick') { ch = 0.2; em = 0; } }
+    par[0] = ch; par[1] = em; par[2] = lamp; par[3] = since < 0.55 ? 0.38 * (1 - since / 0.55) ** 2 : 0; u.model.scale.setScalar(since < 0.35 ? 1 + 0.07 * sin(since / 0.35 * PI) : 1);
+  }
+  const VENT = { anvil: [0.5, 1.7, -2.7], rain: [0.6, 2.2, 1.7], owl: [0, 0.8, -1.2], wick: [0, 1.7, 0] };
+  function hurt(u, hp, a, dt) {
+    if (hp >= 0.6 || far) return; const v = VENT[u.kind], dark = hp < 0.3, men = u.kind === 'wick', k = men ? 0.6 : 1; at(u, a, v[0] + rnd(0.6), v[2] + rnd(0.5));
+    if (often(dark ? 7.5 : 2.5 + (0.6 - hp) * 9, dt)) smoke(wx, u.y + v[1], wz, dark, k); if (dark && !men && !low && often(9, dt)) flame(wx, u.y + v[1] - 0.15, wz, 0.62 + random() * 0.3);
+  }
+  function burn(u, q, y, dt) {
+    if (far) return; const hot = q < 3.5, a = random() * TAU, d = random() * 1.3, x = u.x + cos(a) * d, z = u.z + sin(a) * d; if (often((hot ? 13 : 7) * (low ? 0.5 : 1), dt)) flame(x, y + 0.7 + random() * 0.7, z, (hot ? 0.95 : 0.65) + random() * 0.5, true); if (q > 0.6 && often(hot ? 7 : 4.5, dt)) smoke(x, y + 1.8, z, true, 1.25, true);
+    if (fires++ < 5) fx.hold(u.x, y + 2.6, u.z, 13, (hot ? 95 : 55) * (0.8 + 0.2 * sin(t * 13 + u.slot) * sin(t * 7.7)), 1, 0.45, 0.12);
+  }
+
+  /* ---------- vehicles ---------- */
+  function drive(u, r, dt) {
+    const s = sin(u.ry), c = cos(u.ry), idt = dt > 0 ? 1 / dt : 0, dy = wrap(u.ry - r.ry), step = u.mx * s + u.mz * c, f = u.vx * s + u.vz * c; r.ry = u.ry;
+    r.yaw = ease(r.yaw, clamp(dy * idt, -4, 4), dt, 9); r.acc = ease(r.acc, clamp((f - r.fwd) * idt, -22, 22), dt, 12); r.fwd = f; r.trk += step; r.trkL += step + dy * 1.68; r.trkR += step - dy * 1.68;
+  }
+  /** Down from the hoist: falls the last metre and sits into its springs. */
+  function lands(u, r) { const q = t - r.upT, h = 1.3 - 9 * q * q; if (h > 0) return h; if (!r.landed) { r.landed = true; r.S[HEAVE + 1] = -2.4; r.S[PITCH + 1] = 0.5; burst(u.x, u.y, u.z, 9, 5, 1.7); } return 0; }
+  const sink = q => max(0, q - RESPAWN.time + 0.8) * 2.4;
+  function spray(u, r, x, z, rate, s) {                          // from under the tracks or the rear wheels, thrown backwards
+    if (low || far || DAY) return; const v = abs(r.fwd), k = clamp(v / 6, 0, 1.2); if (v < 1.2) return;
+    for (const q of [-1, 1]) if (often(rate * k, dt_)) { at(u, u.ry, x * q + rnd(0.5), z + rnd(0.6)); const S = sin(u.ry), C = cos(u.ry), b = -1.4 - random() * 1.2; ufx.put(PUFF, wx, u.y + 0.3, wz, S * b + rnd(1), 1 + random() * 0.8, C * b + rnd(1), 0.5 + random() * 0.3, 0.22 * s, (0.7 + random() * 0.5) * s, AR, AG, AB, 0.42); if (random() < 0.6) ufx.put(DROP, wx, u.y + 0.25, wz, S * b * 2 + rnd(2), 2.2 + random() * 1.6, C * b * 2 + rnd(2), 0.42, 0.035, 0, AR, AG, AB, 0.9, -14); }
+  }
+  let dt_ = 0;
+
+  function anvil(u, r, d, P, dt) {
+    const S = r.S, H = P.hull, q = t - r.downT, down = r.downT >= 0;
+    if (down) {                                                  // the turret is lifted off its ring and comes down crooked
+      const k = min(1, q / 0.75), w = smooth(k), m = P.turret, p0 = m.userData.p0; m.position.set(p0.x + 0.35 * k, p0.y + 7 * k * (1 - k) + 0.16 * k, p0.z - 0.4 * k); m.rotation.set(-0.35 * sin(k * PI) - 0.07 * w, r.twist * 1.6 * w + r.aimed, 0.17 * w + 0.4 * sin(k * PI)); P.gun.rotation.x = 0.13 * w;
+      H.position.y = H.userData.p0.y - 0.13 * w + spring(S, HEAVE, 0, 15, 0.35, dt); H.rotation.set(spring(S, PITCH, 0.03, 11, 0.3, dt), 0, spring(S, ROLL, -0.07, 11, 0.3, dt)); if (k === 1 && !r.crashed) { r.crashed = true; S[HEAVE + 1] = -1.3; burst(u.x, u.y, u.z, 5, 3, 1.4); }
+      d.fire(0, 9); P.turret.position.z = p0.z - 0.4 * k; d.fire(1, 9); P.turret.position.z = p0.z - 0.4 * k; u.model.position.y = u.y - sink(q); return;
+    }
+    drive(u, r, dt); const fast = clamp(abs(r.fwd) / 7, 0, 1), L = u.model.userData.links; L[0].rotation.x = L[1].rotation.x = (r.trkR / 0.66) % TAU; L[2].rotation.x = L[3].rotation.x = (r.trkL / 0.66) % TAU;
+    spring(S, PITCH, -r.acc * 0.0042, 12, 0.33, dt); spring(S, ROLL, r.yaw * r.fwd * 0.0055, 11, 0.4, dt); spring(S, HEAVE, 0, 15, 0.35, dt);
+    H.rotation.set(clamp(S[PITCH], -0.12, 0.12) + fast * (0.0055 * sin(r.trk * 0.8) + 0.003 * sin(r.trk * 1.9 + 1)), 0, clamp(S[ROLL], -0.11, 0.11) + fast * 0.004 * sin(r.trk * 0.55)); H.position.y = H.userData.p0.y + clamp(S[HEAVE], -0.14, 0.14);
+    r.aimed = P.turret.rotation.y = wrap(u.aim - u.ry); P.turret.rotation.x = P.turret.rotation.z = P.gun.rotation.x = 0; P.turret.position.copy(P.turret.userData.p0); d.fire(0, t - u.fire[0]); const z = P.turret.position.z; d.fire(1, t - u.fire[1]); P.turret.position.z = min(z, P.turret.position.z);
+    u.model.position.y = u.y + lands(u, r); spray(u, r, 1.7, -3.1, 17, 1);
+  }
+  /** Recoil of a gun or a rocket pushes the body away from where it points. */
+  function shove(u, k) { const a = u.aim - u.ry, S = u.rig.S; S[PITCH + 1] -= k * cos(a); S[ROLL + 1] += k * 1.2 * sin(a); }
+
+  function rain(u, r, d, P, dt, armed) {
+    const S = r.S, H = P.hull, B = P.box, q = t - r.downT;
+    if (r.downT >= 0) {                                          // rack knocked over sideways, nose down on burst tyres
+      const w = smooth(q / 0.5), b = q < 0.5 ? 0 : 0.05 * Math.exp(-(q - 0.5) * 5) * sin((q - 0.5) * 22); H.position.y = H.userData.p0.y - 0.24 * w + spring(S, HEAVE, 0, 14, 0.35, dt); H.rotation.set(spring(S, PITCH, 0.055, 10, 0.32, dt), 0, spring(S, ROLL, 0.08, 10, 0.32, dt));
+      P.launcher.rotation.set(0, r.aimed + r.twist * w, 0.3 * w + b); B.rotation.x = -0.5 + 0.42 * w; B.position.copy(B.userData.p0); for (let i = 0; i < 6; i++) d.wheels[i].rotation.z = i % 2 ? -0.16 * w : 0.16 * w; u.model.position.y = u.y - sink(q); return;
+    }
+    drive(u, r, dt); const fast = clamp(abs(r.fwd) / 9, 0, 1); r.steer = ease(r.steer, clamp(Math.atan(5.2 * r.yaw / max(abs(r.fwd), 3)), -0.5, 0.5), dt, 12); d.roll(r.trk % (TAU * 0.63), r.steer); for (let i = 0; i < 6; i++) d.wheels[i].rotation.z = 0;
+    spring(S, PITCH, -r.acc * 0.0036, 10, 0.32, dt); spring(S, ROLL, r.yaw * r.fwd * 0.0062, 8.5, 0.36, dt); spring(S, HEAVE, 0, 13, 0.33, dt);
+    H.rotation.set(clamp(S[PITCH], -0.1, 0.1) + fast * 0.005 * sin(r.trk * 0.9), 0, clamp(S[ROLL], -0.15, 0.15) + fast * 0.006 * sin(r.trk * 0.6)); H.position.y = H.userData.p0.y + clamp(S[HEAVE], -0.16, 0.16);
+    r.aimed = P.launcher.rotation.y = wrap(u.aim - u.ry); P.launcher.rotation.x = P.launcher.rotation.z = 0;
+    const sal = t - r.salvoT, up = sal < 1.3 ? 0.80 : armed || t - u.shotT < 5 ? 0.52 : 0.2; if (S[RACK] === 0) S[RACK] = up; B.rotation.x = -clamp(spring(S, RACK, up, sal < 1.3 ? 19 : 9, 0.55, dt), 0.05, 0.98); B.position.copy(B.userData.p0);
+    u.model.position.y = u.y + lands(u, r); spray(u, r, 1.05, -3.7, 11, 0.8);
+  }
+  /** One rocket leaves: the rack rocks, the truck squats a little, hot exhaust comes out behind and hits the road. */
+  function rocketOff(u, x, y, z, k) {
+    const S = u.rig.S, dx = sin(u.aim), dz = cos(u.aim); S[RACK + 1] += 1.5 * k; S[HEAVE + 1] -= 0.35 * k; shove(u, 0.1 * k); if (far) return;
+    fx.put(FLASH, x - dx * 0.2, y - 0.2, z - dz * 0.2, 0, 0, 0, 0.07, 0.7, 1.0, 2.2, 1.2, 0.45); const v = 9 + random() * 5, g = u.y + 0.4;
+    fx.put(SMOKE, x - dx * 0.6, y - 0.4, z - dz * 0.6, -dx * v + rnd(2), -2.5, -dz * v + rnd(2), 0.6 + random() * 0.3, 0.45, 1.5, 0.62, 0.30, 0.12, 0, 2.6); if (!low) { const a = rnd(2.4), c = cos(a), q = sin(a), X = -dx * c - dz * q, Z = -dz * c + dx * q; ufx.put(PUFF, x - dx * 2.2, g, z - dz * 2.2, X * v * 0.6, 0.5, Z * v * 0.6, 0.8 + random() * 0.4, 0.5, 1.7, AR, AG, AB, 0.42, 0, 0.09, true); }
+  }
+
+  /* ---------- six people ---------- */
+  function wick(u, r, d, dt, hp) {
+    const M = d.soldiers, down = r.downT >= 0, q = t - r.downT, up = t - r.upT, moving = u.speed > 0.8, busy = t - u.shotT < 2.5; u.model.rotation.y = 0; u.model.position.set(u.x, u.y, u.z);
+    // the group only turns round when it has a reason to; each man turns on his own
+    const want = moving ? Math.atan2(u.vx, u.vz) : u.aim; let off = wrap(want - r.form); if (abs(off) > 1.75) { r.form = wrap(r.form + PI); r.flip = !r.flip; off = wrap(want - r.form); } // about turn: the last man leads, nobody runs through the others
+     if (moving || abs(off) > 0.9 || r.turning) { r.form += off * min(1, dt * (moving ? 5 : 4)); r.turning = !moving && abs(off) > 0.08; }
+    const go = smooth(u.speed / 5), sf = sin(r.form), cf = cos(r.form), snap = r.men[0].x > 1e8 || abs(r.men[0].x - u.x) + abs(r.men[0].z - u.z) > 16; u.head = r.form; if (snap) r.form = u.aim;
+    for (let i = 0; i < 6; i++) {
+      const j6 = r.flip ? 5 - i : i, b = M[i], m = r.men[i], K = SQUAD[j6], lag = LAG[j6], weak = (hp < 0.6 && i === 3) || (hp < 0.3 && (i === 2 || i === 5)), age = t - m.fireT, load = t - m.loadT;
+      if (!down) {
+        const ox = K[0] * (1 + 0.12 * go) + go * 0.3 * sin(t * 0.7 + i * 2.1), oz = K[1] * (1 + 0.3 * go) - go * (lag + (weak ? 1.1 : 0)), tx = u.x + ox * cf + oz * sf, tz = u.z - ox * sf + oz * cf;
+        if (snap) { m.x = tx; m.z = tz; m.vx = m.vz = 0; m.ry = u.aim; }
+        const ex = tx - m.x, ez = tz - m.z, e = hypot(ex, ez), k = moving ? 3.4 - lag : 2.6, hold = !moving && e < (hypot(m.vx, m.vz) > 0.3 ? 0.06 : 0.4); let gx = hold ? 0 : u.vx * 0.9 + ex * k, gz = hold ? 0 : u.vz * 0.9 + ez * k; const g = hypot(gx, gz), cap = 9; if (g > cap) { gx *= cap / g; gz *= cap / g; }
+        const o = up < 1.1 ? 0 : 1; m.vx = ease(m.vx, gx * o, dt, 9); m.vz = ease(m.vz, gz * o, dt, 9); m.x += m.vx * dt; m.z += m.vz * dt;
+      }
+      const v = down ? 0 : hypot(m.vx, m.vz), walk = smooth((v - 0.25) / 1.6), stride = 1.5 + 0.33 * v; m.ph += v * dt / stride * TAU;
+      const face = walk > 0.3 ? Math.atan2(m.vx, m.vz) : u.aim; if (!down) m.ry += wrap(face - m.ry) * min(1, dt * (walk > 0.3 ? 9 : 6 + i * 0.5));
+      const engaged = busy && !weak, s = sin(m.ph), cc = cos(m.ph), amp = min(0.82, 0.26 + 0.09 * v) * walk; m.kn = ease(m.kn, K[2] && engaged && walk < 0.2 && !down || weak && walk < 0.1 && !down ? 1 : 0, dt, 9); const kn = m.kn;
+      b.root.position.set(m.x - u.x, 0, m.z - u.z); b.root.rotation.y = m.ry;
+      // lying: falls like a cut tree, gets up through a crouch
+      let lie = 0, side = m.side; if (down) { const f = q - m.wait; lie = f < 0 ? 0 : f < 0.42 ? (f / 0.42) ** 2.2 : 1 - 0.05 * Math.exp(-(f - 0.42) * 9) * abs(sin((f - 0.42) * 16)); } else if (up < 2) { const f = up - 0.15 - m.wait * 1.1; lie = 1 - smooth(f / 0.6); side = 1; }
+      const crouch = down ? min(0.6, lie) * 0.6 : up < 2 ? sin(min(1, lie) * PI) * 0.75 : 0, kk = max(kn, crouch);
+      b.body.rotation.set(side * lie * 1.5, lie * (m.side * 0.5), 0); b.body.position.y = -0.51 * kk * (1 - lie) + 0.05 * abs(cc) * walk * (0.4 + v * 0.1) + (side > 0 ? 0.2 : 0.42) * lie; if (down) b.body.position.y -= sink(q) * 0.5;
+      for (let j = 0; j < 2; j++) { const [th, sh] = b.legs[j], g = j ? -1 : 1, ths = j ? 0.15 : -1.45, shs = j ? 1.35 : 1.45, sth = j ? 0.2 : -0.22, w = 1 - max(walk, kk), a = max(0, kk - walk); th.rotation.x = sth * w + ths * a - amp * s * g - 0.12 * walk + lie * (j ? 0.25 : -0.3) * (1 - kk); sh.rotation.x = 0.1 * w + shs * a + (0.25 + 1.25 * max(0, cc * g)) * amp * 1.1 + lie * 0.35; }
+      const reload = load > 0 && load < 1.5 && !walk ? sin(load / 1.5 * PI) ** 0.5 : 0, rec = kick(age, 0.13), shooting = age < 0.7 && !down, twist = shooting && walk > 0.2 ? clamp(wrap(u.aim - m.ry), -1.2, 1.2) : 0;
+      b.torso.rotation.set(0.13 * (1 - walk) + (0.14 + 0.02 * v) * walk + 0.32 * reload - 0.09 * rec + (weak ? 0.38 : 0), 0.13 * s * walk + twist, 0);
+      const raise = shooting || engaged && walk < 0.3 ? -0.02 : 0.5; m.arm = ease(m.arm, reload ? 0.72 : weak ? 0.75 : down ? 0.9 : raise, dt, 13); b.arms.rotation.x = m.arm - 0.05 * rec; b.arms.rotation.y = 0.5 * reload; b.arms.position.z = b.arms.userData.p0.z - 0.10 * rec;
+    }
+  }
+  /** Picks who shoots next, skips whoever is reloading or hurt; returns the index and leaves the muzzle in out. */
+  function rifle(u, delay, hp, out) {
+    const r = u.rig; for (let n = 0; n < 6; n++) { const i = r.next = (r.next + 1) % 6, m = r.men[i]; if (t - m.loadT < 1.5 || (hp < 0.6 && i === 3) || (hp < 0.3 && (i === 2 || i === 5))) continue;
+      m.fireT = t + delay; if (++m.shots >= 13) { m.shots = 0; m.loadT = t + delay + 0.25; } const x = m.x > 1e8 ? u.x : m.x, z = m.x > 1e8 ? u.z : m.z; out.set(x + sin(u.aim) * 1.45 + cos(u.aim) * 0.12, u.y + 1.5 - 0.5 * m.kn, z + cos(u.aim) * 1.45 - sin(u.aim) * 0.12); return i; }
+    return -1;
+  }
+
+  /* ---------- gunship ---------- */
+  function owl(u, r, d, P, dt, hp) {
+    const S = r.S, m = u.model, base = u.floor ?? 0, q = t - r.downT;
+    if (r.downT >= 0) {                                          // one rotor goes, it turns round the dead side and drops
+      const y = max(base + 1.25, r.y0 - 11 * q * q), T = Math.sqrt(max(0, r.y0 - base - 1.25) / 11), k = clamp(q / max(T, 0.05), 0, 1), w = smooth(k); if (k === 1 && !r.crashed) { r.crashed = true; if (q < T + 1) crash(u, base); }
+      r.power = ease(r.power, 0, dt, 2.2); r.spin += dt * 24 * r.power; P.rotorL.rotation.y = r.spin; P.rotorR.rotation.y = -r.spin * 0.3; m.rotation.y = u.head + 3.4 * k * k; m.position.set(u.x, (k < 1 ? y : base + 1.25) + spring(S, HEAVE, 0, 14, 0.4, dt) - sink(q), u.z);
+      d.lean(0.25 * w * (1 - 0.5 * w), 0.21 * w); P.ductL.rotation.x = 0.1 * w; P.ductR.rotation.x = -0.32 * w; P.gun.rotation.x = 0; d.setAltitude(max(0.2, m.position.y - base)); if (k < 1 && q > 0.4 && !far && often(34, dt)) smoke(u.x, y + 0.5, u.z, true, 1, true); return;
+    }
+    r.power = ease(r.power, 1, dt, 2.5); const old = u.head; u.head += wrap(u.aim - u.head) * min(1, dt * 7); r.yaw = ease(r.yaw, clamp(wrap(u.head - old) * (dt > 0 ? 1 / dt : 0), -3, 3), dt, 7);
+    const s = sin(u.head), c = cos(u.head), f = u.vx * s + u.vz * c, l = u.vx * c - u.vz * s, sick = hp < 0.3 ? 0.045 : 0; m.position.set(u.x, u.y + sin(t * 1.7 + u.slot) * 0.25, u.z); m.rotation.y = u.head;
+    spring(S, PITCH, clamp(f * 0.021, -0.32, 0.36), 6, 0.6, dt); spring(S, ROLL, clamp(-l * 0.026 - r.yaw * f * 0.011, -0.5, 0.5), 6, 0.55, dt); d.lean(S[PITCH] + sick * sin(t * 2.3), S[ROLL] + sick * 1.5 * sin(t * 1.7 + 1));
+    P.ductL.rotation.x = clamp(f * 0.013 + r.yaw * 0.07, -0.28, 0.32); P.ductR.rotation.x = clamp(f * 0.013 - r.yaw * 0.07, -0.28, 0.32); r.spin += dt * 24 * (0.35 + 0.65 * r.power); P.rotorL.rotation.y = r.spin; P.rotorR.rotation.y = -r.spin;
+    const a = t - u.shotT, rec = a < 0.3 ? 1 - (a % 0.09) / 0.09 : 0; P.gun.position.z = P.gun.userData.p0.z - 0.16 * rec * rec; P.gun.rotation.x = -0.02 * rec; d.setAltitude(max(1.2, u.y - base));
+    if (low || far || u.flat === false) return; const h = clamp(1.5 - (u.y - base) / 26, 0.25, 1); r.wash += dt * (1 + hypot(u.vx, u.vz) * 0.05); // the air it stands on, seen on the street under it
+    if (r.wash > 0.42) { r.wash = rnd(0.06); ufx.put(RING, u.x, base + 0.16, u.z, u.vx * 0.3, 0, u.vz * 0.3, 0.95, 2.4, 7.2, AR, AG, AB, (DAY ? 0.3 : 0.17) * h / (1 + hypot(u.vx, u.vz) * 0.07)); }
+    if (!DAY && often(9 * h, dt)) { const b = random() * TAU, R = 3 + random() * 1.4; ufx.put(PUFF, u.x + cos(b) * R, base + 0.25, u.z + sin(b) * R, cos(b) * 7 + u.vx * 0.2, 0.35, sin(b) * 7 + u.vz * 0.2, 0.7, 0.45, 1.5, AR, AG, AB, 0.28 * h); }
+  }
+
+  return {
+    shove, rocketOff, rifle, notice,
+    begin(now, quality, whole) { t = now; low = quality === 'low'; far = whole; fires = 0; ufx.begin(now); },
+    end() { ufx.end(); },
+    pose(u, p, dt, armed) {
+      const m = u.model, d = m.userData, P = d.parts, r = u.rig, hp = p.hp / p.maxHp, down = r.downT >= 0; dt_ = dt;
+      if (u.kind === 'owl') owl(u, r, d, P, dt, hp); else if (u.kind === 'wick') wick(u, r, d, dt, hp); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'anvil' ? anvil(u, r, d, P, dt) : rain(u, r, d, P, dt, armed); }
+      wear(u, r, hp, dt); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, t - r.downT, (u.kind === 'owl' ? u.floor ?? 0 : u.y) - sink(t - r.downT), dt);
+    },
+    clear() { ufx.clear(); },
+  };
+}

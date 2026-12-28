@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>末街：30 人大街区</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1118;--ink:#e6ebf0;--dim:#93a1b0;--line:#243140;--lamp:#ffb25a;--me:#ff8a2e;--mate:#2cc9ea}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Microsoft YaHei UI","PingFang SC",sans-serif}
+main{max-width:1240px;margin:auto;padding:40px 24px 80px}h1{font-size:30px;line-height:1.3;margin:0 0 8px}h2{font-size:21px;margin:56px 0 8px}p{margin:0 0 16px;max-width:44em}.dim{color:var(--dim)}
+figure{margin:20px 0 0;position:relative}img{display:block;width:100%;border-radius:6px}figcaption{color:var(--dim);font-size:14px;margin-top:8px}
+.pin{position:absolute;transform:translate(-50%,-100%);background:#0b1118e0;border:1px solid #45566a;border-radius:4px;padding:2px 9px;font-size:14px;white-space:nowrap}.pin::after{content:"";position:absolute;left:50%;top:100%;height:16px;border-left:1px solid #8fa3b8}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:28px;align-items:start;margin-top:20px}svg{width:100%;display:block;border-radius:6px;background:#0a1420}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}button{font:inherit;font-size:15px;color:var(--ink);background:none;border:1px solid #45566a;border-radius:4px;padding:6px 14px;cursor:pointer}button[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:#1b1206}button:focus-visible,a:focus-visible{outline:2px solid var(--mate);outline-offset:2px}
+dl{margin:0;font-size:15px}dt{font-weight:600}dd{margin:0 0 14px;color:var(--dim)}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}a{color:var(--lamp)}table{border-collapse:collapse;width:100%;max-width:760px;margin-top:12px;font-size:15px}td,th{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}
+@media(max-width:860px){.plan,.two{grid-template-columns:1fr}main{padding:28px 16px 60px}.pin{font-size:11px;padding:0 5px}.pin::after{height:7px}h1{font-size:25px}}
+</style></head><body><main>
+<h1>30 人守一个大街区</h1>
+<p>约 400 × 400 米，86 栋楼，10 个关口。守住的地方亮着灯，失守的地方灯全灭，只剩火光和丧尸的眼睛。</p>
+<figure><div style="position:relative"><img src="img/pano.jpg" alt="雨夜街区全景，东北角已经失守"><span class="pin" style="left:48.6%;top:32%">灯塔</span><span class="pin" style="left:59%;top:20%">已失守的东北角</span><span class="pin" style="left:32%;top:24.5%">你在这里</span><span class="pin" style="left:79%;top:58.5%">东桥</span><span class="pin" style="left:56.3%;top:78%">西桥</span></div>
+<figcaption>激战中的样子，浏览器实时渲染。3 号和 4 号关口已经丢了，那 6 个人退到了中圈。</figcaption></figure>
+<p style="margin-top:14px"><a href="district.html?view=pano">打开可以旋转、缩放的 3D 版</a></p>
+
+<h2>分区图：三道防线怎么退</h2>
+<p>点按钮，看 30 个人在每个阶段站在哪里。</p>
+<div class="steps" id="steps"></div>
+<div class="plan"><svg id="map" viewBox="3 2.5 94 86" role="img" aria-label="街区俯视分区图"></svg>
+<div><p id="say" style="min-height:8.5em"></p><dl>
+<dt><span class="dot" style="background:var(--me)"></span>你</dt><dd>地面有橙色圈</dd><dt><span class="dot" style="background:var(--mate)"></span>同一关口的队友</dt><dd>青色，最需要互相看见的人</dd><dt><span class="dot" style="background:#e4e8ec"></span>其他人</dt><dd>白色</dd><dt><span style="color:#ff6a55;margin-right:7px">✕</span>堵死的路</dt><dd>集装箱封住，丧尸过不来</dd></dl></div></div>
+
+<h2>近处看</h2>
+<div class="two"><figure><img src="img/gate.jpg" alt="北边关口的战斗"><figcaption>北边 2 号关口，平时玩大概是这个视角</figcaption></figure><figure><img src="img/tower.jpg" alt="灯塔广场"><figcaption>灯塔广场，最后一道防线</figcaption></figure></div>
+
+<h2>这个大小合适吗</h2>
+<p>按坦克每秒开 10 米算（速度是暂定的）：</p>
+<table><tr><th>路线</th><th>距离</th><th>时间</th></tr><tr><td>同一边的隔壁关口</td><td>约 60–70 米（两座桥之间 130 米）</td><td>7–13 秒</td></tr><tr><td>从 2 号关口退到灯塔</td><td>约 180 米</td><td>约 18 秒</td></tr><tr><td>1 号和 10 号互相支援（隔着西北角）</td><td>约 310 米</td><td>约 31 秒</td></tr><tr><td>从 1 号开到 7 号东桥</td><td>约 460 米</td><td>约 46 秒</td></tr></table>
+</main><script>
+const P={"gates": [[36.49, 9.89], [50, 9.89], [65.26, 9.89], [90.11, 34.74], [90.11, 50], [90.11, 65.69], [65.26, 81.39], [36.49, 81.39], [9.89, 65.69], [9.89, 50]], "mid": [[36.49, 34.74], [50, 34.74], [65.26, 34.74], [65.26, 50], [65.26, 65.69], [50, 65.69], [36.49, 65.69], [36.49, 50]], "centre": [50.44, 50], "blocked": [[19.49, 7.28], [80.95, 7.28], [7.28, 18.4], [92.72, 18.4], [7.28, 34.74]], "corner": [[5.54, 5.54], [94.46, 94.46]]};
+const NS='http://www.w3.org/2000/svg',map=document.getElementById('map');
+const el=(p,t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;p.append(e);return e};
+const C=P.centre,cols={me:'#ff8a2e',mate:'#2cc9ea',o:'#e4e8ec'};
+const STAGES=[
+ {n:'开局：守外圈',t:'10 个关口，每个 3 人，正好 30 人。北边 3 个，东边 3 个，西边 2 个，南边是两座桥。相邻关口的装备搭配不一样，要互相支援。',pts:P.gates.map(p=>[p,3])},
+ {n:'外圈破了：退到中圈',t:'8 个路口，每处 3 到 4 人。防线变短，人更密，但已经丢掉外面一圈楼的灯。',pts:P.mid.map((p,i)=>[p,i%4===3?3:4])},
+ {n:'最后：守灯塔',t:'30 人全部退到广场，围着灯塔和 Boss 决战。灯塔灭了，这一局就输。',ring:true}];
+function draw(k){map.replaceChildren();const st=STAGES[k];
+ el(map,'image',{href:'img/top.jpg',x:0,y:0,width:100,height:100});
+ const M=P.mid,z=2.2,hole=k===1?`M${M[0][0]-z} ${M[0][1]-z}H${M[2][0]+z}V${M[4][1]+z}H${M[0][0]-z}Z`:`M${C[0]-11} ${C[1]}a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z`;
+ if(k)el(map,'path',{d:'M0 0H100V100H0Z'+hole,'fill-rule':'evenodd',fill:'#04080d','fill-opacity':.8});
+ const line=(pts,on)=>el(map,'polygon',{points:pts.map(p=>p.join()).join(' '),fill:on?'#ffb25a14':'none',stroke:'#ffb25a','stroke-width':on?.55:.28,'stroke-dasharray':on?'none':'1.1 1','stroke-opacity':on?1:.6});
+ const g=P.gates,xs=g.map(p=>p[0]),ys=g.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ line([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],k===0);line([P.mid[0],P.mid[2],P.mid[4],P.mid[6]],k===1);
+ el(map,'circle',{cx:C[0],cy:C[1],r:8.6,fill:k===2?'#ffb25a14':'none',stroke:'#ffb25a','stroke-width':k===2?.55:.28,'stroke-dasharray':k===2?'none':'1.1 1','stroke-opacity':k===2?1:.6});
+ for(const[x,y]of P.blocked)el(map,'path',{d:`M${x-1.1} ${y-1.1}l2.2 2.2m0-2.2l-2.2 2.2`,stroke:'#ff6a55','stroke-width':.6,'stroke-linecap':'round'});
+ const dot=(x,y,c)=>el(map,'circle',{cx:x,cy:y,r:.98,fill:cols[c],stroke:'#0b1118','stroke-width':.3});
+ if(st.ring)for(let i=0;i<30;i++){const a=i/30*Math.PI*2-Math.PI/2;dot(C[0]+Math.cos(a)*8.6,C[1]+Math.sin(a)*8.6,i===0?'me':i===1||i===29?'mate':'o')}
+ else st.pts.forEach(([p,n],i)=>{const side=k===0&&(i>2&&i<6||i>7);for(let j=0;j<n;j++){const o=(j-(n-1)/2)*2.25,m=k===0?Math.sign((side?C[0]-p[0]:C[1]-p[1]))*1.6:0;dot(p[0]+(side?m:o),p[1]+(side?o:m),i===1?(j===1?'me':'mate'):'o')}});
+ const label=(x,y,s,z=2.1)=>el(map,'text',{x,y,'font-size':z,fill:'#fff','text-anchor':'middle','dominant-baseline':'central','font-weight':600,stroke:'#0b1118','stroke-width':.5,'paint-order':'stroke'},s);
+ g.forEach(([x,y],i)=>{const h=i>2&&i<6?1:i>7?-1:0,v=h?0:y<50?-1:1,X=x+h*2.6,Y=y+v*2.6;el(map,'circle',{cx:X,cy:Y,r:1.55,fill:'#0b1118',stroke:'#ffb25a','stroke-width':.25});label(X,Y,i+1,1.9)});
+ label(C[0],C[1]+(k===2?4.6:5.2),'灯塔');label(50,78.3,'运河',1.9);
+ document.getElementById('say').textContent=st.t;[...steps.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===k))}
+const steps=document.getElementById('steps');STAGES.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.n;b.onclick=()=>draw(i);steps.append(b)});draw(0);
+</script></body></html>

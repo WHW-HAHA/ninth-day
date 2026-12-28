@@ -1,0 +1,76 @@
+// Decides what comes, when and where. Knows the whole state; never touches units.
+import { MATCH, WAVES, DT, HORDE } from '../shared/constants.js';
+import { spawnFoe } from './foes.js';
+
+export function createDirector(S) {
+  const { L, state, rand, field } = S, G = L.GATES.length, hotCount = new Array(G).fill(0), lastHot = new Array(G).fill(-9), pending = new Float32Array(G);
+  let plan = null, next = null, lost = 0;
+
+  function pickHot(n, wave) {                                          // the least attacked gates first, so nobody sits a match out
+    const list = [...Array(G).keys()].map(i => ({ i, v: hotCount[i] * 3 + (lastHot[i] === wave - 1 ? 2.5 : 0) + rand() * 2 + (state.gates[i].broken ? 4 : 0) })).sort((a, b) => a.v - b.v).slice(0, n).map(o => o.i);
+    for (const i of list) { hotCount[i]++; lastHot[i] = wave; } return list;
+  }
+  function planWave(w) {
+    const k = Math.min(w, MATCH.waves) - 1, hot = pickHot(WAVES.hot[k], w), foes = [];
+    for (const [type, list] of [['brute', WAVES.brutes], ['spitter', WAVES.spitters]]) { const n = Math.round(list[k] * Math.sqrt(state.difficulty)); for (let q = 0; q < n; q++) foes.push({ type, gate: hot[(q + (type === 'brute' ? 0 : 1)) % hot.length], at: 4 + (WAVES.surge - 8) * (q + rand()) / n }); }
+    foes.sort((a, b) => a.at - b.at);
+    return { wave: w, hot, rate: WAVES.rate[k], trickle: WAVES.trickle[k], runners: WAVES.runners[k], foes, t: 0, len: WAVES.surge };
+  }
+  function add(cells, n, runner) {                                     // drop n bodies on a few random cells; returns what found no room
+    const F = runner ? field.runners : field.walkers;
+    for (let k = 0; k < 6 && n > 0; k++) { const c = cells[Math.floor(rand() * cells.length)], q = Math.min(n, HORDE.cap - field.walkers[c] - field.runners[c]); if (q > 0) { F[c] += q; n -= q; state.stats.spawned += q; } } return n;
+  }
+  S.shed = (x, z, n) => { const cells = []; field.around(x, z, 7, c => { if (L.grid.walk[c]) cells.push(c); }); if (cells.length) add(cells, n, true); };
+
+  /** How much of the district is lost, 0 to 1.4. */
+  function weigh() {
+    lost = 0; for (const g of state.gates) if (g.broken) lost += 0.6 / G; for (const z of state.zones) if (z.dark) lost += 0.8 / state.zones.length;
+  }
+  function feed(p) {
+    if (!p) return; p.t += DT; if (p.t > p.len) return;
+    // Leans on a team that is comfortable and eases off one that is losing ground, so most matches stay in doubt.
+    const mood = Math.max(WAVES.mood[1], WAVES.mood[0] - lost * WAVES.mood[2]);
+    const swell = WAVES.swell[0] + WAVES.swell[1] * Math.sin(Math.min(1, p.t / p.len) * Math.PI);          // each wave builds up and ebbs
+    for (let i = 0; i < G; i++) {
+      const r = (p.hot.includes(i) ? p.rate : p.trickle) * WAVES.flow * state.difficulty * swell * mood * (state.gates[i].broken ? WAVES.spent : 1); pending[i] = Math.min(WAVES.pendingMax, pending[i] + r * DT);
+      const burst = Math.sin(p.t * 0.42 + i) > 0.2 ? 1.65 : 0.12, run = pending[i] * Math.min(1, p.runners * burst);                // runners come in packs, not as an even mix
+      pending[i] = add(L.gateCells[i].spawn, run, true) + add(L.gateCells[i].spawn, pending[i] - run, false);
+    }
+    while (p.foes?.length && p.foes[0].at <= p.t) { const f = p.foes.shift(); spawnFoe(S, f.type, f.gate); }
+  }
+  function enter(phase, len) { state.phase = phase; state.phaseT = 0; state.phaseLen = len; }
+  function startWave() { plan = next; next = null; state.wave++; enter('wave', MATCH.wave); state.gates.forEach((g, i) => { g.hot = plan.hot.includes(i); }); S.ev({ t: 'waveStart', wave: state.wave, hot: [...plan.hot] }); for (const i of plan.hot) S.say('hot', { gate: i }); }
+
+  /** The side in the worst shape: dark zones behind it, dead or damaged barricades, crowds already inside. */
+  function weakest() {
+    let best = -1, at = 0; for (let i = 0; i < G; i++) {
+      const g = L.GATES[i]; let v = rand() * 0.3; state.gates.forEach((h, k) => { const s = L.GATES[k].side === g.side ? 1 : 0; if (s) v += (h.broken ? 1 : 1 - h.hp / h.maxHp) * (k === i ? 1.5 : 0.5); });
+      L.zones.forEach((o, k) => { const d = Math.hypot((o.rect[0] + o.rect[2]) / 2 - g.x, (o.rect[1] + o.rect[3]) / 2 - g.z); if (state.zones[k].dark && d < 110) v += 0.6 * (1 - d / 110); });
+      if (v > best) { best = v; at = i; }
+    } return at;
+  }
+  function startBoss() {
+    const i = weakest(), side = L.GATES[i].side, B = WAVES.boss; enter('boss', MATCH.bossMax); S.boss = spawnFoe(S, 'boss', i, Math.sqrt(state.difficulty)); state.stats.bossGate = i;
+    state.gates.forEach((g, k) => { g.hot = L.GATES[k].side === side; }); plan = null; next = null; S.ev({ t: 'waveStart', wave: state.wave + 1, hot: [i], boss: true }); S.say('boss', { gate: i, side }); bossPlan(i, B);
+  }
+  function bossPlan(i, B) {
+    const others = [...Array(G).keys()].filter(k => k !== i).sort((a, b) => hotCount[a] - hotCount[b] || a - b), hot = [i, ...others.slice(0, B.hot - 1)]; for (const k of hot) hotCount[k]++;
+    plan = { wave: 9, hot, rate: B.rate, trickle: B.trickle, runners: B.runners, foes: [], t: 0, len: B.every };
+  }
+
+  return {
+    hotCount,
+    step() {
+      state.phaseT += DT; weigh(); const left = state.phaseLen - state.phaseT, last = state.wave >= MATCH.waves;
+      if (state.phase === 'boss') { if (plan && plan.t > plan.len) { bossPlan(state.stats.bossGate, WAVES.boss); } feed(plan); return; }
+      // set out early enough to be at the gates when the wave is called
+      const until = state.phase === 'wave' && !last ? left + MATCH.lull : left; if (!next && !last && until <= WAVES.lead) next = planWave(state.wave + 1);
+      if (state.phase === 'wave' && last && until <= WAVES.lead && !next) next = { wave: 9, hot: [], rate: 0, trickle: 3, runners: 0, foes: [], t: 0, len: WAVES.lead };                       // a thin stream until the boss
+      feed(plan); feed(next);
+      if (left > 0) return;
+      if (state.phase === 'muster') startWave();
+      else if (state.phase === 'wave') { S.ev({ t: 'waveEnd', wave: state.wave }); if (last) { startBoss(); return; } enter('lull', MATCH.lull); state.gates.forEach(g => { g.hot = false; }); if (MATCH.offerAfter.includes(state.wave)) S.offer(MATCH.offerAfter.indexOf(state.wave)); }
+      else startWave();
+    },
+  };
+}

@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>雨夜写实：原版和省资源版</title>
+<style>
+:root{--bg:#121417;--fg:#ece9e2;--dim:#a3a5a8;--line:#2f3338;--pick:#ffb060}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:1500px;margin:0 auto;padding:40px 24px 80px}h1{font-size:30px;margin:0 0 6px}h2{font-size:22px;margin:48px 0 10px}p{margin:0 0 16px;color:var(--dim);max-width:46em}a{color:var(--pick)}
+.cmp{position:relative;overflow:hidden;border-radius:4px;--x:50%}.cmp img{display:block;width:100%;height:auto}.cmp img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x))}
+.cmp i{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1px;background:#fff;pointer-events:none}.cmp i::after{content:"";position:absolute;top:50%;left:50%;width:38px;height:38px;margin:-19px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0008}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}.cmp:focus-within{outline:3px solid var(--pick)}
+.cmp span{position:absolute;top:12px;padding:3px 12px;border-radius:4px;background:#000b;pointer-events:none;font-weight:700}.cmp span:first-of-type{left:12px}.cmp span:last-of-type{right:12px}.phone{max-width:430px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px;max-width:1000px}th,td{text-align:left;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid var(--line)}tbody th{color:var(--dim);font-weight:400}
+</style><main><h1>雨夜写实：原版和省资源版</h1><p>左边是原版，右边是省资源版。拖动中间的白线来比较。</p>
+<h2>游戏里的主视角</h2><div class="cmp"><img src="img/A_wide.jpg" alt="原版，俯视角"><img src="img/L_wide.jpg" alt="省资源版，俯视角"><i></i><span>原版</span><span>省资源版</span><input type="range" value="50" step="0.1" aria-label="拖动比较俯视角"></div>
+<h2>贴近地面</h2><div class="cmp"><img src="img/A_front.jpg" alt="原版，近景"><img src="img/L_front.jpg" alt="省资源版，近景"><i></i><span>原版</span><span>省资源版</span><input type="range" value="50" step="0.1" aria-label="拖动比较近景"></div>
+<h2>手机竖屏</h2><div class="cmp phone"><img src="img/A_phone.jpg" alt="原版，手机竖屏"><img src="img/L_phone.jpg" alt="省资源版，手机竖屏"><i></i><span>原版</span><span>省资源版</span><input type="range" value="50" step="0.1" aria-label="拖动比较手机竖屏"></div>
+<h2>每帧耗时</h2><div class="scroll"><table><thead><tr><th>画面里的丧尸</th><th>原版</th><th>省资源版</th></tr></thead><tbody><tr><th>2586 只</th><td>约 7.9 毫秒</td><td>约 3.3 毫秒</td></tr><tr><th>9568 只</th><td>约 13.8 毫秒</td><td>约 3.0 毫秒</td></tr><tr><th>28330 只</th><td>没有测</td><td>约 3.3 毫秒</td></tr></tbody></table></div>
+<p style="margin-top:14px">RTX 4070 SUPER，1080p，俯视角，两次测量取平均。60 帧要求每帧低于 16.7 毫秒。丧尸都是静止的，走路动画、寻路和联网的开销还没算进去；手机没有测。</p>
+<h2>改了什么</h2><div class="scroll"><table><thead><tr><th></th><th>原版</th><th>省资源版</th><th>看得出的差别</th></tr></thead><tbody>
+<tr><th>丧尸模型</th><td>每只约 860 个三角面</td><td>近处约 560，远处约 220</td><td>几乎没有</td></tr>
+<tr><th>路灯和火堆的光</th><td>每盏实时计算</td><td>提前算好存起来，灯再多也不变慢</td><td>几乎没有</td></tr>
+<tr><th>湿地面反光</th><td>把整条街再画一遍</td><td>每个亮点画一道拉长的光</td><td>积水里没有清晰倒影</td></tr>
+<tr><th>影子</th><td>所有东西实时投影</td><td>建筑和载具投影只画一次，丧尸脚下用暗斑</td><td>丧尸没有拉长的影子</td></tr>
+<tr><th>玩家单位</th><td>和环境一样暗</td><td>提亮并加了亮边</td><td>更容易找到自己</td></tr></tbody></table></div>
+<p style="margin-top:20px">可旋转的 3D 版：<a href="live.html?style=A">原版</a>，<a href="live.html?style=A&lite=1">省资源版</a>，<a href="live.html?style=A&lite=1&dense=12">省资源版加 28330 只丧尸</a></p>
+</main><script>document.querySelectorAll('.cmp input').forEach(i=>i.addEventListener('input',()=>i.parentNode.style.setProperty('--x',i.value+'%')))</script></html>

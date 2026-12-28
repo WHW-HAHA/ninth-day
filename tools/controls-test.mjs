@@ -1,0 +1,71 @@
+// node tools/controls-test.mjs [routes|mouse|shots|touch ...] — mouse and keyboard controls, driven with real Playwright input events only.
+// PAGE=path picks another copy of the page; the start of a match is used so that nothing gets in the way.
+import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
+process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test');
+const PAGE = pathToFileURL(resolve(process.env.PAGE ?? 'E:/last-street/docs/play/index.html')).href, OUT = 'E:/last-street/docs/play/draft/controls', want = process.argv.slice(2), on = k => !want.length || want.includes(k); mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); let bad = 0;
+const check = (ok, what, more = '') => { console.log(ok ? 'ok  ' : 'FAIL', what, more); if (!ok) bad++; }, hyp = Math.hypot, wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function open(query, { w = 1920, h = 1080, lang = 'zh-CN', ...ctx } = {}) {
+  const page = await (await browser.newContext({ viewport: { width: w, height: h }, locale: lang, ...ctx })).newPage(); page.errors = []; page.on('pageerror', e => { page.errors.push(e.message); console.error('pageerror', e.message); }); page.on('console', m => m.type() === 'error' && !/net\.js|ERR_FILE/.test(m.text()) && page.errors.push(m.text()));
+  await page.goto(`${PAGE}?${query}`); await page.waitForFunction(() => window.__ready, null, { timeout: 90000 });
+  page.me = () => page.evaluate(() => { const i = window.__info(), s = window.__sim(), p = s.state.players[i.me], r = window.__view({}); return { x: i.x, z: i.z, kind: p.kind, aim: p.aim, aimR: p.aimR, cd: p.cd, down: p.down, hp: p.hp, sx: p.x, sz: p.z, rx: r.x, rz: r.z, d: r.d, map: r.map, fx: r.focus.x, fz: r.focus.z }; });
+  /** World to screen with the rig's own numbers, and back. */
+  page.at = async (x, z) => { const m = await page.me(), T = Math.tan(Math.PI / 12), p = (55 + 9 * (m.map * m.map * (3 - 2 * m.map))) * Math.PI / 180, dx = x - m.fx, dz = z - m.fz, s = Math.sin(p), c = Math.cos(p), depth = m.d - c * dz; return [(dx / depth / T / (w / h) + 1) / 2 * w, (1 + s * dz / depth / T) / 2 * h]; };
+  page.rightClick = async (x, z) => { const [px, py] = await page.at(x, z); await page.mouse.move(px, py); await page.mouse.click(px, py, { button: 'right' }); };
+  /** Listens in on the commands handed to the simulation. */
+  page.tap = () => page.evaluate(() => { const s = window.__sim(), f = s.input; window.__pings = 0; s.input = (i, c) => { window.__cmd = { ...c }; if (c.ping) window.__pings++; return f(i, c); }; }); page.cmd = () => page.evaluate(() => window.__cmd); page.pings = () => page.evaluate(() => window.__pings);
+  page.shot = async name => { await page.screenshot({ path: `${OUT}/${name}.jpg`, quality: 90, type: 'jpeg' }); console.log('shot', name); }; page.end = async () => { check(!page.errors.length, 'no page errors', page.errors.join(' | ').slice(0, 300)); await page.context().close(); }; return page;
+}
+const SPEED = { anvil: 7, rain: 9, wick: 6.5, owl: 17 };
+
+if (on('routes')) for (const [kind, tx, tz] of [['anvil', -62, 136], ['rain', 70, 136], ['wick', 60, 60], ['owl', 150, 100]]) {
+  const p = await open(`go=1&tier=low&seed=12&kind=${kind}`, { w: 1280, h: 720 }), a = await p.me();
+  await p.keyboard.down('m'); await wait(1600); await p.rightClick(tx, tz); await p.keyboard.up('m'); const t0 = Date.now(), far = hyp(tx - a.x, tz - a.z), limit = far * 1.45 / SPEED[kind] + 8; let m = a, len = 0, still = 0, worst = 0, plaza = 1e9;
+  for (;;) { await wait(200); const n = await p.me(), v = hyp(n.x - m.x, n.z - m.z); len += v; m = n; still = v < 0.3 ? still + 0.2 : 0; if (hyp(m.x - tx, m.z - tz) > 3) worst = Math.max(worst, still); plaza = Math.min(plaza, hyp(m.x - 2, m.z)); if (hyp(m.x - tx, m.z - tz) < 1.5 && still > 0.5 || Date.now() - t0 > limit * 1000 || m.down) break; }
+  const T = (Date.now() - t0) / 1000, off = hyp(m.x - tx, m.z - tz); check(m.kind === kind && off < 2 && T < limit, `${kind}: right-click ${far.toFixed(0)} m away, arrives and stops`, `from ${a.x.toFixed(0)},${a.z.toFixed(0)} to ${tx},${tz}: off ${off.toFixed(1)} m, drove ${len.toFixed(0)} m in ${T.toFixed(0)} s (limit ${limit.toFixed(0)}), longest halt ${worst.toFixed(1)} s, closest to the lighthouse ${plaza.toFixed(0)} m${tz > 117 ? ', over the bridge' : ''}`);
+  await p.end();
+}
+
+if (on('mouse')) {
+  const p = await open('go=1&tier=low&seed=12&kind=wick', { w: 1280, h: 720 }); let a = await p.me(), b; const drag = async (x0, y0, x1, y1, button = 'left') => { await p.mouse.move(x0, y0); await p.mouse.down({ button }); await p.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 6 }); await p.mouse.move(x1, y1, { steps: 6 }); };
+  const shown = id => p.evaluate(i => { const e = document.getElementById(i); return getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity > 0.5 ? e.textContent : ''; }, id);
+  // WASD
+  await p.rightClick(a.x, a.z + 45); await wait(1200); b = await p.me(); check(b.z - a.z > 4, 'right-click sets it moving', `${(b.z - a.z).toFixed(1)} m in 1.2 s`); await p.keyboard.down('d'); await wait(400); await p.keyboard.up('d'); await wait(300); a = await p.me(); await wait(1200); b = await p.me(); check(hyp(b.x - a.x, b.z - a.z) < 0.6, 'a WASD key cancels the route', `moved ${hyp(b.x - a.x, b.z - a.z).toFixed(2)} m afterwards`);
+  await p.keyboard.down('ArrowDown'); await wait(700); await p.keyboard.up('ArrowDown'); b = await p.me(); check(b.z - a.z > 2, 'arrow keys still drive', `${(b.z - a.z).toFixed(1)} m`);
+  // blocked places
+  await p.keyboard.down('m'); await wait(1500); await p.rightClick(30, 128); await p.keyboard.up('m'); await wait(400); a = b; await wait(1200); b = await p.me(); check(hyp(b.x - a.x, b.z - a.z) > 3, 'a click in the canal still sends it towards the bank'); await p.keyboard.press('a'); await wait(1200);
+  // holding the right button
+  a = await p.me(); let q = await p.at(a.x, a.z + 18), r = await p.at(a.x, a.z - 14); await drag(q[0], q[1], r[0], r[1], 'right'); await wait(900); await p.mouse.up({ button: 'right' }); b = await p.me(); check(b.z < a.z - 1.5, 'dragging with the right button moves the destination', `dz ${(b.z - a.z).toFixed(1)}`); await p.keyboard.press('a'); await wait(1500);
+  // panning
+  await p.mouse.move(640, 250); await wait(900); a = await p.me(); const T = Math.tan(Math.PI / 12), s = Math.sin(55 * Math.PI / 180), c = Math.cos(55 * Math.PI / 180), ground = (px, py, m) => { const u = (px / 1280 * 2 - 1) * T * 16 / 9, v = (1 - py / 720 * 2) * T, k = (s * m.d - 0.3) / (s - v * c); return [m.rx + u * k, m.rz + c * m.d - k * (v * s + c)]; };
+  await p.mouse.move(900, 250); for (let o = null, n = 0; n < 20; n++) { await wait(300); const q = await p.me(); if (o && Math.abs(q.aim - o.aim) < 0.001 && hyp(q.rx - o.rx, q.rz - o.rz) < 0.02) break; o = q; } const pre = await p.me(), G = ground(900, 250, pre); await drag(900, 250, 420, 480); await wait(500); const mid = await p.me(), G1 = ground(420, 480, mid);
+  check(hyp(G1[0] - G[0], G1[1] - G[1]) < 0.5, 'left-drag: the ground under the cursor stays under it', `off ${hyp(G1[0] - G[0], G1[1] - G[1]).toFixed(2)} m, picture moved ${(mid.rx - pre.rx).toFixed(1)}, ${(mid.rz - pre.rz).toFixed(1)} m`); check(hyp(mid.rx - pre.rx, mid.rz - pre.rz) > 30, 'the camera really travelled');
+  check(Math.abs(mid.aim - pre.aim) < 0.03 && Math.abs(mid.aimR - pre.aimR) < 1, 'aim frozen during the drag', `${pre.aim.toFixed(3)} -> ${mid.aim.toFixed(3)} rad, ${pre.aimR.toFixed(1)} -> ${mid.aimR.toFixed(1)} m`);
+  await p.mouse.up(); await wait(1500); b = await p.me(); check(hyp(b.rx - mid.rx, b.rz - mid.rz) < 0.1, 'the camera stays where it was left'); check((await shown('back')).includes('回到单位'), 'hint chip', await shown('back')); a = b;
+  await p.mouse.move(200, 600); await wait(700); b = await p.me(); check(Math.abs(b.aim - mid.aim) > 0.05, 'aim follows the cursor again after the drag', `${mid.aim.toFixed(2)} -> ${b.aim.toFixed(2)}`);
+  for (let i = 0; i < 2; i++) { await drag(1200, 150, 100, 650); await p.mouse.up(); } await wait(300); check(!!(await shown('self')), 'arrow to the unit when it is off screen', await shown('self'));
+  a = await p.me(); await p.keyboard.down('m'); await wait(1500); b = await p.me(); check(b.map > 0.98, 'M shows the whole district'); await p.keyboard.up('m'); await wait(1800); b = await p.me(); check(b.map === 0 && hyp(b.rx - a.rx, b.rz - a.rz) < 0.1, 'and goes back to where the camera was');
+  await p.mouse.wheel(0, -400); await wait(900); a = b; b = await p.me(); check(b.d < a.d * 0.8, 'wheel still zooms', `${a.d.toFixed(0)} -> ${b.d.toFixed(0)}`); await p.mouse.wheel(0, 400);
+  for (let i = 0; i < 9; i++) { await drag(1200, 100, 80, 650); await p.mouse.up(); } b = await p.me(); check(b.rx <= 232.01 && b.rz >= -232.01, 'the pan is clamped', `${b.rx.toFixed(0)}, ${b.rz.toFixed(0)}`);
+  await p.keyboard.press('f'); await wait(1800); b = await p.me(); check(hyp(b.rx - b.x, b.rz - b.z) < 16 && !(await shown('back')), 'F comes back to the unit', `${hyp(b.rx - b.x, b.rz - b.z).toFixed(1)} m ahead of it`);
+  await drag(900, 250, 600, 400); await p.mouse.up(); await p.keyboard.press('Home'); await wait(1500); b = await p.me(); check(hyp(b.rx - b.x, b.rz - b.z) < 16, 'so does Home');
+  a = await p.me(); await p.mouse.move(700, 300); await p.mouse.down(); await p.mouse.move(702, 301); await p.mouse.up(); await wait(400); check(!(await shown('back')), 'a left click without a drag does nothing');
+  // ability
+  b = await p.me(); check(b.cd === 0, 'ability is ready'); await p.mouse.click(700, 300, { button: 'right' }); await wait(500); b = await p.me(); check(b.cd === 0, 'right-click no longer fires it'); await p.keyboard.press('Space'); await wait(400); b = await p.me(); check(b.cd > 0, 'Space does', `cooling ${b.cd.toFixed(1)} s`);
+  // Shift: look at the command that reaches the simulation
+  await p.tap(); await p.keyboard.down('Shift'); await p.keyboard.down('w'); await wait(300); let k = await p.cmd(); check(k.run === true && k.mz < -0.9, 'Shift + WASD sends run'); await p.keyboard.press('2'); await p.keyboard.up('w'); await wait(200);
+  b = await p.me(); await p.rightClick(b.x, b.z + 40); await wait(400); k = await p.cmd(); check(k.run === true && k.mz > 0.8, 'Shift on a right-click route sends run'); await p.keyboard.up('Shift'); await wait(200); k = await p.cmd(); check(k.run === false && k.mz > 0.8, 'releasing it goes back to walking'); check((await p.pings()) === 1, 'number keys still ping while Shift is held'); await p.end();
+}
+if (on('touch')) {
+  const p = await open('go=1&tier=low&seed=12&kind=wick', { w: 844, h: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await p.tap(); const c = await p.context().newCDPSession(p), pt = (id, x, y) => ({ id, x, y }), a = await p.me();
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(1, 110, 290)] }); for (let i = 1; i < 12; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt(1, 110, 290 + i * 8)] }); await wait(90); if (i === 3) check((await p.cmd()).run === false, 'touch: half a push walks'); } check((await p.cmd()).run === true, 'touch: stick at the edge sends run'); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); const b = await p.me(); check(b.z - a.z > 2 && Math.abs(b.rx - b.x) < 16, 'touch: left stick still drives, camera follows', `${(b.z - a.z).toFixed(1)} m`);
+  await p.touchscreen.tap(422, 150); await wait(700); const d = await p.me(); check(hyp(d.x - b.x, d.z - b.z) < 2.5, 'touch: a tap on the street does nothing'); await p.end();
+}
+if (on('shots')) for (const time of ['night', 'day']) {
+  const s = time === 'day' ? '_day' : '', p = await open(`go=1&tier=high&seed=12&kind=anvil&time=${time}`); await p.mouse.move(960, 700); await wait(800); const m = await p.me(); await p.rightClick(m.x - 40, m.z + 42); await wait(180); await p.shot('01_order_given' + s); await wait(2600); await p.shot('02_marker_and_path' + s);
+  await p.mouse.move(1500, 250); await p.mouse.down(); await p.mouse.move(500, 900, { steps: 12 }); await p.mouse.up(); await wait(500); await p.shot('03_detached_unit_off_screen' + s); await p.keyboard.press('f'); await wait(1200); await p.mouse.move(1200, 400); await p.mouse.down(); await p.mouse.move(1000, 560, { steps: 8 }); await wait(200); await p.shot('04_detached_unit_in_sight' + s); await p.mouse.up();
+  await p.end(); if (time === 'night') for (const lang of ['zh-CN', 'en-US']) { const q = await open('seed=12&tier=high', { lang }); await wait(1000); await q.shot(lang === 'zh-CN' ? '05_start_help' : '05_start_help_en'); await q.end(); }
+}
+await browser.close(); console.log(bad ? `${bad} FAILED` : 'all passed'); process.exitCode = bad ? 1 : 0;

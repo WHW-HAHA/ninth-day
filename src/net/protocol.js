@@ -1,0 +1,328 @@
+// Wire format shared by server and client. No DOM, no Node APIs.
+//
+// The server keeps one quantized picture of the match (`Model`) and broadcasts the difference to the previous frame, encoded
+// once for everybody. WebSocket is reliable and ordered, so a client that got every frame can apply every difference; one that
+// joins late or was skipped because its link is slow gets a full picture instead (also encoded once per frame at most).
+import { layout as L } from '../shared/layout.js';
+import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN } from '../shared/constants.js';
+import { derive } from '../sim/supply.js';
+import { PRIORS } from './priors.js';
+
+export const STEP_MS = Math.round(DT * 1000);
+export const CLIENT = { hello: 1, input: 2, resync: 3, leave: 4 };
+export const SERVER = { welcome: 1, snap: 2, match: 3, bye: 4 };
+export const BYE = { version: 1, full: 2, replaced: 3, busy: 4, abuse: 5, silent: 6 };
+export const PHASES = ['muster', 'wave', 'lull', 'boss', 'dawn', 'lost'];
+export const FOE_TYPES = Object.keys(FOES), FOE_STATES = ['walk', 'hit', 'spit'];
+export const MAX_FOES = 96, NONE = 255;
+const TAU = Math.PI * 2;
+
+/* ---------------- bytes ---------------- */
+const utf8 = new TextEncoder(), text = new TextDecoder();
+export class Writer {
+  constructor(size = 1024) { this.b = new Uint8Array(size); this.v = new DataView(this.b.buffer); this.n = 0; }
+  room(k) { if (this.n + k <= this.b.length) return; const b = new Uint8Array(Math.max(this.b.length * 2, this.n + k)); b.set(this.b.subarray(0, this.n)); this.b = b; this.v = new DataView(b.buffer); }
+  u8(x) { this.room(1); this.b[this.n++] = x; return this; }
+  i8(x) { return this.u8(x & 255); }
+  u16(x) { this.room(2); this.v.setUint16(this.n, x, true); this.n += 2; return this; }
+  i16(x) { this.room(2); this.v.setInt16(this.n, x, true); this.n += 2; return this; }
+  u32(x) { this.room(4); this.v.setUint32(this.n, x >>> 0, true); this.n += 4; return this; }
+  f32(x) { this.room(4); this.v.setFloat32(this.n, x, true); this.n += 4; return this; }
+  vu(x) { x = x >>> 0; this.room(5); while (x > 127) { this.b[this.n++] = (x & 127) | 128; x >>>= 7; } this.b[this.n++] = x; return this; }
+  vs(x) { return this.vu((x << 1) ^ (x >> 31)); }                      // zigzag: small either way stays short
+  raw(a) { this.room(a.length); this.b.set(a, this.n); this.n += a.length; return this; }
+  str(s, max = 4096) { let a = utf8.encode(s); if (a.length > max) a = a.subarray(0, max); return this.vu(a.length).raw(a); }
+  /** A copy, because the writer is reused. */
+  done() { return this.b.slice(0, this.n); }
+  reset() { this.n = 0; return this; }
+}
+export class Reader {
+  constructor(b) { this.b = b; this.v = new DataView(b.buffer, b.byteOffset, b.byteLength); this.n = 0; }
+  need(k) { if (this.n + k > this.b.length) throw new RangeError('short message'); }
+  u8() { this.need(1); return this.b[this.n++]; }
+  i8() { return this.u8() << 24 >> 24; }
+  u16() { this.need(2); const x = this.v.getUint16(this.n, true); this.n += 2; return x; }
+  i16() { this.need(2); const x = this.v.getInt16(this.n, true); this.n += 2; return x; }
+  u32() { this.need(4); const x = this.v.getUint32(this.n, true); this.n += 4; return x; }
+  f32() { this.need(4); const x = this.v.getFloat32(this.n, true); this.n += 4; return x; }
+  vu() { let x = 0; for (let s = 0; s < 35; s += 7) { const c = this.u8(); x |= (c & 127) << s; if (c < 128) return x >>> 0; } throw new RangeError('bad varint'); }
+  vs() { const x = this.vu(); return (x >>> 1) ^ -(x & 1); }
+  raw(k) { this.need(k); const a = this.b.subarray(this.n, this.n + k); this.n += k; return a; }
+  str(max = 4096) { const k = this.vu(); if (k > max) throw new RangeError('long string'); return text.decode(this.raw(k)); }
+}
+
+/* ---------------- version: both ends must agree on the map and on the numbers a client computes with ---------------- */
+// Server-only balance (waves, damage to gates...) is left out, so tuning it does not lock out pages built before.
+const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
+export const VERSION = (() => {
+  let h = 2166136261; for (const c of 'last-street/2' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, L.depots, FOE_TYPES, HORDE.cap, HORDE.beamPeriod, HORDE.lure])) h = hash(h, c.charCodeAt(0));
+  for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); return h;
+})();
+
+/* ---------------- quantizers ---------------- */
+export const Q = { pos: 32, ang: 1024, hp: 2, kills: 4, light: 255, relay: 200, crowd: 2, aimR: 1, heat: 100, stamina: 20, level: 100 };
+const ang = a => ((Math.round(a / TAU * Q.ang) % Q.ang) + Q.ang) % Q.ang, unang = q => (q >= Q.ang / 2 ? q - Q.ang : q) / Q.ang * TAU;
+const some = (v, k) => (v > 0 ? Math.max(1, Math.round(v * k)) : Math.round(v * k));        // a sliver of life must not round to dead
+// Countdowns travel as the tick they end at: that does not change from step to step, so it costs nothing while it runs.
+const until = (t, tick, prev) => (t > 1e-6 ? tick + Math.round(t / DT) : prev <= tick ? prev : tick), left = (q, tick) => Math.max(0, (q - tick) * DT);
+const c = (k, q, s) => ({ k, q, s }), num = (k, m) => c(k, o => Math.round(o[k] * m), (o, v) => { o[k] = v / m; }), hp = k => c(k, o => some(o[k], Q.hp), (o, v) => { o[k] = v / Q.hp; });
+const slow = col => ({ ...col, slow: true });
+
+// Columns ordered by how often they change: the first seven fit a one-byte mask, the first fourteen a two-byte one.
+const PLAYER = [
+  num('x', Q.pos), num('z', Q.pos), c('ry', p => ang(p.ry), (p, v) => { p.ry = unang(v); }), c('aim', p => ang(p.aim), (p, v) => { p.aim = unang(v); }), hp('hp'), num('aimR', Q.aimR), num('heat', Q.heat),
+  c('ammo', p => Math.floor(p.ammo), (p, v) => { p.ammo = v; }), c('reload', (p, t, o) => until(p.reload, t, o), (p, v, t) => { p.reload = left(v, t); }), num('changing', 1), num('stamina', Q.stamina), num('belt', 1),
+  c('cd', (p, t, o) => until(p.cd, t, o), (p, v, t) => { p.cd = left(v, t); }),
+  c('flags', p => (p.down ? 1 : 0) | (p.hot ? 2 : 0) | (p.bot ? 0 : 4) | (p.winded ? 8 : 0) | (p.run ? 16 : 0) | p.supply << 5, (p, v) => { p.down = !!(v & 1); p.hot = !!(v & 2); p.bot = !(v & 4); p.winded = !!(v & 8); p.run = !!(v & 16); p.supply = v >> 5; }),
+  c('gat', (p, t, o) => until(p.gat, t, o), (p, v, t) => { p.gat = left(v, t); }), num('charges', 1), num('spare', 1), c('beltT', (p, t, o) => until(p.beltT, t, o), (p, v, t) => { p.beltT = left(v, t); }),
+  c('kind', p => KINDS.indexOf(p.kind), (p, v) => { p.kind = KINDS[v]; p.y = UNITS[p.kind].y; }),
+  c('respawnT', (p, t, o) => until(p.respawnT, t, o), (p, v, t) => { p.respawnT = left(v, t); }),
+  num('gate', 1), hp('maxHp'),
+  c('picks', p => (p.upgrades[0] + 1) | (p.upgrades[1] + 1) << 2 | (p.offer + 1) << 4, (p, v) => { p.upgrades[0] = (v & 3) - 1; p.upgrades[1] = (v >> 2 & 3) - 1; p.offer = (v >> 4) - 1; }),
+  slow(num('kills', Q.kills)), slow(num('score', Q.kills)), slow(num('foeDmg', 1)), slow(num('elites', 1)), slow(num('deaths', 1)),
+];
+const FOE = [
+  num('x', Q.pos), num('z', Q.pos), c('ry', f => ang(f.ry), (f, v) => { f.ry = unang(v); }), c('hp', f => some(f.hp, 1), (f, v) => { f.hp = v; }), c('hitT', (f, t, o) => until(f.hitT, t, o), (f, v, t) => { f.hitT = left(v, t); }),
+  c('state', f => Math.max(0, FOE_STATES.indexOf(f.state)), (f, v) => { f.state = FOE_STATES[v]; }),
+  c('t', (f, t) => (f.type === 'boss' ? t - Math.round(f.t / DT) : 0), (f, v, t) => { f.t = f.type === 'boss' ? (t - v) * DT : 0; }),
+  num('id', 1), c('type', f => FOE_TYPES.indexOf(f.type), (f, v) => { f.type = FOE_TYPES[v]; }), c('maxHp', f => Math.round(f.maxHp), (f, v) => { f.maxHp = v; }), num('gate', 1),
+];
+const ZONE = [
+  num('crowd', Q.crowd), c('light', z => some(z.light, Q.light), (z, v) => { z.light = v / Q.light; }), num('relayProgress', Q.relay), c('dark', z => (z.dark ? 1 : 0), (z, v) => { z.dark = !!v; }),
+];
+const GATE = [c('hp', g => some(g.hp, 1), (g, v) => { g.hp = v; }), c('flags', g => (g.broken ? 1 : 0) | (g.hot ? 2 : 0), (g, v) => { g.broken = !!(v & 1); g.hot = !!(v & 2); }), num('maxHp', 1)];
+const beamAt = t => t * TAU * DT / HORDE.beamPeriod;
+const HEAD = [
+  c('tower', s => some(s.tower.hp, 1), (s, v) => { s.tower.hp = v; }),
+  c('phase', s => PHASES.indexOf(s.phase), (s, v) => { s.phase = PHASES[v]; }), c('wave', s => s.wave, (s, v) => { s.wave = v; }),
+  c('phaseT', (s, t) => t - Math.round(s.phaseT / DT), (s, v, t) => { s.phaseT = (t - v) * DT; }), c('phaseLen', s => Math.round(s.phaseLen / DT), (s, v) => { s.phaseLen = v * DT; }),
+  c('towerMax', s => Math.round(s.tower.maxHp), (s, v) => { s.tower.maxHp = v; }),
+  c('beam', (s, t) => ang(s.tower.beam - beamAt(t)), (s, v, t) => { s.tower.beam = (((unang(v) + beamAt(t)) % TAU) + TAU) % TAU; }),
+];
+
+/* ---------------- tables: rows of integers, sent as changes ---------------- */
+class Table {
+  constructor(cols, rows) { this.cols = cols; this.w = cols.length; this.rows = rows; this.cur = new Int32Array(this.w * rows); this.old = new Int32Array(this.w * rows); }
+  keep() { this.old.set(this.cur); }
+  row(r, obj, tick, all = true) { const { cols, w, cur } = this; for (let k = 0, i = r * w; k < w; k++, i++) if (all || !cols[k].slow) cur[i] = cols[k].q(obj, tick, cur[i]); }
+  set(r, obj, tick) { const { cols, w, cur } = this; for (let k = 0, i = r * w; k < w; k++, i++) cols[k].s(obj, cur[i], tick); }
+  clear(r) { this.cur.fill(0, r * this.w, (r + 1) * this.w); }
+  write(o, full) {                                                     // [rows skipped + 1, column mask, differences...]... 0
+    const { w, cur, old } = this; let last = -1;
+    for (let r = 0; r < this.rows; r++) {
+      let mask = 0; const a = r * w; for (let k = 0; k < w; k++) if (cur[a + k] !== (full ? 0 : old[a + k])) mask |= 1 << k;
+      if (!mask) continue; o.vu(r - last).vu(mask); last = r; for (let k = 0; k < w; k++) if (mask & 1 << k) o.vs(cur[a + k] - (full ? 0 : old[a + k]));
+    }
+    o.u8(0);
+  }
+  read(i, full) {
+    const { w, cur } = this; if (full) cur.fill(0); let r = -1;
+    for (;;) { const s = i.vu(); if (!s) return; r += s; if (r >= this.rows) throw new RangeError('row'); const mask = i.vu(); for (let k = 0, a = r * w; k < w; k++) if (mask & 1 << k) cur[a + k] += i.vs(); }
+  }
+  hash(h) { for (let k = 0; k < this.cur.length; k++) h = hash(h, this.cur[k]); return h; }
+}
+
+/* ---------------- adaptive binary range coder (carryless, 32 bit) ---------------- */
+// Probabilities start from trained priors in every message, so messages stand alone and can be broadcast.
+class Coder {
+  constructor() { this.p = new Uint16Array(PRIORS.length); this.hint = new Uint8Array(64); }
+  start(o) { this.o = o; this.a = 0; this.z = 0xffffffff; this.p.set(PRIORS); return this; }
+  bit(ctx, b) {
+    const p = this.p[ctx], m = (this.a + ((this.z - this.a) >>> 12) * (p >>> 4)) >>> 0;
+    if (b) { this.z = m; this.p[ctx] = p + ((65535 - p) >> 5); } else { this.a = m + 1; this.p[ctx] = p - (p >> 5); }
+    while (((this.a ^ this.z) & 0xff000000) === 0) { this.o.u8(this.z >>> 24); this.a = (this.a << 8) >>> 0; this.z = ((this.z << 8) | 255) >>> 0; }
+    return b;
+  }
+  end() { if (this.a > 0) this.o.u8((this.a >>> 24) + 1); }            // the reader sees zeros past the end
+}
+class Decoder {
+  constructor() { this.p = new Uint16Array(PRIORS.length); this.hint = new Uint8Array(64); }
+  start(i) { this.i = i; this.a = 0; this.z = 0xffffffff; this.x = 0; this.p.set(PRIORS); for (let k = 0; k < 4; k++) this.x = ((this.x << 8) | this.next()) >>> 0; return this; }
+  next() { const i = this.i; return i.n < i.b.length ? i.b[i.n++] : 0; }
+  bit(ctx) {
+    const p = this.p[ctx], m = (this.a + ((this.z - this.a) >>> 12) * (p >>> 4)) >>> 0, b = this.x <= m ? 1 : 0;
+    if (b) { this.z = m; this.p[ctx] = p + ((65535 - p) >> 5); } else { this.a = m + 1; this.p[ctx] = p - (p >> 5); }
+    while (((this.a ^ this.z) & 0xff000000) === 0) { this.a = (this.a << 8) >>> 0; this.z = ((this.z << 8) | 255) >>> 0; this.x = ((this.x << 8) | this.next()) >>> 0; }
+    return b;
+  }
+  end() {}
+}
+
+/* ---------------- density field ---------------- */
+// Levels follow a square root: a thin crowd needs fine steps, a packed one does not.
+const CELLS = [], TILES = [];                                          // walkable cells, grouped into tiles of 8 x 8 (32 m)
+for (let tz = 0; tz < 160; tz += 8) for (let tx = 0; tx < 160; tx += 8) { const from = CELLS.length; for (let j = tz; j < tz + 8; j++) for (let i = tx; i < tx + 8; i++) if (L.grid.walk[j * 160 + i]) CELLS.push(j * 160 + i); if (CELLS.length > from) TILES.push(from, CELLS.length); }
+export const CELL_COUNT = CELLS.length, TILE_COUNT = TILES.length / 2;
+const BODIES = Float32Array.from({ length: 256 }, (_, q) => HORDE.cap * (q / Q.level) ** 2), level = n => Math.min(255, Math.round(Math.sqrt(n / HORDE.cap) * Q.level));
+const UNARY = 14, C_TILE = 0, C_LAYER = 6, C_ZERO = 14, C_SIGN = C_ZERO + 2 * 3 * 3 * 2, C_MAG = C_SIGN + 2 * 3 * 3, C_RAW = C_MAG + 2 * 2 * 2 * UNARY;
+export const CONTEXTS = C_RAW + 8;
+const klass = v => (v === 0 ? 0 : v < 30 ? 1 : 2);
+
+/** The same walk over the cells writes and reads: `io.bit` returns the bit either way. */
+function codeTile(io, from, to, base, next) {
+  const n = CELL_COUNT, { hint } = io; hint.fill(0);                    // hint: did the walkers of this cell change
+  for (let l = 0; l < 2; l++) {
+    const o = l * n; let any = 0; if (next) for (let k = from; k < to; k++) if (next[o + k] !== base[o + k]) { any = 1; break; }
+    let full = 0; for (let k = from; k < to; k++) if (base[o + k]) { full = 1; break; }
+    if (!io.bit(C_LAYER + l * 2 + full, any)) continue;
+    let h1 = 0, h2 = 0, s1 = 0;
+    for (let k = from; k < to; k++) {
+      const b = base[o + k], kl = klass(b), d = next ? next[o + k] - b : 0, hot = io.bit(C_ZERO + l * 18 + kl * 6 + (h1 + h2) * 2 + (l ? hint[k - from] : 0), d ? 1 : 0);
+      if (!l) hint[k - from] = hot; h2 = h1; h1 = hot; if (!hot) continue;
+      const up = b === 0 ? 1 : io.bit(C_SIGN + l * 9 + kl * 3 + s1, d > 0 ? 1 : 0); s1 = up ? 1 : 2;
+      const cm = C_MAG + (l * 4 + (kl ? 2 : 0) + up) * UNARY; let m = 1; const want = Math.abs(d);
+      while (m <= UNARY && io.bit(cm + m - 1, want > m ? 1 : 0)) m++;
+      if (m > UNARY) { let v = 0; for (let e = 7; e >= 0; e--) v = v << 1 | io.bit(C_RAW + e, (want - m) >> e & 1); m += v; }
+      base[o + k] = up ? b + m : b - m;
+    }
+  }
+}
+
+/* ---------------- events ---------------- */
+const EV = { shot: 1, acid: 2, blast: 3, kills: 4, gateHit: 5, offer: 6, json: 7, bore: 8 }, SAME_SLOT = 32, SAME_POS = 64, SAME_W = 128;
+export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp'];
+const FX = new Set(['shot', 'blast', 'kills', 'gateHit']);             // pure effects: a client that falls behind may miss them
+export const isEffect = e => FX.has(e.t);
+const enc12 = v => Math.max(0, Math.min(4095, Math.round((v + 320) / 640 * 4095))), dec12 = q => q / 4095 * 640 - 320;
+const SIZE = { shot: 9, blast: 5, kills: 7, gateHit: 4, offer: 4 };
+const tidy = (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);
+export function writeEvents(o, list) {
+  let slot = -1, pos = -1, w = -1; o.vu(list.length);
+  const at = (x, z) => enc12(x) * 4096 + enc12(z), put = q => { o.u8(q >>> 16).u8(q >>> 8 & 255).u8(q & 255); pos = q; };
+  for (const e of list) {
+    const wi = 'w' in e ? WEAPONS.indexOf(e.w) : 0, plain = SIZE[e.t] === Object.keys(e).length && wi >= 0 && (e.slot === undefined || (e.slot >= 0 && e.slot < NONE));
+    if (e.t === 'shot' && e.w === 'cannon' && e.from !== undefined) { o.u8(EV.bore).u8(slot = e.slot); put(at(e.tx, e.tz)); o.u8(Math.min(255, Math.round(e.from))); w = wi; }
+    else if (plain && e.t === 'shot' && e.slot !== undefined) {
+      const q = at(e.tx, e.tz), fly = e.ft > 0, f = (e.slot === slot ? SAME_SLOT : 0) | (q === pos ? SAME_POS : 0) | (wi === w && !fly ? SAME_W : 0); o.u8(EV.shot | f);
+      if (e.slot !== slot) o.u8(slot = e.slot); if (!(f & SAME_W)) o.u8(wi | (fly ? 128 : 0)); if (!(f & SAME_POS)) put(q); if (fly) o.u8(Math.min(255, Math.round(e.ft * 50))); w = wi;
+    } else if (plain && e.t === 'shot' && e.w === 'acid') { o.u8(EV.acid).vu(e.foe); put(at(e.x, e.z)); put(at(e.tx, e.tz)); o.u8(Math.round(e.y * 8)).u8(Math.round(e.ft * 50)); }
+    else if (plain && e.t === 'blast') { const q = at(e.x, e.z), f = (q === pos ? SAME_POS : 0) | (wi === w ? SAME_W : 0); o.u8(EV.blast | f); if (wi !== w) o.u8(w = wi); if (q !== pos) put(q); o.u8(Math.min(255, Math.round(e.r * 8))); }
+    else if (plain && e.t === 'kills') {
+      const q = at(e.x, e.z), f = (e.slot === slot ? SAME_SLOT : 0) | (q === pos ? SAME_POS : 0) | (wi === w ? SAME_W : 0); o.u8(EV.kills | f);
+      if (e.slot !== slot) o.u8(slot = e.slot); if (wi !== w) o.u8(w = wi); if (q !== pos) put(q); o.u8(Math.min(255, Math.round(e.r * 8))).vu(Math.max(1, Math.round(e.n * 16)));
+    } else if (plain && e.t === 'gateHit') o.u8(EV.gateHit).u8(e.gate).vu(Math.round(e.dmg * 8)).vu(Math.round(e.hp));
+    else if (plain && e.t === 'offer') o.u8(EV.offer).u8(e.slot).u8(e.pick);
+    else o.u8(EV.json).str(JSON.stringify(e, tidy), 1000);              // rare ones, and any kind the simulation grows later
+  }
+}
+/** `players` supplies what an event leaves out because the snapshot already says it: where the shooter stands. */
+export function readEvents(i, players, out) {
+  let slot = -1, pos = 0, w = 0; const take = () => (pos = i.u8() * 65536 + i.u8() * 256 + i.u8()), X = q => dec12(Math.floor(q / 4096)), Z = q => dec12(q % 4096);
+  for (let n = i.vu(); n > 0; n--) {
+    const h = i.u8(), f = h & 224;
+    switch (h & 31) {
+      case EV.shot: { if (!(f & SAME_SLOT)) slot = i.u8(); let fly = false; if (!(f & SAME_W)) { const b = i.u8(); w = b & 127; fly = b > 127; } if (!(f & SAME_POS)) take(); const ft = fly ? i.u8() / 50 : 0, p = players[slot]; if (!p) throw new RangeError('slot'); out.push({ t: 'shot', slot, w: WEAPONS[w], x: p.x, z: p.z, y: p.y, tx: X(pos), tz: Z(pos), ft }); break; }
+      case EV.bore: { slot = i.u8(); take(); w = WEAPONS.indexOf('cannon'); const p = players[slot]; if (!p) throw new RangeError('slot'); out.push({ t: 'shot', slot, w: 'cannon', x: p.x, z: p.z, y: p.y, tx: X(pos), tz: Z(pos), ft: 0, from: i.u8() }); break; }
+      case EV.acid: { const foe = i.vu(), a = take(), b = take(); out.push({ t: 'shot', foe, w: 'acid', x: X(a), z: Z(a), y: i.u8() / 8, tx: X(b), tz: Z(b), ft: i.u8() / 50 }); break; }
+      case EV.blast: if (!(f & SAME_W)) w = i.u8(); if (!(f & SAME_POS)) take(); out.push({ t: 'blast', x: X(pos), z: Z(pos), r: i.u8() / 8, w: WEAPONS[w] }); break;
+      case EV.kills: if (!(f & SAME_SLOT)) slot = i.u8(); if (!(f & SAME_W)) w = i.u8(); if (!(f & SAME_POS)) take(); out.push({ t: 'kills', x: X(pos), z: Z(pos), r: i.u8() / 8, n: i.vu() / 16, slot, w: WEAPONS[w] }); break;
+      case EV.gateHit: out.push({ t: 'gateHit', gate: i.u8(), dmg: i.vu() / 8, hp: i.vu() }); break;
+      case EV.offer: { const s = i.u8(), pick = i.u8(); out.push({ t: 'offer', slot: s, pick, options: (UPGRADES[players[s].kind][pick] ?? []).map(o => o.id) }); break; }
+      case EV.json: out.push(JSON.parse(i.str(1100))); break;
+      default: throw new RangeError('event');
+    }
+  }
+}
+
+/* ---------------- the quantized picture of a match ---------------- */
+export class Model {
+  /** `shape` is the state of any fresh sim: it tells which statistics exist. */
+  constructor(shape) {
+    this.stats = Object.keys(shape.stats); const st = shape.stats;
+    const STAT = this.stats.map(k => (typeof st[k] === 'boolean' ? c(k, o => (o[k] ? 1 : 0), (o, v) => { o[k] = !!v; }) : num(k, 1)));
+    this.tables = { head: new Table(HEAD, 1), players: new Table(PLAYER, shape.players.length), foes: new Table(FOE, MAX_FOES), zones: new Table(ZONE, shape.zones.length), gates: new Table(GATE, shape.gates.length), stats: new Table(STAT, 1) };
+    this.list = Object.values(this.tables); this.names = shape.players.map(() => ''); this.renamed = [];
+    this.tick = 0; this.base = new Uint8Array(CELL_COUNT * 2); this.next = new Uint8Array(CELL_COUNT * 2); this.waited = new Uint8Array(TILE_COUNT); this.pickd = new Uint8Array(TILE_COUNT); this.weight = new Float32Array(TILE_COUNT); this.cost = 0.6; this.deferred = 0;
+    this.foeRow = new Map(); this.enc = new Coder(); this.dec = new Decoder(); this.tmp = new Writer(4096); this.zero = null; this.foeObj = new Map();
+  }
+
+  /** Server side: take the picture of this step. `all` also refreshes the once-a-second columns. */
+  capture(s, all = false) {
+    const T = this.tables, t = this.tick = s.tick; for (const x of this.list) x.keep(); all ||= s.phase === 'dawn' || s.phase === 'lost';
+    T.head.row(0, s, t); s.players.forEach((p, i) => { T.players.row(i, p, t, all || (t + i) % 10 === 0); });
+    this.renamed.length = 0; s.players.forEach((p, i) => { if (this.names[i] !== p.name) { this.names[i] = p.name; this.renamed.push(i); } });
+    s.zones.forEach((z, i) => T.zones.row(i, z, t)); s.gates.forEach((g, i) => T.gates.row(i, g, t)); if (all || t % 5 === 0) T.stats.row(0, s.stats, t);
+    this.#rows(s.foes, this.foeRow, T.foes, f => f.id, (r, f) => T.foes.row(r, f, t));
+    const { next } = this, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const w = W[CELLS[k]], r = R[CELLS[k]]; next[k] = w > 0 ? level(w) : 0; next[CELL_COUNT + k] = r > 0 ? level(r) : 0; }
+  }
+  /** Gives every listed object a row for as long as it lives. */
+  #rows(list, map, table, key, put) {
+    const live = new Set(list.map(key)); for (const [k, r] of map) if (!live.has(k)) { table.clear(r); map.delete(k); }
+    if (!list.length) return; const used = new Set(map.values()); let r = 0;
+    for (const o of list) { const k = key(o); let at = map.get(k), fresh = false; if (at === undefined) { while (used.has(r)) r++; if (r >= table.rows) continue; at = r; used.add(r); map.set(k, r); fresh = true; } put(at, o, fresh); }
+  }
+
+  /**
+   * The difference to the previous frame. `budget` caps its bytes, roughly: when more of the field has changed, the tiles that
+   * matter most go now (most changed, longest waited) and the rest a few frames later.
+   */
+  writeDelta(o, budget = 1700) {
+    const start = o.n;
+    o.vu(this.tick); for (const t of this.list) t.write(o, false);
+    o.vu(this.renamed.length); for (const i of this.renamed) o.u8(i).str(this.names[i]);
+    const { base, next, waited, pickd, weight } = this, N = CELL_COUNT, cand = []; let total = 0;
+    for (let t = 0; t < TILE_COUNT; t++) {
+      // Differences of one level can wait for the tile's own turn, twice a second; they would be a third of the traffic.
+      const turn = (this.tick + t) % 5 === 0; let n = 0, e = 0; for (let k = TILES[t * 2]; k < TILES[t * 2 + 1]; k++) for (const q of [k, k + N]) { const d = next[q] - base[q]; if (!d) continue; if (!turn && (d === 1 || d === -1) && next[q] && base[q]) continue; n++; e += d < 0 ? -d : d; }
+      pickd[t] = 0; if (!n) { waited[t] = 0; continue; } waited[t] = Math.min(250, waited[t] + 1); weight[t] = e * waited[t]; pickd[t] = 1; total += n; cand.push(t, n);
+    }
+    this.deferred = 0; budget = Math.max(300, budget - (o.n - start));
+    if (total * this.cost > budget) { const by = []; for (let k = 0; k < cand.length; k += 2) by.push([cand[k], cand[k + 1]]); by.sort((a, b) => weight[b[0]] - weight[a[0]]); let sum = 0; for (const [t, n] of by) { if (sum * this.cost > budget) { pickd[t] = 0; this.deferred++; } else sum += n; } total = sum; }
+    const from = o.n, z = this.enc.start(o); this.#tiles(z, t => pickd[t], next); z.end();
+    if (total > 100) this.cost = this.cost * 0.95 + (o.n - from) / total * 0.05;
+    for (let t = 0; t < TILE_COUNT; t++) if (pickd[t]) waited[t] = 0;
+  }
+  /** After a jump in time: nothing left to send in pieces. Every client needs a full picture next. */
+  settle() { this.base.set(this.next); this.waited.fill(0); }
+  /** Everything, for whoever has nothing. Matches what the others hold after the same frame. */
+  writeFull(o) {
+    o.vu(this.tick); for (const t of this.list) t.write(o, true); o.vu(this.names.length); this.names.forEach((s, i) => o.u8(i).str(s));
+    const zero = this.zero ??= new Uint8Array(CELL_COUNT * 2); zero.fill(0); const z = this.enc.start(o), b = this.base; this.#tiles(z, t => { for (let k = TILES[t * 2]; k < TILES[t * 2 + 1]; k++) if (b[k] || b[k + CELL_COUNT]) return 1; return 0; }, b, zero); z.end();
+  }
+  #tiles(io, wants, next, base = this.base) {
+    let last = 0; for (let t = 0; t < TILE_COUNT; t++) {
+      const a = TILES[t * 2], b = TILES[t * 2 + 1]; let full = 0; for (let k = a; k < b; k++) if (base[k] || base[k + CELL_COUNT]) { full = 1; break; }
+      last = io.bit(C_TILE + full * 2 + last, next ? wants(t) : 0); if (last) codeTile(io, a, b, base, next);
+    }
+  }
+  /** Client side. Reads either form; throws on nonsense, after which only a full picture helps. */
+  read(i, full) {
+    this.tick = i.vu(); for (const t of this.list) t.read(i, full);
+    for (let n = i.vu(); n > 0; n--) { const s = i.u8(); this.names[s] = i.str(); }
+    if (full) this.base.fill(0); const d = this.dec.start(i); this.#tiles(d, null, null);
+  }
+  checksum() { let h = 2166136261; for (const t of this.list) h = t.hash(h); const b = this.base; for (let k = 0; k < b.length; k++) h = hash(h, b[k]); return h; }
+
+  /** Client side: write the picture into a state shaped like the sim's, keeping its objects. */
+  apply(s) {
+    const T = this.tables, t = s.tick = this.tick; s.time = t * DT; T.head.set(0, s, t);
+    s.players.forEach((p, i) => { T.players.set(i, p, t); p.name = this.names[i]; }); s.zones.forEach((z, i) => T.zones.set(i, z, t)); s.gates.forEach((g, i) => T.gates.set(i, g, t)); T.stats.set(0, s.stats, t);
+    this.#objects(T.foes, 7, this.foeObj, s.foes, t, () => ({ id: 0, type: '', x: 0, z: 0, ry: 0, hp: 0, maxHp: 0, state: 'walk', hitT: 0, gate: 0, t: 0 }), (r, f) => { T.foes.cols[8].s(f, T.foes.cur[r * T.foes.w + 8]); });   // the type first: another column asks for it
+    derive(s, L);
+    const { base } = this, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const at = CELLS[k]; W[at] = BODIES[base[k]]; R[at] = BODIES[base[CELL_COUNT + k]]; }
+  }
+  #objects(table, idCol, map, list, tick, make, first) {
+    const rows = []; for (let r = 0; r < table.rows; r++) { const id = table.cur[r * table.w + idCol]; if (id > 0) rows.push([id, r]); }
+    rows.sort((a, b) => a[0] - b[0]); const live = new Set(rows.map(a => a[0])); for (const k of map.keys()) if (!live.has(k)) map.delete(k);
+    list.length = 0; for (const [id, r] of rows) { let o = map.get(id); if (!o) map.set(id, o = make()); first?.(r, o); for (let k = 0; k < table.w; k++) table.cols[k].s(o, table.cur[r * table.w + k], tick); list.push(o); }
+  }
+}
+/** Field names of a player the wire carries, so a test can notice when the simulation grows a new one. */
+export const PLAYER_KEYS = ['slot', 'kind', 'x', 'z', 'y', 'ry', 'aim', 'aimR', 'hp', 'maxHp', 'down', 'respawnT', 'cd', 'heat', 'hot', 'ammo', 'spare', 'belt', 'charges', 'reload', 'beltT', 'gat', 'changing', 'supply', 'stamina', 'winded', 'run', 'bot', 'name', 'gate', 'kills', 'score', 'foeDmg', 'elites', 'deaths', 'upgrades', 'offer'];
+export const FOE_KEYS = ['id', 'type', 'x', 'z', 'ry', 'hp', 'maxHp', 'state', 'hitT', 'gate', 't'];
+
+/* ---------------- client messages ---------------- */
+export const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '').trim().slice(0, 16);
+export const TOKEN = 16;
+export function hello({ name = '', kind, token = null }) { const o = new Writer(96).u8(CLIENT.hello).u32(VERSION).u8(KINDS.includes(kind) ? KINDS.indexOf(kind) : NONE).u8(token ? 1 : 0); if (token) o.raw(token); return o.str(cleanName(name), 64).done(); }
+export function readHello(i) { const version = i.u32(), k = i.u8(), token = i.u8() ? i.raw(TOKEN).slice() : null; return { version, kind: KINDS[k], token, name: cleanName(i.str(64)) }; }
+const s8 = v => Math.round(Math.max(-1, Math.min(1, +v || 0)) * 127), AIM = 90, s16 = v => Math.round(Math.max(-364, Math.min(364, +v || 0)) * AIM);       // rockets reach 350 m
+/** 11 bytes, 12 with a tap. seq comes back in snapshots; ack is the last frame the client holds. */
+export function input(o, seq, ack, cmd) {
+  const extra = (cmd.ping & 7) | (cmd.pick & 3) << 3 | (KINDS.indexOf(cmd.kind) + 1) << 5;
+  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0)); if (extra) o.u8(extra); return o.done();
+}
+export function readInput(i) {
+  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, ping: 0, pick: 0, kind: null }, f = i.u8(); cmd.ability = !!(f & 1); cmd.run = !!(f & 4);
+  if (f & 2) { const e = i.u8(); cmd.ping = e & 7; cmd.pick = e >> 3 & 3; cmd.kind = KINDS[(e >> 5) - 1] ?? null; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; } return { seq, ack, cmd };
+}

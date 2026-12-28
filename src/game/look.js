@@ -1,0 +1,218 @@
+// Surfaces and light of the match. Same recipes as src/night.js, plus what a live game needs:
+// street light that can be switched off per neighbourhood, moving lights, the lighthouse beam, dawn, and buildings that never hide the street you fight in.
+import * as THREE from 'three';
+import { N3, vol } from '../night.js';
+import { VOL, VOL_PARS, NOISE_LITE } from '../lite.js';
+import { DAY, DU, DAY_PARS, DAY_FIRST, DAY_FADE, DAY_LIGHT, DAY_AIR, DAY_BODY, DAY_FUNCS } from './day.js';
+
+export { N3, vol, VOL };
+/** Which look is on, and colours that effects should take from it (linear-ish 0..1, the scale fx.put uses). */
+export const look = DAY ? { time: 'day', sprayColor: [0.56, 0.44, 0.29], dustColor: [0.56, 0.44, 0.29], smokeColor: [0.13, 0.11, 0.095] } : { time: 'night', sprayColor: [0.30, 0.36, 0.44], dustColor: [0.10, 0.085, 0.07], smokeColor: [0.03, 0.034, 0.042] };
+
+/* ---------- shared uniforms; the defaults keep the model and horde test pages working ---------- */
+const tiny = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
+export const CIRCUITS = 64, ZONE0 = 0, GATE0 = 27, C_TOWER = 37, C_ON = 38, C_OFF = 39;       // who feeds a lamp: 27 neighbourhoods, 10 gates, the lighthouse
+const circData = new Uint8Array(CIRCUITS * 4).fill(127), tCirc = new THREE.DataTexture(circData, CIRCUITS, 1); tCirc.needsUpdate = true;
+export const G = {
+  uClk: { value: 0 }, tCirc: { value: tCirc }, tLamp: { value: tiny(127, 127, 0) }, uLB: { value: new THREE.Vector4(0, 0, 1, 1) }, uDay: { value: 0 },
+  uBeam: { value: new THREE.Vector4(0, 1, 0, 0) }, uTw: { value: new THREE.Vector2(2, 0) }, tDyn: { value: tiny(0, 0, 0) }, tDynD: { value: tiny(0, 0, 0) }, uDB: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uXr: { value: new THREE.Vector4(0, 0, 50, 0) }, tWalk: { value: tiny(0, 0, 0) },
+};
+const PARS = `
+uniform sampler2D tLamp,tDyn,tDynD;uniform vec4 uLB,uDB,uBeam;uniform vec2 uTw;uniform float uDay,uClk;
+float outside(vec2 p){return max(max(abs(p.x)-206.,-206.-p.y),p.y-146.);}`;
+// Runs after three's own lights. The baked volume is scaled by how much of the light at this spot comes from circuits that are still on.
+const LIGHT = spec => `{
+  vec3 wn=normalize(vWN);vec2 pw=texture(tLamp,(vWP.xz-uLB.xy)*uLB.zw).rg*2.;float amb=mix(mix(.34,1.,min(pw.g,1.)),1.,uDay);
+  amb*=1.-.68*smoothstep(0.,45.,outside(vWP.xz))*(1.-uDay);
+  reflectedLight.directDiffuse*=amb;reflectedLight.indirectDiffuse*=amb;reflectedLight.directSpecular*=amb;
+  vec3 eye=normalize(cameraPosition-vWP);
+  vec3 vq=(vWP+wn*.4-vec3(${VOL.min.map(v => v.toFixed(1)).join()}))/vec3(${VOL.size.map(v => v.toFixed(1)).join()});
+  if(all(greaterThan(vq.xz,vec2(0.)))&&all(lessThan(vq.xz,vec2(1.)))){
+    vec3 vc=texture(tVC,vq).rgb*(1.-smoothstep(.85,1.1,vq.y))*pw.r,vd=texture(tVD,vq).xyz*2.-1.;
+    reflectedLight.directDiffuse+=diffuseColor.rgb*vc*RECIPROCAL_PI*max(dot(wn,vd)*.85+.15,0.);
+    ${spec ? 'vec3 hv=normalize(eye+normalize(vd+.0001));float gl=1.-roughnessFactor;reflectedLight.directSpecular+=vc*pow(max(dot(wn,hv),0.),mix(6.,90.,gl))*gl*gl*.22;' : ''}
+  }
+  vec2 dq=(vWP.xz-uDB.xy)*uDB.zw;vec3 dc=texture(tDyn,dq).rgb;
+  if(dc.r+dc.g>.004){
+    vec4 dd=texture(tDynD,dq);dc*=exp(-max(vWP.y-5.,0.)*.09);vec3 ld=normalize(dd.xyz+vec3(0.,.0005-dd.w*max(vWP.y-2.,0.)*.06,0.));
+    reflectedLight.directDiffuse+=diffuseColor.rgb*dc*RECIPROCAL_PI*max(dot(wn,ld)*.85+.15,0.);
+    ${spec ? 'float gm=1.-roughnessFactor;reflectedLight.directSpecular+=dc*pow(max(dot(wn,normalize(eye+ld)),0.),mix(6.,70.,gm))*gm*gm*.2;' : ''}
+  }
+  if(uBeam.z>.001){
+    vec2 bq=vWP.xz-uTw;float al=abs(dot(bq,uBeam.xy)),ac=abs(bq.x*uBeam.y-bq.y*uBeam.x),bw=4.+al*.05,bk=uBeam.z*(1.-smoothstep(bw*.3,bw,ac))*smoothstep(9.,24.,al)*(1.-smoothstep(190.,265.,al));
+    if(bk>.001)reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.9,.7)*bk*max(dot(wn,normalize(vec3(-bq.x,38.-vWP.y,-bq.y)))*.8+.2,0.);
+  }}`;
+
+// Buildings south of a street would cover it from this camera. The part of a building that stands between the eye and a street near the player is left out.
+const XR_PARS = '\nuniform vec4 uXr;uniform sampler2D tWalk;';
+// 'high' leaves street furniture alone; the lighthouse only gives way when you stand right behind it. A sparse dark hatch marks what was cut.
+const XR = (from = '1.6', reach = 'uXr.z') => `float xGhost=1.;if(uXr.w>0.&&vWP.y>${from}){vec3 xr=vWP-cameraPosition;vec2 xg=vWP.xz+xr.xz*((.8-vWP.y)/xr.y);float xm=distance(vWP.xz,uTw)<11.?15.:${reach},xk=texture2D(tWalk,xg/640.+.5).r*(1.-smoothstep(xm*.72,xm,distance(xg,uXr.xy)))*uXr.w;
+  float xn=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(xk>.45+xn*.12){if(fract((gl_FragCoord.x+gl_FragCoord.y)/11.)>${DAY ? '.07' : '.1'})discard;xGhost=${DAY ? '.62' : '.3'};}}`;
+const XCUT = { true: XR(), high: XR('9.'), near: XR('1.6', '12.') };
+const POW_V = '\nattribute float aZ;uniform sampler2D tCirc;varying float vPow;', POW_VM = '\nvPow=texelFetch(tCirc,ivec2(int(aZ+.5),0),0).r*2.;';
+
+export function surface(mat, { color = '', rough = '', emit = '' }, { xray = false, power = false, dusk = true, thin = false } = {}) {
+  if (DAY) return daySurface(mat, { color, rough, emit }, { xray, thin });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.tN3 = { value: N3 }; Object.assign(sh.uniforms, vol, G);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + (power ? POW_V : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 wq=vec4(position,1.);vec3 wn=normal;
+      #ifdef USE_INSTANCING
+      wq=instanceMatrix*wq;wn=mat3(instanceMatrix)*wn;
+      #endif
+      vWP=(modelMatrix*wq).xyz;vWN=wn;` + (power ? POW_VM : ''));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + (power ? 'varying float vPow;' : '') + VOL_PARS + PARS + NOISE_LITE + (xray ? XR_PARS : ''))
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (xray ? XCUT[xray] : ''))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emit)
+      .replace('#include <opaque_fragment>', (xray ? 'outgoingLight*=xGhost;\n' : '') + (dusk ? 'outgoingLight=mix(outgoingLight,vec3(.0035,.0062,.011),smoothstep(35.,165.,outside(vWP.xz))*.96*(1.-uDay));\n' : '') + '#include <opaque_fragment>')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHT(mat.isMeshStandardMaterial));
+  };
+  mat.customProgramCacheKey = () => 'game' + color + rough + emit + xray + power + dusk;
+  return mat;
+}
+// The same patch for daylight: no baked street light, instead dust per neighbourhood, moving shadows and haze (src/game/day.js).
+const DAY_GROUND = /tGround|tl\(/;
+function daySurface(mat, { color, rough, emit }, { xray, thin }) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.tN3 = { value: N3 }; Object.assign(sh.uniforms, G, DU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 wq=vec4(position,1.);vec3 wn=normal;
+      #ifdef USE_INSTANCING
+      wq=instanceMatrix*wq;wn=mat3(instanceMatrix)*wn;
+      #endif
+      vWP=(modelMatrix*wq).xyz;vWN=wn;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + DAY_PARS + NOISE_LITE + (DAY_GROUND.test(color) ? DAY_FUNCS : '') + (xray ? XR_PARS : ''))
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (xray ? XCUT[xray] : '') + DAY_FIRST)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DAY_FADE + emit)
+      .replace('#include <opaque_fragment>', (xray ? 'outgoingLight*=xGhost;\n' : '') + DAY_AIR(thin) + '\n#include <opaque_fragment>')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DAY_LIGHT(thin === 2 ? '1.45' : '1.'));
+  };
+  mat.customProgramCacheKey = () => 'day' + color + rough + emit + xray + thin; return mat;
+}
+const X = { xray: true }, HIGH = { xray: 'high' }, std = (o, body, opt) => surface(new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), body, opt);
+
+/* ---------- the approved surfaces (src/night.js), wired to the switchable light ---------- */
+const GRIME = `float side=1.-abs(normalize(vWN).y);float n=fbm(vWP*.9);float st=fbm(vec3(vWP.x*2.6,vWP.y*.16,vWP.z*2.6));
+  diffuseColor.rgb*=mix(.55,1.18,n);diffuseColor.rgb*=mix(1.,smoothstep(.2,.62,st)*.65+.42,side);diffuseColor.rgb*=mix(.6,1.,smoothstep(0.,2.2,vWP.y));
+  float pl=smoothstep(.6,.66,fbm(vWP*.45+11.));vec2 bu=vec2((abs(vWN.x)>.5?vWP.z:vWP.x)*2.6,vWP.y*6.);bu.x+=.5*mod(floor(bu.y),2.);vec2 bf=abs(fract(bu)-.5);
+  float br=step(bf.x,.45)*step(bf.y,.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.10,.07)*(.55+.6*h31(vec3(floor(bu),1.)))*(.45+.55*br),pl*side*.85);`;
+const FACADE = rate => GRIME + `
+  vec3 fEm=vec3(0.);
+  if(side>.5){
+    bool xw=abs(vWN.x)>.5;float U=xw?vWP.z:vWP.x,pn=floor((xw?vWP.x:vWP.z)*.5+.3);vec2 cell=vec2(floor(U/3.),floor(vWP.y/3.2)),f=vec2(fract(U/3.)*3.-1.5,fract(vWP.y/3.2)*3.2),aa=max(vec2(fwidth(U),fwidth(vWP.y)),vec2(.004));
+    float s1=h31(vec3(cell,pn+(xw?37.:0.))),s2=h31(vec3(cell.yx+5.,pn+3.));
+    #define RECT(cx,cy,hx,hy) (clamp((hx-abs(f.x-(cx)))/aa.x+.5,0.,1.)*clamp((hy-abs(f.y-(cy)))/aa.y+.5,0.,1.))
+    vec3 warm=mix(vec3(1.,.50,.16),vec3(1.,.72,.38),s2);
+    if(cell.y>.5){
+      float fr=RECT(0.,1.82,.80,1.02),gl=RECT(0.,1.84,.62,.84),mu=RECT(0.,1.98,.62,.04),sh=RECT(0.,2.60,.62,.12),si=RECT(0.,.78,.92,.09);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.32,.26)*(.6+.6*n),max(fr,si));
+      vec3 g=vec3(.012,.018,.026)+vec3(.05,.07,.09)*uDay;diffuseColor.rgb=mix(diffuseColor.rgb,g,gl*(1.-mu));
+      float on=step(1.-${rate.toFixed(3)},s1);float cur=step(.5,s2)*step(0.,f.x);fEm=warm*on*gl*(1.-mu)*(1.-sh*.6)*(1.-cur*.55)*1.25;
+      diffuseColor.rgb*=1.-.55*RECT(0.,.60,.95,.10);
+    }else{
+      float wi=RECT(0.,1.35,1.22,1.2),bar=.6+.4*step(.18,abs(fract(vWP.y*3.2)-.5));
+      float open=step(1.-${(rate * 2.2).toFixed(3)},s1);vec3 shut=vec3(.10,.115,.12)*bar;
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(shut,vec3(.02),open),wi);fEm=warm*open*wi*1.15*(1.-.85*RECT(.35,1.35,.03,1.2));
+      float sg=RECT(0.,2.86,1.35,.2);vec3 neon=s2<.33?vec3(1.,.22,.12):s2<.6?vec3(.12,.62,.9):vec3(1.,.6,.18);diffuseColor.rgb=mix(diffuseColor.rgb,neon*.12,sg);fEm+=neon*sg*open*.95;
+    }
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.31,.26)*(.5+.6*n),RECT(0.,.05,3.,.12)*.8);
+  }`;
+const unit = k => `totalEmissiveRadiance+=diffuseColor.rgb*${k}+vec3(.35,.5,.7)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.)*${k};`;
+const wet = 'roughnessFactor*=.55+.6*fbm(vWP*1.3);';
+// Lamps, signs, lit glass: bright while their circuit is on, dead glass when it is off.
+const glow = (k, opt) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, G);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + POW_V).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;' + POW_VM);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying float vPow;uniform vec2 uTw;' + XR_PARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + XCUT.high + 'if(xGhost<1.)discard;').replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb*=max(vPow*${k.toFixed(2)},.03);`); };
+  m.customProgramCacheKey = () => 'gameglow' + k; return m; };
+const NIGHT_M = () => ({
+  wall: std({ roughness: 0.92 }, { color: GRIME }, X),
+  facade: std({ roughness: 0.9 }, { color: FACADE(0.15), emit: 'totalEmissiveRadiance+=fEm*vPow;' }, { xray: true, power: true }),
+  ground: std({ roughness: 0.62 }, { color: 'float n=fbm(vWP*vec3(.5,1.,.5));diffuseColor.rgb*=mix(.4,1.35,n)*(.82+.36*vn(vWP*7.))*mix(.7,1.2,vn(vWP*.11+3.));float ck=abs(fbm(vWP*.33+5.)-.5);diffuseColor.rgb*=mix(.5,1.,smoothstep(.0,.012,ck));', rough: 'roughnessFactor=mix(.34,.85,smoothstep(.3,.72,fbm(vWP*vec3(.33,1.,.33)+20.)));' }),
+  metal: std({ roughness: 0.42, metalness: 0.35 }, { color: 'float n=fbm(vWP*2.2);diffuseColor.rgb*=mix(.5,1.2,n);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.075,.035),smoothstep(.62,.74,fbm(vWP*3.1+4.))*.6);', rough: wet }, HIGH),
+  soft: std({ roughness: 0.75 }, { color: 'diffuseColor.rgb*=mix(.55,1.2,fbm(vWP*3.));', rough: wet }),
+  leaf: std({ roughness: 0.6, flatShading: true }, { color: 'diffuseColor.rgb*=mix(.35,1.5,fbm(vWP*4.));' }, { xray: 'near' }),
+  tower: std({ roughness: 0.8 }, { color: 'diffuseColor.rgb*=mix(.7,1.1,fbm(vec3(vWP.x*1.6,vWP.y*.3,vWP.z*1.6)));', emit: 'totalEmissiveRadiance+=vPow*diffuseColor.rgb*vec3(1.,.82,.58)*mix(.62,.30,smoothstep(10.,38.,vWP.y))*(.55+.45*abs(normal.z));' }, { xray: true, power: true }),
+  cloth: std({ roughness: 0.7, side: THREE.DoubleSide }, { color: 'diffuseColor.rgb*=mix(.5,1.1,fbm(vWP*2.));' }, X),
+  glass: std({ roughness: 0.12, metalness: 0.3 }, {}),
+  water: std({ roughness: 0.16, metalness: 0.2 }, { color: 'diffuseColor.rgb*=.6+.7*fbm(vWP*vec3(.5,1.,1.4)+vec3(uClk*.12,0.,uClk*.05));', rough: 'roughnessFactor=mix(.12,.4,fbm(vWP*vec3(.8,1.,2.)+vec3(0.,uClk*.5,uClk*.16)));' }),
+  uMetal: std({ roughness: 0.42, metalness: 0.2 }, { color: 'diffuseColor.rgb*=mix(.65,1.15,fbm(vWP*2.2));', emit: unit('.26') }),
+  horde: surface(new THREE.MeshLambertMaterial({ vertexColors: true }), { color: 'diffuseColor.rgb*=mix(.5,1.15,fbm(vWP*5.))*mix(.3,1.,smoothstep(0.,1.5,vWP.y));' }, { dusk: false }),
+  glow: glow(1.7),
+  eyes: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) }),
+});
+const two = { side: THREE.DoubleSide }, B = DAY_BODY;
+const DAY_M = () => ({
+  wall: std({ roughness: 0.95 }, B.wall, X), facade: std({ roughness: 0.92 }, B.facade, X), ground: std({ roughness: 0.97 }, B.ground), metal: std({ roughness: 0.6, metalness: 0.15 }, B.metal, HIGH), soft: std({ roughness: 0.88 }, B.soft),
+  leaf: std({ roughness: 0.75, ...two }, B.leaf, { xray: 'near' }), tower: std({ roughness: 0.85 }, B.tower, X), cloth: std({ roughness: 0.85, ...two }, B.cloth, HIGH), glass: std({ roughness: 0.18, metalness: 0.3 }, B.glass), water: std({ roughness: 0.3, metalness: 0.1 }, B.water),
+  uMetal: std({ roughness: 0.55, metalness: 0.1 }, B.uMetal, { thin: 2 }), horde: surface(new THREE.MeshLambertMaterial({ vertexColors: true }), B.horde, { thin: 1 }), glow: std({ roughness: 0.6 }, B.glow, HIGH), eyes: new THREE.MeshBasicMaterial({ color: '#000000' }),
+});
+export const M = DAY ? DAY_M() : NIGHT_M();
+
+/* ---------- street light: baked once, switched per circuit ---------- */
+// lights: { p, c, k, r, to?, ang?, pen?, circ }. Fills the volume textures and remembers, for every 2 m of ground, which circuits its light comes from.
+export function bakeLights(lights, zoneOf) {
+  const C = VOL.cell, [W, H, D] = VOL.size.map(v => Math.round(v / C)), [mx, my, mz] = VOL.min, col = new Uint16Array(W * H * D * 4), dir = new Uint8Array(W * H * D * 4), acc = new Float32Array(W * H * D * 7), half = THREE.DataUtils.toHalfFloat;
+  const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, lo = (v, m) => Math.max(0, Math.floor((v - m) / C)), hi = (v, m, n) => Math.min(n - 1, Math.floor((v - m) / C));
+  const S = 4, id = new Uint8Array(W * D * S).fill(255), wt = new Float32Array(W * D * S), c3 = new THREE.Color(), d = new THREE.Vector3();
+  for (const l of lights) {
+    c3.set(l.c); const R = c3.r * l.k, Gc = c3.g * l.k, B = c3.b * l.k, aim = !!l.to, c0 = Math.cos(l.ang ?? 0), c1 = Math.cos((l.ang ?? 0) * (1 - (l.pen ?? 0))); if (aim) d.set(...l.to).sub(new THREE.Vector3(...l.p)).normalize();
+    const rr = Math.min(l.r, Math.sqrt(l.k / 0.02));
+    for (let z = lo(l.p[2] - rr, mz); z <= hi(l.p[2] + rr, mz, D); z++) for (let x = lo(l.p[0] - rr, mx); x <= hi(l.p[0] + rr, mx, W); x++) {
+      let low = 0;
+      for (let y = lo(l.p[1] - rr, my); y <= hi(l.p[1] + rr, my, H); y++) {
+        const ax = l.p[0] - (mx + (x + 0.5) * C), ay = l.p[1] - (my + (y + 0.5) * C), az = l.p[2] - (mz + (z + 0.5) * C), q = ax * ax + ay * ay + az * az; if (q > rr * rr) continue;
+        const s = Math.sqrt(q) || 1; let k = Math.pow(1 - Math.pow(s / l.r, 4), 2) / Math.max(q, 2) - 0.02 / l.k; if (aim) k *= sst(c0, c1, -(ax * d.x + ay * d.y + az * d.z) / s); if (k <= 0) continue;
+        const i = (z * H * W + y * W + x) * 7, m = k * l.k; acc[i] += R * k; acc[i + 1] += Gc * k; acc[i + 2] += B * k; acc[i + 3] += ax / s * m; acc[i + 4] += ay / s * m; acc[i + 5] += az / s * m; acc[i + 6] += m; if (y < 3) low += m;
+      }
+      if (low > 0) { const o = (z * W + x) * S; let at = -1, least = 0; for (let s = 0; s < S; s++) { if (id[o + s] === l.circ || id[o + s] === 255) { at = s; break; } if (wt[o + s] < wt[o + least]) least = s; } if (at < 0) { if (wt[o + least] > low) continue; at = least; wt[o + at] = 0; } id[o + at] = l.circ; wt[o + at] += low; }
+    }
+  }
+  for (let i = 0, a = 0; i < col.length; i += 4, a += 7) { const w = acc[a + 6] || 1; for (let k = 0; k < 3; k++) { col[i + k] = half(acc[a + k]); dir[i + k] = 127.5 + 127.5 * acc[a + 3 + k] / w; } col[i + 3] = half(1); }
+  const mk = (a, type) => { const t = new THREE.Data3DTexture(a, W, H, D); t.type = type; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  Object.assign(vol, { tVC: { value: mk(col, THREE.HalfFloatType) }, tVD: { value: mk(dir, THREE.UnsignedByteType) } });
+
+  // which neighbourhood's mood a spot shares; five samples soften the border along the middle of a road
+  const near = new Uint8Array(W * D * 5), OFF = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]];
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) OFF.forEach(([a, b], k) => { near[(z * W + x) * 5 + k] = zoneOf(mx + (x + 0.5) * C + a, mz + (z + 0.5) * C + b); });
+  const map = new Uint8Array(W * D * 4), tex = new THREE.DataTexture(map, W, D); tex.minFilter = tex.magFilter = THREE.LinearFilter; G.tLamp.value = tex; G.uLB.value.set(mx, mz, 1 / VOL.size[0], 1 / VOL.size[2]);
+  const power = new Float32Array(CIRCUITS).fill(1); power[C_OFF] = 0; let dirty = true;
+  return {
+    power,
+    set(i, v) { if (Math.abs(power[i] - v) > 0.004) { power[i] = v; dirty = true; } },
+    flush() {
+      if (!dirty) return; dirty = false;
+      for (let i = 0; i < CIRCUITS; i++) circData[i * 4] = Math.min(255, power[i] * 127.5); tCirc.needsUpdate = true;
+      for (let i = 0, n = W * D; i < n; i++) {
+        let a = 0, b = 0; for (let s = i * S, e = s + S; s < e; s++) { if (id[s] === 255) break; a += wt[s]; b += wt[s] * power[id[s]]; }
+        let g = 0; for (let s = i * 5, e = s + 5; s < e; s++) { const z = near[s]; g += z === 255 ? 0.7 : power[z] < 1 ? power[z] : 1; }
+        map[i * 4] = a > 0 ? Math.min(255, b / a * 127.5) : 127; map[i * 4 + 1] = g * 25.5;
+      }
+      tex.needsUpdate = true;
+    },
+  };
+}
+
+/* ---------- light cones and wet reflections, both fed by circuits ---------- */
+const inst = (g, name, list, n) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(list), n));
+export function lampCones(lamps) {                               // lamps: [{ p:[x,y,z], circ }]
+  const c = new THREE.CylinderGeometry(0.12, 5, 7.3, 24, 1, true).translate(0, -3.65, 0), g = new THREE.InstancedBufferGeometry(); g.index = c.index; g.setAttribute('position', c.attributes.position); g.setAttribute('normal', c.attributes.normal);
+  inst(g, 'ip', lamps.flatMap(l => l.p), 3); inst(g, 'aZ', lamps.map(l => l.circ), 1); g.instanceCount = lamps.length;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { tCirc: G.tCirc, c: { value: new THREE.Color('#ff9d45').multiplyScalar(0.13) } },
+    vertexShader: 'attribute vec3 ip;varying float t;varying vec3 n,v;' + POW_V + 'void main(){' + POW_VM + 't=-position.y/7.3;vec4 q=viewMatrix*vec4(position+ip,1.);n=normalMatrix*normal;v=-q.xyz;gl_Position=vPow<.01?vec4(2.,2.,2.,1.):projectionMatrix*q;}',
+    fragmentShader: 'varying float t,vPow;varying vec3 n,v;uniform vec3 c;void main(){float e=abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(c*vPow*pow(clamp(e,0.,1.),2.2)*pow(clamp(1.-t,0.,1.),1.3)*smoothstep(0.,.03,t),1.);}' }));
+  m.frustumCulled = false; m.layers.set(1); return m;
+}
+export function streaks(list) {                                  // list: [{ p, c, k, w, l, circ }]
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
+  inst(g, 'ip', list.flatMap(o => o.p), 3); inst(g, 'ic', list.flatMap(o => new THREE.Color(o.c).multiplyScalar(o.k).toArray()), 3); inst(g, 'is', list.flatMap(o => [o.w, o.l]), 2); inst(g, 'aZ', list.map(o => o.circ), 1); g.instanceCount = list.length;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { tN3: { value: N3 }, tCirc: G.tCirc, uT: G.uClk },
+    vertexShader: 'attribute vec3 ip,ic;attribute vec2 is;varying vec2 q;varying vec3 c,w;' + POW_V + 'void main(){' + POW_VM + 'vec2 C=cameraPosition.xz,P=mix(C,ip.xz,cameraPosition.y/(cameraPosition.y+ip.y)),d=normalize(P-C),s=vec2(-d.y,d.x);P+=s*position.x*is.x+d*position.z*is.y;q=position.xz;c=ic*vPow;w=vec3(P.x,.035,P.y);gl_Position=vPow<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}',
+    fragmentShader: `varying vec2 q;varying vec3 c,w;uniform float uT;${NOISE_LITE}
+      void main(){float pud=1.-smoothstep(.36,.6,fbm(w*vec3(.33,1.,.33)+20.));float wob=(vn(w*4.+vec3(0.,uT*1.4,0.))-.5)*.5;float f=exp(-pow(abs(q.x+wob)*2.2,2.))*pow(max(1.-abs(q.y),0.),1.6);gl_FragColor=vec4(c*f*mix(.25,1.,pud)*(.6+.8*vn(w*6.)),1.);}` }));
+  m.frustumCulled = false; m.layers.set(1); return m;
+}

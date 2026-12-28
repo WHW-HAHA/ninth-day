@@ -1,0 +1,123 @@
+// node tools/net-test.mjs     wire format, rooms, and the real client against the real server on a local port
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { createSim, buildFlow } from '../src/sim/index.js';
+import { layout as L } from '../src/shared/layout.js';
+import { HORDE, KINDS, PLAYERS, CAPS } from '../src/shared/constants.js';
+import * as P from '../src/net/protocol.js';
+import { PRIORS } from '../src/net/priors.js';
+import { Room, GRACE } from '../src/net/room.js';
+import { connect } from '../src/net/client.js';
+import { serve } from '../server/node.mjs';
+import { compare } from './net-compare.mjs';
+
+let passed = 0; const test = async (name, fn) => { const t = performance.now(), note = await fn(); passed++; console.log(`ok  ${name}${note ? '  - ' + note : ''}  (${(performance.now() - t).toFixed(0)} ms)`); };
+const sleep = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms = 5000, what = f) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) throw new Error('timed out: ' + what); await sleep(20); } };
+const copy = s => structuredClone(s), over = s => s.phase === 'dawn' || s.phase === 'lost';
+
+const agree = (s, f) => { const { wrong } = compare(s, f); assert(!wrong.length, wrong.slice(0, 5).join('; ')); };
+
+/** The least a client can be: decodes synchronously, so a room can be stepped by hand. */
+function fake(room, { name = 'T', kind, token = null, ack = true } = {}) {
+  const me = { slot: -1, token: null, state: createSim({ seed: 1 }).state, events: [], fulls: 0, snaps: 0, bye: 0, open: true, matches: 0, bytes: 0 }; let model = new P.Model(me.state), seq = 0;
+  const conn = me.conn = { close() { me.open = false; }, send(b) {
+    const i = new P.Reader(b), t = i.u8(); me.bytes += b.length;
+    if (t === P.SERVER.bye) me.bye = i.u8(); else if (t === P.SERVER.match) { model = new P.Model(me.state); me.matches++; }
+    else if (t === P.SERVER.welcome) { me.slot = i.u8(); me.resumed = !!i.u8(); me.seed = i.u32(); i.f32(); me.token = i.raw(16).slice(); me.room = i.str(); }
+    else { const f = i.u8(), frame = i.u32(); me.ackSeq = i.u8(); me.own = [i.f32(), i.f32()]; for (let k = 0; k < 4; k++) i.f32(); const sum = f & 2 ? i.u32() : null, ev = i.raw(i.vu()); model.read(i, !!(f & 1)); me.snaps++; me.fulls += f & 1; if (sum !== null) { assert.equal(sum, model.checksum()); me.checked = true; } model.apply(me.state); P.readEvents(new P.Reader(ev), me.state.players, me.events); if (ack) me.say({}, frame); }
+  } };
+  me.say = (cmd, frame = 0) => conn.onmessage(P.input(new P.Writer(32), ++seq & 255, frame, { mx: 0, mz: 0, ax: 0, az: 0, ...cmd })); me.drop = () => conn.onclose();
+  room.attach(conn); conn.onmessage(P.hello({ name, kind, token })); return me;
+}
+const run = (room, n, each) => { for (let k = 0; k < n; k++) { each?.(k); room.step(); } };
+
+await test('priors fit the coder; bytes round-trip', () => {
+  assert.equal(PRIORS.length, P.CONTEXTS); const w = new P.Writer(4), list = [0, 1, -1, 63, -64, 64, 8191, -8192, 139000, 1e9, -1e9]; for (const v of list) w.vs(v); w.str('雨夜 🌧').f32(1.5).i16(-300).u32(4e9); const r = new P.Reader(w.done()); for (const v of list) assert.equal(r.vs(), v); assert.equal(r.str(), '雨夜 🌧'); assert.equal(r.f32(), 1.5); assert.equal(r.i16(), -300); assert.equal(r.u32(), 4e9); assert.throws(() => r.u8());
+});
+await test('the wire knows every field the simulation has', () => {
+  const sim = createSim({ seed: 3 }), s = sim.state; while (!s.foes.length) sim.step();
+  assert.deepEqual(Object.keys(s).sort(), ['depots', 'difficulty', 'field', 'flares', 'foes', 'gates', 'phase', 'phaseLen', 'phaseT', 'players', 'seed', 'slots', 'stats', 'tick', 'time', 'tower', 'wave', 'zones']);
+  assert.deepEqual(Object.keys(s.players[0]).sort(), [...P.PLAYER_KEYS].sort()); assert.deepEqual(Object.keys(s.foes[0]).sort(), [...P.FOE_KEYS].sort()); assert.equal(s.flares.length, 0); assert.deepEqual(Object.keys(s.depots[0]).sort(), ['on', 'serving', 'waiting']); assert.deepEqual(Object.keys(s.slots).sort(), [...KINDS].sort());
+  assert.deepEqual(Object.keys(s.zones[0]).sort(), ['crowd', 'dark', 'light', 'relayProgress']); assert.deepEqual(Object.keys(s.gates[0]).sort(), ['broken', 'hot', 'hp', 'maxHp']); assert.deepEqual(Object.keys(s.tower).sort(), ['beam', 'hp', 'maxHp']); assert.deepEqual(Object.keys(s.field).sort(), ['flow', 'flowVersion', 'runners', 'walkers']);
+});
+await test('a whole match through the wire: every frame equals the original within quantization, every event arrives', () => {
+  const sim = createSim({ seed: 11 }), s = sim.state, m = new P.Model(s), far = createSim({ seed: 1 }).state, r = new P.Model(far), o = new P.Writer(), e = new P.Writer(); let n = 0, frames = 0, max = 0, sent = 0, plain = 0; const seen = new Set();
+  while (!over(s)) {
+    sim.step(); const ev = sim.drainEvents(); m.capture(s); o.reset(); m.writeDelta(o); const b = o.done(); r.read(new P.Reader(b), false); r.apply(far); e.reset(); P.writeEvents(e, ev); const got = []; P.readEvents(new P.Reader(e.done()), far.players, got); sent += b.length + e.n; frames++;
+    assert.equal(got.length, ev.length); got.forEach((g, k) => { const v = ev[k]; seen.add(v.t); assert.deepEqual(Object.keys(g).sort(), Object.keys(v).sort()); for (const q in v) if (typeof v[q] === 'number') assert(Math.abs(g[q] - v[q]) <= (q === 'n' ? 0.07 : q === 'hp' || q === 'from' ? 0.51 : 0.13), `${v.t}.${q} ${v[q]} ${g[q]}`); else assert.deepEqual(g[q], v[q]); }); n += ev.length;
+    if (frames % 7 === 0) { const c = compare(s, far); assert(!c.wrong.length, `tick ${s.tick}: ${c.wrong.slice(0, 5).join('; ')}`); max = Math.max(max, c.total); assert.equal(m.checksum(), r.checksum()); }
+  }
+  for (const t of ['shot', 'gatling', 'salvo', 'zoneDark']) assert(seen.has(t), t);
+  o.reset(); m.writeFull(o); const third = createSim({ seed: 1 }).state, q = new P.Model(third); q.read(new P.Reader(o.done()), true); q.apply(third); assert.equal(q.checksum(), m.checksum()); assert.deepEqual(third.players, far.players);
+  return `${frames} frames, ${n} events of ${seen.size} kinds, ${(sent / frames).toFixed(0)} bytes a frame, bodies in the field off by at most ${max.toFixed(1)}`;
+});
+await test('the command carries sprint, taps and an aim point 350 m away', () => {
+  const back = cmd => { const i = new P.Reader(P.input(new P.Writer(), 7, 9, { mx: 0, mz: 0, ax: 0, az: 0, ...cmd })); i.u8(); return P.readInput(i).cmd; };
+  assert.equal(back({ run: true }).run, true); assert.equal(back({}).run, false); const c = back({ ax: -350, az: 12.5, run: true, ability: true, ping: 3, pick: 2, kind: 'owl' }); assert(Math.abs(c.ax + 350) < 0.01 && Math.abs(c.az - 12.5) < 0.01); assert.deepEqual([c.run, c.ability, c.ping, c.pick, c.kind], [true, true, 3, 2, 'owl']); assert.equal(back({ kind: 'anvil', ability: false }).run, false);
+});
+await test('a starved byte budget delays the field but never breaks it', () => {
+  const sim = createSim({ seed: 12 }), s = sim.state, m = new P.Model(s), far = createSim({ seed: 1 }).state, r = new P.Model(far), o = new P.Writer(); let late = 0, big = 0; for (let k = 0; k < 7000 && !over(s); k++) { sim.step(); sim.drainEvents(); m.capture(s); o.reset(); m.writeDelta(o, 1); if (s.tick > 600) big = Math.max(big, o.n); late += m.deferred > 0; r.read(new P.Reader(o.done()), false); } r.apply(far); assert.equal(r.checksum(), m.checksum()); assert(late > 1000);
+  let a = 0, b = 0; for (let c = 0; c < 25600; c++) { a += s.field.walkers[c] + s.field.runners[c]; b += far.field.walkers[c] + far.field.runners[c]; } assert(Math.abs(a - b) < a * 0.06); return `${late} frames deferred tiles, total off by ${(Math.abs(a - b) / a * 100).toFixed(1)} %`;
+});
+await test('join takes a bot seat at the emptiest gate, leaving hands it back', () => {
+  const room = new Room({ seed: 5, auto: false }), P30 = room.sim.state.players; const list = []; for (let k = 0; k < 10; k++) list.push(fake(room, { name: 'H' + k, kind: 'wick' })); assert.equal(new Set(list.map(c => P30[c.slot].gate)).size, 10, 'one per gate'); for (const c of list) assert.equal(P30[c.slot].kind, 'wick');
+  for (let k = 10; k < 30; k++) list.push(fake(room, { name: 'H' + k })); assert.equal(new Set(list.map(c => c.slot)).size, 30); assert(P30.every(p => !p.bot)); assert.equal(room.free, 0); const no = fake(room); assert.equal(no.bye, P.BYE.full); assert(!no.open);
+  run(room, 5); const c = list[3]; assert.equal(c.state.players[c.slot].name, 'H3'); assert(!c.state.players[c.slot].bot); c.conn.onmessage(new Uint8Array([P.CLIENT.leave])); assert(P30[c.slot].bot); assert.equal(room.free, 1); run(room, 2); assert(list[0].state.players[c.slot].bot); const d = fake(room, { name: 'New' }); assert.equal(d.slot, c.slot);
+});
+await test('caps hold for people joining: bots give way, the seventh tank is refused and told so', () => {
+  const room = new Room({ seed: 15, auto: false }), s = room.sim.state, l = Array.from({ length: 7 }, (_, k) => fake(room, { name: 'T' + k, kind: 'anvil' })); assert.equal(s.players.filter(p => p.kind === 'anvil').length, CAPS.anvil); assert(l.slice(0, 6).every(c => s.players[c.slot].kind === 'anvil')); run(room, 2);
+  const last = l[6], no = last.events.find(e => e.t === 'refused' && e.slot === last.slot); assert(no && no.kind === 'anvil' && no.why === 'full'); assert.equal(last.state.slots.anvil, 0); assert.deepEqual(last.state.slots, s.slots); assert.deepEqual(last.state.depots, s.depots); l[0].conn.onmessage(new Uint8Array([P.CLIENT.leave])); run(room, 2); assert.equal(last.state.slots.anvil, 1);
+  const p = s.players[last.slot]; p.x = 28; p.z = 24; last.say({ kind: 'anvil' }); run(room, 2); assert.equal(p.kind, 'anvil', 'the bot in the freed seat gives way'); agree(s, last.state);
+});
+await test('a dropped player gets the same seat back within the grace time and not after it', () => {
+  const room = new Room({ seed: 6, auto: false }), a = fake(room, { name: 'Ann', kind: 'owl' }), b = fake(room, { name: 'Bo' }), p = room.sim.state.players[a.slot]; run(room, 20, () => a.say({ mx: 1, ax: 30 })); a.drop(); assert(p.bot); run(room, GRACE - 5); assert.equal(room.taken, 2);
+  const back = fake(room, { name: 'Ann', token: a.token }); assert(back.resumed); assert.equal(back.slot, a.slot); assert(!p.bot); assert.equal(p.name, 'Ann'); assert.equal(p.kind, 'owl'); run(room, 5); assert.equal(back.fulls, 1);
+  const twin = fake(room, { token: a.token }); assert.equal(back.bye, P.BYE.replaced); assert.equal(twin.slot, a.slot); twin.drop(); run(room, GRACE + 5); assert.equal(room.taken, 1); const late = fake(room, { token: a.token }); assert(!late.resumed); run(room, 3); assert.equal(b.fulls, 1, 'nobody else needed a full picture');
+});
+await test('a late joiner sees exactly the match, and stays in step', () => {
+  const room = new Room({ seed: 7, auto: false }), a = fake(room); run(room, 100); room.skip(5200); run(room, 60); const late = fake(room, { name: 'Late' }); room.step(); assert.equal(late.fulls, 1); assert.equal(late.snaps, 1);
+  for (let k = 0; k < 120; k++) { agree(room.sim.state, late.state); room.step(); } assert.equal(late.fulls, 1); assert(late.checked); assert.deepEqual(late.state.players, a.state.players); assert.deepEqual(late.state.foes, a.state.foes); assert.deepEqual(late.state.zones, a.state.zones); assert.deepEqual(late.state.field.walkers, a.state.field.walkers);
+  const s = room.sim.state, own = s.players[late.slot]; assert(Math.abs(late.own[0] - own.x) < 1e-4); return `wave ${s.wave}, ${s.stats.alive.toFixed(0)} bodies`;
+});
+await test('a client that stops acknowledging is not fed, and recovers with one full picture', () => {
+  const room = new Room({ seed: 8, auto: false }), a = fake(room, { ack: false }), b = fake(room); let hold = false; const send = a.conn.send, kept = []; let last = 0; a.conn.send = x => { if (x[0] === P.SERVER.snap) last = new DataView(x.buffer, x.byteOffset).getUint32(2, true); if (hold) kept.push(x); else send(x); };
+  run(room, 10, () => a.say({}, last)); hold = true; const from = a.snaps; run(room, 60, k => { if (k % 9 === 0) a.say({}, 40000); }); assert(kept.length <= 27, `${kept.length} queued`); hold = false; for (const x of kept) send(x); assert.equal(a.snaps, from + kept.length); a.say({}, last); run(room, 5, () => a.say({}, last)); assert.equal(a.fulls, 2); assert.equal(b.fulls, 1); agree(room.sim.state, a.state); return `${kept.length} frames in flight before the pause`;
+});
+await test('a new match starts after the old one, same people, same seats', () => {
+  for (const [phase, hurt] of [['lost', s => { s.tower.hp = 0; }], ['dawn', s => { const b = s.foes.find(f => f.type === 'boss'); if (b) b.hp = Math.min(b.hp, 5); }]]) {
+    const room = new Room({ seed: 9, auto: false, restart: 30 }), a = fake(room, { name: 'Ann', kind: 'owl' }); room.skip(phase === 'lost' ? 6000 : 7100); let n = 0; while (!room.ended && n++ < 3000) { hurt(room.sim.state); room.step(); } const s = room.sim.state; assert.equal(s.phase, phase); assert.equal(a.state.phase, phase); assert(a.events.some(e => e.t === phase)); agree(s, a.state); run(room, 29); assert.equal(room.matches, 1); run(room, 3); assert.equal(room.matches, 2); assert.equal(a.matches, 1); assert.equal(a.state.phase, 'muster'); assert(a.state.tick < 5); assert.equal(a.state.foes.length, 0); assert.equal(a.state.stats.killed, 0);
+    const p = room.sim.state.players[a.slot]; assert(!p.bot); assert.equal(p.name, 'Ann'); assert.equal(p.kind, 'owl'); agree(room.sim.state, a.state);
+  }
+});
+await test('junk, floods and wild numbers do no harm', () => {
+  const room = new Room({ seed: 10, auto: false }), a = fake(room), b = fake(room); let r = 7; const rnd = n => (r = (r * 48271) % 2147483647) % n;
+  for (let k = 0; k < 3; k++) { const j = { open: true, close() { this.open = false; }, send() {} }; room.attach(j); j.onmessage(Uint8Array.from({ length: 5 + k * 40 }, () => rnd(256))); assert(!j.open); }
+  const old = { bye: 0, close() {}, send(x) { this.bye = x[1]; } }; room.attach(old); const h = P.hello({ name: 'x' }); h[1] ^= 1; old.onmessage(h); assert.equal(old.bye, P.BYE.version); const mute = { bye: 0, close() {}, send(x) { this.bye = x[1]; } }; room.attach(mute); run(room, 60); assert.equal(mute.bye, P.BYE.silent);
+  const wild = P.readInput((() => { const i = new P.Reader(P.input(new P.Writer(), 1, 2, { mx: 1e9, mz: NaN, ax: -Infinity, az: 'q', ping: 77, pick: 9, kind: 'x' })); i.u8(); return i; })()).cmd; assert(Math.hypot(wild.mx, wild.mz) <= 1 && Math.abs(wild.ax) <= 364 && wild.az === 0 && wild.kind === null);
+  const p = room.sim.state.players[a.slot]; let x = p.x, z = p.z, far = 0; for (let k = 0; k < 300; k++) { for (let q = 0; q < 2; q++) a.conn.onmessage(Uint8Array.from({ length: 12 }, (_, i) => (i ? rnd(256) : 2))); room.step(); if (!p.down) far = Math.max(far, Math.hypot(p.x - x, p.z - z)); x = p.x; z = p.z; assert(Number.isFinite(x + z + p.aim)); }
+  for (let k = 0; k < 2000 && a.open; k++) a.say({}); assert(!a.open); assert.equal(a.bye, P.BYE.abuse); run(room, 3); assert(b.open); assert.equal(P.cleanName(' a\u202eb\u0000c '.padEnd(40, 'x')).length, 16);
+});
+
+const bounce = s => s.ws.close();                                      // the network going away under the client
+await test('real server, real client: join, drive, lose the connection, come back; page and stats over http', async () => {
+  const srv = await serve({ port: 0, host: '127.0.0.1', ipCap: 3, room: { seed: 21, restart: 20 } }), url = `ws://127.0.0.1:${srv.port}/ws`; try {
+    const a = await connect({ url, name: '阿明', kind: 'owl' }); assert(a); assert.equal(a.stepMs, P.STEP_MS); assert(a.state.field.walkers instanceof Float32Array && a.state.field.walkers.length === 25600 && a.state.field.flow instanceof Int8Array); const room = [...srv.rooms.values()][0], p = room.sim.state.players[a.me], me = a.state.players[a.me]; assert.equal(p.name, '阿明'); assert.equal(me.name, '阿明'); assert.equal(me.kind, 'owl'); assert(!me.bot);
+    const x = me.x, kept = a.state.players; const drive = setInterval(() => a.input({ mx: 1, mz: 0, ax: 30, az: 0 }), 16); await until(() => a.state.players[a.me].x > x + 10, 4000, 'moved'); clearInterval(drive); a.input({ ping: 2 }); a.input({ mx: 0 }); let got = []; await until(() => (got.push(...a.events()), got.some(e => e.t === 'ping' && e.slot === a.me && e.kind === 2)), 2000, 'ping'); assert(Math.abs(performance.now() - a.stateTime) < 400); assert.equal(a.state.players, kept);
+    a.input({ mx: 1, run: true }); await until(() => p.run && a.state.players[a.me].run && a.state.players[a.me].stamina < 0.95, 2000, 'sprints'); a.input({ mx: 1, run: false }); await until(() => !p.run, 1000, 'stops sprinting'); a.input({ mx: 0 });
+    const slot = a.me; bounce(a); await until(() => a.status === 'reconnecting', 1000, 'noticed'); await until(() => a.status === 'live' && a.state.tick >= room.sim.state.tick - 3, 4000, 'came back'); assert.equal(a.me, slot); assert(!p.bot); assert(a.events().some(e => e.t === 'net' && e.status === 'live'));
+    room.sim.debug.dim(0, 99); await until(() => a.state.zones[0].dark, 2000, 'dark'); const v = a.state.field.flowVersion; assert(v >= 2); assert.deepEqual(a.state.field.flow, buildFlow(L, a.state.zones.map(z => z.dark)).flow); assert.deepEqual(a.state.field.flow, room.sim.state.field.flow);
+    room.sim.state.tower.hp = 0.01; room.sim.debug.hitTower(1); await until(() => room.matches === 2 && a.state.phase === 'muster', 6000, 'next match'); await sleep(300); assert(!a.state.zones[0].dark); assert(a.state.field.flowVersion > v); got = a.events(); assert(got.some(e => e.t === 'lost') && got.some(e => e.t === 'match'));
+    const b = await connect({ url }), c = await connect({ url }), d = await connect({ url, timeout: 800 }); assert(b && c); assert.equal(d, null, 'fourth from one address'); const stats = await (await fetch(`http://127.0.0.1:${srv.port}/stats`)).json(); assert.equal(stats.humans, 3); assert.equal(stats.rooms, 1); assert((await fetch(`http://127.0.0.1:${srv.port}/net.js`)).ok); for (const bad of ['/../../package.json', '/%2e%2e/%2e%2e/package.json', '/..%5c..%5cpackage.json', '/nope']) assert(!(await fetch(`http://127.0.0.1:${srv.port}${bad}`)).ok, bad);
+    for (const q of [a, b, c]) q.close(); await until(() => !room.stop, 2000, 'the clock stops when all have left'); assert(p.bot || room.matches > 1); return `rtt ${a.rtt.toFixed(0)} ms, input to effect ${a.lag.toFixed(0)} ms`;
+  } finally { await srv.close(); }
+});
+await test('full rooms open new ones; without a server connect() gives null', async () => {
+  const srv = await serve({ port: 0, host: '127.0.0.1', ipCap: 100, maxRooms: 2 }), url = `ws://127.0.0.1:${srv.port}/ws`; const all = await Promise.all(Array.from({ length: 33 }, () => connect({ url }))); assert(all.every(Boolean)); assert.deepEqual([...srv.rooms.values()].map(r => r.humans).sort((a, b) => a - b), [3, 30]); for (const s of all) s.close(); await srv.close();
+  const t = performance.now(); assert.equal(await connect({ url }), null); assert(performance.now() - t < 3500); assert.equal(await connect({}), null);
+});
+await test('the bundle speaks the same version', async () => {
+  const srv = await serve({ port: 0, host: '127.0.0.1' }), box = { WebSocket, performance, setTimeout, clearTimeout, setInterval, clearInterval, TextEncoder, TextDecoder, console, addEventListener() {}, removeEventListener() {}, location: { protocol: 'http:', host: `127.0.0.1:${srv.port}` } }; box.window = box; vm.runInNewContext(readFileSync(new URL('../docs/play/net.js', import.meta.url), 'utf8'), box);
+  const s = await box.LastStreetNet.connect({ name: 'B', kind: KINDS[0] }); assert(s, 'run node build.mjs'); assert.equal(s.state.players.length, PLAYERS); s.close(); await srv.close();
+});
+console.log(`\n${passed} tests passed`);

@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>末街：三种美术风格对比</title>
+<style>
+:root{--bg:#17181a;--fg:#ece9e2;--dim:#a5a29a;--line:#34363a;--pick:#f2b632}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:1500px;margin:0 auto;padding:40px 24px 80px}h1{font-size:30px;margin:0 0 6px}h2{font-size:22px;margin:56px 0 6px}p{margin:0 0 16px;color:var(--dim);max-width:46em}
+a{color:inherit}img{display:block;width:100%;height:auto;border-radius:4px}figure{margin:0 0 28px}figcaption{padding:10px 0 0;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+figcaption b{font-size:19px}figcaption span{color:var(--dim)}figcaption a{margin-left:auto}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.three figcaption b{font-size:16px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;vertical-align:top;padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:400}thead th{color:var(--fg);font-weight:700}
+.tag{background:var(--pick);color:#1a1a1a;padding:1px 9px;border-radius:3px;font-size:14px;font-weight:700}
+@media(max-width:800px){.three:not(.phones){grid-template-columns:1fr}.phones{gap:6px}main{padding:24px 14px 60px}figcaption a{margin-left:0}}
+</style><main>
+<h1>三种美术风格对比</h1><p>同一条街、同一个机位、同一个战斗瞬间，都是浏览器里实时渲染的画面，没有后期修图。点图看大图。</p>
+<h2>游戏里的主视角</h2>
+<figure><a href="img/A_wide.jpg"><img src="img/A_wide.jpg" alt="A 雨夜写实，俯视角"></a><figcaption><b>A 雨夜写实</b><span>路灯、火光和探照灯照亮局部，其余压暗。最像你发的 EP2。</span><a href="live.html?style=A">打开可旋转的 3D 版</a></figcaption></figure>
+<figure><a href="img/B_wide.jpg"><img src="img/B_wide.jpg" alt="B 桌面沙盘，俯视角"></a><figcaption><b>B 桌面沙盘</b><span class="tag">推荐</span><span>手工模型街区，棉花做的爆炸和尾烟，小兵踩着彩色底座。</span><a href="live.html?style=B">打开可旋转的 3D 版</a></figcaption></figure>
+<figure><a href="img/C_wide.jpg"><img src="img/C_wide.jpg" alt="C 墨线漫画，俯视角"></a><figcaption><b>C 墨线漫画</b><span>平涂、墨线、网点阴影，远处用一层层红雾隔开。</span><a href="live.html?style=C">打开可旋转的 3D 版</a></figcaption></figure>
+<h2>贴近地面</h2><p>镜头拉近时最容易露馅，适合看模型撑不撑得住。</p>
+<div class="three"><figure><a href="img/A_front.jpg"><img src="img/A_front.jpg" alt="A 近景"></a><figcaption><b>A</b></figcaption></figure><figure><a href="img/B_front.jpg"><img src="img/B_front.jpg" alt="B 近景"></a><figcaption><b>B</b></figcaption></figure><figure><a href="img/C_front.jpg"><img src="img/C_front.jpg" alt="C 近景"></a><figcaption><b>C</b></figcaption></figure></div>
+<h2>手机竖屏</h2><p>主要看小屏幕上能不能一眼找到自己的单位。</p>
+<div class="three phones"><figure><a href="img/A_phone.jpg"><img src="img/A_phone.jpg" alt="A 手机竖屏"></a><figcaption><b>A</b></figcaption></figure><figure><a href="img/B_phone.jpg"><img src="img/B_phone.jpg" alt="B 手机竖屏"></a><figcaption><b>B</b></figcaption></figure><figure><a href="img/C_phone.jpg"><img src="img/C_phone.jpg" alt="C 手机竖屏"></a><figcaption><b>C</b></figcaption></figure></div>
+<h2>B 独有：世界地图就是一张桌子</h2><p>每个街区是一块底板。全世界玩家守住一块，桌上就多一块，拉远看就是全球战况。</p>
+<figure><a href="img/B_far.jpg"><img src="img/B_far.jpg" alt="B 拉远后，街区是桌上的一块沙盘"></a></figure>
+<h2>对照</h2><div class="scroll"><table><thead><tr><th></th><th>A 雨夜写实</th><th>B 桌面沙盘</th><th>C 墨线漫画</th></tr></thead><tbody>
+<tr><th>最强的地方</th><td>气氛和爆炸的冲击力</td><td>一眼就懂、颜色清楚，能和世界地图连起来</td><td>辨识度高，近景很有张力</td></tr>
+<tr><th>最弱的地方</th><td>暗处看不清单位；近景模型显得简单</td><td>紧张感弱，偏可爱</td><td>俯视时尸群线条密，容易看花</td></tr>
+<tr><th>简单模型是否违和</th><td>违和，要大量补细节</td><td>不违和，玩具本来就这样</td><td>基本不违和</td></tr>
+<tr><th>每帧耗时（1080p）</th><td>约 7.3 毫秒</td><td>约 4.1 毫秒</td><td>约 2.7 毫秒</td></tr>
+</tbody></table></div><p style="margin-top:16px">耗时在 RTX 4070 SUPER 上测，画面里 2586 只丧尸，都是静止的。只能用来比较三种风格的相对开销，不代表手机上的帧数。</p>
+</main></html>

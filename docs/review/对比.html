@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>末街 · 和两部参考视频的对比</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0e1013; color: #d9dde3; font: 16px/1.65 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; }
+  main { max-width: 1500px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: .04em; }
+  .lead { color: #9aa3ae; margin: 0 0 8px; max-width: 70ch; }
+  .note { color: #77808b; font-size: 13px; margin: 0 0 36px; }
+  section { margin: 0 0 52px; }
+  h2 { font-size: 20px; margin: 0 0 12px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h2 small { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 3px; letter-spacing: .08em; }
+  .redo { background: #c8502c; color: #fff; }
+  .better { background: #d79a2b; color: #15120a; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  figure { margin: 0; position: relative; background: #000; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { position: absolute; left: 0; top: 0; padding: 3px 10px; font-size: 12px; letter-spacing: .1em; background: rgba(0,0,0,.72); color: #fff; }
+  figure.ours figcaption { background: #e8912d; color: #14100a; font-weight: 600; }
+  dl { display: grid; grid-template-columns: 5em 1fr; gap: 4px 14px; margin: 14px 0 0; max-width: 100ch; }
+  dt { color: #77808b; }
+  dd { margin: 0; }
+  @media (max-width: 900px) { .pair { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <h1>和两部参考视频的对比</h1>
+  <p class="lead">左边是视频画面，右边是我们现在的版本。每组下面写了差在哪、打算怎么改。只学做法，不照搬对方的名字、界面和造型。</p>
+  <p class="note">视频画面的版权属于原作者，这一页只供内部对比，不随游戏发布。我们的截图是 12-28 下午的版本，1080p，高画质档。</p>
+
+  <section>
+    <h2>1　夜战街口：尸群的份量 <small class="redo">重做</small></h2>
+    <div class="pair">
+      <figure><img src="img/1a.jpg" alt=""><figcaption>视频</figcaption></figure>
+      <figure class="ours"><img src="img/1b.jpg" alt=""><figcaption>我们</figcaption></figure>
+    </div>
+    <dl>
+      <dt>差在哪</dt><dd>视频里尸群铺满整条街，是画面的主角。我们是一条稀疏的细线，夜里每只都带白边，看着像撒了一把白点。画面一半以上是空屋顶。</dd>
+      <dt>怎么改</dt><dd>数量和每格能站的上限提到约 3 倍，每只血量降到三分之一，平衡不变；暗处的丧尸压暗，只有被灯照到才亮；远处用贴在地面的「人潮底色」补足。</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>2　白天街口：同样的问题 <small class="redo">重做</small></h2>
+    <div class="pair">
+      <figure><img src="img/2a.jpg" alt=""><figcaption>视频</figcaption></figure>
+      <figure class="ours"><img src="img/2b.jpg" alt=""><figcaption>我们</figcaption></figure>
+    </div>
+    <dl>
+      <dt>差在哪</dt><dd>视频的街道从墙到墙挤满，街边全是摊位、集装箱、杂物。我们的楼是整齐的方块，街面和人行道大片空着。</dd>
+      <dt>怎么改</dt><dd>尸群同上。街边加杂物，楼房外形打碎重排（路网和关口位置不动）。</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>3　夜里的光 <small class="better">改进</small></h2>
+    <div class="pair">
+      <figure><img src="img/3a.jpg" alt=""><figcaption>视频</figcaption></figure>
+      <figure class="ours"><img src="img/3b.jpg" alt=""><figcaption>我们</figcaption></figure>
+    </div>
+    <dl>
+      <dt>差在哪</dt><dd>视频的探照灯是柔边的光锥，光里的东西亮、光外的暗，眼睛自然被带到战斗发生的地方。我们的灯塔光是一块硬边的白色平板，雨是均匀铺满全屏的白线。</dd>
+      <dt>怎么改</dt><dd>光柱做成柔边，被照到的尸群和单位真的变亮；玩家单位带一盏跟着瞄准方向的探照灯；雨只在光里看得见。</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>4　爆炸和破坏 <small class="better">改进</small></h2>
+    <div class="pair">
+      <figure><img src="img/4a.jpg" alt=""><figcaption>视频</figcaption></figure>
+      <figure class="ours"><img src="img/4b.jpg" alt=""><figcaption>我们</figcaption></figure>
+    </div>
+    <dl>
+      <dt>差在哪</dt><dd>视频的爆炸有火球、飞起的碎块、升到楼顶的黑烟柱，楼会塌，地上留下废墟和尸体。我们是一团白烟，炸完街上什么也没留下。</dd>
+      <dt>怎么改</dt><dd>焦痕和弹坑留在地上，飞起的尸体和碎块，少量大烟柱，镜头震动；楼房做「完好、受损、废墟」三档外观，只换样子，不改通行。</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>5　Boss <small class="redo">重做</small></h2>
+    <div class="pair">
+      <figure><img src="img/5a.jpg" alt=""><figcaption>视频</figcaption></figure>
+      <figure class="ours"><img src="img/5b.jpg" alt=""><figcaption>我们</figcaption></figure>
+    </div>
+    <dl>
+      <dt>差在哪</dt><dd>视频的 Boss 比坦克大几倍，一眼就知道它是谁，还有档案卡、分部位的血条和打法提示。我们的 Boss 要靠名字标签才找得到，白天还被沙尘盖住。</dd>
+      <dt>怎么改</dt><dd>体型放大到高过楼房，换一个独特的剪影，走过的地方路灯熄灭；登场给 2–3 秒特写和档案卡；血条分阶段，每阶段有弱点。</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>6　拉远看城市 <small class="redo">重做</small></h2>
+    <div class="pair">
+      <figure><img src="img/6a.jpg" alt=""><figcaption>视频</figcaption></figure>
+      <figure class="ours"><img src="img/6b.jpg" alt=""><figcaption>我们</figcaption></figure>
+    </div>
+    <dl>
+      <dt>差在哪</dt><dd>视频的城镇高低错落，有一栋认得出的旅馆。我们拉远后是一张整齐的格子图，街区外的房子排成行列，没有能当路标的建筑。</dd>
+      <dt>怎么改</dt><dd>楼房高低和占地打乱，加 6–8 个地标（医院、市场、车站、水塔等），街区外的房子做得更散。全图上关口编号和红色尸潮的标法保留，这部分我们比视频清楚。</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>7　登场包装 <small class="better">改进</small></h2>
+    <div class="pair">
+      <figure><img src="img/7a.jpg" alt=""><figcaption>视频</figcaption></figure>
+      <figure class="ours"><img src="img/7b.jpg" alt=""><figcaption>我们</figcaption></figure>
+    </div>
+    <dl>
+      <dt>差在哪</dt><dd>视频每件装备登场都有一张卡：大模型、几个数字、一句特点。我们的选单位界面太暗，四个单位看不清，也没有数值。</dd>
+      <dt>怎么改</dt><dd>选单位时把模型打亮放大，配火力、防护、机动三条数值和一句定位；再加无线电短句字幕和战后战绩卡。版式自己设计。</dd>
+    </dl>
+  </section>
+</main>
+</html>
