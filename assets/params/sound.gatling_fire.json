@@ -2,17 +2,14 @@
   "id": "gatling_fire",
   "name": "加特林：开火",
   "group": "己方武器",
-  "note": "一条连续的「嗡——」，不是一发一发的。每秒约 50 发。",
-  "version": 1,
-  "level": 0.62,
-  "length": 1,
+  "note": "每秒 50 发，每一发都是真枪录音（22 个不同的单发，CC0，见 assets/samples/README.md），音高、轻重、间隔各不相同：听得出是一颗颗子弹连成一片，不是电机的「嗡」。一圈 1.6 秒，长度要和录音文件一样。",
+  "version": 2,
+  "level": 0.55,
+  "length": 1.6,
   "loop": true,
   "carry": 70,
-  "drive": 1.7,
-  "tail": { "mix": 0.22, "time": 0.4, "low": 1600 },
+  "tail": { "mix": 0.1, "time": 0.3, "low": 1600 },
   "layers": [
-    { "name": "枪声串", "type": "pulses", "rate": 50, "f0": 175, "decay": 0.03, "grit": 0.55, "wobble": 0.35, "uneven": 0.06, "vary": 0.12, "gain": 0.9 },
-    { "name": "撕裂声", "type": "noise", "filter": "bandpass", "f0": 1700, "q": 0.6, "gain": 0.42, "am": {"rate": 50, "depth": 0.75, "sharp": 2} },
-    { "name": "低频", "type": "hum", "f0": 50, "harmonics": 5, "fall": 0.8, "gain": 0.4 }
+    { "name": "录音", "type": "sample", "id": "gatling", "gain": 1 }
   ]
 }

@@ -2,18 +2,18 @@
   "id": "pistol",
   "name": "灯芯手枪（步枪打光后）",
   "group": "己方武器",
-  "note": "比步枪更薄、更稀，一听就知道火力不够了。",
-  "version": 1,
-  "level": 0.42,
-  "length": 0.22,
-  "variants": 4,
-  "pitch": 0.08,
+  "note": "瓦尔特 9 毫米手枪的真实录音（CC0，见 assets/samples/README.md），去掉了低频。比步枪更薄、更短、更轻，一听就知道火力不够了。cut：连射时每发留多长（秒）再淡出。",
+  "version": 2,
+  "level": 0.64,
+  "length": 0.35,
+  "variants": 6,
+  "pitch": 0.05,
   "carry": 35,
+  "cut": [0.15, 0.05],
   "burst": { "n": 2, "gap": 0.21, "loose": 0.3 },
-  "tail": { "mix": 0.12, "time": 0.18, "low": 2600 },
+  "tail": { "mix": 0.1, "time": 0.25, "low": 2800 },
   "demo": { "repeat": 4, "every": 0.5 },
   "layers": [
-    { "name": "脆响", "type": "noise", "filter": "bandpass", "f0": 2500, "f1": 1500, "q": 1, "attack": 0.0004, "decay": 0.05, "gain": 0.9, "vary": 0.08 },
-    { "name": "枪身", "type": "tone", "wave": "triangle", "f0": 520, "f1": 230, "sweep": 0.03, "attack": 0.0005, "decay": 0.05, "gain": 0.5 }
+    { "name": "录音", "type": "sample", "id": "pistol", "vary": 0.03, "gain": 1 }
   ]
 }

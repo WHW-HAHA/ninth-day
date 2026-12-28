@@ -1,6 +1,7 @@
 // What waits for the user's verdict in the test ground. One line per thing that can be seen or felt; put new ones on top.
 // id: change-log number (C-0xx); while it is still being made, the section of the GDD (C.xx). v: raise it after a rework, the old verdict then no longer counts. ready: false = still being made, shown grey. scene: what the "摆好场景" button sets.
 export const ITEMS = [
+  { id: 'C-066', v: 1, ready: true, title: '另外四种枪也换成真枪录音', look: '戴耳机听：步枪打光后的手枪又薄又轻；按空格，加特林是一颗颗子弹连成一片，不是嗡嗡声；换成坦克听车载机枪，比步枪沉；换成飞机听机炮，最沉。几种枪闭着眼也分得开', scene: { kind: 'wick', n: 900, spot: 'road', ammo: false, low: true } },
   { id: 'C-042', v: 1, ready: true, title: '爆炸有气势，留下弹坑', look: '火箭落地盖住整条街，火球变黑烟，散了以后地上有焦痕和弹坑', scene: { kind: 'rain', n: 1200, spot: 'road', far: 80 } },
   { id: 'C-044', v: 1, ready: true, title: '爆炸不刺眼，看得见自己', look: '齐射落在面前也不是一片白，自己的单位始终看得清', scene: { kind: 'rain', n: 1200, spot: 'road', far: 70 } },
   { id: 'C-061', v: 1, ready: true, title: '加特林平时背着', look: '普通攻击三个人都用步枪；按空格，机枪手把背上的加特林取下来再扫射，打完背回去', scene: { kind: 'wick', n: 1200, spot: 'road' } },

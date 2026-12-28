@@ -2,20 +2,17 @@
   "id": "mg",
   "name": "铁砧同轴机枪",
   "group": "己方武器",
-  "note": "车里的机枪：比步枪沉一点、整齐一点，带一点机件的金属声。",
-  "version": 1,
-  "level": 0.48,
-  "length": 0.34,
-  "variants": 4,
-  "pitch": 0.03,
+  "note": "车里的机枪：SKS 步枪的真实录音（CC0，见 assets/samples/README.md），放慢一成，垫厚了低频。比步枪沉、比步枪整齐，一秒八发，不停顿。",
+  "version": 2,
+  "level": 0.52,
+  "length": 0.55,
+  "variants": 6,
+  "pitch": 0.02,
   "carry": 45,
-  "drive": 1.6,
   "burst": { "n": 4, "gap": 0.125, "loose": 0.03 },
-  "tail": { "mix": 0.18, "time": 0.25, "low": 2000 },
+  "tail": { "mix": 0.12, "time": 0.4, "low": 1900, "echoes": [[0.07,0.4]] },
   "demo": { "repeat": 3, "every": 0.5 },
   "layers": [
-    { "name": "脆响", "type": "noise", "filter": "bandpass", "f0": 2300, "f1": 1100, "q": 0.6, "attack": 0.0005, "decay": 0.07, "gain": 0.9 },
-    { "name": "重击", "type": "tone", "f0": 240, "f1": 92, "sweep": 0.035, "attack": 0.0006, "decay": 0.09, "gain": 0.65, "drive": 1.6 },
-    { "name": "机件", "type": "metal", "f0": 760, "decay": 0.09, "at": 0.03, "gain": 0.16 }
+    { "name": "录音", "type": "sample", "id": "mg", "vary": 0.02, "gain": 1 }
   ]
 }

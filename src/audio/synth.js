@@ -62,7 +62,7 @@ function street(ctx, t, R) {                                            // the t
 function sweepTo(param, l, at, k = 1) { const top = RATE * 0.45, F = v => Math.max(10, Math.min(top, v * k)); param.setValueAtTime(F(l.f0), at); if (l.f1) param.exponentialRampToValueAtTime(F(l.f1), at + (l.sweep ?? l.decay ?? 0.2)); if (l.f2) param.exponentialRampToValueAtTime(F(l.f2), at + (l.sweep ?? 0.2) + (l.sweep2 ?? 0.3)); }
 
 function layer(ctx, l, R, out, noise, loopN, v = 0) {
-  if (l.type === 'sample') { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = sample(ctx, l.id, v); s.playbackRate.value = (l.rate ?? 1) * (1 + (R() - 0.5) * 2 * (l.vary ?? 0)); g.gain.value = l.gain; s.connect(g).connect(out); s.start(l.at ?? 0); return; }      // a recording
+  if (l.type === 'sample') { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = sample(ctx, l.id, v); if (loopN) s.loop = true; else s.playbackRate.value = (l.rate ?? 1) * (1 + (R() - 0.5) * 2 * (l.vary ?? 0)); g.gain.value = l.gain; s.connect(g).connect(out); s.start(l.at ?? 0); return; }      // a recording; a looping one is exactly `length` long and stays at its own speed
   const rate = ctx.sampleRate, near = 1 + (R() - 0.5) * 2 * (l.vary ?? 0.03), at = Math.max(0, l.at ?? 0), loud = l.gain * (1 + (R() - 0.5) * 0.12);
   const g = ctx.createGain(); let head = g, end = at + (l.attack ?? 0) + (l.hold ?? 0) + (l.decay ?? 0) + 0.02;
   if (l.drive) { const s = ctx.createWaveShaper(); s.curve = curve(l.drive); g.connect(s); const post = ctx.createGain(); post.gain.value = loud; s.connect(post).connect(out); } else g.connect(out);
