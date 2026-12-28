@@ -63,6 +63,7 @@ export function wick(team = TEAM.me) {
 /* ================= owl ================= */
 export function owl(team = TEAM.me) {
   const G = stamp(proto('unit.owl', { team })), u = G.userData, P = u.parts;
+  for (const n of ['podL', 'podR']) { u[n] = new THREE.Object3D(); u[n].position.set(...u.at[n]); P.body.add(u[n]); }
   u.rotors = [P.rotorL, P.rotorR]; u.spin = t => { P.rotorL.rotation.y = t * 24; P.rotorR.rotation.y = -t * 24; };
   // the group sits at flying height; tell it how far the street is below so its light pool lands there
   /** Searchlight: from the nose to a point `f` metres ahead and `h` below, `w` wide there. The pool straight below goes out; whoever aims it draws the one on the ground. */

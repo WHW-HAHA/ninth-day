@@ -1,5 +1,6 @@
 // What flies and what it does when it lands. One function per weapon; the numbers that matter for the rules come with the events (docs/design/TECH.md 8.4).
 // Whose it is can be told at a glance: the player's own shots are bright, a team mate's two thirds of that, everybody else's under half and thinned out with distance.
+import { strikePlan } from '../shared/strike.js';
 import { Vector3 } from 'three';
 import { layout as L } from '../shared/layout.js';
 import { UNITS, FOES, BULLET, AUTO } from '../shared/constants.js';
@@ -180,11 +181,14 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
     }
     fx.put(FLASH, x + dx, y - 0.2, z + dz, 0, 0, 0, 0.07, 1.1, 1.6, 3 * k, 2 * k, 0.9 * k); fx.light(e.tx, 1.5, e.tz, 11, 60, 1, 0.6, 0.25, 0.12); if (random() < (u.team === 'me' ? 0.5 : 0.2)) fx.marks.pits(e.tx, e.tz, dx, dz, 10, 0.9);
   }
+  /** The falcon's rockets: a slim dark body with a short flame, out of the left and the right pod in turn, each straight to its place (shared/strike.js). */
   function strafe(e, u) {
-    const A = UNITS.owl.ability, k = BRIGHT[u.team], m = muzzle(u, u.model.userData.muzzle), x = m.x, y = m.y, z = m.z, dx = sin(u.aim), dz = cos(u.aim), own = u.team === 'me';
-    for (let i = 0; i < A.count; i++) { const q = 8 + (A.len - 8) * i / (A.count - 1), tx = e.x + dx * q, tz = e.z + dz * q, s = i % 2 ? 1.9 : -1.9, end = roofAt(tx, tz) || groundY(tx, tz) + 0.4, steep = wall(x, y, z, tx, end + 0.5, tz) < 1, ax = steep ? tx - dx * 6 : x + dz * s, az = steep ? tz - dz * 6 : z - dx * s, at = 0.35 + 0.1 * i, ft = 0.3, w = at - ft; landings.push({ t: t + at, x: tx, z: tz, team: u.team, w: 'strike' });
-      fx.later(w, () => { const vx = (tx - ax) / ft, vy = (end - y) / ft, vz = (tz - az) / ft; fx.trail(ax, y, az, vx, vy, vz, 0, ft, 0.2, 1.3, low() ? 1 : 3, -0.5); fx.put(ROCKET, ax, y, az, vx, vy, vz, ft, 3.6, 0.8, ...LINE[u.team], 0); fx.put(FLASH, ax, y, az, 0, 0, 0, 0.07, 1.6, 2.2, 3.2, 2, 0.9); fx.put(BALL, ax - dx, y, az - dz, -dx * 14, 0.5, -dz * 14, 0.7, 0.4, 1.5, 0.15, 0.4, 0.9, 0, 3); if (i % 2 === 0) fx.light(ax, y, az, 26, 320, 1, 0.62, 0.28, 0.1); });
-      if (own || u.team === 'mate') fx.guides.ring(tx, tz, A.r * 0.4, 0.09, LINE[u.team], { life: at, k: 0.8, from: A.r, over: false }); }
+    const A = UNITS.owl.ability, k = BRIGHT[u.team], d = u.model.userData, own = u.team === 'me', plan = strikePlan(L, e.x ?? u.x, e.z ?? u.z, e.tx, e.tz);
+    if (own || u.team === 'mate') fx.guides.ring(e.tx, e.tz, A.spread + A.r * 0.6, 0.12, LINE[u.team], { life: plan[A.count - 1].at + plan[A.count - 1].ft, k: 0.7, over: own });
+    for (const o of plan) { const due = t + o.at + o.ft; landings.push({ t: due, x: o.x, z: o.z, y: o.house ? o.y : 0, team: u.team, w: 'strike' });
+      fx.later(o.at, () => { const m = muzzle(u, (o.side < 0 ? d.podL : d.podR) ?? d.muzzle), x = m.x, y = m.y, z = m.z, ft = max(0.08, due - t), vx = (o.x - x) / ft, vy = (o.y - y) / ft, vz = (o.z - z) / ft, s = 1 / hypot(vx, vy, vz), bx = vx * s, by = vy * s, bz = vz * s;
+        fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.17, 1.5, low() ? 2 : 5, -0.45); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 3.4, 0.7, ...LINE[u.team], 0); fx.put(FLASH, x, y, z, 0, 0, 0, 0.06, 0.8, 1.2, 2.2, 1.3, 0.5);
+        for (let i = 0; i < (low() ? 1 : 2); i++) fx.put(BALL, x - bx * 1.6, y - by * 1.6, z - bz * 1.6, -bx * (9 + random() * 6) + rnd(2), 0.6, -bz * (9 + random() * 6) + rnd(2), 0.6, 0.3, 1.1, 0.13, DAY ? 0.5 : 0.3, 0.9, 0, 3); if (own && o.side < 0) fx.light(x, y - 1, z, 16, 120, 1, 0.62, 0.28, 0.08); }); }
   }
 
   /* ---------- acid and slag ---------- */
@@ -214,7 +218,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
     blast(e) {
       const l = whose(e.x, e.z, e.w); if (!seen(e.x, e.z, 1.3)) return; if (e.w === 'acid') { splat(e.x, e.z, e.r, l?.w === 'slag'); return; }
       if (e.w === 'stomp') { fx.ranked(2, () => { fx.put(SHOCK, e.x, 0.3, e.z, 0, 0, 0, 0.7, 2, e.r * 1.5, DR, DG, DB); fx.skirt(e.x, e.z, fx.some(16), 26, 2, 2); fx.jets(e.x, e.z, fx.some(9), 15, 1.1, 0.9); fx.marks.crater(e.x, e.z, 4.2); fling(e.x, e.z, e.r, { power: 1, n: 60 }); pieces(e.x, e.z, low() ? 3 : 10, 12, 0.24); }); return; }
-      const big = e.w === 'rocket', top = e.w === 'strike' ? roofAt(e.x, e.z) : 0; if (big) self.props?.hit(e.x, e.z, 4, t); fx.ranked(l?.team === 'me' ? 3 : 2, () => { fx.explode(big ? 'l' : 'm', e.x, e.z, e.r, top); if (fx.whole()) return; pieces(e.x, e.z, rounds((big ? 20 : 7) * (low() ? 0.3 : fx.limit.k)), big ? 15 : 10, big ? 0.24 : 0.17); fling(e.x, e.z, e.r * (big ? 0.85 : 0.9), { power: big ? 1.5 : 1.1, n: big ? 60 : 24 }); });
+      const big = e.w === 'rocket', top = e.w === 'strike' ? l?.y ?? roofAt(e.x, e.z) : 0; if (big) self.props?.hit(e.x, e.z, 4, t); fx.ranked(l?.team === 'me' ? 3 : 2, () => { fx.explode(big ? 'l' : 'm', e.x, e.z, e.r, top); if (fx.whole()) return; pieces(e.x, e.z, rounds((big ? 20 : 7) * (low() ? 0.3 : fx.limit.k)), big ? 15 : 10, big ? 0.24 : 0.17); fling(e.x, e.z, e.r * (big ? 0.85 : 0.9), { power: big ? 1.5 : 1.1, n: big ? 60 : 24 }); });
     },
     /** Every frame. */
     frame(dt, players) { units.forEach((u, i) => { if (u.volley?.length) u.model && u.rig.downT < 0 ? take(u) : u.volley.length = 0; if (u.squad && u.model && u.kind === 'wick') fx.ranked(rankOf(u.team, u.x, u.z), () => squad(u, players[i], dt)); if (players[i].gat > 0 && u.kind === 'wick' && !players[i].down && u.model) { u.shotT = t; fx.ranked(rankOf(u.team, u.x, u.z), () => stream(u, dt)); } }); },

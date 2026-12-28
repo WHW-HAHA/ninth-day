@@ -1,4 +1,5 @@
 // Units fire on their own along their aim; the aim comes from the bot, from bots.auto for people, or from the player's own hand (cmd.manual). Everything here ends in S.kill, S.front (bullets: so many) or S.wipe (explosions: everybody inside), and in S.hitFoes for elites.
+import { strikeMark, strikePlan } from '../shared/strike.js';
 import { UNITS, FOES, BULLET, AUTO, DT } from '../shared/constants.js';
 import { wrap } from './units.js';
 
@@ -190,14 +191,14 @@ export function ability(S, p) {
     const [x, z] = mark(p, U.main), d = Math.hypot(x - p.x, z - p.z); q.ripple = { x, z, n: p.ammo, every: A.every, t: 0, skill: true };
     S.ev({ t: 'salvo', slot: p.slot, tx: edge(x), tz: edge(z), r: (U.main.spread + U.main.scatter * S.up(p, 'scatter') * d) * A.wide + U.main.r * S.up(p, 'r') * S.up(p, 'ar'), n: p.ammo, ft: U.main.flight + d / U.main.velocity });
   } else if (p.kind === 'wick') { p.gat = A.time * S.up(p, 'time') + A.draw; q.t2 = A.draw; q.sweep = 0; S.ev({ t: 'gatling', slot: p.slot, on: true }); }
-  else {                                                               // a run of hits marching away from the craft
-    shot(S, p, 'strike', p.x + sx * A.len, p.z + sz * A.len, 1);
-    for (let k = 0; k < A.count; k++) { const d = 8 + (A.len - 8) * k / (A.count - 1); S.blasts.push({ t: 0.35 + k * 0.1, x: p.x + sx * d, z: p.z + sz * d, r: A.r, foe: A.foe, slot: p.slot, w: 'strike' }); }
+  else {                                                               // left, right, left, right: all to one place
+    let [x, z] = strikeMark(p.x, p.z, p.aim, p.aimR); if (!spies(S, p, x, z)) { const o = below(S, p, A.range); if (o && Math.hypot(o[0] - p.x, o[1] - p.z) >= A.min) [x, z] = o; }      // a house in the way: whoever is in sight nearest to it
+    const tx = edge(x), tz = edge(z); shot(S, p, 'strike', tx, tz, 1);
+    for (const o of strikePlan(S.L, p.x, p.z, tx, tz)) S.blasts.push({ t: o.at + o.ft, x: o.x, z: o.z, r: A.r, foe: A.foe, slot: p.slot, w: 'strike', house: o.house });
   }
   return true;
 }
 
-const indoors = (L, x, z) => L.buildings.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
 /** Shells in the air. Hostile ones (acid) hurt units instead. */
 export function stepBlasts(S) {
   let k = 0; const list = S.blasts;
@@ -205,7 +206,7 @@ export function stepBlasts(S) {
     b.t -= DT; if (b.t > 0) { list[k++] = b; continue; }
     S.ev({ t: 'blast', x: b.x, z: b.z, r: b.r, w: b.w });
     if (b.w === 'acid') { for (const p of S.state.players) if (!p.down && Math.hypot(p.x - b.x, p.z - b.z) < b.r + 1) S.hurt(p, p.y > 5 ? b.dmg * b.air : b.dmg); if (b.gate >= 0) S.hitGate(b.gate, b.gateDmg); if (b.towerDmg) S.hitTower(b.towerDmg); continue; }
-    if (b.w === 'strike' && indoors(S.L, b.x, b.z)) continue;            // it comes straight down: what lands on a house goes off on the roof
+    if (b.house) continue;                                             // it met a house on its way, high above the street
     S.wipe([{ x: b.x, z: b.z, r: b.r }], b.slot, b.w); S.hitFoes(b.x, b.z, b.r * 0.7, b.foe, b.slot);
   }
   list.length = k;

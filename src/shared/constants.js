@@ -87,7 +87,7 @@ export const UNITS = {
   owl: { hp: 150, speed: 17, run: 1.4, turn: 4, aimTurn: 5, r: 2, y: 34, block: 0, repair: 0, relay: 0,
     load: { ammo: 300, charges: 3 },
     main: { w: 'gun', period: 0.3, range: 120, r: 4, n: 1.5, foe: 14, heat: 0.05, use: 1.25 }, cool: 0.09, reset: 0.25,
-    ability: { w: 'strike', cd: 20, len: 60, count: 8, r: 5.5, foe: 60 } },
+    ability: { w: 'strike', cd: 20, count: 8, draw: 0.1, every: 0.11, min: 22, range: 100, spread: 8, velocity: 95, r: 5.5, foe: 35 } },      // eight rockets from the two pods in turn, to the place aimed at (shared/strike.js)
 };
 export const KINDS = ['anvil', 'rain', 'wick', 'owl'];
 export const CAPS = { anvil: 6, rain: 4, wick: PLAYERS, owl: 6 };       // most units of a kind on the field at once

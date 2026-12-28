@@ -24,10 +24,12 @@ export default function makeOwl(p, { team }) {
     k.lathe('dark', [p.steel, team], [[.3, -.02], [.24, .2], [0, .3]], 8); k.decal(4, C.rotorBlur, .10, 0, .1, 0, DR - .32, DR - .32); k.pop();
     k.on('body');
     k.push(s * .1, .3, -6.05, 0, 0, -s * .75).loft('paint', p.hull, [[[-.03, 0, .45], [.03, 0, .45], [.03, 0, -.4], [-.03, 0, -.4]], [[-.03, 1.25, -.25], [.03, 1.25, -.25], [.03, 1.25, -.75], [-.03, 1.25, -.75]]]).pop();
-    k.push(s * .82, -.62, -.55, 0, PI / 2).lathe('dark', [p.metal, p.hullDark, C.pitch], [[0, 0], [.2, .1], [.22, 1.5], [0, 1.45]], 7).pop();  // rocket pods
+    k.cbox('paint', p.hullDark, s * .82, -.52, .1, .62, .12, .7, .03);     // stub wing, and under it the rocket pod: big enough to be seen from the street camera, its front full of holes
+    k.push(s * 1.12, -.8, -.85, 0, PI / 2).lathe('paint', [p.hullDark, p.hull, p.hull, team, p.metal], [[0, 0], [.24, .08], [.36, .3], [.36, 1.55], [.36, 1.75], [.33, 1.8]], 10).lathe('dark', C.pitch, [[.33, 1.8], [0, 1.77]], 10).pop();
+    for (let i = 0; i < 7; i++) { const a = i * PI / 3, r = i ? .21 : 0; k.push(s * 1.12 + Math.cos(a) * r, -.8 + Math.sin(a) * r, .93, 0, PI / 2).lathe('metal', p.steel, [[.085, 0], [.07, .05]], 6).pop(); }
   }
   k.cbox('dark', C.pitch, 0, -.86, 1.15, .4, .16, .4, 0); k.push(0, -.84, 1.15, 0, PI).lathe('glow', p.beam, [[.17, 0], [.15, .08], [0, .1]], 8).pop();
   k.bone('gun', 'body', 0, -.62, 2.1); k.push(0, -.95, 2.1).lathe('dark', [C.pitch, p.metal, p.metal], [[0, 0], [.2, .04], [.26, .2], [.2, .36]], 8).pop(); for (const s of S) k.tube('metal', p.steel, [s * .09, -.8, 2.2], [s * .09, -.8, 3.9], .055, .045, 5, true, C.pitch);
   k.bone('beam', 'root', 0, -.8, 1.15); k.shaft(p.beam, p.beamShaft, [0, -.8, 1.15], [0, -1.8, 1.15], .14, 1, 18);
-  return k.occlude(.2).done('hard', { at: { muzzle: [0, -.18, 1.9] } });
+  return k.occlude(.2).done('hard', { at: { muzzle: [0, -.18, 1.9], podL: [-1.12, -.8, 1.1], podR: [1.12, -.8, 1.1] } });
 }

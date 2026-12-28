@@ -9,7 +9,7 @@
   "variants": 4,
   "pitch": 0.08,
   "carry": 65,
-  "burst": { "n": 8, "gap": 0.1, "loose": 0.08 },
+  "burst": { "n": 8, "gap": 0.11, "loose": 0.05 },
   "tail": { "mix": 0.15, "time": 0.45, "low": 2000 },
   "demo": { "repeat": 1 },
   "layers": [

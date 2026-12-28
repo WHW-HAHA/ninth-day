@@ -26,10 +26,11 @@ def mg(lib):                          # SKS. Of the heavier rifles the one whose
     near, mid = load(lib + '/SKS/U_14P.wav'), load(lib + '/SKS/U_19P.wav')
     for i, (tn, cn, tm, cm) in enumerate([(3.577, 0, 2.614, 0), (6.755, 1, 8.016, 0), (10.21, 0, 12.786, 0), (13.291, 1, 8.016, 1)]):
         a, b = slow(shot(near, tn, cn), .9), blast(mid, tm, cm); save(f'mg-{i}', fall(press(band(add((.6, a), (1, slow(b, .87)), (.7, fall(band(slow(b, .45), hi=280), .03, .025, .3))), lo=55), 4), .1, .08, .3))
-def pistol(lib):                      # Walther PPQ, 9 mm: the brightest and shortest of the handguns; the bottom is taken out and it is pressed less, so that it stays thin
-    near, mid = load(lib + '/Walther PPQ/X_39P.wav'), load(lib + '/Walther PPQ/X_31P.wav')
-    for i, (tn, cn, tm, cm) in enumerate([(1.406, 0, 1.085, 0), (6.444, 0, 5.242, 0), (10.66, 0, 1.085, 1), (6.444, 1, 5.242, 1)]):
-        save(f'pistol-{i}', fall(press(band(add((.9, shot(near, tn, cn)), (.7, shot(mid, tm, cm))), lo=330), 2), .05, .05, .2))
+def pistol(lib):                      # Colt 1911, .45, made the way the rifle is, which the user passed: nothing filtered out, the crack of the near microphone and right behind it the body and the echo of the far one. Before that a Walther PPQ without bottom and ten milliseconds long: "sounds wrong" (user, 12-28)
+    near, mid = load(lib + '/1911/A_42P.wav'), load(lib + '/1911/A_34P.wav')
+    for i, (tn, cn, tm, cm) in enumerate([(.941, 0, 1.542, 0), (5.002, 0, 6.655, 0), (.941, 1, 6.655, 1), (5.002, 1, 1.542, 1)]):
+        b = shot(mid, tm, cm); w = 480; e = [np.square(b[k:k + w]).mean() for k in range(0, int(.2 * HI), w)]; k = next(j for j in range(4, len(e)) if e[j] > max(e[4:]) * .3) * w      # the wall of sound comes 80 to 100 ms after the crack there: heard as a second shot
+        b = b[k - 240:]; b = b / np.abs(b).max() * np.clip(np.arange(len(b)) / 240, 0, 1); save(f'pistol-{i}', fall(press(add((1, shot(near, tn, cn)), (.6, b)), 2.4), .1, .08, .38))
 def gun(lib):                         # Mosin Nagant, the bang with the most weight between 80 and 200 Hz and the faintest echoes, at two thirds of its speed; under it the same bang at a third, only its bottom
     near, mid = load(lib + '/Mosin Nagant/M_21P.wav'), load(lib + '/Mosin Nagant/M_26P.wav')
     for i, (tn, cn, tm, cm) in enumerate([(1.033, 0, 1.137, 0), (5.019, 0, 6.104, 0), (9.155, 0, 10.742, 0), (14.137, 0, 6.104, 1)]):

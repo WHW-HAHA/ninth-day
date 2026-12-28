@@ -4,6 +4,7 @@ import { layout as L } from '../src/shared/layout.js';
 import { UNITS, KINDS, UPGRADES, FOES, HORDE, GATE, ZONE, MATCH, RUN, CAPS, SUPPLY, KIT, MERIT, AUTO, BEAM } from '../src/shared/constants.js';
 import { createSim, moveUnit, landing, buildFlow, Hunt, loadOf, isFull, callable, beamAt } from '../src/sim/index.js';
 import { spawnFoe } from '../src/sim/foes.js';
+import { strikePlan } from '../src/shared/strike.js';
 
 const N = 160, { grid, GATES, TOWER, BRIDGES, CANAL, BLOCKED, cellOf, cellX, cellZ } = L;
 let passed = 0; const test = (name, fn) => { const t = performance.now(), note = fn(); passed++; console.log(`ok  ${name}${note ? '  - ' + note : ''}  (${(performance.now() - t).toFixed(0)} ms)`); };
@@ -265,9 +266,15 @@ test('owl: in a whole match no line of its gun goes through a house', () => {
   let n = 0, bad = 0; const sim = createSim({ seed: 21 }), s = sim.state; while (!['dawn', 'lost'].includes(s.phase) && s.tick < 9000) { const foes = s.foes.map(f => [f.x, f.z, f.type]); sim.step(); for (const e of sim.drainEvents()) if (e.t === 'shot' && e.w === 'gun') { n++; const f = foes.concat(s.foes.map(f => [f.x, f.z, f.type])).find(f => Math.hypot(f[0] - e.tx, f[1] - e.tz) < 0.3); if (behind(e.x, UNITS.owl.y, e.z, e.tx, 1, e.tz) && !(f && !behind(e.x, UNITS.owl.y, e.z, e.tx, FOES[f[2]].chest, e.tz))) bad++; } }
   assert.equal(bad, 0); assert(n > 1000); return n + ' shots';
 });
-test('air strike: straight down, so what lands on a house goes off on the roof and kills nobody', () => {
-  const b = L.buildings.find(b => b.x1 - b.x0 > 14 && b.z1 - b.z0 < 40 && b.z0 < -40 && Math.abs(b.x0) < 200), x = (b.x0 + b.x1) / 2, r = range('owl', 0, -60); Object.assign(r.p, { x, z: b.z1 + 25, aim: Math.PI, aimR: 40, ammo: 0 }); r.S.field.step = () => {}; for (let c = 0; c < N * N; c++) if (grid.walk[c] && Math.hypot(cellX(c) - x, cellZ(c) - r.p.z) < 90) { r.s.field.walkers[c] = 8; r.s.stats.spawned += 8; }
-  const at = { ax: 0, az: -40 }, e = [...r.run(1, { ...at, ability: true }), ...r.run(20, at)], inside = o => o.x > b.x0 && o.x < b.x1 && o.z > b.z0 && o.z < b.z1, hits = e.filter(o => o.t === 'blast' && o.w === 'strike'), roof = hits.filter(inside); assert.equal(hits.length, UNITS.owl.ability.count); assert(roof.length > 1 && roof.length < hits.length); const kills = e.filter(o => o.t === 'kills' && o.w === 'strike'); assert(kills.length); assert(!kills.some(inside)); return roof.length + ' of ' + hits.length + ' on the roof';
+test('falcon rockets: left and right pod in turn, all round the place aimed at, never a long row', () => {
+  const A = UNITS.owl.ability, r = range('owl', 0, -60); Object.assign(r.p, { aim: Math.PI, aimR: 60 }); const at = { ax: 0, az: -60 }, e = [...r.run(1, { ...at, ability: true }), ...r.run(30, at)], s = e.find(o => o.t === 'shot' && o.w === 'strike'), hits = e.filter(o => o.t === 'blast' && o.w === 'strike'), plan = strikePlan(L, 0, -60, s.tx, s.tz);
+  assert.equal(hits.length, A.count); assert(Math.hypot(s.tx, s.tz + 120) < 3, 'the mark is where the aim is: ' + s.tx + ' ' + s.tz); let wide = 0; for (const a of hits) { assert(Math.hypot(a.x - s.tx, a.z - s.tz) <= A.spread + 0.1); for (const b of hits) wide = Math.max(wide, Math.hypot(a.x - b.x, a.z - b.z)); } assert(wide > 8 && wide <= 2 * A.spread);
+  plan.forEach((o, i) => { assert.equal(o.side, i % 2 ? 1 : -1); if (i) assert(o.at > plan[i - 1].at); assert(hits.some(h => Math.hypot(h.x - o.x, h.z - o.z) < 0.1)); }); return `${hits.length} rockets within ${wide.toFixed(0)} m`;
+});
+test('falcon rockets: one that meets a house goes off there and kills nobody in the street', () => {
+  const b = L.buildings.find(b => b.x1 - b.x0 > 14 && b.z1 - b.z0 < 40 && b.z0 < -40 && Math.abs(b.x0) < 200), x = (b.x0 + b.x1) / 2, r = range('owl', 0, -60); Object.assign(r.p, { x, z: b.z1 + 24, aim: Math.PI, aimR: 23, ammo: 0 }); r.S.field.step = () => {}; for (let c = 0; c < N * N; c++) if (grid.walk[c] && Math.hypot(cellX(c) - x, cellZ(c) - r.p.z) < 90) { r.s.field.walkers[c] = 8; r.s.stats.spawned += 8; }
+  const at = { ax: 0, az: -23 }, e = [...r.run(1, { ...at, ability: true }), ...r.run(20, at)], s = e.find(o => o.t === 'shot' && o.w === 'strike'), plan = strikePlan(L, x, b.z1 + 24, s.tx, s.tz), high = plan.filter(o => o.house), low = plan.filter(o => !o.house), kills = e.filter(o => o.t === 'kills' && o.w === 'strike');
+  assert.equal(e.filter(o => o.t === 'blast' && o.w === 'strike').length, UNITS.owl.ability.count); assert(high.length && low.length, high.length + ' high'); assert(kills.length); for (const k of kills) assert(low.some(o => Math.hypot(o.x - k.x, o.z - k.z) < 0.6), 'a rocket on a house killed somebody'); return high.length + ' of ' + plan.length + ' on the house';
 });
 test('auto-engage: a thick spot behind other people is no target', () => {
   const r = range('wick', 0, -60); face(r, Math.PI); r.S.field.step = () => {}; const feed = () => { for (const x of [-2, 2]) { r.put(x, -86, 1.5); r.put(x, -110, 15); } }; r.run(14, { manual: false, ax: 0, az: 30 }, feed); assert(Math.abs(r.p.aimR - 26) < 4, `aims ${r.p.aimR} m away`);

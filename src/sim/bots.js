@@ -188,7 +188,7 @@ export function createBots(S, skill) {
     if (p.kind === 'anvil') return (d < 40 && field.count(p.x + Math.sin(p.aim) * 24, p.z + Math.cos(p.aim) * 24, 14) > 70 * eager) || (big && d < 45);
     if (p.kind === 'rain') return S.boss && Math.hypot(S.boss.x - b.tx, S.boss.z - b.tz) < 10 ? p.ammo > 2 : p.ammo <= 4 && near > 120;       // the salvo is for the boss and for the last few: one at a time a pod does far more
     if (p.kind === 'wick') return d < 60 && field.count(b.tx, b.tz, 14) > 55 * eager;
-    return field.count(p.x + Math.sin(p.aim) * 34, p.z + Math.cos(p.aim) * 34, 18) > 52 * eager || (big && d < 55);
+    return (d > 18 && field.count(b.tx, b.tz, 12) > 40 * eager) || (big && d < 95);
   }
 
   return {
