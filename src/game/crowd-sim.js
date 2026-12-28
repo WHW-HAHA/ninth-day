@@ -14,15 +14,16 @@ uniform vec2 uSpd;
 float gait(float seed,float run,float v){float a=mix(.32+.18*hh(seed+5.),.6+.14*hh(seed+5.),run);float q=v/mix(uSpd.x,uSpd.y,run);return (.1+(a-.1)*min(1.,q*1.25))*(1.+.45*clamp((q-1.6)*.8,0.,1.));}
 float stride(float a,float run){return 2.*LEG*sin(a)/mix(STANCE_W,STANCE_R,run);}`;
 
-// DEAD: thrown, tumbling while in the air. DROP: fell where it stood. FLAT: run over.
+// OVER: climbing over a barricade that holds. DEAD: thrown, tumbling while in the air. DROP: fell where it stood. FLAT: run over.
 // s0: x, z, vx, vz.  s1: height, vertical speed, clock, and packed: mode 3, runner 1, phase (or direction of fall) 9, heading 9, seed 10 bits
 export const STATE_GLSL = `
 #define FREE 0
 #define ALIVE 1
 #define RISE 2
-#define DEAD 3
-#define DROP 4
-#define FLAT 5
+#define OVER 3
+#define DEAD 4
+#define DROP 5
+#define FLAT 6
 float hh(float x){return fract(sin(x*91.73+.37)*4375.85);}
 struct Body{int mode;float run,ph,head,seed,y,vy,t,air;vec2 p,v;};
 Body unpack(uvec4 a,uvec4 b){Body o;vec4 f=uintBitsToFloat(a);o.p=f.xy;o.v=f.zw;o.y=uintBitsToFloat(b.x);o.vy=uintBitsToFloat(b.y);o.t=uintBitsToFloat(b.z);uint k=b.w;
@@ -47,6 +48,9 @@ bool seen(vec2 p){vec4 c=uVP*vec4(p.x,.9,p.y,1.);vec2 q=abs(c.xy)/max(c.w,.001);
 bool inWin(vec2 p){vec2 q=(p-uWin.xy)/uWin.z;return all(greaterThan(q,vec2(.01)))&&all(lessThan(q,vec2(.99)));}
 // Closed cells: 1 = solid. .5 = a barricade or a vehicle, whose middle the front row leans on.
 bool shut(vec2 p,vec2 fl){vec2 c=(p+320.)*.25;float b=texelFetch(f2,ivec2(clamp(c,0.,159.)),0).b;if(b<.25)return false;if(b>.75)return true;return dot(fract(c)-.5,fl)>uPush;}
+bool gate(vec2 p){float b=texelFetch(f2,ivec2(clamp((p+320.)*.25,0.,159.)),0).b;return b>.25&&b<.75;}
+// Height of the feet on the way over, by metres from the inner edge of the barricade cell outwards: up the heap of bodies, over the wire (2 m), the sandbags and the car, down on our side.
+float crest(float f){return f>2.?1.65*(1.-smoothstep(2.1,4.3,f)):f>.3?mix(1.2,1.65,smoothstep(.6,1.8,f)):0.;}
 float wants(vec2 p){return texelFetch(f0,ivec2(clamp((p+320.)*.25,0.,159.)),0).r;}
 // The way to the nearest cell that has somebody in the rules, zero when there is none around.
 vec2 home(vec2 p){vec2 o=(floor(p*.25)+.5)*4.,r=vec2(0.);float best=99.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=o+vec2(float(i),float(j))*4.;if(wants(c)<=0.)continue;vec2 k=clamp(p,c-1.2,c+1.2)-p;float l=length(k);if(l<best){best=l;r=k/max(l,.01);}}return r;}
@@ -54,7 +58,7 @@ void save(Body b){uint k=uint(b.mode)|(uint(b.run)<<3)|((uint(fract(b.ph)*512.+r
   o0=floatBitsToUint(vec4(b.p,b.v));o1=uvec4(floatBitsToUint(b.y),floatBitsToUint(b.vy),floatBitsToUint(b.t),k);}
 uvec4 A0,A1;void load(int i){if(i>=uB0){A0=uvec4(0u);A1=uvec4(0u);return;}ivec2 q=ivec2(i%${COLS},i/${COLS});A0=texelFetch(s0,q,0);A1=texelFetch(s1,q,0);}
 float ground(vec2 p){return textureLod(tWall,fuv(p),0.).g*.5+textureLod(f2,fuv(p),0.).r*1.6;}
-// how: 0 bullets and everything without a cause, 1 explosion, 2 the shell passing through, 3 run over (in the events also 4: bullets, front row first; 5: the shell's strip, everybody in it; 6: a cell that bullets have emptied). Only an explosion lifts anyone, and less and less towards its rim.
+// how: 0 bullets and everything without a cause, 1 explosion, 2 the shell passing through, 3 run over (in the events also 4: bullets, front row first; 5: the shell's strip, everybody in it; 6: a cell that bullets have emptied; 7: nobody dies, these climb over the barricade). Only an explosion lifts anyone, and less and less towards its rim.
 void die(inout Body b,vec2 from,vec2 dir,float r,float power,float how){
   vec2 q=b.p-from;float d=length(q)+.01,u=min(d/max(r,.1),1.),a=b.head+(rnd()<.7?3.1416:0.)+(rnd()-.5)*1.6;b.mode=DROP;b.t=-rnd()*.12;b.vy=0.;vec2 f=vec2(sin(a),cos(a)),own=b.v*.15;
   if(how<.5){if(dot(dir,dir)>.1&&rnd()<.75)f=dir+f*.45;b.v=own+dir*(.5+1.7*rnd());}                       // slides less than half a metre
@@ -90,13 +94,19 @@ void main(){
   }
   vec4 f=textureLod(f0,fuv(b.p),0.);float J=f.b,want4=texelFetch(f0,ivec2((b.p+320.)*.25),0).r*64.,h=b.seed,cnt=max(count(b.p,0.).x,1.),want8=max(textureLod(f0,fuv(b.p),1.).r*64.,0.);
   bool vis=uSnap<.5&&seen(b.p);
-  if(!vis){if(rnd()<(cnt-want4-.5)/cnt)return;}                           // out of sight the numbers are simply put right
+  if(b.mode==OVER){if(!vis)return;}
+  else if(!vis){if(rnd()<(cnt-want4-.5)/cnt)return;}                           // out of sight the numbers are simply put right
   else{float over=-gap(b.p);if(over>1.+.25*want8&&cnt>want4&&rnd()<over/cnt*dt*mix(.45,.08,textureLod(f1,fuv(b.p),0.).b)){die(b,b.p,vec2(0.),1.,0.,0.);save(b);return;}}
-  for(int k=0;k<uEv;k++){if(uE1[k].w>5.5){vec2 c=abs(b.p-uE0[k].xy);if(max(c.x,c.y)<uE0[k].z){die(b,uE0[k].xy,uE1[k].yz,1.,0.,0.);save(b);return;}continue;}
+  for(int k=0;k<uEv;k++){if(uE1[k].w>6.5){if(b.mode==ALIVE&&distance(b.p,uE0[k].xy)<uE0[k].z&&rnd()<uE0[k].w){b.mode=OVER;b.t=-rnd()*.9;b.v=uE1[k].yz*(1.15+.6*rnd());}continue;}
+    if(uE1[k].w>5.5){vec2 c=abs(b.p-uE0[k].xy);if(max(c.x,c.y)<uE0[k].z){die(b,uE0[k].xy,uE1[k].yz,1.,0.,0.);save(b);return;}continue;}
     if(uE1[k].w>4.5){if(strip(b.p,uE0[k],uE1[k].yz)){die(b,uE0[k].xy,uE1[k].yz,uE0[k].z,1.,2.);save(b);return;}continue;}
     if(uE1[k].w>3.5){ivec2 own=ivec2(floor((b.p-uWin.xy)/uWin.w));bool hit=false;for(int r=0;r<2;r++){uvec4 t=texelFetch(tPick,ivec2(r,k),0);if(t.w>0u&&ivec2(t.xy)==own&&rnd()*float(t.z)<1.)hit=true;}if(hit){die(b,uE0[k].xy,uE1[k].yz,1.,0.,0.);save(b);return;}continue;}
     vec2 d=b.p-uE0[k].xy;float l=length(d);if(l<uE0[k].z&&rnd()<uE0[k].w){die(b,uE0[k].xy,uE1[k].yz,uE0[k].z,uE1[k].x,uE1[k].w);save(b);return;}}
 
+  if(b.mode==OVER){                                                       // b.v is the way over. It ends where the barricade ends, also when that has just been broken
+    b.t+=dt;vec2 d=normalize(b.v);bool on=gate(b.p);if(!on&&!gate(b.p+d*3.)||b.t>8.){b.mode=ALIVE;b.t=0.;}
+    else{float f=on?2.-dot(fract((b.p+320.)*.25)-.5,d)*4.:4.3,up=crest(f),q=b.t<0.?0.:f>2.?.6:1.;vec2 n=b.p+b.v*uHaste*q*dt;if(wall(n)>.35)b.p=n;b.y+=clamp(max(ground(b.p),up)-b.y,-4.5*dt,2.*dt);
+      float dh=atan(d.x,d.y)-b.head;dh-=6.2831853*floor(dh/6.2831853+.5);b.head+=clamp(dh,-4.*dt,4.*dt);b.ph=fract(b.ph+q*length(b.v)*uHaste*dt*.8);save(b);return;}}
   vec4 f4=textureLod(f1,fuv(b.p),0.);float truth=f4.b;bool lost=truth>.6&&want4<=0.&&textureLod(f2,fuv(b.p),0.).b<.25;                 // near people nobody stands where the rules have nobody
   vec2 fl=flowAt(b.p),way=vec2(0.);if(lost){way=home(b.p);if(dot(way,way)<.1&&rnd()<dt*2.5){die(b,b.p,vec2(0.),1.,0.,0.);save(b);return;}if(dot(way,way)>.1)fl=way;}
   int foe=-1;float fd=1e9;for(int k=0;k<uUn;k++){float l=distance(b.p,uU[k].xy);if(l<fd){fd=l;foe=k;}}if(foe>=0&&!lost&&f4.a>.5&&fd<12.){vec2 k=(uU[foe].xy-b.p)/max(fd,.01);if(dot(k,fl)>.2||dot(fl,fl)<.1)fl=k;}
@@ -143,7 +153,7 @@ void main(){
 
 const SPLAT_V = `precision highp float;precision highp int;precision highp usampler2D;in float position;uniform usampler2D s0,s1;uniform vec4 uWin;uniform float uSize,uTex;out vec2 vC;out vec3 vK;
 ${STATE_GLSL}
-void main(){Body b=body(s0,s1,gl_VertexID);vec2 q=(b.p-uWin.xy)/uWin.z;vC=q*uTex;vK=vec3(1.,b.run,0.);gl_PointSize=uSize;gl_Position=(b.mode==ALIVE||b.mode==RISE)?vec4(q*2.-1.,0.,1.):vec4(3.,3.,3.,1.);}`;
+void main(){Body b=body(s0,s1,gl_VertexID);vec2 q=(b.p-uWin.xy)/uWin.z;vC=q*uTex;vK=vec3(1.,b.run,0.);gl_PointSize=uSize;gl_Position=(b.mode>FREE&&b.mode<DEAD)?vec4(q*2.-1.,0.,1.):vec4(3.,3.,3.,1.);}`;
 const SPLAT_F = `precision highp float;in vec2 vC;in vec3 vK;uniform vec4 uWin;uniform float uSig;out vec4 o;
 void main(){vec2 d=(gl_FragCoord.xy-vC)*uWin.w;float r=dot(d,d)/(uSig*uSig);bool own=all(equal(floor(gl_FragCoord.xy),floor(vC)));o=vec4(own?1.:0.,r<5.?exp(-.5*r)/(6.2831853*uSig*uSig*.918):0.,own?vK.y:0.,0.);}`;
 

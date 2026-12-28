@@ -7,6 +7,7 @@ import { createCrowdSim, TABLE, EVENTS, HOLES, FOLK } from './crowd-sim.js';
 import { UNITS, HORDE, BULLET } from '../shared/constants.js';
 import { createCarpet } from './swarm.js';
 import { DAY } from './day.js';
+import { GATES } from '../shared/layout.js';
 
 /** Bodies shown for every one the rules know. The interface multiplies its numbers by this on every quality level. */
 export const CROWD_X = 3;
@@ -153,6 +154,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   function along(x, z, dx, dz, r, w) { let s = 0; for (let d = -r + 0.5; d < r; d++) for (const q of [-w / 2, w / 2]) { const c = cellAt(x + dx * d - dz * q, z + dz * d + dx * q); if (c >= 0) s += want[c] / 16 * w; } return s; }
   function layHoles() {
     let n = 0; for (let k = holes.length - 1; k >= 0; k--) { const h = holes[k], t = now - h.t, r = h.w ? h.r : h.r - t * 1.6; if (r < h.r * 0.35 || t < 0 || h.w && t > 1.5) { holes.splice(k, 1); dented = -1; continue; } sim.move.uH0.value[n].set(h.x, h.z, r, h.w); sim.move.uH1.value[n++].set(h.dx, h.dz, 0, 0); }
+    for (let k = doors.length - 1; k >= 0; k--) { const d = doors[k]; if (now - d.t > 3.5) doors.splice(k, 1); else if (n < HOLES) { sim.move.uH0.value[n].set(d.x + d.dx * 7, d.z + d.dz * 7, 9, d.w); sim.move.uH1.value[n++].set(d.dx, d.dz, 0, 0); } }
     sim.move.uHn.value = n; if (dented === n) return; dented = n; for (const c of dents.splice(0)) grain[c] = even[c];
     for (const h of holes) if (!h.w) for (let q = h.z - h.r; q <= h.z + h.r; q += 4) for (let p = h.x - h.r; p <= h.x + h.r; p += 4) { const c = cellAt(p, q); if (c >= 0 && Math.hypot(ORG + (c % N) * 4 + 2 - h.x, ORG + ((c / N) | 0) * 4 + 2 - h.z) < h.r - 1) { grain[c] = 0.04 * even[c]; dents.push(c); } }
   }
@@ -176,12 +178,19 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   function brief(list, players) {
     team = players;
     for (const p of players ?? []) { const w = ways[p.slot] ??= { x: p.x, z: p.z, dx: 0, dz: 0 }, x = p.x - w.x, z = p.z - w.z, l = Math.hypot(x, z); if (l > 0.4) { w.x = p.x; w.z = p.z; w.dx = x / l; w.dz = z / l; } }      // which way everyone is going: the run over are smeared along it
+    for (const e of list) if (e.t === 'climb') climbs.push(e);
     for (const e of list) if (e.t === 'shot' && e.w === 'cannon' && e.slot !== undefined) { const l = Math.hypot(e.tx - e.x, e.tz - e.z) || 1; shells[e.slot] = { tx: e.tx, tz: e.tz, dx: (e.tx - e.x) / l, dz: (e.tz - e.z) / l }; }
     for (const e of list) if (e.t === 'kills' && e.slot !== undefined) {
       const p = players?.[e.slot], x = p ? e.x - p.x : 0, z = p ? e.z - p.z : 0, l = Math.hypot(x, z); if (l > 0.5) { e.dx = x / l; e.dz = z / l; e.d = l; }
       if (e.w === 'crush' && ways[e.slot]) { e.dx = ways[e.slot].dx; e.dz = ways[e.slot].dz; }
       if (e.w === 'cannon') { const s = shells[e.slot]; if (s) { e.dx = s.dx; e.dz = s.dz; e.burst = Math.hypot(e.x - s.tx, e.z - s.tz) < 0.3; } }
     }
+  }
+  /** Over a barricade that holds (event `climb`): the rules have already put them down inside; here those nearest to the spot climb up from the front row and over. Nobody rises from the ground behind it meanwhile, or they would be there twice. */
+  const climbs = [], doors = [], over = [];
+  function climb(e) {
+    const c = cellAt(e.x, e.z), g = GATES[e.gate]; if (!g || c < 0 || ev >= EVENTS || !inside(e.x, 1, e.z, 6)) return; const dx = -g.d[0], dz = -g.d[1], x = e.x - dx * 5, z = e.z - dz * 5, m = e.n * X * share * (1 + 0.35 * close[c]); let have = around(x, z, 4.4); if (have < 0.5) return; const all = have; for (const o of over) if (Math.hypot(o.x - x, o.z - z) < 5) have -= o.m * Math.max(0, 1 - (now - o.t) / 3.2);      // those still on their way from the same spot cannot go twice
+    E0[ev].set(x, z, 4.4, Math.min(1, m / Math.max(have, all * 0.3))); if (over.push({ x, z, m, t: now }) > 12) over.shift(); E1[ev].set(0, dx, dz, 7); ev++; const old = doors.findIndex(d => d.gate === e.gate); if (old >= 0) doors.splice(old, 1); doors.push({ gate: e.gate, x: g.x, z: g.z, dx, dz, w: g.half + 6, t: now });
   }
   /** For effects that want to show their force. An explosion throws everyone within r, standing or fallen, away from x, z and along dir; towards the rim they only fall over. With a dir and a power of 1 or less it is a shove: knocked down along dir, nobody leaves the ground (the path of a shell). n: how many (in the numbers of the rules; leave it out for all). Shows, never kills: the field stays as it is. */
   function fling(x, z, r, { dir = [0, 0], power = 1, n = 1e6 } = {}) {
@@ -207,7 +216,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   /* late: bullet dead that never found anybody to fall */ const stats = { alive: 0, corpses: 0, particles: 0, drawn: [0, 0, 0, 0], tris: 0, inView: 0, share: 1, passes: 2, ms: 0, late: 0 }; let wait = 1, A = 0, B = 0, peak = 0, calm = 0;
   function update(dt, input) {
     feed = input; const t0 = performance.now(), height = input.height ?? 1080; dt = Math.min(dt, 0.1); now = input.time ?? now + dt; look(input.camera, height); own.uT.value = now % 3600; uMap.value = input.map ?? 0;
-    const cut = cam.distanceTo(last) > 25; last.copy(cam); ev = 0; if (input.events) for (const e of input.events) if (e.type === 'kills' && e.n > 0) strike(e); for (const f of flung.splice(0)) Array.isArray(f) ? fling(...f) : strike(f); const struck = ev; serve(); layHoles();
+    const cut = cam.distanceTo(last) > 25; last.copy(cam); ev = 0; if (cut) doors.length = 0; if (input.events) for (const e of input.events) if (e.type === 'kills' && e.n > 0) strike(e); for (const f of flung.splice(0)) Array.isArray(f) ? fling(...f) : strike(f); for (const e of climbs.splice(0)) climb(e); const struck = ev; serve(); layHoles();
     if ((deadT += dt * (dying > MAX * 0.15 ? 5 : 3)) >= 24) deadT = 0; { const k = (deadT + 1) % 24 | 0; dying -= dead[k]; dead[k] = 0; }                                                       // a fallen body leaves the list after about eight seconds
     if ((wait += dt) >= 0.095 || cut || struck) { wait = 0; if (cut) { jam.fill(1); for (let k = 0; k < 5; k++) encode(input); } encode(input); }
     // A places are in use. When the crowd thins out, B stays up for a moment until everyone past A has found a lower place.

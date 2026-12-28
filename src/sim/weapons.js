@@ -115,7 +115,7 @@ const MAIN = {
     q.ripple = { x: o[0], z: o[1], n: M.count, every: M.every, t: 0, skill: false }; return M.period * S.up(p, 'period');
   },
   wick(S, p, q, M) {
-    const dry = p.ammo < 1, side = UNITS.wick.sidearm, range = dry ? side.range : M.range, f = foeInCone(S, p, range, p.bot ? 0.6 : AUTO.cone), men = dry ? M.men : M.men - bits(p.changing), k = (dry ? side.n : 1) / M.men, w = dry ? side.w : M.w; let fired = 0, c = -1, i = 0; const n = S.bots && !p.bot && p.aimed && men > 1 ? S.bots.close(p, AUTO.guard) : null, turn = n && Math.atan2(n[0] - p.x, n[1] - p.z);
+    const dry = p.ammo < 1, side = UNITS.wick.sidearm, range = dry ? side.range : M.range, f = foeInCone(S, p, range, p.bot ? 0.6 : AUTO.cone), gun = p.gat > 0 ? 1 : 0, men = M.men - bits((dry ? 0 : p.changing) | gun), k = (dry ? side.n : 1) / M.men, w = dry ? side.w : M.w; let fired = 0, c = -1, i = 0; const n = S.bots && !p.bot && p.aimed && men > 1 ? S.bots.close(p, AUTO.guard) : null, turn = n && Math.atan2(n[0] - p.x, n[1] - p.z);
     if (n && Math.abs(wrap(turn - p.aim)) > 0.35) {                     // the squad is pointed elsewhere and somebody is almost upon it: one man sees to him
       shot(S, p, w, n[0], n[1]); burst(S, p, () => stop(S, p.x, p.z, turn, Math.max(n[2] + 5, 4), 0), M.r, M.n * k * S.up(p, 'n'), w); for (const o of S.state.foes) if (o.x === n[0] && o.z === n[1]) S.hitFoe(o, M.foe * k * S.up(p, 'foe'), p.slot, w); fired = i = 1;
     }
@@ -159,7 +159,7 @@ export function fire(S, p, q) {
   if (p.kind === 'wick') drill(p, q, M);
   if (q.safe > 0) { q.ripple = null; return; }                         // arms are slung while running
   if (q.ripple) { const o = q.ripple; o.t -= DT; while (o.n > 0 && p.ammo > 0 && o.t <= 1e-6) { launch(S, p, o); o.n--; o.t += o.every; } if (o.n <= 0 || p.ammo < 1) q.ripple = null; }
-  if (p.gat > 0) { gatling(S, p, q); return; }                         // the squad feeds the gun
+  if (p.gat > 0) gatling(S, p, q);                                      // the gunner's hands are full; the other two go on with their rifles
   if (q.t1 <= 1e-6) { const late = q.t1 > 1e-6 - DT ? q.t1 : 0, t = MAIN[p.kind](S, p, q, M) || 0; q.t1 = t > DT ? t + late : t; }       // a period that is no whole number of steps still comes out right on average
   if (U.side && q.t2 <= 1e-6 && p.belt >= U.side.use && p.beltT <= 0) {   // hull gun: all round, for whatever gets close
     const M = U.side; let best = -M.range, at = -1; S.field.around(p.x, p.z, M.range, (c, d) => { const n = S.field.walkers[c] + S.field.runners[c], v = -d + Math.min(4, n) * 0.5; if (n > BULLET.blocks && v > best && reaches(S, p, c)) { best = v; at = c; } });
@@ -170,7 +170,7 @@ export function fire(S, p, q) {
 
 /** Sweeps its fan like a hose: each burst goes to the first body on its bearing, and says where it ended even if that is nobody. */
 function gatling(S, p, q) {
-  const A = UNITS.wick.ability; p.gat -= DT; q.t1 = Math.max(q.t1, 0); if (p.gat <= 1e-6) { stopGun(S, p); p.gat = 0; return; }
+  const A = UNITS.wick.ability; p.gat -= DT; if (p.gat <= 1e-6) { stopGun(S, p); p.gat = 0; return; }
   if (q.t2 > 1e-6) return; q.t2 = A.period; q.sweep += 2.4; const a = p.aim + Math.sin(q.sweep) * A.half; let h;
   for (let k = 0; k < A.lots; k++) { h = stop(S, p.x, p.z, a, A.range); if (h.at < 0) break; into(S, p, h, A.r, A.n / A.lots * S.up(p, 'an'), A.w); }       // the later rounds of a burst go on where the earlier ones have cleared the way
   shot(S, p, A.w, h.x, h.z);

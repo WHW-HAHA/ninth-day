@@ -82,7 +82,7 @@ export const UNITS = {
     // three rifles (leader, rifleman, gunner), ten magazines of `mag` each: 8 s of fire, then `change` seconds; each man starts `stagger` seconds after the one before him, so never two at once. n is the whole squad
     main: { w: 'rifle', period: 0.5, range: 70, r: 3, n: 2.05, foe: 31, men: 3, mag: 32, use: 2, change: 2.5, stagger: 3.5 },
     sidearm: { w: 'pistol', range: 45, n: 0.2 },                       // n is a share of the rifles
-    ability: { w: 'gatling', cd: 22, time: 6, range: 70, half: 0.21, slow: 0.3, period: 0.2, lots: 3, r: 3, n: 2.4, foe: 14 } },
+    ability: { w: 'gatling', cd: 22, time: 6, range: 70, half: 0.21, slow: 0.3, period: 0.2, lots: 3, r: 3, n: 2, foe: 9 } },
   // flies above every roof (the tallest house is 28.8 m), and shoots only what the houses do not hide from up there
   owl: { hp: 150, speed: 17, run: 1.4, turn: 4, aimTurn: 5, r: 2, y: 34, block: 0, repair: 0, relay: 0,
     load: { ammo: 300, charges: 3 },

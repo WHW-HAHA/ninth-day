@@ -14,7 +14,7 @@ export function compare(s, f) {
     for (const [k, tol] of [['x', 0.51 / Q.pos], ['z', 0.51 / Q.pos], ['hp', 1 / Q.hp], ['maxHp', 1 / Q.hp], ['aimR', 0.51], ['heat', 0.51 / Q.heat], ['cd', TICK], ['respawnT', TICK], ['reload', TICK], ['beltT', TICK], ['gat', TICK], ['stamina', 0.51 / Q.stamina]]) near(`player ${i} ${k}`, p[k], q[k], tol);
     if (Math.floor(p.ammo) !== q.ammo) wrong.push(`player ${i} ammo ${p.ammo} != ${q.ammo}`);
     for (const k of ['ry', 'aim']) near(`player ${i} ${k}`, turn(p[k] - q[k]), 0, ANG);
-    for (const k of ['kills', 'score', 'foeDmg']) if (q[k] > p[k] + 1 || p[k] - q[k] > 3000) wrong.push(`player ${i} ${k} ${p[k]} != ${q[k]}`);                   // once a second
+    for (const k of ['kills', 'score', 'foeDmg']) if (q[k] > p[k] + 1 || p[k] - q[k] > (k === 'foeDmg' ? 9000 : 3000)) wrong.push(`player ${i} ${k} ${p[k]} != ${q[k]}`);                   // once a second; a salvo on a boss is thousands at once. net-test checks these three exactly
   });
   same('foes', s.foes.length, f.foes.length); s.foes.forEach((a, i) => { const b = f.foes[i]; if (!b) return; for (const k of ['id', 'type', 'state', 'gate']) same(`foe ${k}`, a[k], b[k]); for (const [k, tol] of [['x', 0.51 / Q.pos], ['z', 0.51 / Q.pos], ['hp', 1], ['maxHp', 0.5], ['hitT', TICK], ['t', TICK]]) near(`foe ${a.id} ${k}`, a[k], b[k], tol); near('foe ry', turn(a.ry - b.ry), 0, ANG); });
   s.depots.forEach((d, i) => { for (const k of ['on', 'serving', 'waiting']) same(`depot ${i} ${k}`, d[k], f.depots[i][k]); }); for (const k in s.slots) same(`slots ${k}`, s.slots[k], f.slots[k]);

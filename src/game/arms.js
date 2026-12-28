@@ -132,7 +132,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   }
   /** One beat for the whole squad, the men a third of it apart, so that no two ever fire together however the rate changes. */
   function squad(u, p, dt) {
-    const S = u.squad; if (t > S.t + S.period + 0.08 || p.run || p.down || p.gat > 0) { S.owed = 0; if (t < S.t + S.period + 0.08) S.t = -9; return; } const N = S.n.length;
+    const S = u.squad; if (t > S.t + S.period + 0.08 || p.run || p.down) { S.owed = 0; if (t < S.t + S.period + 0.08) S.t = -9; return; } const N = S.n.length;
     for (let i = 0; i < N; i++) { const at = S.n[i] + (i + N - S.first) % N / N + S.off[i] / S.gap; if (at > S.beat) continue; S.n[i] = max(S.n[i] + 1, floor(S.beat)); S.off[i] = rnd(0.06); round(u, i, S, -min(0.03, (S.beat - at) * S.gap)); }
     S.beat += dt / S.gap;
   }
