@@ -1,0 +1,22 @@
+{
+  "id": "ruin_land",
+  "name": "瓦砾落地",
+  "group": "爆炸和倒塌",
+  "note": "整堆落到街上：一记很沉很短的闷响，地面一震，灰尘呼地推开，然后石块零零碎碎滚一阵才停。",
+  "version": 1,
+  "level": 0.95,
+  "length": 2.6,
+  "variants": 3,
+  "pitch": 0.06,
+  "carry": 120,
+  "drive": 2.0,
+  "tail": { "mix": 0.36, "time": 1.6, "low": 900, "echoes": [[0.15,0.6],[0.33,0.4]] },
+  "layers": [
+    { "name": "沉到地里", "type": "tone", "f0": 88, "f1": 30, "sweep": 0.18, "attack": 0.001, "hold": 0.09, "decay": 0.95, "gain": 1.05, "drive": 2 },
+    { "name": "胸口一闷", "type": "tone", "wave": "triangle", "f0": 230, "f1": 72, "sweep": 0.1, "attack": 0.001, "hold": 0.03, "decay": 0.34, "gain": 0.7, "drive": 2.2 },
+    { "name": "石头撞石头", "type": "grains", "count": 34, "span": 0.35, "early": 1.6, "f0": 260, "f1": 1700, "short": 0.014, "long": 0.055, "gain": 1.1 },
+    { "name": "灰尘推开", "type": "noise", "filter": "lowpass", "f0": 1300, "f1": 210, "sweep": 1.2, "at": 0.03, "attack": 0.06, "hold": 0.12, "decay": 1.5, "gain": 0.75 },
+    { "name": "石块滚停", "type": "grains", "count": 120, "span": 2.1, "early": 1.9, "f0": 480, "f1": 3200, "short": 0.005, "long": 0.03, "at": 0.18, "gain": 0.7 },
+    { "name": "最后几颗", "type": "grains", "count": 9, "span": 1.2, "early": 0.6, "f0": 900, "f1": 2600, "short": 0.006, "long": 0.02, "at": 1.15, "gain": 0.5 }
+  ]
+}

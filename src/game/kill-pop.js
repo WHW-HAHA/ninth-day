@@ -10,9 +10,9 @@ const splash = seed => { let a = seed; const r = () => (a = (a * 16807) % 214748
   let drops = ''; for (let i = 0; i < 9; i++) { const w = r() * 6.2832, l = 38 + r() * 12; drops += `<circle cx='${(50 + Math.cos(w) * l * 1.05).toFixed(1)}' cy='${(44 + Math.sin(w) * l * 0.85).toFixed(1)}' r='${(1.2 + r() * 2.6).toFixed(1)}'/>`; } for (let i = 0; i < 3; i++) { const x = 30 + i * 18 + r() * 8, h = 72 + r() * 24; drops += `<path d='M${x - 2.4} 55L${x - 1.3} ${h}A2.2 2.6 0 1 0 ${x + 1.3} ${h}L${x + 2.4} 55z'/>`; }
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 104'><g fill='#4a0303'><path d='${d}' transform='translate(0 2)'/></g><g fill='#a30b08'><path d='${d}'/>${drops}</g></svg>`)}")`; };
 const CSS = `#pops{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1;font-family:inherit}
-#pops b{position:absolute;left:0;top:0;white-space:nowrap;font-weight:900;font-variant-numeric:tabular-nums;color:#fff1e2;will-change:transform,opacity;text-shadow:0 0 2px #2a0000,0 0 2px #2a0000,0 1px 3px #2a0000}
+#pops b{position:absolute;left:0;top:0;white-space:nowrap;font:700 1em/1.2 var(--cond),var(--sans);font-variant-numeric:tabular-nums;letter-spacing:.01em;color:#f6efdd;will-change:transform,opacity;text-shadow:0 0 2px #2a0000,0 0 2px #2a0000,0 1px 3px #2a0000}
 #pops b::before{content:'';position:absolute;z-index:-1;left:50%;top:50%;width:max(3em,135%);height:2.9em;transform:translate(-50%,-46%);background:var(--s) center/100% 100% no-repeat;opacity:.9}
-#pops b.mid::before{width:max(3.5em,150%);height:3.3em;opacity:1}#pops b.big{color:#ffd9c2}#pops b.big::before{width:max(4.1em,165%);height:3.9em;opacity:1}
+#pops b.mid::before{width:max(3.5em,150%);height:3.3em;opacity:1}#pops b.big{color:#ffd9c2}#pops b.w{font-family:var(--serif);font-weight:900;letter-spacing:0}#pops b.big::before{width:max(4.1em,165%);height:3.9em;opacity:1}
 ${[11, 47, 83].map((s, i) => `#pops b.s${i}{--s:${splash(s * 7919)}}`).join('')}`;
 
 export function createKillPops(stage, names) {
@@ -21,7 +21,7 @@ export function createKillPops(stage, names) {
   const pool = Array.from({ length: LIVE }, (_, i) => { const e = document.createElement('b'); e.style.display = 'none'; box.append(e); return { e, i: i % 3, on: false }; }), v = new THREE.Vector3(); let carry = 0;
   const free = () => pool.find(o => !o.on) ?? pool.reduce((a, b) => (a.hit < b.hit ? a : b));
   const show = (o, t) => { o.on = true; o.hit = t; o.e.style.display = ''; };
-  function paint(o) { o.e.textContent = o.text ?? '+' + o.n; o.e.className = `s${o.i} ` + (o.text || o.n >= 60 ? 'big' : o.n >= 20 ? 'mid' : ''); o.size = o.text ? 24 : Math.min(40, 17 + 3.2 * Math.sqrt(o.n)); o.e.style.fontSize = o.size + 'px'; }
+  function paint(o) { o.e.textContent = o.text ?? '+' + o.n; o.e.className = `s${o.i} ` + (o.text ? 'big w' : o.n >= 60 ? 'big' : o.n >= 20 ? 'mid' : ''); o.size = o.text ? 24 : Math.min(40, 17 + 3.2 * Math.sqrt(o.n)); o.e.style.fontSize = o.size + 'px'; }
   return {
     /** The events of one tick. */
     take(list, me, t) {

@@ -8,7 +8,7 @@ import { clear as straight } from '../sim/weapons.js';
 import { landing } from '../sim/units.js';
 
 export const DRAWN = 3;                                                  // one body in the rules is drawn as three (CROWD_X in game/horde.js); the panel counts drawn ones
-export const DEFAULTS = { kind: 'wick', n: 300, tough: 1, bite: 1, speed: 1, runners: 0.15, from: 'front', far: 45, still: false, refill: true, god: true, ammo: true, cd: true, safe: true, dark: false, gate: 'open', mates: [], order: 'follow' };
+export const DEFAULTS = { kind: 'wick', n: 300, tough: 1, bite: 1, speed: 1, runners: 0.15, from: 'front', far: 45, still: false, refill: true, god: true, ammo: true, cd: true, safe: true, dark: false, gate: 'open', mates: [], order: 'follow', seen: false };
 const GATE = 1, C = 160 * 160;                                           // the north road: straight, wide, houses on both sides
 
 export function createGround(set) {

@@ -1,0 +1,18 @@
+{
+  "id": "foe.buffalo",
+  "note": "冲阵兽 · 水牛（上海）：瘦得见肋的黑色水牛，肩高约 1.8 米，角展约 2.9 米。俯视是一块黑楔子顶着一弯浅色的角。",
+  "params": {
+    "fur": {"name": "皮", "color": "buffaloFur"},
+    "furTop": {"name": "朝上的皮", "color": "buffaloTop"},
+    "skin": {"name": "毛掉了露出的病皮", "color": "beastSkin"},
+    "hoof": {"name": "蹄和小腿", "color": "beastHoof"},
+    "horn": {"name": "角", "color": "buffaloHorn"},
+    "eye": {"name": "眼（沿用巨汉的眼色）", "color": "bruteEye"},
+    "size": {"name": "整体大小（1 = 肩高 1.8 米）", "v": 1, "min": 0.7, "max": 1.4, "step": 0.01},
+    "girth": {"name": "身子有多宽（越小越瘦）", "v": 1, "min": 0.8, "max": 1.3, "step": 0.01},
+    "horns": {"name": "角展", "v": 1.2, "min": 0.6, "max": 1.6, "step": 0.01},
+    "mange": {"name": "毛掉了多少", "v": 0.45, "min": 0, "max": 1, "step": 0.01},
+    "eyes": {"name": "眼睛大小（0 = 不要）", "v": 1, "min": 0, "max": 2, "step": 0.05},
+    "tris": {"name": "身体的三角形数", "v": 310, "min": 200, "max": 350, "step": 10}
+  }
+}

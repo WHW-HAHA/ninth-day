@@ -85,6 +85,156 @@
 
 ## 记录
 
+### C-085 军械体系：铁砧、连枷的中 / 美 / 俄三版（99A / M1A2 / T-90M；PHL-16 / M142 / 龙卷风-G）
+- 时间：2026-12-29　谁做的：Fable agent　状态：待验收（还没有接进游戏；素材台里的「已验收」是出图工具给第一版的默认值，不是用户点过头）
+- 加了：六辆车的模型。共用骨架 `src/art/make/arsenal-tank.js`（履带车）、`arsenal-truck.js`（轮式发射车）；每辆一个文件 `anvil-cn / us / ru.js`、`rain-cn / us / ru.js`，参数 `assets/params/unit.anvil.{cn,us,ru}.json`、`unit.rain.{cn,us,ru}.json`。素材台登记六条 `unit.anvil.cn` … `unit.rain.ru`（分类「军械体系（待接入）」），各有近处和远处（`{lite:1}`）两版。
+- 加了：字形 `src/art/make/arsenal-glyphs.js`（「中 美 俄」取自思源宋体 900、数字取自 Barlow Condensed Bold，只存轮廓，4 KB）和生成它的 `tools/arsenal-glyphs.py`。车号是**字形切成的三角形**，和车身同一张网格、同一种材质（`conc` 类，受灯光影响、不自发光），没有贴图、不加绘制调用。取字形只有 `arsenal-kit.js` 的 `mark()` 一个入口，以后换成 C-084 的共用标记图集只改这一处。
+- 加了：`arsenal-kit.js`（C-086 先建）后半追加车辆用的小件：`offset quad slab ring trim plate cage plough hazard share`。`tokens.js` 的 `arsenal` 组追加 `arsCnDeep arsUsDeep arsRuDeep arsEra arsLog arsRebar arsStow`（只加）。
+- 改了（任务书列出的文件之外）：新文件 `src/art/arsenal-rig.js`（素材台里给这些模型装上和 `models.js` 一样的动作，方便检查炮塔转、后坐、发射箱俯仰、车轮）；`src/art/view.js` 两行（引入它，`build()` 里 `a.like` 的走它）；`src/art/catalog.js`（六行登记 + 分类名）、`src/art/live.js`（六行）；新文件 `tools/arsenal-glyphs.py`。没有改 `src/game/**`、`src/sim/**`、`anvil.js`、`rain.js`。
+- 设计：
+  - 号在前、色在后：炮塔顶 / 发射器顶前半是车号（体系字在上、三位数字在下），后半是队伍色块；队伍色第二块在发动机舱盖 / 驾驶室顶。色带就是顶面那一圈倒角（中 骨白 / 美 旧金 / 俄 铁红），管式发射器用压管的红卡箍。美系沙色车身上骨白字读不出，炮塔顶和箱顶垫深色。
+  - 车体按体系拉伸（中 窄长、美 最宽、俄 最短），炮塔 / 发射器形状各不相同，正上方纯黑剪影分得开。
+  - 改装套件：灯桅（坦克在炮塔尾舱一角、卡车在发射转盘后角，跟着转不会被扫到）、线盘、兽栏（车头铲或笼、侧面栅栏）、车尾黑黄斜纹；中系尾筐四只油桶、美系备用负重轮和履带板、俄系方砖 + 钢筋笼 + 原木 + 尾部油桶。
+  - 车号现在是固定的：099 / 012 / 090 / 191 / 142 / 021（生成函数收 `v.no`，可换）。
+- 数字（三角形 近 / 远；预算 = 现役实际数）：
+
+  | | 现役 | 中 | 美 | 俄 |
+  |---|---|---|---|---|
+  | 铁砧 | 1491（无远处版） | 1095 / 553 | 1166 / 534 | 1213 / 655 |
+  | 连枷 | 1483（无远处版） | 910 / 488 | 930 / 486 | 1063 / 593 |
+
+  特效层每辆 16（现役 12 / 16）。材质：和现役一样是 `MAT.hard` + 特效层两种，每辆两次绘制；六辆共用，没有新材质、没有贴图。
+- 体积：生成代码压缩后 gzip 约 14 KB（含 C-086 写的套件前半约 2 KB；预算 35 KB）。**烘焙包超了**：模型包是「登记了就进包」，六辆（各两版）压缩后一共多了 89.6 KB（铁砧 16.9 / 16.8 / 17.9，连枷 11.6 / 12.4 / 14.0；现役铁砧 13.5、连枷 11.6）。模型包是异步加载的缓存，没有它游戏会现场生成；要压回去的办法见「接进游戏」第 6 条。
+- 挂点表（名字和现役完全一样；坐标是静止时的世界坐标，`at` 相对所挂骨头）：
+  - 铁砧 骨头：`hull turret gun barrelL barrelR linkFL linkRL linkFR linkRR`。新三版是单炮管，`barrelL`、`barrelR` 在同一位置，炮管顶点各挂一半，现有的左右轮流后坐不用改（每炮退约 0.33 米）。
+
+    | | turret | gun | barrelL / R | `at.muzzle`（相对炮管骨头） | 炮口尖 z | link 前 / 后 |
+    |---|---|---|---|---|---|---|
+    | 现役 | 0, 1.62, -0.85 | 0, 2.04, 0.25 | ∓0.45, 2.05, 0.85 | 0, 0, 4.9 | 5.75 | ±1.68, 0.7, 2.7 / -2.68 |
+    | 中 | 0, 1.5, 0.16 | 0, 1.98, 1.66 | 0, 1.98, 2.16 | 0, 0, 4.3 | 6.46 | ±1.41, 0.7, 3.21 / -3.3 |
+    | 美 | 0, 1.46, 0 | 0, 1.94, 1.7 | 0, 1.94, 2.2 | 0, 0, 4.1 | 6.3 | ±1.78, 0.68, 2.98 / 0.72, -3.18 |
+    | 俄 | 0, 1.36, 0.34 | 0, 1.8, 1.54 | 0, 1.8, 2.04 | 0, 0, 4.5 | 6.54 | ±1.45, 0.68, 2.59 / 0.7, -2.63 |
+
+  - 连枷 骨头：`hull launcher box wheel{i}{L|R}`；`launcher` (0, 1.35, -2.3)、`box` (0, 1.8, -3.3)、`rest.box = -0.5` 弧度，三版和现役相同。车轮 x ±1.0、y 0.63、半径 0.63，前两个转向。
+
+    | | 轴的 z（wheel0…） | `at.muzzle` | `at.breech` | 发射口 `at.tubes`（相对 box 骨头） |
+    |---|---|---|---|---|
+    | 现役 | 3.05, -1.45, -2.95 | 0, 0.45, 3.1 | 0, 0.45, -1.1 | 没有这张表 |
+    | 中（4 轴） | 4.0, 2.6, -1.7, -3.15 | 0, 0.33, 3.15 | 0, 0.33, -1.15 | 10 个：下排 x ±0.4 / ±0.735 / ±1.07、y 0.08；上排 x ±0.57 / ±0.9、y 0.58；z 3.0 |
+    | 美 | 3.0, -1.6, -3.0 | 0, 0.35, 3.15 | 0, 0.35, -1.15 | 6 个：x -0.54 / 0 / 0.54，y 0.09 和 0.61；z 3.0 |
+    | 俄 | 3.3, -1.55, -2.95 | 0, 0.302, 2.65 | 0, 0.302, -1.05 | 40 个：x = -1.125 + 0.25 × i（i 0–9），y -0.05 / 0.185 / 0.42 / 0.655；z 2.5 |
+
+- 接进游戏要改的地方（都在 `src/game/`，本条没有动）：
+  1. `models.js` 的 `anvil(team)`、`rain(team)` 里写死的 `proto('unit.anvil', …)`、`proto('unit.rain', …)` 改成收一个编号（比如 `anvil(team, id = 'unit.anvil')`），按玩家的体系传 `unit.anvil.cn` 等。其余几行（`muzzles`、`fire`、`links`、`wheels`、`roll`、`muzzle`、`breech`）不用改，素材台的 `arsenal-rig.js` 就是照抄这几行跑通的。
+  2. `unit-anim.js` 里连枷残骸等处的 `for (i < 6)` 只会处理前 6 个轮子，中系有 8 个，改成按 `u.wheels.length`。
+  3. 炮口尖比现役靠前 0.55–0.8 米：炮口火光自动跟 `at.muzzle`；但凡是写死「炮管长」的地方（比如贴墙时炮管穿墙的判断、命中起点）要查一遍。
+  4. 火箭一发一发出膛时可以用 `at.tubes[n % tubes.length]` 当出口，现在的 `at.muzzle` 仍然是箱口中心，不改也能用。
+  5. 远处版：`proto(id, { team, lite: 1 })`。每人不同车号：`{ no: 123 }` 是另一个变体，烘焙包里没有，会现场生成（约 10–20 毫秒一辆），或者等共用标记图集。
+  6. 烘焙包体积：接入后如果三个体系都要，可以把现役 `unit.anvil`、`unit.rain` 从登记里退役（省 25 KB），或者不烘远处版（每辆省约三分之一），或者让 `tools/bake.mjs` 按体系分包、只下玩家选的那个体系。这要改烘焙工具，由主会话定。
+  7. 试验场 `src/lab/items.js` 没有加条目（那是游戏内功能的试验场，这六辆还不在游戏里；素材台 `docs/art/index.html` 里能看、能调参数）。
+- 怎么确认的：`node tools/art-check.mjs` 里这六条全部合格、参数都用到（剩下 3 个问题是别人的：`foe.boar`、`foe.bear` 没出新图，`city.shanghai.json` 没登记）；`node build.mjs` 通过；`node tools/bake.mjs` 通过。真显卡出图（Chromium + D3D11）自己看了四轮：第一轮中系炮塔是一团 → 改成箭头楔面；美系字读不出 → 垫深色；第二轮三个剪影太像 → 车体拉伸、俄系钢筋笼鼓出、卡车的箱宽和车头各不相同；第三轮队伍色太小 → 加第二块，中系炮管缩短。动作图：炮塔 90° / 180°、换弹压低炮管、后坐、发射器 90° / 180°、发射箱放平、车轮转向，没有看到穿模。
+- STYLE §10 四关：剪影关 正上方纯黑剪影三者分得开（过）；游戏镜头下缩到实际大小时铁砧三版的差别主要靠明度和炮塔顶的形状，纯剪影只算勉强。识别关 体系字在 1080p 的像素比例下读得出，三位数字约 10 像素高、勉强；iPad 的像素比例下都读得出。明暗关 夜里靠自带灯和一盏街灯能看清车号和队伍色，白昼也成立。预算关 三角形、材质过；烘焙包没过（见上）。
+- 没确认的：没有接进游戏，没有在真实战局、尸群和 30 人同屏下看过；没有在 iPad 实机和 WebKit 里看过这六辆（出图只用了 Chromium）；「1080p / iPad」的小图是按同样的每米像素数用小视口出的，不是整屏截图；队伍色两块合计的面积没有量，估计仍低于「顶面 15–25%」的要求；俄系炮塔正对车尾又压到最低时炮管离尾部油桶很近（约 0.05 米），没有逐帧量；中系连枷箱顶偏亮，街灯直照时骨白字的对比度偏低；每辆车各自的车号、残骸状态、被毁动画没有做。
+- 图：`docs/play/draft/arsenal/v1_anvil_trio.jpg`、`v1_rain_trio.jpg`（三联：游戏镜头、斜 45°、背面、纯黑剪影）、`v1_size_1080p.jpg`、`v1_size_ipad.jpg`、`v1_night_day.jpg`、`v1_old_new.jpg`、`v1_anvil_move.jpg`、`v1_rain_move.jpg`；素材台标准图 `docs/art/sheets/unit.anvil.cn/` 等六个目录。
+- 提交：
+
+### C-079 上海素材包（河口：里弄、装饰艺术楼、江岸石楼、红砖仓库、桁架桥、静默塔）
+- 时间：2026-12-29　谁做的：Fable agent　状态：待验收（还没有接进游戏；素材台里的「已验收」是出图工具给第一版的默认值，不是用户点过头）
+- 加了：`src/art/make/shanghai.js`（楼）、`shanghai-marks.js`（地标和远景）、`shanghai-street.js`（树、灯、招牌图集、公告柱、弄堂口）、`shanghai-city.js`（统一入口 `shanghaiItem`），参数 `assets/params/city.shanghai.json`，颜色 `tokens.js` 的 `shanghai` 组（只加了这一组）。素材台登记 8 条：`city.shanghai`、`building.sh-lilong / sh-deco / sh-bund / sh-godown`、`landmark.sh-tower / sh-truss`、`prop.sh-street`。
+- 加了：预览 `docs/play/draft/shanghai/index.html`（`node tools/shanghai-build.mjs`），示意布局 `tools/shanghai-plan.js`（只给预览用，不是真布局），出图 `tools/shanghai-shots.mjs`，图 `docs/play/draft/shanghai/v1_*.png`，数字 `v1_numbers.json`。
+- 实测（pad 档，示意布局）：整城 51,615 三角形（预算 14 万）、16 次绘制（预算 30）、一张 1024² 招牌图集、代码和参数压缩后 17.2 KB（预算 60）。
+- 没有改 `src/game/**`、`src/shared/**`。接入时要做的：`tower` 类的墙给街坊电路号、`sky` 类用单独的不受光材质、`look.js` 的 `outside()` 边界按城市给、白天地面要一张路面图。
+- 经验写进 `ls-scene-design`「城市套件」一节。
+- 怎么撤：删上面四个 `shanghai*.js`、参数文件、`tools/shanghai-*`、`docs/play/draft/shanghai/`，去掉 `catalog.js` 里 C-079 的 8 行和一行 import、`tokens.js` 的 `shanghai` 一行，再跑 `node tools/bake.mjs`。
+
+### C-086 军械体系：游隼、灯芯的中 / 美 / 俄三版（直-10 / AH-64E / 卡-52；QBZ-191 + PF-98 / M4A1 + 卡尔·古斯塔夫 / AK-12 + RPG-7）
+- 时间：2026-12-29　谁做的：Fable agent　状态：待验收（还没有接进游戏；素材台里的「已验收」是出图工具给第一版的默认值，不是用户点过头）
+- 加了：`src/art/make/owl-arsenal.js`（导出 `OWL.cn / us / ru`）、`src/art/make/wick-arsenal.js`（导出 `WICK.cn / us / ru`），参数 `assets/params/unit.owl.{cn,us,ru}.json`、`unit.wick.{cn,us,ru}.json`。素材台登记六条：`unit.owl.cn` … `unit.wick.ru`（分类「军械体系（待接入）」），各有近处和远处两版。
+- 加了：共用套件 `src/art/make/arsenal-kit.js` 里的 `SYSTEM`、`mark`、`markWidth`、`lamp`、`mast`、`band`、`reel`、`serial`（文件由 C-086 先建，C-085 在后半追加了车辆用的小件）；`tokens.js` 的 `arsenal` 组里加了三种底色、色带、灯罩、布料、头盔等颜色（只加；自己加的 `arsRuHelm` 调暗过一次，另加 `arsRuCollar`）。
+- 改了（任务书列出的文件之外，各几行）：`src/art/baked.js` 加 `standIn(id, as, fn)`（fn 运行期间把 id 的模型顶替成 as）；`src/art/arsenal-rig.js`（C-085 的文件）开头加一段：`like` 是 owl / wick 时用 `standIn` 直接跑 `models.js` 里现役单位的动作代码；`src/art/catalog.js`、`src/art/live.js` 各加登记。没有改 `src/game/**`、`owl.js`、`wick.js`、`drone.js`。
+- 数字（三角形 近 / 远，预算 = 现役实际数）：游隼 现役 1364（没有远处版）；中 1143 / 796，美 1257 / 900，俄 1188 / 862；特效层 60 / 60 / 58（现役 48，机体加特效合计仍低于现役）。灯芯四人 现役 1306 / 925；中 1282 / 907，美 1300 / 915，俄 1284 / 923；特效层和骨头数同现役（44 块）。游隼骨头 9 块同现役。材质和绘制调用同现役（一张蒙皮网格 + 一张特效网格），大字是同一张网格里的三角形，没有贴图。
+- 体积：生成代码 gzip +8.9 KB（游隼三版 4.4、灯芯三版 4.5；预算 35 KB）。**烘焙包**因为登记了六个模型（各两版）压缩后多了约 135 KB（每个 22–23 KB），和 C-085 的六个车辆一样是「登记了就进包」；首次下载合计 1495 KB，预算 2048 KB。真要省：游隼不要远处版每个省约 9 KB，或者接入时只让选中的体系进包。
+- 挂点表（都和现役同名；坐标是相对所挂骨头的）：
+  - 游隼 骨头：`ground body rotorL rotorR ductL ductR gun beam`。`rotorL` 主旋翼（俄：上层）；`rotorR` 尾桨桨毂（俄：下层旋翼，现有 `spin` 让两者反转，正好是共轴）；`ductL / ductR` 左右平尾；`gun` 机炮；`beam` 探照灯光柱。
+  - 游隼 `at`：现役 muzzle [0,-0.18,1.9]、pod [∓1.12,-0.8,1.1]；中 muzzle [0,-0.18,2.0]、pod [∓1.5,-0.76,1.25]；美 muzzle [0,-0.22,1.45]、pod [∓1.5,-0.8,1.25]；俄 muzzle [-0.06,0,2.75]（机炮在机身右侧）、pod [∓1.6,-0.86,1.3]。探照灯位置同现役（`setLight` 里写死的 (0,-0.8,1.15)）。
+  - 灯芯 骨头和 `wick.js` 一模一样（`m{i}`、`m{i}body`、`thigh / shin`、`torso`、`arms`、`belt rifle gat barrels stand rifle1 tube round rifle3 sign drone`）。`at.size big eject perch` 同现役；`muzzle[4]`：中 [2.14, 2.29, 1.90, 2.02]、美 [1.93, 2.07, 1.72, 1.82]、俄 同现役 [2.26, 2.43, 2.00, 2.13]（只列 z，x y 同现役）；`tube / breech` 的 z：中 1.48 / -1.33、美 1.55 / -1.70、俄 1.77 / -1.61（现役 1.77 / -1.56）。
+- 怎么接进游戏（都在 `src/game/`，这次没动）：
+  1. `models.js` 的 `owl(team)`、`wick(team)` 加一个体系参数，把 `proto('unit.owl', …)` 换成 `proto(sys ? 'unit.owl.' + sys : 'unit.owl', …)`，`wick` 里取远处版的那一句同样换；别的不用动（部件名、挂点同名）。`SQUAD / ROLES` 两个文件里是一样的，继续从 `wick.js` 取。
+  2. 枪口火光、弹壳、火箭出膛的位置都从 `at` 读，不用改；如果哪里把现役的数字抄成了常量（例如 `squad-light.js`、`walker.js` 里的枪长），要改成读 `at`。
+  3. 游隼的火箭出膛点 `at.podL / podR` 三版都比现役靠外（1.5–1.6 米），发射特效如果按 1.12 米写死要改。
+  4. 体系从哪来（玩家选的军械体系）由游戏规则定；选单位的大图、菜单头像要给三版各出一套（`tools/art-sheet.mjs --faces --cards` 现在只认 kind 是 unit 的）。
+  5. 接入后跑 `node tools/muzzle-check.mjs`：三版步枪都不比现役长，按理不会出问题，但没有在真实对局里测过。
+- 检查：`node tools/bake.mjs`、`node tools/art-sheet.mjs <六个编号>` 通过；`node tools/art-check.mjs` 里这六条全部合格（当时还报着别人的条目：C-085 车辆参数、foe.boar / foe.bear 没出新图、两个 city 参数没登记，都不是这次的文件）。验收图在 `docs/play/draft/arsenal/v1_owl_*.jpg`、`v1_wick_*.jpg`，真实显卡截图。
+- 没做到、没测到：没有在真实对局里跑过（没接入）；`muzzle-check` 没法对新模型跑；步兵在游戏大小下三个体系主要靠明度和发射筒分，头盔和步枪要放大才看得出；白昼里旋翼盘在浅色地面上是一圈淡灰；iPad 只拍了按比例缩小的图（7.2 像素 / 米），没有在真机上看；动作检查里的「趴下」是按 `unit-anim.js` 的角度在预览页里摆的，不是游戏里的受伤流程。
+- 通用规则写进了 `.claude/skills/ls-unit-design/SKILL.md`「军械体系」一节（通用几条 + 直升机 + 步兵）。
+
+### C-080 东京素材包：铅笔楼、町屋、砖拱高架、静默塔、神社、商店街、招牌图集
+- 时间：2026-12-29 00:49　谁做的：Fable agent　状态：待验收（还没有接进游戏）
+- 加了：东京的生成函数，全部以本地坐标写进合并的 Builder，可任意朝向摆放（`src/art/make/tokyo.js`、`tokyo-land.js`、`tokyo-kit.js`）：铅笔楼四种体形加任意凸多边形的转角楼、町屋四种、便利店三家、车站楼三种；沿任意曲线排的砖拱高架（桥洞居酒屋、跨路处敞开的钢板梁桥）、停在弯道上的电车、塔脚数量跟路口走的静默塔、任意角度的斑马线、神社和参道、商店街拱门和灯笼串；电线杆、旧电线、售货机、护栏、全息招牌、场外楼影、无人机灯架。
+- 加了：招牌图集和招牌网格（`tokyo-signs.js`）：一张 1024 的画布图集，20 个竖排店名、24 个横排（自拟，不用真实商标）；整城招牌 1 次绘制，全息另 1 次；跟街坊电路亮灭。
+- 加了：颜色一组 `tokyo`（`src/art/tokens.js`，夜 N / 昼 D，130 个）；参数 `assets/params/city.tokyo.json`；登记 9 行（city.tokyo、building.tk-*、landmark.tk-*、prop.tk-street），状态「等看图」。
+- 按 STYLE.md 调的：底层全封（卷帘、砖、钢板）；窗是几何色带，不用 facade 着色（那个着色不能旋转）；屋顶一圈女儿墙加最多一件设备，留出空屋面并返回 `out.pads / gables / hooks` 给标记和电缆套件；霓虹只在亮着的街坊，不用冷白，招牌亮度 0.8（路灯 1.7）。
+- 按 CITIES.md §0.1 调的：预览里的布局是自由的（六岔路口、S 形高架、弯巷、斜切的商店街、斜向参道），只给预览用，不是正式布局。
+- 实测（pad 档，预览的示意布局，660 栋）：静态模型 70,308 + 招牌 2,796 = 73,104 个三角形（预算 14 万）；绘制：不分块 9 次，268 米分块时游戏镜头 20–25 次、全城入镜 46 次（预算 30）；代码加参数压缩后 15.3 KB（预算 60 KB）；图集 1 张。
+- 图：`docs/play/draft/tokyo/v1_*.png`（夜昼全景、游戏镜头五处、近景四张、六张素材排图）、数字 `v1_numbers.json`；预览页 `docs/play/draft/tokyo/preview.html`（`node tools/tokyo-build.mjs`、`node tools/tokyo-shots.mjs v1`）。
+- 检查：`node tools/art-check.mjs` 里东京 9 行合格；没有在 iPad / WebKit 上跑过；没有接进游戏，游戏本身没动。
+
+### C-084 共用风格套件 + 第八街区按新风格重做（样板间，只在预览页）
+- 时间：2026-12-29　谁做的：Fable agent　状态：待验收（**没有接进游戏**，`src/game/**` 一个字没动）
+- 加了：共用风格套件 `src/art/make/style-*.js`：标记图集（运行时画的 1024² 距离场图，思源宋体 Heavy + Barlow Condensed 内嵌子集，file:// 可用）、贴片（文字、横线、框、斜纹、环形字，全部合成一个网格一次绘制，受灯光照亮而不是自发光）、电缆网（从塔经杆塔和楼角到每个街坊的配电箱，按街坊明暗）、屋顶角灯、路灯和配电箱的灯龛造型、堡垒件（封死的底层、厚墙脚、竖肋、切角、女儿墙）。全部按「中心 + 方向」摆，不假设方格。接口见 `.claude/skills/ls-scene-design/SKILL.md`「共用风格套件」。
+- 加了：第八街区新外观 `src/art/make/block8.js`：86 栋楼四种堡垒体形（板楼、切角高楼、斜壁矮堡、退台），水泥灰和沙色，没有霓虹；灯塔换成静默塔（64 米，604 三角形，灯室高度 40.6 不变）；关口路面大字、射程刻度 50/100/150、塔一圈常用句、屋顶街坊号、医院白十字。布局和规则不变。
+- 加了：预览页 `docs/play/style-test.html`（`node tools/style-build.mjs`，`build.mjs` 加了一行引入）。夜/昼、档位、街坊失守可切换；`?old=1` 用游戏现在的 `worldSteps` 搭旧街区，同机位对比。
+- 改了：`src/art/tokens.js` 只加了 `style`、`block8` 两组。
+- 数字（pad 档，静态模型 + 标记 + 电缆 + 车）：**33,346 三角形**（预算 140,000）。旧的第八街区同一口径：夜 177,074，昼 630,022。一帧（绘制调用 / 三角形，同机位）：夜 关口 79/115k → 32/52k，塔 93/154k → 33/42k，全图 230/237k → 97/92k；昼 关口 93/326k → 29/65k，塔 95/367k → 29/38k，全图 300/679k → 93/88k。静态部分 16 次绘制（10 个类 + 车 + 标记 + 电缆 + 灯点 + 光锥 + 光条），其余来自 27 个配电箱、10 道路障等会动的东西。标记 256 片 1,156 三角形；电缆 111 跨、1,280 三角形（上限 6,000）；塔 604（上限 2,500）。贴图：标记图集 1 张 1024² 单通道。打包：代码 gzip 16.2 KB（上限 60），字体 gzip 13.3 KB（目标 ≤ 40）。pad 档帧时间 1.7–4.1 毫秒（桌面显卡，同时有别的 agent 在跑，只作参考）。
+- 文件：`src/art/make/style-glyphs.js`、`style-font.js`（生成的）、`style-marks.js`、`style-cables.js`、`style-shrine.js`、`style-fort.js`、`block8.js`；`src/style-test/world.js`、`page.js`；`tools/style-build.mjs`、`style-font.mjs`、`style-shots.mjs`、`style-sheet.py`；`docs/play/style-test.html`、`.js`；`src/art/tokens.js`；`build.mjs`。
+- 怎么确认的：`node tools/style-shots.mjs all`（真实显卡 Chromium），三轮出图自己看过原大；夜里屋顶号量得亮度 0.067（要求 0.06–0.08）；电缆没有漏掉的街坊。
+- 没确认的：WebKit（iPad 的内核）没跑；真 iPad 没测；没接进游戏所以没和僵尸、视野切开（C-077）、楼塌（C-083）一起看过；`node build.mjs` 整体没跑（只跑了 `tools/style-build.mjs`）；白昼里电缆灯点仍是亮的琥珀色，偏显眼。
+- 接进游戏要改的地方（`src/game/world.js` 的 `worldSteps`，另派人做）：
+  1. 开头 `await loadMarkFonts()`（`worldSteps` 是生成器，放在调用它之前的异步处）。
+  2. 把楼、灯塔（现第 82 行 `lighthouse(b, P, T)`）、路灯、树、集装箱、围墙、地面这些调用换成 `block8City(b, L, P, F, R, zoneOf)`，颜色用 `palette(DAY)`；它返回的 `lamps` 接着喂给现有的 `bakeLights` / `lampCones`（第 110–111 行），`beacon` 给现有的两道光。
+  3. `src/game/look.js` 的材质表加一类 `fort`：`surface(mat, DAY ? FORT.day : FORT.night, { xray: true, power: true })`；`far` 类用现有的墙材质。照 `src/style-test/world.js` 的 `MAT` 抄。
+  4. 加三个网格：`block8Marks(...)` 后 `marks.build(surface, …)`；`block8Cables(...)` 后 `buildCables(plan, { circ: G.tCirc, … })`；`lamps.build({ circ: G.tCirc })`。数值照 `src/style-test/world.js`。
+  5. 配电箱：`src/art/live.js` 第 15 行 `'prop.relay': [relay]` 换成 `makeRelayShrine`（骨头名不变，第 122 行的用法不用改），然后按 ls-assets 重新烘。
+  6. 新外观每个类一个网格、不分片；和 C-077 的切开、C-083 的楼塌怎么配合（它们若按片或按楼找三角形）要接的人对一遍。杆塔只是外观，没有碰撞。
+  7. 在 `src/lab/items.js` 加测试项，用户点通过后才发布。
+- 图：`docs/play/draft/style/v1_*`；先看 `v1_pad_gate_night.jpg`、`v1_map_half_night.jpg`、`v1_compare_tower_day.jpg`。
+- 提交：
+
+### C-081 三种变异兽的模型和动作：犬群、冲阵兽、攻城兽（上海、东京各一套）
+- 时间：2026-12-29 00:40　谁做的：Fable agent　状态：待验收（还没有接进游戏）
+- 加了：六个模型。犬群每座城一副骨架两种比例（上海野狗 111、貉 111；东京野犬 117、狐 117 个三角形，上限 120）；冲阵兽水牛 350、野猪 358（上限 400）；攻城兽象 2118、棕熊 2134（上限 2500）。
+- 加了：一个姿态函数管全部四足动物 `pose(P, kind, t, state, o)`（`src/art/make/beast-pose.js`）。犬：stand trot run pounce die；冲阵兽：stand walk paw charge halt die；攻城兽：stand walk charge ram rage rear hurt die。
+- 加了：犬群的实例化画法（`beast-pack.js`）：一座城两种犬一次绘制，姿态查一张开局算好的小表（81 行 × 2 种 × 14 块骨头），每只 8 个数。
+- 加了：颜色表 22 个颜色（`beastSkin` … `foxSock`）；眼睛沿用 `bruteEye`，没有新增眼色。参数文件 6 个（`assets/params/foe.{buffalo,boar,elephant,bear,packsh,packtk}.json`）。登记表 6 行。
+- 改了公用文件（都只是追加）：`src/art/live.js` 加四个生成函数；`src/art/view.js` 加一处后备（游戏的 models.js 里没有这个模型时，素材台自己装材质和动作），这两个文件不在任务给的清单里。
+- 和设计（CITIES.md §5）不同的地方：象按真象的 1.75 倍、熊按 2.2 倍、犬约 1.7 倍并且加宽（按真实大小在镜头里太小）；眼睛保留了（任务要求沿用巨汉的眼色，STYLE.md §8 说「没有灯」，两处有出入，参数 `eyes` 调成 0 就没有）。
+- 文件：`src/art/make/beast-{kit,pose,pack,dog,buffalo,boar,elephant,bear}.js`、`tools/beast-shots.mjs`、`tools/beast-page.js`、`.claude/skills/ls-unit-design/SKILL.md`（「动物类敌人」一节）
+- 怎么确认的：`node tools/beast-shots.mjs` 用真实显卡出图，自己看过两轮（第一轮：犬正对镜头只有 2 像素宽、水牛侧面像食蚁兽、野猪的鬃像剑龙、路灯下整只发红，都改了）。`node tools/bake.mjs`、`art-sheet`（四个大兽 v1）跑过；`art-check` 里没有这六个素材的错（剩下 17 条是别的任务的半成品）。合影那一帧（高画质、夜）132 次绘制、14.4 万三角形，其中兽占 17 次绘制。
+- 没确认的：没有接进游戏，没有规则数值；pad 档和 iPad 上的帧时间没测；Safari 内核没跑；犬群姿态表在开局算要多久没量；犬没有贴地影子、没有远处的简化版；白昼里兽不投真实阴影（只有贴地暗斑）；动作只看了关键帧，没有看连续播放；测试空间（`src/lab/items.js`）没有加条目，因为游戏里还没有它们。
+- 图：docs/play/draft/beasts/v1_turnaround.png、v1_dog_actions.png、v1_charger_actions.png、v1_siege_actions.png、v1_black_big.png、v1_black_game.png、v1_game_{night,day}_{shanghai,tokyo}.png（另有 _x3 放大三倍的局部）
+- 提交：
+
+### C-077 黑暗里的丧尸隐进黑里；灯照到哪里，就看得见哪里
+- 时间：2026-12-29 00:40　谁做的：Opus agent　状态：待验收（测试空间 C.28b，`ready: false`，主会话验收后打开）
+- 加了：
+  - 没有光的地方，丧尸身体沉进黑里，只剩很淡的影子；光照到就看清，约 0.3 秒过渡，边缘柔。巨汉只剩眼睛；Boss、喷吐者照旧。白昼失守的街坊里沉进沙尘的颜色。尸体、血、跳字、小地图不变。
+  - 坦克、火箭车夜里有了照得到地面的车灯；每个单位脚下 10 米有一圈很淡的光；补给点有灯；每个关口多两盏（外侧一盏照远处，内侧一盏照门里）。都是规则里算亮、画面原来是黑的地方。
+  - 网址参数 `seen=1`、测试空间的勾选框「显示看得见的范围」。
+- 改了：
+  - 瞄准线自动指的目标：原来不管看不看得见 → 只指规则真的会打的（看得见的）。
+  - 光的范围对上规则：无人机灯半径系数 1.5 → 1.3，放技能时 1.5 → 1.18；手电角度 ×1.03；冲刺时手电照跑的方向 → 照瞄准的方向；直升机灯的中心移到规则算的那一点；路灯 k 290 / 角 1.2 / 柔边 0.7 → 275 / 1.35 / 0.733；广场灯半径 60 → 45；灯塔光柱地面宽度 `4+0.155×距离` → `2.6+0.15×距离`，远端淡出 150–262 → 196–290 米。
+  - 队友的灯按周围有多挤变淡（原来按顺序只给前几个）；同时亮着的持续光上限 72 → 112。
+  - 启动：`sight.js` 建立 13 → 5.4 毫秒（关口那段只算附近的格子，结果逐格相同）；烘焙街灯的循环去掉 `Math.pow`、先排除照不到的。
+- 文件：src/game/sight-view.js（新）、look、day、walker、swarm、kit、main、cues、aim、squad-light、drone、fx、unit-anim、world（.js）；src/shared/sight.js；src/lab/ground、items、lab（.js）；tools/sight-check、sight-aim、sight-shots、sight-start（.mjs，新）；ls-art-style、TECH.md §8
+- 怎么确认的：
+  - 画面和规则的差（90% 的地方 / 最大，米）：路灯 3.6 / 24（超过一格的占 0.3%）；广场 2.8 / 4.2；光柱 8.9 / 13.4（远端，占 1.3%）；补给点 1.4；手电 2.2；无人机放技能 3.2；车灯 2.8；直升机 2.2；关口外 75 米以内 5 / 7.3（占 0.4%），再往外见下。
+  - 平板档（处理器 ÷4）改前改后交替各 4 次：都是约 60 帧，夜里绘制 90 → 90，白昼 104 → 104；脚本每帧夜里 10.2、8.3、9.2、10.1 → 10.5、7.2、20.4（这一次机器被别的程序占用，连没改过的部分都翻倍）、9.2 毫秒。更新视野平均每帧 0.02–0.04 毫秒。
+  - 启动（各阶段之和，中位数）：两次测量，有视野之前 1308、1467；改之前 1398、1565；现在 1329、1515 毫秒。
+  - `sim-test` 72、`net-test` 15、`lab-check`、`call-check`、`controls-test`、`muzzle-check`、`art-check`、`webkit-test`（60 个着色器）全过；`sight-aim` 6 种情况全部一致。
+- 没确认的：真 iPad 没试；关口探照灯规则算到 95 米，城里的灯光体积只到 ±264 米，最远约 16 米照不到（建议规则改成约 78 米）；开局预演里的视野计算约 50 毫秒还在（已经切成小段，在开始画面后面跑）；白昼观战画面按白昼显示，规则里电脑队友按夜里算。
+- 图：docs/play/draft/sight/v1_*.jpg
+- 提交：
+
 ### C-082 门户第二版：2050 年、东京能进、训练入口「第八街区」、去掉在线人数、手机横拿
 - 时间：2026-12-29　谁做的：Opus agent　状态：待验收
 - 加了：

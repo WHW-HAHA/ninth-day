@@ -3,6 +3,7 @@ import { MIX } from './bank.js';
 import { heard } from './mixer.js';
 
 const SIZE = { s: 'blast_s', m: 'blast_m', l: 'blast_l', acid: 'acid_hit' }, ALIAS = { salvo: 'rocket', flare: 'rocket' };
+const RUIN = { crack: 'ruin_crack', fall: 'ruin_fall', land: 'ruin_land' };
 const RELOAD = { wick: ['reload_wick', 1], rain: ['reload_rain', 1], rain_done: ['reload_anvil', 0.86], anvil: ['reload_anvil', 1], owl: ['reload_wick', 0.8] };
 const RAPID = new Set(['rifle', 'pistol', 'mg', 'gun']);
 
@@ -50,6 +51,8 @@ export function createDirector(mix, bank, rand = Math.random) {
     towerHit(d = 0, pan = 0) { mix.play('tower_hit', { cls: 'blast', d, pan }); mix.dip(0.9); },
     roar() { mix.play('boss_roar', { cls: 'alert' }); mix.dip(1); },
     crash(d = 0, pan = 0) { mix.play('crash', { cls: 'blast', d, pan }); mix.dip(0.8 * heard(d, 60).g); },
+    /** A house coming down, in three parts: 'crack' (the half second before), 'fall' (floor after floor), 'land' (it hits the street). k: how much of it, 0..1. Only the nearest few are played; twenty houses at once are one rumble. */
+    ruin(part, d = 0, pan = 0, k = 1) { const id = RUIN[part], t = T(), gap = part === 'land' ? 0.18 : 0.35; if (!id || t - (next[id] ?? -9) < gap) return; next[id] = t; mix.play(id, { cls: 'blast', d, pan, k, rate: part === 'land' ? 1.12 - 0.2 * k : 1 }); if (part !== 'crack') mix.dip(heard(d, 60).g * k * (part === 'land' ? 0.8 : 0.4)); },
     alarm() { const t = T(); if (t - lastAlarm < 1.5) return; lastAlarm = t; mix.play('alarm', { cls: 'alert' }); },
     lightOn() { mix.play('light_on', { cls: 'alert' }); }, lightOff() { mix.play('light_off', { cls: 'alert' }); }, click() { mix.play('click', { cls: 'alert' }); },
     ping(k) { const p = bank.get('ping')?.p.pattern; mix.play('ping', { cls: 'alert', notes: p?.[k] ?? p?.[1] }); },

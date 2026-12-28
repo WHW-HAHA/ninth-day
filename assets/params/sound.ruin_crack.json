@@ -1,0 +1,23 @@
+{
+  "id": "ruin_crack",
+  "name": "楼房开裂",
+  "group": "爆炸和倒塌",
+  "note": "塌之前的半秒多：墙里几声干脆的断裂，钢筋绷紧的低吟，沙土簌簌往下掉。听到就该离开墙根。",
+  "version": 1,
+  "level": 0.72,
+  "length": 1.15,
+  "variants": 3,
+  "pitch": 0.07,
+  "carry": 80,
+  "drive": 1.5,
+  "tail": { "mix": 0.24, "time": 0.9, "low": 1700, "echoes": [[0.11,0.5],[0.24,0.3]] },
+  "layers": [
+    { "name": "第一声断裂", "type": "noise", "filter": "bandpass", "f0": 1500, "f1": 420, "sweep": 0.05, "q": 0.8, "attack": 0.0005, "decay": 0.1, "gain": 1.1 },
+    { "name": "断裂的力道", "type": "tone", "wave": "triangle", "f0": 210, "f1": 74, "sweep": 0.06, "attack": 0.001, "hold": 0.02, "decay": 0.2, "gain": 0.85, "drive": 1.8 },
+    { "name": "第二声", "type": "noise", "filter": "bandpass", "f0": 2100, "f1": 600, "sweep": 0.04, "q": 0.9, "at": 0.21, "attack": 0.0005, "decay": 0.08, "gain": 0.75 },
+    { "name": "第三声更沉", "type": "tone", "wave": "triangle", "f0": 160, "f1": 58, "sweep": 0.09, "at": 0.43, "attack": 0.001, "hold": 0.03, "decay": 0.26, "gain": 0.8, "drive": 1.8 },
+    { "name": "裂缝爬开", "type": "grains", "count": 46, "span": 0.75, "early": 0.8, "f0": 700, "f1": 3600, "short": 0.003, "long": 0.014, "gain": 0.75 },
+    { "name": "钢筋绷紧", "type": "metal", "f0": 96, "ratios": [1,1.34,2.07,2.9], "at": 0.12, "decay": 0.7, "gain": 0.16 },
+    { "name": "沙土往下掉", "type": "noise", "filter": "highpass", "f0": 2600, "f1": 3800, "sweep": 0.8, "at": 0.2, "attack": 0.2, "decay": 0.6, "gain": 0.10 }
+  ]
+}

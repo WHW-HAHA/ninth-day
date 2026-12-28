@@ -15,8 +15,10 @@ Object.assign(VOL, { min: [-264, 0, -264], size: [528, 20, 528], cell: 2 });
 export const zoneCirc = (x, z) => { const q = L.zoneAt(x, z); return q === 255 ? C_ON : q; };
 const nearRoad = (v, roads, pad) => roads.some(([c, w]) => Math.abs(v - c) < w + pad);
 /** Pavements are 19 cm up, everything else is street level. */
-export const groundY = (x, z) => { let a = false; for (const [x0, x1] of L.BX) if (x > x0 && x < x1) { a = true; break; } if (!a) return 0; for (const [z0, z1] of L.BZ) if (z > z0 && z < z1) return 0.19; return 0; };
-export function roofAt(x, z, r = 0) { let h = 0; for (const b of L.buildings) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) h = Math.max(h, b.h + (b.floors > 7 ? 7 : 1)); return h; }
+const flatY = (x, z) => { let a = false; for (const [x0, x1] of L.BX) if (x > x0 && x < x1) { a = true; break; } if (!a) return 0; for (const [z0, z1] of L.BZ) if (z > z0 && z < z1) return 0.19; return 0; };
+let lift = null; /** Rubble raises the ground (ruin.js). */ export const setLift = f => { lift = f; };
+export const groundY = (x, z) => (lift ? Math.max(flatY(x, z), lift(x, z)) : flatY(x, z));
+export function roofAt(x, z, r = 0) { let h = 0; for (const b of L.stand ?? L.buildings) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) h = Math.max(h, b.h + (b.floors > 7 ? 7 : 1)); return h; }
 
 /* Builder output cut into 134 m tiles so that the frustum can skip most of the city; packed small because phones have to hold it. */
 const TILE = 134;
@@ -98,11 +100,15 @@ export function* worldSteps(scene, renderer) {
   const tris = addTiles(scene, b, (cls, x, y, z) => cls === 'tower' ? C_TOWER : Math.hypot(x - T.x, z - T.z) < 8 && y > 30 ? C_TOWER : inside(x, z) ? zoneCirc(x, z) : C_OFF);
 
   /* ---------------- light ---------------- */
-  const baked = lamps.map(({ p, circ }) => ({ p, circ, c: '#ff9d45', k: p[1] > 5 ? 290 : 90, r: 34, ...(p[1] > 5 ? { to: [p[0], 0, p[2]], ang: 1.2, pen: 0.7 } : {}) }));
+  const baked = lamps.map(({ p, circ }) => ({ p, circ, c: '#ff9d45', k: p[1] > 5 ? 275 : 90, r: 34, ...(p[1] > 5 ? { to: [p[0], 0, p[2]], ang: 1.35, pen: 0.733 } : {}) }));
   GATES.forEach((g, i) => { const [dx, dz] = g.d; for (const s of [-1, 1]) { const w = g.half + 3.5, x = g.x - dz * s * w + dx * 1.5, z = g.z + dx * s * w + dz * 1.5; baked.push({ p: [x, 6, z], circ: GATE0 + i, c: '#dfeaff', k: 900, r: 62, to: [x + dx * 20 + dz * s * 6, 0, z + dz * 20 - dx * s * 6], ang: 0.8, pen: 0.65 });
     // the long beams: they lie on the street outside, so that a crowd is seen coming while the gate still stands. Bodies stay dark by themselves; a fallen gate is black
     baked.push({ p: [x, 9, z], circ: GATE0 + i, c: '#dfeaff', k: 2400, r: 95, to: [g.x + dx * 46, 0, g.z + dz * 46], ang: 0.42, pen: 0.8 }); } });
-  for (const [x, z] of [[0, 13], [0, -13], [14, 0], [-14, 0]]) baked.push({ p: [T.x + x, 14, T.z + z], circ: C_TOWER, c: '#ffd9a0', k: 420, r: 60 });
+  // the rules see 20 m on the inner side of a standing gate too (GDD C.28), and the crates of every supply point
+  // and as wide a strip outside as the road opens to: one lamp high over the middle, so that no wall beside the gate burns out
+  GATES.forEach((g, i) => { const [dx, dz] = g.d; baked.push({ p: [g.x + dx * 2, 14, g.z + dz * 2], circ: GATE0 + i, c: '#dfeaff', k: 2000, r: 98, to: [g.x + dx * 66, 0, g.z + dz * 66], ang: 0.62, pen: 0.75 }, { p: [g.x - dx * 5, 10, g.z - dz * 5], circ: GATE0 + i, c: '#dfeaff', k: 130, r: 28, to: [g.x - dx * 7, 0, g.z - dz * 7], ang: 1.25, pen: 0.75 }); });
+  for (const d of L.depots) if (!d.always) baked.push({ p: [d.x, 7, d.z], circ: zoneCirc(d.x, d.z), c: '#ffd9a0', k: 130, r: 17 });
+  for (const [x, z] of [[0, 13], [0, -13], [14, 0], [-14, 0]]) baked.push({ p: [T.x + x, 14, T.z + z], circ: C_TOWER, c: '#ffd9a0', k: 420, r: 45 });
   yield; const power = DAY ? { power: new Float32Array(CIRCUITS).fill(1), set(i, v) { this.power[i] = v; }, flush() {} } : bakeLights(baked, L.zoneAt);
   const cones = lampCones(lamps.filter(l => l.p[1] > 5)); if (!DAY) scene.add(cones);
   const wetLights = streaks([...lamps.map(({ p, circ }) => ({ p, circ, c: '#ff9d45', k: 0.55, w: 0.9, l: 3.6 })), ...lamps.filter(l => l.p[2] > 112).map(({ p, circ }) => ({ p: [p[0], p[1] + 3, p[2]], circ, c: '#ff9d45', k: 0.9, w: 1.2, l: 7 })), { p: beacon, circ: C_TOWER, c: '#fff0c8', k: 1.1, w: 3, l: 12 }]); if (!DAY) scene.add(wetLights);

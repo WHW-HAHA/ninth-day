@@ -1,0 +1,6 @@
+// node tools/sight-start.mjs a/index.html b/index.html ... — 开始画面从打开到准备好各段用多少毫秒，几个版本轮流测（RUNS=5），取中位数。
+import { launch } from './weapon-lib.mjs'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
+const pages = process.argv.slice(2), RUNS = +(process.env.RUNS ?? 5), med = a => [...a].sort((x, y) => x - y)[a.length >> 1], all = pages.map(() => []); const { browser } = await launch();
+for (let r = 0; r <= RUNS; r++) for (const [i, f] of pages.entries()) { const c = await browser.newContext({ viewport: { width: 1600, height: 900 } }), p = await c.newPage(); await p.goto(pathToFileURL(resolve(f)).href + '?tier=high&time=' + (process.env.TIME ?? 'night')); await p.waitForFunction(() => window.__load?.probe !== undefined && document.body.classList.contains('ready')); const m = await p.evaluate(() => ({ ...__load })); if (r) all[i].push(m); await c.close(); }
+for (const [i, f] of pages.entries()) { const k = Object.keys(all[i][0]).filter(k => typeof all[i][0][k] === 'number'), o = {}; for (const q of k) o[q] = med(all[i].map(m => m[q])); o.sum = med(all[i].map(m => k.filter(q => q !== 'live').reduce((s, q) => s + m[q], 0))); console.log(f, JSON.stringify(o)); }
+await browser.close();

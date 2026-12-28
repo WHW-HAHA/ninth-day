@@ -1,0 +1,15 @@
+{
+  "id": "foe.packtk",
+  "note": "犬群（东京）：野犬和狐。一副骨架两种比例，每只不超过 120 个三角形，实例化绘制（src/art/make/beast-pack.js）。",
+  "params": {
+    "furA": {"name": "第一种：毛", "color": "shibaFur"},
+    "underA": {"name": "第一种：肚子和腿", "color": "shibaPale"},
+    "furB": {"name": "第二种：毛", "color": "foxFur"},
+    "underB": {"name": "第二种：肚子和腿", "color": "foxSock"},
+    "markB": {"name": "第二种：记号（貉的黑脸；狐的尾尖和胸口）", "color": "foxTip"},
+    "skin": {"name": "毛掉了露出的病皮", "color": "beastSkin"},
+    "eye": {"name": "眼（沿用巨汉的眼色）", "color": "bruteEye"},
+    "size": {"name": "整体大小（1 = 约真实的 1.5 倍）", "v": 1.15, "min": 0.7, "max": 1.5, "step": 0.01},
+    "mange": {"name": "每块毛掉光的机会", "v": 0.4, "min": 0, "max": 1, "step": 0.01}
+  }
+}

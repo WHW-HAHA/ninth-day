@@ -53,7 +53,7 @@ export function createActors(scene, fx, tier = () => 'high') {
     if (!u.bank[key]) { const m = MAKE[kind](X.TEAM[team]); m.traverse(o => { o.castShadow = false; }); u.bank[key] = m; } u.model = u.bank[key]; if (u.kind !== kind) u.floor = undefined; u.kind = kind; u.team = team; u.y = kind === 'owl' ? UNITS.owl.y : 0;
   }
   /** The flat of a roof: roofAt() adds room for the lift housing on the tallest houses. */
-  const topAt = (x, z) => { let h = 0; for (const b of L.buildings) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) h = Math.max(h, b.h + 1); return h; };
+  const topAt = (x, z) => { let h = 0; for (const b of L.stand ?? L.buildings) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) h = Math.max(h, b.h + 1); return h; };
   /** What a gunship needs so high up: where it really is. A soft shadow straight below (by night its own light does that), and a small ring in the colour of its side. */
   function under(u, own) {
     const h = u.y - u.floor, k = own ? 1 : u.team === 'mate' ? 0.6 : 0.35; if (h < 3.5) return; if (DAY) for (const [r, a] of [[4.2, 0.16], [3.2, 0.2], [2, 0.24]]) fx.guides.show(DISC, u.x, u.z, r, 0, [0, 0, 0], { k: a * (0.6 + 0.4 * k), y: u.floor + 0.12 });

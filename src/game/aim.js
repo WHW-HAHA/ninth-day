@@ -1,16 +1,16 @@
 // Lines on the ground that show the player what the weapon in hand would do right now (docs/design/TECH.md 8.6). Rebuilt every frame, always drawn.
 import { layout as L } from '../shared/layout.js';
 import { DAY } from './day.js';
-import { UNITS, AUTO } from '../shared/constants.js';
+import { UNITS, AUTO, FOES, SIGHT } from '../shared/constants.js';
 import { RING, ARC, LINE, DISC } from './guides.js';
 import { clear } from './arms.js';
 import * as W from '../sim/weapons.js';
 
 const BAND = DAY ? 0.3 : 0.07, HOT = [1.15, 0.34, 0.035], BAD = [1.5, 0.2, 0.12], { sin, cos, min, max } = Math;
 /** Metres a bullet flies on this bearing before the first living body or a wall: the rules' own function, so the line cannot say anything else.
- *  sees, spots: along the aim the rules fire into the dark as well (GDD C.28), and a unit that picks for itself only turns to whom it sees, so the line needs no answer about light. */
-const S = { field: null, L, state: { foes: [] }, sees: () => true, spots: () => true }, body = (x, z, a, far) => { const h = W.stop(S, x, z, a, far); return h.at < 0 ? h.wall : h.at; };
-const AT = { a: 0, d: 0, hit: false }, SPOT = { t: -9, x: 0, z: 0, dx: 0, dz: 0, on: false }, ME = { x: 0, z: 0, y: 0, aim: 0, aimR: 0 };
+ *  sees, spots: as in src/sim/sim.js (GDD C.28), asked of the light on the page (sight-view.js): nobody in the dark is picked for me, but where I point myself the line ends on whoever stands there. */
+let light = null; const S = { field: null, L, state: { foes: [] }, priv: [{ cmd: { wide: false } }], sees: (p, c) => light.cell(c, DAY), spots: (p, f) => light.foe(f, DAY) || Math.hypot(f.x - p.x, f.z - p.z) - FOES[f.type].r <= SIGHT.near }, body = (x, z, a, far) => { const h = W.stop(S, x, z, a, far); return h.at < 0 ? h.wall : h.at; };
+const AT = { a: 0, d: 0, hit: false }, SPOT = { t: -9, x: 0, z: 0, dx: 0, dz: 0, on: false }, ME = { slot: 0, x: 0, z: 0, y: 0, aim: 0, aimR: 0, aimed: true };
 /** Where the squad's next bullet stops, asked of the rules: the elite it would take, somebody ahead, or nobody at all. */
 function target(x, z, a, far) {
   ME.x = x; ME.z = z; ME.aim = a; const f = W.foeInCone(S, ME, far, AUTO.cone, false); if (f) { AT.a = Math.atan2(f.x - x, f.z - z); AT.d = Math.hypot(f.x - x, f.z - z); AT.hit = true; return AT; }
@@ -26,9 +26,9 @@ function glide(kind, t, d, a, hit) {
   if (hit || !held) { if (Math.abs(d - E.goal) > STEP) E.goal = d; } else E.goal = min(E.goal, d);      // d without a hit is the wall: never draw through it
   { const go = (E.goal - E.d) * (1 - Math.exp(-dt * 4)), most = (hit ? 14 : 60) * dt; E.d += max(-most, min(most, go)); } E.a += turn(a - E.a) * (1 - Math.exp(-dt * 14)); E.k += ((held ? 1 : 0) - E.k) * (1 - Math.exp(-dt * 5)); return E;
 }
-/** u: the unit as drawn (place, aim). p: its state. aimR: how far away the player points. */
-export function drawAim(guides, u, p, field, aimR, t, foes = []) {
-  S.field = field; S.state.foes = foes;
+/** u: the unit as drawn (place, aim). p: its state. aimR: how far away the player points. wide: he points with a thumb. sight: who can be seen (src/shared/sight.js). */
+export function drawAim(guides, u, p, field, aimR, t, foes, sight, wide = false) {
+  S.field = field; S.state.foes = foes; light = sight; ME.aimed = p.aimed !== false; S.priv[0].cmd.wide = wide;
   const U = UNITS[p.kind], M = U.main, x = u.x, z = u.z, a = u.aim, dx = sin(a), dz = cos(a), show = (...v) => guides.show(...v), dry = p.ammo < 1; if (p.run) return;
   if (p.kind === 'anvil') {
     const k = dry ? 0.16 : p.reload > 0.25 ? 0.42 : 1, wall = clear(x, z, dx, dz, M.range); let hit = -1; for (let s = 3; s < wall; s += 2) { const c = L.cellOf(x + dx * s, z + dz * s); if (c >= 0 && field.walkers[c] + field.runners[c] > 0.6) { hit = s; break; } }

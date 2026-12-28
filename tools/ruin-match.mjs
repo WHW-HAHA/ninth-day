@@ -1,0 +1,72 @@
+// node tools/ruin-match.mjs     houses that fall in a real match (GDD C.27): who breaks them, whom they bury, how the ground changes, and that every page sees the same. The rules by themselves: tools/ruin-test.mjs
+import assert from 'node:assert/strict';
+import { createSim, buildFlow } from '../src/sim/index.js';
+import { layoutOf, CITY_IDS as ALL } from '../src/shared/layout.js';
+import { UNITS, DT } from '../src/shared/constants.js';
+import { Ground, RULES, follower, follow, ruinSum } from '../src/sim/ruin.js';
+import { planOf, FLOOR } from '../src/ruin/rules.js';
+import { clear, sees, stop } from '../src/sim/weapons.js';
+import { moveUnit } from '../src/sim/units.js';
+import { Room } from '../src/net/room.js';
+import * as P from '../src/net/protocol.js';
+
+const CITY_IDS = ALL.filter(id => { try { layoutOf(id); return true; } catch { console.log('     ' + id + ' cannot be built right now: left out'); return false; } });
+let passed = 0; const test = (name, fn) => { const t = performance.now(), note = fn(); passed++; console.log(`ok   ${name}${note ? ' · ' + note : ''}  (${(performance.now() - t).toFixed(0)} ms)`); };
+const X = c => c % 160 * 4 - 318, Z = c => Math.floor(c / 160) * 4 - 318, copy = L => ['walk', 'solid', 'nav'].map(k => L.grid[k].slice());
+/** A match with nobody in it but slot 0, who is a person. */
+function empty(city, kind = 'anvil') { const sim = createSim({ seed: 5, city, difficulty: 0 }), S = sim.debug, s = sim.state; for (const p of s.players) { p.down = true; p.respawnT = 1e9; p.x = p.z = 2000; } const p = s.players[0]; sim.join(0, {}); p.down = false; p.respawnT = 0; p.x = 0; p.z = -60; if (kind !== p.kind) S.refit(p, kind); S.field.walkers.fill(0); S.field.runners.fill(0); return { sim, S, s, p, L: S.L, ruin: s.ruin, plan: S.ruin.ground.plan }; }
+/** The nearest house to a place, and a road beside it. */
+const wreck = (r, h) => { r.S.ruin.books.spent = -1e9; for (let i = h.first; i < h.first + h.count; i++) r.ruin.drop(r.plan.bays[i], 0, r.ruin.tick + 1 + i % 3, i % 16, 0); };
+const inside = (L, h, m = 30) => Math.max(Math.abs(h.cx), Math.abs(h.cz)) < L.LINE - m;
+
+test('every city has houses that can fall, and some that cannot', () => CITY_IDS.map(id => { const L = layoutOf(id), p = planOf(L); assert(p.houses.length > L.buildings.length * 0.6, `${id}: ${p.houses.length} of ${L.buildings.length}`); assert(p.bays.every(b => b.x1 - b.x0 <= 9 && b.z1 - b.z0 <= 9 && b.x1 - b.x0 >= 4 && b.z1 - b.z0 >= 4), id + ' ' + JSON.stringify(p.bays.find(b => !(b.x1 - b.x0 <= 9 && b.z1 - b.z0 <= 9 && b.x1 - b.x0 >= 4 && b.z1 - b.z0 >= 4)))); assert(p.cells.filter(c => !c.length).length < p.BAYS * 0.05); return `${id} ${p.houses.length} of ${L.buildings.length}`; }).join(', '));
+
+test('a tank whose player points at a house brings it down; at a crowd it shoots the crowd first', () => {
+  const r = empty(), { p, S, sim, plan, ruin, L } = r; let shells = 0, seen = 0;
+  const h = plan.houses.filter(h => inside(L, h) && h.b.floors >= 4).map(h => [h, L.unitFree(h.cx, h.b.z1 + 8, 3) && Math.hypot(h.cx, h.b.z1 + 8)]).filter(o => o[1]).sort((a, b) => a[1] - b[1])[0][0]; p.x = h.cx; p.z = h.b.z1 + 8; p.aim = Math.PI;
+  for (let k = 0; k < 600 && ruin.left[h.first] === h.b.floors && [...ruin.left.slice(h.first, h.first + h.count)].every(v => v === h.b.floors); k++) { p.ammo = 9; S.priv[0].cmd = { mx: 0, mz: 0, ax: 0, az: -9, manual: true }; sim.step(); for (const e of sim.drainEvents()) if (e.w === 'cannon' && e.t === 'shot') shells++; }
+  assert(shells >= 1 && shells <= 6, shells + ' shells'); S.priv[0].cmd = { mx: 0, mz: 0, ax: 0, az: 0 }; for (let k = 0; k < 60; k++) sim.step(); sim.drainEvents(); let high = 0; for (let c = 0; c < 25600; c++) high = Math.max(high, ruin.high[c]); assert(high > 5);
+  for (let k = 0; k < 30; k++) { S.priv[0].cmd = { mx: 0, mz: 0, ax: 0, az: -9 }; sim.step(); for (const e of sim.drainEvents()) if (e.w === 'cannon') seen++; } assert.equal(seen, 0, 'without the manual key it leaves houses alone'); return `${shells} shells for the first floor of a house of ${h.b.floors}`;
+});
+test('what comes down buries the horde under it; ours are hurt and never killed', () => {
+  const r = empty('block8', 'wick'), { p, S, sim, ruin, plan, L, s } = r, h = plan.houses.filter(h => inside(L, h) && h.b.floors >= 5)[0]; let killed = 0, cells = 0; S.field.step = () => {};
+  for (const c of S.field.route.order) if (Math.abs(X(c) - h.cx) < 26 && Math.abs(Z(c) - h.cz) < 26) { S.field.walkers[c] = 10; s.stats.spawned += 10; cells++; } let x = 0, z = 0; for (const [a, b] of [[h.cx, h.b.z1 + 4], [h.cx, h.b.z0 - 4], [h.b.x1 + 4, h.cz], [h.b.x0 - 4, h.cz]]) if (L.unitFree(a, b, 1.2)) { x = a; z = b; } p.x = x; p.z = z; S.hurt = (f => (q, d) => f(q, d))(S.hurt);
+  const bite = s.players[0].hp; for (const c of [L.cellOf(x, z)]) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) S.field.walkers[c + j * 160 + i] = 0; s.stats.spawned = sim.fieldTotal() + s.stats.killed; wreck(r, h); for (let k = 0; k < 60; k++) { sim.step(); for (const e of sim.drainEvents()) if (e.t === 'kills' && e.w === 'rubble') { killed += e.n; assert.equal(e.slot, 0); } }
+  assert(killed > 60, 'buried ' + killed); assert(!p.down); assert(p.hp < bite, 'hurt'); assert(p.hp >= p.maxHp * RULES.hurt.floor - 1); assert(Math.abs(sim.fieldTotal() - (s.stats.spawned - s.stats.killed)) < 1); return `${killed.toFixed(0)} bodies (three times as many on the page), squad down to ${(p.hp / p.maxHp * 100).toFixed(0)} %`;
+});
+test('rubble in the way: slower on foot, a tank grinds over a low heap, wheels go round, nobody gets stuck', () => {
+  const r = empty(), { L, ruin, S } = r, lane = L.cellOf(1, -90), over = {}; for (const [dm, name] of [[0, 'open'], [5, 'low'], [16, 'heap'], [40, 'hill']]) { for (let i = -5; i <= 5; i++) ruin.high[lane + i] = ruin.high[lane + i - 160] = dm; ruin.changed++; S.ruin.ground.update();
+    for (const kind of ['wick', 'anvil', 'rain']) { let u = { kind, x: X(lane), z: Z(lane) + 14, y: 0, ry: Math.PI, aim: 0, aimR: 9 }, t = 0; while (u.z > Z(lane) - 18 && t < 60) { u = { ...u, ...moveUnit(u, { mx: 0, mz: -1 }, DT, L) }; t += DT; } (over[kind] ??= {})[name] = t; } }
+  assert(over.wick.low > over.wick.open && over.wick.heap > over.wick.open * 1.3 && over.wick.hill < 60); assert(over.anvil.low < over.anvil.open * 1.3 && over.anvil.heap < 60 && over.anvil.hill >= 60); assert(over.rain.heap >= 60 && over.rain.low < 20);
+  for (const kind of ['anvil', 'rain']) { let u = { kind, x: X(lane), z: Z(lane), y: 0, ry: Math.PI, aim: 0, aimR: 9 }, n = 0; while (u.z > Z(lane) - 12 && n < 900) { u = { ...u, ...moveUnit(u, { mx: 0, mz: -1 }, DT, L) }; n++; } assert(n < 900, kind + ' buried in 4 m of rubble gets out'); }
+  return Object.entries(over).map(([k, o]) => k + ' ' + Object.values(o).map(v => (v >= 60 ? 'no' : v.toFixed(1))).join('/')).join(', ') + ' s';
+});
+test('rubble stops bullets and hand lamps, but not from the air; where a house has gone one can see through', () => {
+  const r = empty(), { L, ruin, S, plan, sim } = r, a = L.cellOf(1, -90), o = [X(a), Z(a) + 30], b = [X(a), Z(a) - 30]; assert(clear(L, ...o, ...b)); for (let i = -6; i <= 6; i++) ruin.high[a + i] = 20; ruin.changed++; S.ruin.ground.update();
+  assert(!clear(L, ...o, ...b)); assert(clear(L, ...o, X(a), Z(a)), 'who stands on it can be seen'); assert(clear(L, X(a), Z(a), ...b)); assert(sees(L, o[0], 28, o[1], b[0], 1, b[1])); S.field.walkers[a] = 9; S.field.walkers[a - 480] = 9; assert.equal(stop(S, ...o, Math.PI, 60).c, a); S.field.walkers[a] = 0; assert(stop(S, ...o, Math.PI, 60).at < 0);
+  const h = plan.houses.find(h => inside(L, h) && h.b.floors >= 4 && L.unitFree(h.cx, h.b.z1 + 5, 1) && L.unitFree(h.cx, h.b.z0 - 5, 1)), line = [h.cx, 26, h.b.z1 + 60, h.cx, 1, h.b.z0 - 4]; const was = sees(L, ...line), open = L.unitFree(h.cx, h.cz, 1.1); wreck(r, h); for (let k = 0; k < 40; k++) sim.step(); assert(!was && sees(L, ...line)); assert(!open && L.unitFree(h.cx, h.cz, 1.1)); assert(!layoutOf('block8').unitFree(h.cx, h.cz, 1.1), 'other matches keep the house');
+});
+test('a blocked road: the horde goes round when there is a shorter way, else over it, slowly', () => {
+  const r = empty(), { L, S, s, ruin } = r, { field } = S, cut = [], from = L.gateCells[1].front[2]; for (let i = -9; i <= 9; i++) for (let j = 0; j < 3; j++) { const c = L.cellOf(i * 4 + 1, -120 + j * 4); if (L.grid.walk[c]) cut.push(c); } const way = () => { let c = from, n = 0, over = 0; while (field.route.nb[c * 3] >= 0 && n++ < 400) { c = field.route.nb[c * 3]; if (cut.includes(c)) over++; } return [n, over, field.route.dist[from]]; };
+  s.zones.forEach(z => { z.dark = true; z.light = 0; }); S.stale = true; r.sim.step(); const a = way(); for (const c of cut) ruin.high[c] = 60; ruin.changed++; for (let k = 0; k < RULES.route + 1; k++) r.sim.step(); const b = way(); assert(a[1] > 0, 'the straight way leads through'); assert(b[1] < a[1] || b[2] > a[2] * 1.05); assert(b[0] < 400);
+  // and the crowd standing before it does get to the other side
+  for (const i of [0, 1, 2]) for (const c of L.gateCells[1].wall) field.shut[c] = 0; const start = cut.map(c => c - 480).filter(c => L.grid.walk[c]); for (const c of start) { field.walkers[c] = 8; s.stats.spawned += 8; } const all = field.total(); let t = 0; while (t++ < 900) { r.sim.step(); let past = 0; for (const c of field.route.order) if (Z(c) > -104 && Z(c) < 60) past += field.walkers[c] + field.runners[c]; if (past > all * 0.5 || s.stats.killed > all * 0.5) break; } assert(t < 900, 'they get past'); return `way ${a[2] * 0.4 | 0} m, blocked ${b[2] * 0.4 | 0} m; half of them past after ${(t / 10).toFixed(0)} s`;
+});
+test('not more than the limit falls in a match, and computer players use up only their part', () => {
+  const out = []; for (const city of CITY_IDS) { const r = empty(city), { ruin, plan, S } = r, limit = S.ruin.limit; let n = 0; for (const slot of [1, 0]) { for (const h of plan.houses) for (let k = 0; k < 40; k++) { ruin.hit('bomb', h.cx, 1, h.b.z1, slot); ruin.hit('bomb', h.b.x0, 1, h.cz, slot); } for (let k = 0; k < 200; k++) ruin.step(); if (slot) { assert(S.ruin.books.spent <= limit * RULES.bots); n = S.ruin.books.houses.size; } }
+    const down = plan.houses.filter(h => { for (let i = h.first; i < h.first + h.count; i++) if (ruin.left[i] < h.b.floors) return true; }); assert.equal(down.length, S.ruin.books.houses.size); assert(ruin.books.made <= limit + 1, city); assert(S.ruin.books.spent > limit * 0.85); out.push(`${city} ${n} + ${down.length - n} houses`); } return out.join(', ');
+});
+test('two matches side by side do not share their rubble, and the map itself stays as it was', () => {
+  const L = layoutOf('block8'), was = copy(L), a = empty(), b = empty(); wreck(a, a.plan.houses.find(h => inside(L, h))); for (let k = 0; k < 50; k++) { a.sim.step(); b.sim.step(); } assert(a.ruin.total() > 100); assert.equal(b.ruin.total(), 0); copy(L).forEach((g, i) => assert.deepEqual(g, was[i])); copy(b.L).forEach((g, i) => assert.deepEqual(g, was[i])); assert.notDeepEqual(copy(a.L)[0], was[0]);
+});
+const summary = s => JSON.stringify([s.tick, s.stats, s.players, s.foes, s.gates, ruinSum(s.ruin)]);
+test('a page that only gets the messages has the same rubble, the same ground and the same way for the horde; so has one that comes late', () => {
+  const room = new Room({ seed: 7, auto: false }), pages = []; const join = () => { const me = { state: createSim({ seed: 1 }).state, ground: new Ground(layoutOf('block8')), dark: '', flow: null, falls: 0, bytes: 0, n: 0 }; follower(me.ground).log = []; let model = new P.Model(me.state), seq = 0; const conn = { close() {}, send(b) { const i = new P.Reader(b), t = i.u8(); if (t !== P.SERVER.snap) return; const f = i.u8(), frame = i.u32(); i.u8(); for (let k = 0; k < 6; k++) i.f32(); if (f & 2) i.u32(); i.raw(i.vu()); const fell = i.raw(i.vu()); me.bytes += fell.length; me.n++; me.most = Math.max(me.most ?? 0, f & 1 ? 0 : fell.length); model.read(i, !!(f & 1)); model.apply(me.state); const turned = follow(me.ground, me.state.tick, fell, !!(f & 1)), dark = me.state.zones.map(z => z.dark); if (turned || dark.join() !== me.dark) { me.dark = dark.join(); me.flow = buildFlow(me.ground.V, dark, me.flow); } conn.onmessage(P.input(new P.Writer(32), ++seq & 255, frame, { mx: 0, mz: 0, ax: 0, az: 0 })); } }; room.attach(conn); conn.onmessage(P.hello({ name: 'T' })); pages.push(me); return me; };
+  join(); let falls = 0; const same = me => { const { V } = me.ground, L = room.sim.layout; L.ground.update();                    // what shells have chipped off a heap late in the step: the match itself looks at the start of the next one
+    assert.equal(ruinSum(me.ground.ruin), ruinSum(room.sim.state.ruin)); copy(V).forEach((g, i) => assert.deepEqual(g, copy(L)[i])); assert.deepEqual(me.flow.flow, room.sim.state.field.flow); };
+  for (let k = 0; k < 1500; k++) { const { S = room.sim.debug } = {}, h = S.ruin.ground.plan.houses[k * 7 % 80]; if (k % 40 === 5) for (let q = 0; q < 12; q++) S.blasts.push({ t: 0, x: h.cx + q % 3, y: 2, z: h.b.z1, r: 1, foe: 0, slot: 40, w: 'strike', house: true }); if (k === 700 || k === 1203) join(); room.step(); if (k % 25 === 0 || k > 1490) pages.forEach(same); } falls = room.sim.state.ruin.books.made; assert(falls > 700, String(falls)); room.close(); return `${falls} units fell; ${(pages[0].bytes / pages[0].n).toFixed(2)} bytes a frame, at most ${pages[0].most}`;
+});
+if (!process.argv.includes('--quick')) test('whole matches in every city: the same seed gives the same match; what computer players bring down by themselves', () => {
+  const out = []; for (const city of CITY_IDS) { const play = () => { const sim = createSim({ seed: 11, city }), s = sim.state; let ms = 0, worst = 0, n = 0, buried = 0; while (s.phase !== 'dawn' && s.phase !== 'lost') { const t = performance.now(); sim.step(); const d = performance.now() - t; ms += d; if (s.tick > 100) worst = Math.max(worst, d); n++; for (const e of sim.drainEvents()) if (e.t === 'kills' && e.w === 'rubble') buried += e.n; } return { s, sim, note: `${city}: ${s.phase} after ${s.time.toFixed(0)} s, ${sim.debug.ruin.books.houses.size} houses, ${s.ruin.books.made} units, ${buried.toFixed(0)} buried, ${(ms / n).toFixed(2)} ms a step, worst ${worst.toFixed(1)}` }; }; const a = play(); if (city === 'block8') assert.equal(summary(a.s), summary(play().s)); out.push(a.note); } return '\n     ' + out.join('\n     ');
+});
+console.log(`all ${passed} passed`);

@@ -20,7 +20,7 @@ export function createCues({ fx, audio, actors, rig, camera, late, horde, G = L.
   const quiet = () => { for (const s of guns) audio.gatling?.(false, 0, s === me, 0, s); guns.clear(); audio.rotor?.(false); audio.sprint?.(false); audio.hordeBed?.(0); };
   const C = {
     /** Screen shake: on, off, or ask. Remembered in the browser; ?shake=0 turns it off for one visit. */
-    shake(on) { if (on !== undefined) { shaking = !!on; try { localStorage.setItem('ls.shake', on ? '1' : '0'); } catch { /* private window */ } } return shaking; }, dist: (x, z) => (u ? dist(x, z) : 0), pan,
+    shake(on) { if (on !== undefined) { shaking = !!on; try { localStorage.setItem('ls.shake', on ? '1' : '0'); } catch { /* private window */ } } return shaking; }, dist: (x, z) => (u ? dist(x, z) : 0), pan, quake: shake,
     /** Before a list of events. */
     begin(mine, now) { me = mine; t = now; u = actors.units[me]; if (!shaking) rig.shake = 0; },
     /** One event. True: taken care of, nothing left for main.js to do. */
@@ -37,10 +37,10 @@ export function createCues({ fx, audio, actors, rig, camera, late, horde, G = L.
         case 'foeDie': if (e.type === 'boss') audio.crash(dist(e.x, e.z), pan(e.x, e.z)); return false;
       } return false;
     },
-    /** Every frame, after the units have moved. live: the player sits in this unit and the match is on. aimR: how far away he points. */
-    frame(dt, s, { live, over, aimR = 0, wants = false }) {
+    /** Every frame, after the units have moved. live: the player sits in this unit and the match is on. aimR: how far away he points; wide: with a thumb. sight: whom somebody can see. */
+    frame(dt, s, { live, over, aimR = 0, wants = false, sight, wide }) {
       const p = s.players[me]; u = actors.units[me]; if (over) { if (tick >= 0) { quiet(); tick = -1; } return; } if (tick < 0) tick = 0;
-      if (live && !p.down) drawAim(fx.guides, u, p, s.field, aimR, t, s.foes);
+      if (live && !p.down) drawAim(fx.guides, u, p, s.field, aimR, t, s.foes, sight, wide);
       // the crowd as one thick murmur
       if ((bedT -= dt) <= 0) { bedT = 0.1; let n = 0; const W = s.field.walkers, Q = s.field.runners; for (let z = u.z - 60; z <= u.z + 60; z += 4) for (let x = u.x - 60; x <= u.x + 60; x += 4) if (hypot(x - u.x, z - u.z) < 60) { const c = L.cellOf(x, z); if (c >= 0) n += W[c] + Q[c]; } bed += (min(1, n / 400) - bed) * 0.15; audio.hordeBed?.(bed); }
       if ((gatT -= dt) <= 0) { gatT = 0.2; s.players.forEach((q, i) => { const on = q.gat > 0 && !q.down; if (!on && !guns.has(i)) return; on ? guns.add(i) : guns.delete(i); audio.gatling?.(on, dist(q.x, q.z), i === me, i === me ? 0 : pan(q.x, q.z), i); }); }

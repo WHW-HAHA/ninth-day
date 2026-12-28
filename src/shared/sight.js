@@ -5,18 +5,19 @@ import { SIGHT, UNITS, HORDE } from './constants.js';
 const N = 160, C = N * N, { sin, cos, sqrt, abs, min, max, floor, hypot } = Math, lo = v => max(0, floor((v + 318) / 4)), hi = v => min(N - 1, floor((v + 322) / 4)), at = i => i * 4 - 318;       // cells whose middle may lie within v
 
 /** What never changes, worked out once per map: which cells each block, each gate and the plaza light up, the bearing of every cell from the lighthouse, how high the houses stand. */
-let baked = null;
+const BAKED = new WeakMap();
 function bake(L) {
-  if (baked?.L === L) return baked; const { grid } = L, zones = L.zones.map(() => new Set()), plaza = new Set(), tall = new Float32Array(C), T = L.TOWER;
+  L = L.base ?? L; if (BAKED.has(L)) return BAKED.get(L); const { grid } = L, zones = L.zones.map(() => new Set()), plaza = new Set(), tall = new Float32Array(C), T = L.TOWER;
   const round = (set, x, z, r) => { for (let j = lo(z - r); j <= hi(z + r); j++) for (let i = lo(x - r); i <= hi(x + r); i++) { const c = j * N + i; if (!grid.solid[c] && hypot(at(i) - x, at(j) - z) <= r && open(L, x, z, i, j)) set.add(c); } };
   for (const o of L.props) if (o.type === 'lamp') { const z = L.zoneAt(o.x, o.z); if (z < 255) round(zones[z], o.x + sin(o.ry) * SIGHT.arm, o.z + cos(o.ry) * SIGHT.arm, SIGHT.lamp); }
   for (const d of L.depots) round(d.always ? plaza : zones[d.zone], d.x, d.z, SIGHT.depot);
-  const gates = L.GATES.map(g => { const out = []; for (let c = 0; c < C; c++) { if (grid.solid[c]) continue; const x = at(c % N) - g.x, z = at((c / N) | 0) - g.z, f = x * g.d[0] + z * g.d[1], s = abs(x * g.d[1]) + abs(z * g.d[0]); if (f > 0 ? f <= SIGHT.gate.out && s <= g.half + 4 + f * SIGHT.gate.wide : hypot(x, z) <= SIGHT.gate.in && open(L, g.x - g.d[0], g.z - g.d[1], c % N, (c / N) | 0)) out.push(c); } return out; });
+  const gates = L.GATES.map(g => { const out = [], G = SIGHT.gate, w = g.half + 4 + G.out * G.wide, side = (p, d, e) => [min(p - G.in, p + min(0, d) * G.out - abs(e) * w), max(p + G.in, p + max(0, d) * G.out + abs(e) * w)], [x0, x1] = side(g.x, g.d[0], g.d[1]), [z0, z1] = side(g.z, g.d[1], g.d[0]); for (let j = lo(z0); j <= hi(z1); j++) for (let i = lo(x0); i <= hi(x1); i++) { const c = j * N + i; if (grid.solid[c]) continue; const x = at(i) - g.x, z = at(j) - g.z, f = x * g.d[0] + z * g.d[1], s = abs(x * g.d[1] - z * g.d[0]); if (f > 0 ? f <= SIGHT.gate.out && s <= g.half + 4 + f * SIGHT.gate.wide : hypot(x, z) <= SIGHT.gate.in && open(L, g.x - g.d[0], g.z - g.d[1], i, j)) out.push(c); } return out; });
   const ring = Array.from({ length: RING }, () => []); for (let c = 0; c < C; c++) { if (grid.solid[c]) continue; const x = at(c % N) - T.x, z = at((c / N) | 0) - T.z, d = hypot(x, z); if (d <= SIGHT.plaza) plaza.add(c); if (d < HORDE.beamRange) ring[turnOf(Math.atan2(x, z))].push(c); }
-  for (const b of L.buildings) for (let j = lo(b.z0); j <= hi(b.z1); j++) for (let i = lo(b.x0); i <= hi(b.x1); i++) if (at(i) > b.x0 && at(i) < b.x1 && at(j) > b.z0 && at(j) < b.z1) tall[j * N + i] = b.h;
+  for (const b of L.solids) for (let j = lo(b.z0); j <= hi(b.z1); j++) for (let i = lo(b.x0); i <= hi(b.x1); i++) if (b.f ? inBox(b, at(i), at(j)) : at(i) > b.x0 && at(i) < b.x1 && at(j) > b.z0 && at(j) < b.z1) tall[j * N + i] = max(b.f ? tall[j * N + i] : 0, b.h);
   for (let j = lo(T.z - 6); j <= hi(T.z + 6); j++) for (let i = lo(T.x - 6); i <= hi(T.x + 6); i++) tall[j * N + i] = hypot(at(i) - T.x, at(j) - T.z) < 4 ? 33 : 9.6;
-  return baked = { L, zones: zones.map(s => [...s]), plaza: [...plaza], gates, ring, tall };
+  const map = { zones: zones.map(s => [...s]), plaza: [...plaza], gates, ring, tall }; BAKED.set(L, map); return map;
 }
+const inBox = (b, x, z) => { const u = x - b.x, v = z - b.z, [fx, fz] = b.f; return abs(u * fz - v * fx) < b.w / 2 && abs(u * fx + v * fz) < b.d / 2; };       // a house that stands askew (city/free.js)
 const RING = 720, turnOf = a => ((Math.round(a / (Math.PI * 2) * RING) % RING) + RING) % RING;      // half degrees
 
 /** Is there no house on the straight line from x, z to the middle of cell i, j. With tall and y: from that height down to the street, over the roofs that are low enough. */
@@ -49,6 +50,14 @@ export class Sight {
     if (on) { mark(map.plaza); const w = Math.round(HORDE.beamHalf / (Math.PI * 2) * RING); for (const b of s.tower.beams) for (let q = turnOf(b.a) - w; q <= turnOf(b.a) + w; q++) mark(map.ring[(q + RING) % RING]); }
     const { zone } = L.grid; for (let c = 0; c < C; c++) sky[c] = zone[c] < 255 && s.zones[zone[c]].dark ? 0 : 1;
   }
+  /** Houses have come down (src/sim/ruin.js): boxes, the ground they stood on; tops, [cell, metres that still stand there]. The street lamps near them reach further now, over the heaps, for they hang high; the searchlight and the falcon look over what is lower. */
+  reshape(boxes, tops) {
+    const { L } = this, { solid } = L.grid, W = { grid: { solid: solid.map(v => +(v === 1)) } }, M = this.own ? this.map : this.map = { ...this.map, zones: [...this.map.zones], ring: [...this.map.ring], tall: this.map.tall.slice() }, again = new Set(), T = L.TOWER; this.own = true; this.key.fill(-1);
+    const lights = []; for (const o of L.props) if (o.type === 'lamp') { const z = L.zoneAt(o.x, o.z); if (z < 255) lights.push([z, o.x + sin(o.ry) * SIGHT.arm, o.z + cos(o.ry) * SIGHT.arm, SIGHT.lamp]); } for (const d of L.depots) if (!d.always) lights.push([d.zone, d.x, d.z, SIGHT.depot]);
+    for (const b of boxes) for (const [q, x, z, r] of lights) if (hypot(max(b.x0 - x, 0, x - b.x1), max(b.z0 - z, 0, z - b.z1)) < r) again.add(q);
+    for (const [c, h] of tops) { M.tall[c] = h; const x = at(c % N) - T.x, z = at((c / N) | 0) - T.z, k = turnOf(Math.atan2(x, z)); if (solid[c] !== 1 && hypot(x, z) < HORDE.beamRange && !M.ring[k].includes(c)) M.ring[k] = [...M.ring[k], c]; }
+    for (const q of again) { const set = new Set(); for (const [k, x, z, r] of lights) if (k === q) for (let j = lo(z - r); j <= hi(z + r); j++) for (let i = lo(x - r); i <= hi(x + r); i++) { const c = j * N + i; if (!W.grid.solid[c] && hypot(at(i) - x, at(j) - z) <= r && open(W, x, z, i, j)) set.add(c); } M.zones[q] = [...set]; }
+  }
   /** What one unit lights up, and the ground right round it. */
   #carried(p) {
     const { x, z } = p, sx = sin(p.aim), sz = cos(p.aim); this.#round(x, z, SIGHT.near, null, 0);
@@ -63,11 +72,11 @@ export class Sight {
   /** All cells with their middle within r of x, z; from: the unit whose lamp it is, so houses stand in its way, seen from the height y (0: from the street). */
   #round(x, z, r, from, y) {
     const { seen, L } = this, rr = r * r, i0 = lo(x - r), i1 = hi(x + r), tall = y ? this.map.tall : null;
-    for (let j = lo(z - r), j1 = hi(z + r); j <= j1; j++) for (let i = i0, dz = (at(j) - z) ** 2; i <= i1; i++) { const c = j * N + i; if (seen[c] || (at(i) - x) ** 2 + dz > rr) continue; if (!from || (!L.grid.solid[c] && open(L, from.x, from.z, i, j, tall, y))) seen[c] = 1; }
+    for (let j = lo(z - r), j1 = hi(z + r); j <= j1; j++) for (let i = i0, dz = (at(j) - z) ** 2; i <= i1; i++) { const c = j * N + i; if (seen[c] || (at(i) - x) ** 2 + dz > rr) continue; if (!from || (L.grid.solid[c] !== 1 && open(L, from.x, from.z, i, j, tall, y))) seen[c] = 1; }
   }
   /** A lamp that shines along sx, sz. */
   #cone(p, sx, sz, far, half) {
     const { seen, L } = this, { x, z } = p, w = far * Math.tan(half), ex = x + sx * far, ez = z + sz * far, a = x + sx * far + sz * w, b = z + sz * far - sx * w, c1 = x + sx * far - sz * w, d1 = z + sz * far + sx * w, q = cos(half) ** 2, i0 = lo(min(x, ex, a, c1)), i1 = hi(max(x, ex, a, c1)), j1 = hi(max(z, ez, b, d1));
-    for (let j = lo(min(z, ez, b, d1)); j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * N + i; if (seen[c]) continue; const u = at(i) - x, v = at(j) - z, f = u * sx + v * sz, dd = u * u + v * v; if (f <= 0 || dd > far * far || f * f < q * dd) continue; if (!L.grid.solid[c] && open(L, x, z, i, j)) seen[c] = 1; }
+    for (let j = lo(min(z, ez, b, d1)); j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * N + i; if (seen[c]) continue; const u = at(i) - x, v = at(j) - z, f = u * sx + v * sz, dd = u * u + v * v; if (f <= 0 || dd > far * far || f * f < q * dd) continue; if (L.grid.solid[c] !== 1 && open(L, x, z, i, j)) seen[c] = 1; }
   }
 }

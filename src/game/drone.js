@@ -8,8 +8,8 @@ import { POOL } from './squad-light.js';
 
 const { sin, cos, abs, min, max, atan2 } = Math, hypot = (a, b) => Math.sqrt(a * a + b * b), TAU = Math.PI * 2, wrap = a => a - TAU * Math.floor(a / TAU + 0.5), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (dt, k) => 1 - Math.exp(-dt * k);
 const HIGH = UNITS.wick.ability.drone.y, LEAD = 1.5, ROUND = 12, SPIN = 0.95, SIDE = 1.7;            // metres above the street; metres towards the aim; radius of the circle; radians a second round it; clear of a wall
-/** How the pool is drawn: a lamp y metres above its middle with reach r. Wide: the same while the drone circles. The light has faded at about two thirds of r, which is where the rules end it. Less on a street whose own lamps burn, and never brighter than one of them. */
-export const LAMP = { y: 8, r: POOL.r * 1.5, k: DAY ? 900 : 340, lit: 0.55, rgb: [1, 0.8, 0.55], wide: { y: 17, r: POOL.round * 1.5, k: DAY ? 3000 : 1250 } };
+/** How the pool is drawn: a lamp y metres above its middle with reach r. Wide: the same while the drone circles. The light has faded at about three quarters of r, which is where the rules end it. Less on a street whose own lamps burn, and never brighter than one of them. */
+export const LAMP = { y: 8, r: POOL.r * 1.3, k: DAY ? 900 : 340, lit: 0.55, rgb: [1, 0.8, 0.55], wide: { y: 17, r: POOL.round * 1.18, k: DAY ? 3000 : 1250 } };
 const BOX = L.buildings.map(b => ({ x0: b.x0 - SIDE, x1: b.x1 + SIDE, z0: b.z0 - SIDE, z1: b.z1 + SIDE, h: b.h + 2.6 })), T = L.TOWER, KEEP = 9;
 export const makeFlight = i => ({ on: false, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: i * 2.4, k: 0, r: ROUND, yaw: 0, pitch: 0, roll: 0, up: 0, lx: 0, lz: 0, la: 0, lk: 0, lw: 0, tk: 0, ta: 0, tr: 0, tx: 0, tz: 0, seen: -9, nx: 1e9, nz: 1e9, near: [] });
 let near = BOX;

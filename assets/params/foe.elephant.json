@@ -1,0 +1,20 @@
+{
+  "id": "foe.elephant",
+  "note": "攻城兽 · 象（上海）：动物园里出来的亚洲象。按真象的 1.75 倍：肩高约 4.8 米，长约 9 米。背脊像山梁，大耳朵破了边，右牙断了。",
+  "params": {
+    "hideCol": {"name": "皮", "color": "elephantHide"},
+    "hideTop": {"name": "朝上的皮", "color": "elephantTop"},
+    "skin": {"name": "病皮", "color": "beastSkin"},
+    "foot": {"name": "脚", "color": "beastHoof"},
+    "ear": {"name": "耳朵", "color": "elephantEar"},
+    "tusk": {"name": "牙", "color": "elephantTusk"},
+    "eye": {"name": "眼（沿用巨汉的眼色）", "color": "bruteEye"},
+    "size": {"name": "整体大小（1 = 真象，肩高 2.75 米）", "v": 1.75, "min": 1, "max": 2, "step": 0.01},
+    "girth": {"name": "身子有多宽（越小越瘦）", "v": 1, "min": 0.8, "max": 1.3, "step": 0.01},
+    "ears": {"name": "耳朵有多大", "v": 1.2, "min": 0.7, "max": 1.6, "step": 0.01},
+    "tusks": {"name": "左牙有多长", "v": 1.2, "min": 0.5, "max": 1.8, "step": 0.01},
+    "mange": {"name": "病皮有多少", "v": 0.4, "min": 0, "max": 1, "step": 0.01},
+    "eyes": {"name": "眼睛大小（0 = 不要）", "v": 1, "min": 0, "max": 2, "step": 0.05},
+    "tris": {"name": "身体的三角形数", "v": 2000, "min": 1200, "max": 2300, "step": 50}
+  }
+}

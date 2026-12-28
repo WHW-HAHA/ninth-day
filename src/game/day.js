@@ -36,7 +36,7 @@ export const GROUND_SIZE = 800;
 
 /** The lighthouse holds two rays, each on its own bearing (uBeam: sin, cos of one, sin, cos of the other) and with its own strength (uBeamK). Soft across, so that nothing on the ground shows an edge. */
 export const BEAM = `uniform vec4 uBeam;uniform vec2 uBeamK,uTw;
-float ray(vec2 d,vec2 q){float al=dot(d,q);if(al<=0.)return 0.;float ac=(q.x*d.y-q.y*d.x)/(4.+al*.155);return exp(-2.2*ac*ac)*smoothstep(8.,46.,al)*(1.-smoothstep(150.,262.,al));}
+float ray(vec2 d,vec2 q){float al=dot(d,q);if(al<=0.)return 0.;float ac=(q.x*d.y-q.y*d.x)/(2.6+al*.15);return exp(-2.2*ac*ac)*smoothstep(8.,46.,al)*(1.-smoothstep(196.,290.,al));}
 float beamAt(vec2 p){vec2 q=p-uTw;return uBeamK.x*ray(uBeam.xy,q)+uBeamK.y*ray(uBeam.zw,q);}`;
 export const DAY_PARS = `${BEAM}
 uniform sampler2D tDyn,tDynD,tDust;uniform vec4 uDB,uDBox;uniform float uClk,uShK;uniform mat4 uShM;uniform sampler2DShadow tSh;uniform vec3 uHaze,uPall;
@@ -64,6 +64,7 @@ export const DAY_LIGHT = fill => `{
   }}`;
 /** Last: the pall itself, thick near the ground and billowing, then the haze over the sprawl. thin: units and bodies stay readable inside it. */
 export const DAY_AIR = thin => `{
+  outgoingLight=mix(uPall*(.75+.45*texture(tN3,vWP*.011).r),outgoingLight,mix(.2,1.,SEEN));                       // whom nobody can see is a shape in the dust and nothing more (look.js: SEEN)
   float b=texture(tN3,vec3(vWP.xz*.0031+uClk*vec2(.0042,-.0026),uClk*.004)).r;
   float k=dz*${['.66', '.40', '.27'][+thin]}*(.45+.95*smoothstep(.36,.62,b))*exp(-max(vWP.y-3.,0.)*.018);
   outgoingLight=mix(outgoingLight,uPall*(.55+.95*b),min(k,.86));

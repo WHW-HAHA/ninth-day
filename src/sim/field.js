@@ -5,8 +5,8 @@ const N = 160, C = N * N, STEP = [[1, 0, 10], [-1, 0, 10], [0, 1, 10], [0, -1, 1
 export const UNIT = 0.4;                                               // metres per distance unit
 const FAR = 0xffff;
 
-/** Integer Dijkstra with buckets. seeds: [[cell, startDistance]]. Fills dist, returns cells in settling order. */
-export function spread(mask, seeds, dist) {
+/** Integer Dijkstra with buckets. seeds: [[cell, startDistance]]. Fills dist, returns cells in settling order. cost: tenths of the usual price of a cell (10: open street), for rubble (src/sim/ruin.js). */
+export function spread(mask, seeds, dist, cost = null) {
   dist.fill(FAR); const buckets = [], order = []; const put = (d, c) => (buckets[d] ??= []).push(c);
   for (const [c, d] of seeds) if (d < dist[c]) { dist[c] = d; put(d, c); }
   for (let d = 0; d < buckets.length; d++) {
@@ -15,52 +15,50 @@ export function spread(mask, seeds, dist) {
       const c = b[k]; if (dist[c] !== d) continue; order.push(c); const i = c % N, j = (c / N) | 0;
       for (const [dx, dz, w] of STEP) {
         const x = i + dx, z = j + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue; const t = z * N + x;
-        if (!mask[t] || d + w >= dist[t] || (w === 14 && (!mask[c + dx] || !mask[c + dz * N]))) continue;       // no squeezing past corners
-        dist[t] = d + w; put(d + w, t);
+        const e = cost ? d + Math.round(w * (cost[c] + cost[t]) / 20) : d + w; if (!mask[t] || e >= dist[t] || (w === 14 && (!mask[c + dx] || !mask[c + dz * N]))) continue;       // no squeezing past corners
+        dist[t] = e; put(e, t);
       }
     }
   }
   return order;
 }
-let towerSeeds = null, towerDist = null;
-export function towerField(layout) {
-  if (!towerDist) {
-    towerSeeds = []; const { grid, TOWER, cellX, cellZ } = layout;
-    for (let c = 0; c < C; c++) if (grid.walk[c] && Math.hypot(cellX(c) - TOWER.x, cellZ(c) - TOWER.z) < TOWER.r + 4) towerSeeds.push([c, 0]);
-    towerDist = new Uint16Array(C); spread(grid.walk, towerSeeds, towerDist);
-  }
-  return towerDist;
+/** What a map gives once and for all, worked out when first asked for and kept as long as the map: a process may run matches in several cities. */
+const KEEP = new WeakMap(), keep = layout => { let k = KEEP.get(layout); if (!k) KEEP.set(layout, k = { seeds: null, tower: null, roads: null, nav: new Map(), relays: null }); return k; };
+/** Cells round the foot of the tower and the way to them from everywhere. */
+function foot(layout) {
+  layout = layout.base ?? layout; const k = keep(layout); if (k.tower) return k; const { grid, TOWER, cellX, cellZ } = layout; k.seeds = [];
+  for (let c = 0; c < C; c++) if (grid.walk[c] && Math.hypot(cellX(c) - TOWER.x, cellZ(c) - TOWER.z) < TOWER.r + 4) k.seeds.push([c, 0]);
+  k.tower = new Uint16Array(C); spread(grid.walk, k.seeds, k.tower); return k;
 }
-export const footCells = layout => (towerField(layout), towerSeeds.map(s => s[0]));
-let roads = null;
+export const towerField = layout => foot(layout).tower;
+export const footCells = layout => foot(layout).seeds.map(s => s[0]);
 /**
  * The way to the lighthouse for something wider than an alley: `next[c]` is the cell after c, -1 at the end. Ground closer than `room` metres
  * to a building costs `cost` times as much, so it keeps to the middle of the roads, but nothing is shut to it and it cannot get stuck.
- * The map never changes, so this is worked out once per process.
+ * The map never changes, so this is worked out once.
  */
 export function roadField(layout, room = 7, cost = 10) {
-  if (roads) return roads; const { walk } = layout.grid, { cellX, cellZ } = layout, dear = new Uint8Array(C).fill(1), dist = new Uint32Array(C).fill(0xffffffff), next = new Int32Array(C).fill(-1), buckets = []; towerField(layout);
-  for (let c = 0; c < C; c++) if (walk[c]) for (const b of layout.buildings) if (Math.hypot(Math.max(b.x0 - cellX(c), 0, cellX(c) - b.x1), Math.max(b.z0 - cellZ(c), 0, cellZ(c) - b.z1)) < room) { dear[c] = cost; break; }
-  const put = (d, c) => (buckets[d] ??= []).push(c); for (const [c] of towerSeeds) { dist[c] = 0; put(0, c); }
+  layout = layout.base ?? layout; const kept = foot(layout); if (kept.roads) return kept.roads; const { walk } = layout.grid, { cellX, cellZ } = layout, dear = new Uint8Array(C).fill(1), dist = new Uint32Array(C).fill(0xffffffff), next = new Int32Array(C).fill(-1), buckets = [];
+  const lo = v => Math.max(0, Math.floor((v - room + 318) / 4)), hi = v => Math.min(N - 1, Math.ceil((v + room + 318) / 4)); for (const b of layout.solids) for (let j = lo(b.z0); j <= hi(b.z1); j++) for (let i = lo(b.x0); i <= hi(b.x1); i++) { const c = j * N + i; const x = cellX(c) - (b.f ? b.x : 0), z = cellZ(c) - (b.f ? b.z : 0); if ((b.f ? Math.hypot(Math.max(0, Math.abs(x * b.f[1] - z * b.f[0]) - b.w / 2), Math.max(0, Math.abs(x * b.f[0] + z * b.f[1]) - b.d / 2)) : Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1))) < room) dear[c] = cost; }
+  const put = (d, c) => (buckets[d] ??= []).push(c); for (const [c] of kept.seeds) { dist[c] = 0; put(0, c); }
   for (let d = 0; d < buckets.length; d++) { const b = buckets[d]; if (b) for (const c of b) { if (dist[c] !== d) continue; const i = c % N, j = (c / N) | 0;
     for (const [dx, dz, w] of STEP) { const x = i + dx, z = j + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue; const t = z * N + x, e = d + w * (dear[c] + dear[t]) / 2; if (!walk[t] || e >= dist[t] || (w === 14 && (!walk[c + dx] || !walk[c + dz * N]))) continue; dist[t] = e; next[t] = c; put(e, t); }
-  } } return roads = { dist, next };
+  } } return kept.roads = { dist, next };
 }
-const navCache = new Map();
-/** Distance to a point for vehicles; cached for the life of the process since the map never changes. */
-export function navField(layout, x, z) {
-  const key = layout.cellOf(x, z); let d = navCache.get(key);
+/** Distance to a point for vehicles; kept, since the map never changes. */
+export function navField(layout, x, z, kind = 'anvil') {
+  const way = layout.way?.(x, z, kind); if (way) return way; layout = layout.base ?? layout;      // round the rubble, once there is some
+  const { nav } = keep(layout), key = layout.cellOf(x, z); let d = nav.get(key);
   if (!d) {
     let c = key, best = Infinity;
     if (!layout.grid.nav[c]) for (let k = 0; k < C; k++) if (layout.grid.nav[k]) { const e = Math.hypot(layout.cellX(k) - layout.cellX(key), layout.cellZ(k) - layout.cellZ(key)); if (e < best) { best = e; c = k; } }      // from the cell, not the exact point: the cache outlives the match
-    d = new Uint16Array(C); spread(layout.grid.nav, [[c, 0]], d); navCache.set(key, d);
+    d = new Uint16Array(C); spread(layout.grid.nav, [[c, 0]], d); nav.set(key, d);
   }
   return d;
 }
 export function relayCells(layout) {                                   // the walkable cell nearest to each relay box
   return layout.zones.map(o => { let best = 1e9, at = 0; for (let c = 0; c < C; c++) if (layout.grid.walk[c]) { const e = Math.hypot(layout.cellX(c) - o.relay[0], layout.cellZ(c) - o.relay[1]); if (e < best) { best = e; at = c; } } return at; });
 }
-let relays = null;
 
 /**
  * Where the horde goes, given which zones are dark. Pure function of `dark` (array of booleans, one per zone),
@@ -69,9 +67,8 @@ let relays = null;
  */
 export function buildFlow(layout, dark, out = null) {
   out ??= { dist: new Uint16Array(C), order: [], nb: new Int32Array(C * 3), wt: new Float32Array(C * 3), side: new Int32Array(C * 2), flow: new Int8Array(C * 2) };
-  const T = towerField(layout); relays ??= relayCells(layout);
-  const seeds = [...towerSeeds]; layout.zones.forEach((o, i) => { if (!dark[i] && o.ring < 2) seeds.push([relays[i], Math.round(T[relays[i]] * HORDE.lure)]); });
-  const { dist, nb, wt, side, flow } = out, walk = layout.grid.walk; out.order = spread(walk, seeds, dist);
+  const kept = foot(layout), T = kept.tower, relays = kept.relays ??= relayCells(layout.base ?? layout), seeds = [...kept.seeds]; layout.zones.forEach((o, i) => { if (!dark[i] && o.ring < 2) seeds.push([relays[i], Math.round(T[relays[i]] * HORDE.lure)]); });
+  const { dist, nb, wt, side, flow } = out, walk = layout.grid.walk; out.order = spread(walk, seeds, dist, layout.ground?.age ? layout.heavy : null);
   nb.fill(-1); wt.fill(0); side.fill(-1); flow.fill(0);
   const cand = [];
   for (const c of out.order) {
@@ -146,7 +143,7 @@ export class Field {
   count(x, z, r, ok = null) { let s = 0; this.around(x, z, r, (c, d) => { if (!ok || ok(c)) s += (this.walkers[c] + this.runners[c]) * Math.min(1, (r + 2 - d) / 4); }); return s; }
 
   step(tick) {
-    const { walkers: W, runners: R, shut, slowT, zoneMul } = this, { order, nb, wt, side } = this.route, zone = this.L.grid.zone, out = this.L.grid.outside, cap = HORDE.cap, { cells, next, walkers: hw, runners: hr } = this.hunt, pace = c => { let m = out[c] ? HORDE.dark * this.ebb : zoneMul[zone[c]]; if (slowT[c] >= tick) m *= HORDE.beam; return m; };
+    const { walkers: W, runners: R, shut, slowT, zoneMul } = this, { order, nb, wt, side } = this.route, zone = this.L.grid.zone, out = this.L.grid.outside, slow = this.L.ground?.heaps.length ? this.L.slow : null, cap = HORDE.cap, { cells, next, walkers: hw, runners: hr } = this.hunt, pace = c => { let m = out[c] ? HORDE.dark * this.ebb : zoneMul[zone[c]]; if (slowT[c] >= tick) m *= HORDE.beam; return slow ? m * slow[c] : m; };
     const fw = HORDE.walker * this.haste * DT / 4, fr = HORDE.runner * this.haste * DT / 4;
     for (let o = 0; o < order.length; o++) {                           // front first, so a moving column does not jam on itself
       const c = order[o], w = W[c] * (1 - hw[c]), r = R[c] * (1 - hr[c]); if (w + r < 1e-4) continue; const m = pace(c);

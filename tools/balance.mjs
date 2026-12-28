@@ -2,6 +2,7 @@
 // node tools/balance.mjs [matches=60] [skill=0.5] [difficulty=1] [firstSeed=1] [expertMatches=matches/2]
 //   --into file.json            add these matches to the file and report on everything in it: large samples in runs of under a minute
 //   --set WAVES.flow=1.1        try another value of a constant without editing it (repeatable)
+//   --city tokyo                another map (block8 if left out); its own numbers are CITY in constants.js, --set CITY.tokyo.flow=0.9
 //   --foot                      nobody ever calls a heavy unit: what infantry can do alone (GDD C.25)
 //   --jobs 6                    so many worker threads at most (12 if left out)
 //   --brief                     three lines instead of the full report
@@ -12,12 +13,13 @@ import { availableParallelism, setPriority } from 'node:os';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createSim, loadOf } from '../src/sim/index.js';
 import { sight } from '../src/sim/weapons.js';
-import { GATES, layout as L } from '../src/shared/layout.js';
+import { layoutOf } from '../src/shared/layout.js';
 import * as K from '../src/shared/constants.js';
 
-const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), nums = [], sets = [], flags = new Set(), words = []; let into = null, threads = 12;
-for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--set') sets.push(argv[++i]); else if (a === '--into') into = argv[++i]; else if (a === '--jobs') threads = +argv[++i]; else if (a.startsWith('--')) flags.add(a.slice(2)); else if (KINDS.includes(a)) words.push(a); else nums.push(+a); }
+const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), nums = [], sets = [], flags = new Set(), words = []; let into = null, threads = 12, city = 'block8';
+for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--set') sets.push(argv[++i]); else if (a === '--into') into = argv[++i]; else if (a === '--city') city = argv[++i]; else if (a === '--jobs') threads = +argv[++i]; else if (a.startsWith('--')) flags.add(a.slice(2)); else if (KINDS.includes(a)) words.push(a); else nums.push(+a); }
 const [n = 60, skill = 0.5, difficulty = 1, seed0 = 1, nx = Math.round(n / 2)] = nums;
+const L = layoutOf(city), { GATES } = L, BLOCKS = L.zones.length;
 const setConst = (path, v) => { const ks = path.split('.'), last = ks.pop(); let o = K; for (const k of ks) o = o[k]; if (o?.[last] === undefined) throw new Error('no constant ' + path); o[last] = v; };
 for (const s of sets) { const [p, v] = s.split('='); setConst(p, JSON.parse(v)); }
 if (flags.has('foot')) for (const k in K.MERIT.price) K.MERIT.price[k] = 1e6;
@@ -28,7 +30,7 @@ function play({ seed, sk = skill, flow, force }) {
   const undo = []; const put = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
   if (flow) put(K.WAVES, 'flow', K.WAVES.flow * flow);
   if (force) { const [kind, p, c] = force, o = UPGRADES[kind][p]; put(UPGRADES[kind], p, [o[c], o[c]]); }        // both cards the same = everybody takes it
-  const sim = createSim({ seed, botSkill: sk, difficulty }), s = sim.state, faced = new Float64Array(10), kills = new Float64Array(10), t0 = performance.now(), ends = [], lulls = [];
+  const sim = createSim({ seed, city, botSkill: sk, difficulty }), s = sim.state, kills = new Float64Array(GATES.length), t0 = performance.now(), ends = [], lulls = [];
   let peak = 0, steps = 0, early = 0, fell = 0, back = 0, events = 0, worst = 0, bossT = 0, entry = null, bossAt = null, relitLull = 0, darkHalf = null, depotLost = 0, depotBack = 0;
   const kindly = () => Object.fromEntries(KINDS.map(k => [k, 0])), use = { up: kindly(), dry: kindly(), swap: kindly(), run: kindly(), trips: kindly(), far: kindly(), all: kindly(), wait: 0, served: 0, sight: 0, blocked: 0 }, was = s.players.map(p => ({ supply: 0, load: 0, got: false })), crates = new Set(L.depots.filter(d => !d.always).map(d => d.zone));
   const seat = { score: kindly(), foe: kindly(), calls: kindly(), first: [] }, had = s.players.map(() => ({ score: 0, foe: 0, calls: 0 }));
@@ -47,7 +49,7 @@ function play({ seed, sk = skill, flow, force }) {
       if (e.t === 'kind' && e.kind !== 'wick') { seat.calls[e.kind]++; if (!had[e.slot].calls++) seat.first.push(s.time); }
       if (e.t === 'gateBreak') { if (s.phase !== 'boss') early++; } else if (e.t === 'zoneLit') { if (s.phase === 'lull') relitLull++; if (crates.has(e.zone)) depotBack++; } else if (e.t === 'zoneDark') { if (crates.has(e.zone)) depotLost++; }
       else if (e.t === 'waveEnd') ends.push([dark(), open()]); else if (e.t === 'waveStart') { if (e.boss) bossAt = s.tower.hp / s.tower.maxHp; else lulls.push([dark(), open()]); }
-      else if (e.t === 'kills') { let g = 0, m = 1e9; GATES.forEach((o, i) => { const d = Math.hypot(o.x - e.x, o.z - e.z); if (d < m) { m = d; g = i; } }); if (m < 75) kills[g] += e.n; const p = s.players[e.slot]; use.all[p.kind] += e.n; if (Math.hypot(p.x - e.x, p.z - e.z) > 100) use.far[p.kind] += e.n; }
+      else if (e.t === 'kills') { let g = 0, m = 1e9; GATES.forEach((o, i) => { const d = Math.hypot(o.x - e.x, o.z - e.z); if (d < m) { m = d; g = i; } }); if (m < 75) kills[g] += e.n; const p = s.players[e.slot]; if (!p) continue; use.all[p.kind] += e.n; if (Math.hypot(p.x - e.x, p.z - e.z) > 100) use.far[p.kind] += e.n; }
     }
     if (s.stats.bossInPlaza && !entry) { const b = s.foes.find(f => f.type === 'boss'); entry = { hp: b ? b.hp / b.maxHp : 0, tower: s.tower.hp / s.tower.maxHp, t: s.phaseT }; }
     if (darkHalf === null && s.tower.hp < s.tower.maxHp / 2) darkHalf = dark();
@@ -64,7 +66,7 @@ function play({ seed, sk = skill, flow, force }) {
 function brief(runs) {
   const sh = (f, l = runs) => pct(l.filter(f).length / (l.length || 1)), a = (k, l = runs) => mean(l.map(r => r[k])), w = runs.filter(r => r.won), lo = runs.filter(r => !r.won), p = runs.filter(r => r.bossInPlaza), t = (k, i) => [...Array(8).keys()].map(q => f1(mean(runs.map(r => r[k][q]?.[i]).filter(v => v !== undefined)))).join(' ');
   const u = usage(runs);
-  console.log(`win ${sh(r => r.won)} | break ${sh(r => r.early)} n${f1(a('early'))} rebuilt ${f1(a('gatesRebuilt'))} fell ${sh(r => r.fell)} | lost ${f1(a("zonesLost"))} relit ${f1(a("zonesLit"))} (lull ${f1(a("relitLull"))}) | lit at dawn ${pct(1 - a('darkEnd', w) / 27)} dark when lost ${pct(a('darkEnd', lo) / 27)} | plaza ${sh(r => r.bossInPlaza)} survives ${sh(r => r.won, p)} bossHp ${pct(mean(p.map(r => r.entry.hp)))} tower ${pct(mean(p.map(r => r.entry.tower)))} limit ${sh(r => r.bossT >= MATCH.bossMax)} early loss ${sh(r => r.bossGate < 0)}\n   ${seats(runs).join(' | ')}\n   peak ${a('peak').toFixed(0)} | kills ${(a('killed') / 1000).toFixed(1)}k | ${f1(a('time') / 60)} min boss ${a('bossT').toFixed(0)} s\n   dark ${t('ends', 0)} -> ${t('lulls', 0)}   open ${t('ends', 1)} -> ${t('lulls', 1)}
+  console.log(`win ${sh(r => r.won)} | break ${sh(r => r.early)} n${f1(a('early'))} rebuilt ${f1(a('gatesRebuilt'))} fell ${sh(r => r.fell)} | lost ${f1(a("zonesLost"))} relit ${f1(a("zonesLit"))} (lull ${f1(a("relitLull"))}) | lit at dawn ${pct(1 - a('darkEnd', w) / BLOCKS)} dark when lost ${pct(a('darkEnd', lo) / BLOCKS)} | plaza ${sh(r => r.bossInPlaza)} survives ${sh(r => r.won, p)} bossHp ${pct(mean(p.map(r => r.entry.hp)))} tower ${pct(mean(p.map(r => r.entry.tower)))} limit ${sh(r => r.bossT >= MATCH.bossMax)} early loss ${sh(r => r.bossGate < 0)}\n   ${seats(runs).join(' | ')}\n   peak ${a('peak').toFixed(0)} | kills ${(a('killed') / 1000).toFixed(1)}k | ${f1(a('time') / 60)} min boss ${a('bossT').toFixed(0)} s\n   dark ${t('ends', 0)} -> ${t('lulls', 0)}   open ${t('ends', 1)} -> ${t('lulls', 1)}
    trips ${u('trips', f1)} | dry ${u('dry')} | beyond 100 m ${u('far')} | depots ${f1(a('depotLost'))}/${f1(a('depotBack'))}`);
 }
 /** Heavy units and what they bring; the scores of the 30 people of a match. */
@@ -92,7 +94,7 @@ function report(name, runs) {
   console.log(`  dark zones at lull end        ${row('lulls', 0).slice(5)}     (= when the next wave is called)`);
   console.log(`  open gates at wave end        ${row('ends', 1)}`);
   console.log(`  open gates at lull end        ${row('lulls', 1).slice(5)}`);
-  console.log(`lit at the end                  won ${pct(1 - avg('darkEnd', won) / 27)} (40-70% in ${share(r => r.darkEnd <= 16.2 && r.darkEnd >= 8.1, won)} of wins)   lost: dark ${pct(avg('darkEnd', lost) / 27)}, already ${pct(avg('darkHalf', lost) / 27)} when the lighthouse fell under half`);
+  console.log(`lit at the end                  won ${pct(1 - avg('darkEnd', won) / BLOCKS)} (40-70% in ${share(r => r.darkEnd <= BLOCKS * 0.6 && r.darkEnd >= BLOCKS * 0.3, won)} of wins)   lost: dark ${pct(avg('darkEnd', lost) / BLOCKS)}, already ${pct(avg('darkHalf', lost) / BLOCKS)} when the lighthouse fell under half`);
   console.log(`boss walks into the plaza       ${share(r => r.bossInPlaza)}   (boss phase reached ${share(r => r.bossGate >= 0)}, mean length ${f1(mean(boss.map(r => r.bossT)))} s; killed on the way in ${share(r => r.won && !r.bossInPlaza)})`);
   console.log(`  lighthouse survives that      ${share(r => r.won, inP)}   (on entry: boss hp ${pct(mean(inP.map(r => r.entry.hp)))}, lighthouse ${pct(mean(inP.map(r => r.entry.tower)))}, ${f1(mean(inP.map(r => r.entry.t)))} s in; at boss call lighthouse ${pct(mean(boss.map(r => r.bossAt)))})`);
   console.log(`  decided by the time limit     ${share(r => r.bossT >= MATCH.bossMax)}`);
@@ -124,7 +126,7 @@ const seeds = (k, extra, off = 0) => Array.from({ length: k }, (_, i) => ({ seed
 if (!isMainThread) parentPort.on('message', j => parentPort.postMessage(play(j)));
 else if (flags.has('sens')) {
   const F = [0.9, 1, 1.1], all = await run(Object.fromEntries(F.map(flow => ['x' + flow, seeds(n, { flow })]))); console.log(`flow   wins   plaza  kills  dark at wave 8 end   (skill ${skill}, same seeds for each)`);
-  F.forEach(f => { const l = all['x' + f]; console.log(`x${f.toFixed(1)}   ${wins(l)}/${l.length} ${pct(wins(l) / l.length)}   ${pct(l.filter(r => r.bossInPlaza).length / l.length)}   ${mean(l.map(r => r.killed)).toFixed(0)}   ${f1(mean(l.map(r => r.ends[7]?.[0] ?? 27)))}`); });
+  F.forEach(f => { const l = all['x' + f]; console.log(`x${f.toFixed(1)}   ${wins(l)}/${l.length} ${pct(wins(l) / l.length)}   ${pct(l.filter(r => r.bossInPlaza).length / l.length)}   ${mean(l.map(r => r.killed)).toFixed(0)}   ${f1(mean(l.map(r => r.ends[7]?.[0] ?? BLOCKS)))}`); });
 } else if (flags.has('upgrades')) {
   const ks = words.length ? words : KINDS, rows = ks.flatMap(k => [0, 1].flatMap(p => [0, 1].map(c => [k, p, c]))), all = await run(Object.fromEntries(rows.map(force => [force.join(' '), seeds(n, { force })]))); console.log(`kind pick option       wins      score a minute in that kind   (same seeds for each)`);
   rows.forEach(([k, p, c]) => { const l = all[[k, p, c].join(' ')]; console.log(`${k.padEnd(6)} ${p + 1} ${UPGRADES[k][p][c].id.padEnd(10)} ${wins(l)}/${l.length} ${pct(wins(l) / l.length)}   ${(l.reduce((n, r) => n + r.seat.score[k], 0) / (l.reduce((n, r) => n + r.use.up[k], 0) || 1) * 600).toFixed(0)}`); });

@@ -8,9 +8,9 @@ const pointing = (S, p, off = 0) => p.aimed && Math.abs(off) <= (S.priv[p.slot].
 const FAN = [0, 0.09, -0.09, 0.2, -0.2];                               // rays tried around the aim, so nobody has to be exact
 const BORE = [0, 0.03, -0.03, 0.07, -0.07];                             // the cannon keeps closer to it: its line is drawn on the ground
 
-/** Is the straight line clear of buildings. */
+/** Is the straight line clear of buildings, and of rubble higher than a man's chest (solid 2, src/sim/ruin.js) other than what one or the other stands on. */
 export function clear(L, x, z, tx, tz) {
-  const d = Math.hypot(tx - x, tz - z), n = Math.ceil(d / 3); for (let k = 1; k < n; k++) if (L.grid.solid[L.cellOf(x + (tx - x) * k / n, z + (tz - z) * k / n)]) return false; return true;
+  const d = Math.hypot(tx - x, tz - z), n = Math.ceil(d / 3), { solid } = L.grid; for (let k = 1; k < n; k++) { const c = L.cellOf(x + (tx - x) * k / n, z + (tz - z) * k / n), s = solid[c]; if (s && (s === 1 || (c !== L.cellOf(x, z) && c !== L.cellOf(tx, tz)))) return false; } return true;
 }
 const N = 160, HIT = { at: -1, wall: 0, c: -1, x: 0, z: 0, dx: 0, dz: 0 };
 /**
@@ -22,8 +22,9 @@ export function stop(S, x, z, a, range, from = 1) {
   const { walkers: W, runners: R } = S.field, { solid } = S.L.grid, dx = Math.sin(a), dz = Math.cos(a), u = (x + 320) / 4, v = (z + 320) / 4, si = dx < 0 ? -1 : 1, sj = dz < 0 ? -1 : 1, ti = Math.abs(4 / (dx || 1e-9)), tj = Math.abs(4 / (dz || 1e-9));
   let i = Math.floor(u), j = Math.floor(v), ni = (dx < 0 ? u - i : i + 1 - u) * ti, nj = (dz < 0 ? v - j : j + 1 - v) * tj, t = 0, at = -1, wall = range, c = -1;
   for (;;) {
-    if (i < 0 || j < 0 || i >= N || j >= N) { wall = t; break; } const k = j * N + i, end = Math.min(ni, nj); if (solid[k] && t > 0) { wall = t; break; }
+    if (i < 0 || j < 0 || i >= N || j >= N) { wall = t; break; } const k = j * N + i, end = Math.min(ni, nj); if (solid[k] === 1 && t > 0) { wall = t; break; }
     if (end > from && W[k] + R[k] > BULLET.blocks) { at = Math.max(t, from); c = k; break; }
+    if (solid[k] && t > 0) { wall = t; break; }                        // a heap of rubble: whoever stands on it is hit, nobody behind it
     t = end; if (t >= range) break; if (ni < nj) { ni += ti; i += si; } else { nj += tj; j += sj; }
   }
   const d = at < 0 ? wall : at; HIT.at = at; HIT.wall = wall; HIT.c = c; HIT.x = x + dx * d; HIT.z = z + dz * d; HIT.dx = dx; HIT.dz = dz; return HIT;
@@ -36,17 +37,21 @@ export function open(S, p, f) {
 }
 /** n bodies' worth of bullets into the people standing at h, half metres to each side, and no deeper than the front row. */
 const into = (S, p, h, half, n, w) => S.front(h, half, n, p.slot, w);
-let tall = null; const LAMP = 33;
+const TALL = new WeakMap(), LAMP = 33;                                 // by map: everything a line of sight from the air can meet
+const tallOf = L => { const list = [...(L.stand ?? L.solids).map(b => [b.x0, b.x1, b.z0, b.z1, b.h, b.f ? b : null]), ...[[6, 9.6], [3.8, LAMP]].map(([r, h]) => [L.TOWER.x - r, L.TOWER.x + r, L.TOWER.z - r, L.TOWER.z + r, h])]; list.of = L.stand; TALL.set(L, list); return list; };
+/** A house that stands askew, once the line is known to cross its bounding box: how far along the line, 0 to 1, it leaves the house; -1e9 when it passes by the corner. */
+function across(b, x, z, dx, dz) {
+  const [fx, fz] = b.f; x -= b.x; z -= b.z; let t0 = 0, t1 = 1; for (const [p, d, h] of [[x * fz - z * fx, dx * fz - dz * fx, b.w / 2], [x * fx + z * fz, dx * fx + dz * fz, b.d / 2]]) { const u = 1 / (d || 1e-9), a = (-h - p) * u, e = (h - p) * u; t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e)); } return t0 < t1 ? t1 : -1e9;
+}
 /**
  * From the air: does the straight line from the height y down to the height ty pass over everything on its way. Houses with their real
  * outline and height, and the lighthouse as two boxes. This is the owl's line of sight; clear() is for guns on the ground.
  */
 export function sees(L, x, y, z, tx, ty, tz) {
-  tall ??= [...L.buildings.map(b => [b.x0, b.x1, b.z0, b.z1, b.h]), ...[[6, 9.6], [3.8, LAMP]].map(([r, h]) => [L.TOWER.x - r, L.TOWER.x + r, L.TOWER.z - r, L.TOWER.z + r, h])];
-  const dx = tx - x, dz = tz - z, dy = ty - y, ux = 1 / (dx || 1e-9), uz = 1 / (dz || 1e-9);
+  let tall = TALL.get(L); if (!tall || tall.of !== L.stand) tall = tallOf(L); const dx = tx - x, dz = tz - z, dy = ty - y, ux = 1 / (dx || 1e-9), uz = 1 / (dz || 1e-9);
   for (let k = 0; k < tall.length; k++) {
     const b = tall[k]; let a = (b[0] - x) * ux, e = (b[1] - x) * ux, t0 = 0, t1 = 1; if (a > e) { const s = a; a = e; e = s; } if (a > t0) t0 = a; if (e < t1) t1 = e; if (t0 >= t1) continue;
-    a = (b[2] - z) * uz; e = (b[3] - z) * uz; if (a > e) { const s = a; a = e; e = s; } if (a > t0) t0 = a; if (e < t1) t1 = e; if (t0 < t1 && y + dy * t1 < b[4]) return false;      // lowest where it leaves the house again
+    a = (b[2] - z) * uz; e = (b[3] - z) * uz; if (a > e) { const s = a; a = e; e = s; } if (a > t0) t0 = a; if (e < t1) t1 = e; if (t0 < t1 && y + dy * t1 < b[4] && (!b[5] || y + dy * across(b[5], x, z, dx, dz) < b[4])) return false;      // lowest where it leaves the house again
   } return true;
 }
 /** The same for a unit in the air and somebody in the street (ty 1), or an elite at its chest. */
@@ -87,7 +92,7 @@ const shot = (S, p, w, tx, tz, ft = 0) => S.ev({ t: 'shot', slot: p.slot, w, x: 
 /** Along one bearing from the unit: where the first body or elite is (-1: none) and where a wall ends it. */
 export function sight(S, p, a, range, from = 3) {
   const dx = Math.sin(a), dz = Math.cos(a), { walkers: W, runners: R } = S.field, { solid } = S.L.grid; let at = -1, wall = range;
-  for (let d = from; d <= range; d += 2) { const c = S.L.cellOf(p.x + dx * d, p.z + dz * d); if (c < 0 || solid[c]) { wall = d - 1; break; } if (at < 0 && W[c] + R[c] > 0.6) at = d; }
+  for (let d = from; d <= range; d += 2) { const c = S.L.cellOf(p.x + dx * d, p.z + dz * d); if (c < 0 || solid[c] === 1) { wall = d - 1; break; } if (at < 0 && W[c] + R[c] > 0.6) at = d; if (solid[c] && c !== S.L.cellOf(p.x, p.z)) { wall = d; break; } }
   for (const f of S.state.foes) { const fx = f.x - p.x, fz = f.z - p.z, t = fx * dx + fz * dz; if (t > from && t < wall && Math.abs(fx * dz - fz * dx) < FOES[f.type].r + 1.5 && (at < 0 || t < at)) at = t; }
   return { at, wall };
 }
@@ -104,17 +109,18 @@ const MAIN = {
     if (p.reload > 0 || p.ammo < 1) return 0; const f = foeInCone(S, p, M.range, 0.1, false, false); let a = 0, s = null;
     if (f) { a = Math.atan2(f.x - p.x, f.z - p.z); s = sight(S, p, a, M.range); if (s.at < 0) s = null; }
     if (!s) for (const k of BORE) { a = p.aim + k; const o = sight(S, p, a, M.range); if (o.at > 0 && (!s || o.at < s.at - 8)) { s = o; s.a = a; } if (k === 0 && s) break; }
+    if (!s && S.priv[p.slot].cmd.manual) s = S.ruin.wall(p, M.range);  // nobody there, and somebody points at a house or a heap by hand: at that
     if (!s) return 0.2; a = s.a ?? a; const dx = Math.sin(a), dz = Math.cos(a), len = Math.min(M.pierce, s.wall - s.at), x = p.x + dx * s.at, z = p.z + dz * s.at;
-    if (!f && S.field.mass(x, z, dx, dz, len, M.half, p.aimed ? null : c => S.sees(p, c)) < M.least) return 0.2;       // the coax sees to stragglers
+    if (!f && !s.house && S.field.mass(x, z, dx, dz, len, M.half, p.aimed ? null : c => S.sees(p, c)) < M.least) return 0.2;       // the coax sees to stragglers
     const tx = edge(x + dx * len), tz = edge(z + dz * len), foe = M.foe * S.up(p, 'foe'), bit = len / Math.max(1, Math.ceil(len / 15));
     S.ev({ t: 'shot', slot: p.slot, w: 'cannon', x: p.x, z: p.z, y: p.y, tx, tz, ft: 0, from: s.at }); S.ev({ t: 'blast', x: tx, z: tz, r: M.r, w: 'cannon' });
     const hits = []; for (let d = 0; d < len - 0.1; d += bit) hits.push({ x: x + dx * d, z: z + dz * d, dx, dz, len: bit, half: M.half }); hits.push({ x: tx, z: tz, r: M.r }); S.wipe(hits, p.slot, 'cannon');
     for (const o of S.state.foes) { const fx = o.x - x, fz = o.z - z, t = fx * dx + fz * dz, r = FOES[o.type].r; if ((t > -r && t < len + r && Math.abs(fx * dz - fz * dx) < r + M.half) || Math.hypot(o.x - tx, o.z - tz) < r + M.r * 0.6) S.hitFoe(o, foe, p.slot); }
-    p.ammo--; p.reload = M.period * S.up(p, 'period'); return 0;
+    S.ruin.shell(tx, tz, dx, dz, p.slot); p.ammo--; p.reload = M.period * S.up(p, 'period'); return 0;
   },
   /** Takes the thickest spot near the aim and sends a rocket there (`count` of them, `every` seconds apart). */
   rain(S, p, q, M) {
-    if (p.reload > 0 || p.ammo < 1 || q.ripple) return 0; const o = spot(S, p, ...mark(p, M)); if (!o) return 0.2;
+    if (p.reload > 0 || p.ammo < 1 || q.ripple) return 0; const m = mark(p, M), o = spot(S, p, ...m) ?? (S.priv[p.slot].cmd.manual && S.ruin.near(...m, 4.5) ? m : null); if (!o) return 0.2;       // by hand also at a house nobody stands in front of
     q.ripple = { x: o[0], z: o[1], n: M.count, every: M.every, t: 0, skill: false }; return M.period * S.up(p, 'period');
   },
   wick(S, p, q, M) {
@@ -232,7 +238,7 @@ export function ability(S, p) {
   else {                                                               // left, right, left, right: all to one place
     let [x, z] = strikeMark(p.x, p.z, p.aim, p.aimR); if (!spies(S, p, x, z)) { const o = below(S, p, A.range); if (o && Math.hypot(o[0] - p.x, o[1] - p.z) >= A.min) [x, z] = o; }      // a house in the way: whoever is in sight nearest to it
     const tx = edge(x), tz = edge(z); shot(S, p, 'strike', tx, tz, 1);
-    for (const o of strikePlan(S.L, p.x, p.z, tx, tz)) S.blasts.push({ t: o.at + o.ft, x: o.x, z: o.z, r: A.r, foe: A.foe, slot: p.slot, w: 'strike', house: o.house });
+    for (const o of strikePlan(S.L, p.x, p.z, tx, tz)) S.blasts.push({ t: o.at + o.ft, x: o.x, y: o.y, z: o.z, r: A.r, foe: A.foe, slot: p.slot, w: 'strike', house: o.house });
   }
   return true;
 }
@@ -244,7 +250,7 @@ export function stepBlasts(S) {
     b.t -= DT; if (b.t > 0) { list[k++] = b; continue; }
     S.ev({ t: 'blast', x: b.x, z: b.z, r: b.r, w: b.w });
     if (b.w === 'acid') { for (const p of S.state.players) if (!p.down && Math.hypot(p.x - b.x, p.z - b.z) < b.r + 1) S.hurt(p, p.y > 5 ? b.dmg * b.air : b.dmg); if (b.gate >= 0) S.hitGate(b.gate, b.gateDmg); if (b.towerDmg) S.hitTower(b.towerDmg); continue; }
-    if (b.house) continue;                                             // it met a house on its way, high above the street
+    S.ruin.blast(b); if (b.house) continue;                                             // it met a house on its way, high above the street
     S.wipe([{ x: b.x, z: b.z, r: b.r }], b.slot, b.w); S.hitFoes(b.x, b.z, b.r * 0.7, b.foe, b.slot);
   }
   list.length = k;

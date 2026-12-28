@@ -1,0 +1,7 @@
+// node tools/shanghai-build.mjs [--size]：打包上海素材的预览页 docs/play/draft/shanghai/page.js（不进 build.mjs，半成品不会挡住游戏打包）。--size：素材包压缩后多大。
+import { build } from 'esbuild'; import { gzipSync } from 'node:zlib'; import { writeFileSync } from 'node:fs';
+process.chdir('E:/last-street');
+await build({ entryPoints: ['tools/shanghai-page.js'], bundle: true, minify: false, format: 'iife', outfile: 'docs/play/draft/shanghai/page.js', logLevel: 'warning' });
+writeFileSync('docs/play/draft/shanghai/index.html', `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>末街 · 上海素材预览</title><style>html,body{margin:0;height:100%;background:#05070a;overflow:hidden}canvas{display:block}</style><body><div id="start" hidden></div><script src="page.js"></script></body></html>\n`);
+if (process.argv.includes('--size')) { const r = await build({ stdin: { contents: "export * from './src/art/make/shanghai-city.js';export * from './src/art/make/shanghai-marks.js';export * from './src/art/make/shanghai-street.js';export * from './src/art/make/shanghai.js';", resolveDir: '.' }, bundle: true, minify: true, format: 'esm', write: false, external: ['three'], plugins: [{ name: 'own', setup(b) { b.onResolve({ filter: /tokens\.js$|builder\.js$/ }, a => ({ path: a.path, external: true })); } }] }); const c = r.outputFiles[0].contents; console.log(`上海素材包（四个文件加参数，不含 three、颜色表）：${(c.length / 1024).toFixed(1)} KB，压缩后 ${(gzipSync(c).length / 1024).toFixed(1)} KB（预算 60）`); }
+console.log('built docs/play/draft/shanghai/index.html');

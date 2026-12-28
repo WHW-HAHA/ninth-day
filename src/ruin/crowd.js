@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { Builder, rng } from '../builder.js';
 import { layout as L } from '../shared/layout.js';
 import { M } from '../game/look.js';
-import { Way, HOME, pace } from './rules.js';
+import { Way, planOf, pace } from './rules.js';
 
+const HOME = planOf(L).home;
 export function createWalkers(scene, ruin, ground, n = 700) {
   const b = new Builder(); b.box('horde', '#3a3630', 0, 0.75, 0, 0.5, 0.75, 0.3); b.box('horde', '#5d5648', 0, 1.5, 0.04, 0.26, 0.3, 0.28); b.box('horde', '#26262a', -0.13, 0, 0.08, 0.18, 0.78, 0.2, 0, 0.12); b.box('horde', '#26262a', 0.13, 0, -0.08, 0.18, 0.78, 0.2, 0, -0.12); b.box('horde', '#544a3c', -0.31, 0.85, 0.16, 0.13, 0.6, 0.14, 0, -0.5); b.box('horde', '#544a3c', 0.31, 0.85, 0.2, 0.13, 0.6, 0.14, 0, -0.7);
   const mat = M.horde.clone(); mat.onBeforeCompile = M.horde.onBeforeCompile; mat.customProgramCacheKey = M.horde.customProgramCacheKey; const mesh = new THREE.InstancedMesh(b.geometry('horde'), mat, n); mesh.frustumCulled = false; mesh.name = 'walkers'; scene.add(mesh); mesh.count = n;

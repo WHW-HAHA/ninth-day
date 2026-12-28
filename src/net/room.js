@@ -1,9 +1,10 @@
 // One room: one match after another, 30 slots, bots in every slot no human holds.
 // Knows nothing about sockets. A connection is { send(Uint8Array), close(reason), onmessage(Uint8Array), onclose() }.
 import { createSim } from '../sim/index.js';
-import { layout as L } from '../shared/layout.js';
+import { layoutOf } from '../shared/layout.js';
 import { PLAYERS } from '../shared/constants.js';
-import { Model, Reader, Writer, writeEvents, isEffect, readHello, readInput, CLIENT, SERVER, BYE, VERSION, TOKEN, STEP_MS } from './protocol.js';
+import { ruinSum, NOTHING } from '../sim/ruin.js';
+import { Model, Reader, Writer, writeEvents, isEffect, readHello, readInput, CLIENT, SERVER, BYE, versionOf, TOKEN, STEP_MS } from './protocol.js';
 
 const SEC = Math.round(1000 / STEP_MS);                                // steps per second; every duration here is in steps
 export const GRACE = 10 * SEC, RESTART = 20 * SEC, SILENT = 10 * SEC, HELLO_WAIT = 5 * SEC, CHECK = 5 * SEC;
@@ -22,18 +23,18 @@ export function every(ms, fn) {
 
 export class Room {
   /**
-   * auto: run on own timer while somebody is here (tests step by hand). onchange(room): a seat was taken or freed.
+   * city: which map, for as long as the room lives (shared/layout.js); a page that shows another one is turned away. auto: run on own timer while somebody is here (tests step by hand). onchange(room): a seat was taken or freed.
    * onidle(room): the last seat went free and the clock stopped; the match is kept in memory until the owner drops the room.
    */
-  constructor({ id = hex(random(4)), seed, difficulty = 1, botSkill, auto = true, restart = RESTART, grace = GRACE, onchange, onidle } = {}) {
-    Object.assign(this, { id, difficulty, botSkill, auto, restartAfter: restart, grace, onchange, onidle });
+  constructor({ id = hex(random(4)), seed, difficulty = 1, botSkill, auto = true, restart = RESTART, grace = GRACE, onchange, onidle, city } = {}) {
+    this.layout = layoutOf(city); Object.assign(this, { city: this.layout.id, id, difficulty, botSkill, auto, restartAfter: restart, grace, onchange, onidle });
     this.now = 0; this.frame = 0; this.matches = 0; this.seats = new Array(PLAYERS).fill(null); this.greeting = new Set(); this.clients = new Set(); this.stop = null;
     this.body = new Writer(16384); this.msg = new Writer(16384); this.ev = new Writer(4096); this.times = { step: new Float32Array(600), encode: new Float32Array(600), n: 0 };
     this.begin(seed);
   }
   begin(seed = newSeed()) {
-    this.seed = seed >>> 0; this.sim = createSim({ seed: this.seed, players: PLAYERS, difficulty: this.difficulty, ...(this.botSkill === undefined ? {} : { botSkill: this.botSkill }) });
-    this.model = new Model(this.sim.state); this.model.capture(this.sim.state, true); this.ended = 0; this.matches++;
+    this.seed = seed >>> 0; this.sim = createSim({ seed: this.seed, players: PLAYERS, city: this.city, difficulty: this.difficulty, ...(this.botSkill === undefined ? {} : { botSkill: this.botSkill }) });
+    this.model = new Model(this.sim.state, this.layout); this.model.capture(this.sim.state, true); this.ended = 0; this.matches++;
     this.seats.forEach((s, slot) => { if (s?.client) this.sim.join(slot, { name: s.name }); });       // a new match: everybody on foot again, nobody keeps a unit or merit
     for (const c of this.clients) { c.full = true; c.vital = []; c.conn.send(new Writer(16).u8(SERVER.match).u32(this.seed).f32(this.difficulty).done()); }
   }
@@ -49,7 +50,7 @@ export class Room {
     conn.onclose = () => { this.greeting.delete(wait); this.#changed(); };
     conn.onmessage = b => {
       let h; try { const i = new Reader(b); if (b.length > MAX_MESSAGE || i.u8() !== CLIENT.hello) throw 0; h = readHello(i); } catch { this.greeting.delete(wait); this.#bye(conn, BYE.abuse); this.#changed(); return; }
-      this.greeting.delete(wait); if (h.version !== VERSION) this.#bye(conn, BYE.version); else this.#seat(conn, h); this.#changed();
+      this.greeting.delete(wait); if (h.version !== versionOf(this.city)) this.#bye(conn, BYE.version); else this.#seat(conn, h); this.#changed();
     };
     this.#wake();
   }
@@ -65,7 +66,7 @@ export class Room {
   }
   /** A bot's seat at the gate with the fewest humans; there, one that is on its feet, and on foot rather than in a heavy unit. What the page asks for in its hello does not count: heavy units are earned. */
   #pickSlot() {
-    const P = this.sim.state.players, crowd = new Array(L.GATES.length).fill(0); this.seats.forEach((s, i) => { if (s) crowd[P[i].gate]++; });
+    const P = this.sim.state.players, crowd = new Array(this.layout.GATES.length).fill(0); this.seats.forEach((s, i) => { if (s) crowd[P[i].gate]++; });
     let best = -1, at = Infinity; for (let i = 0; i < P.length; i++) { if (this.seats[i]) continue; const v = crowd[P[i].gate] * 10 + (P[i].kind !== 'wick' || P[i].call ? 20 : 0) + (P[i].down ? 3 : 0) + Math.random(); if (v < at) { at = v; best = i; } } return best;
   }
   #drop(c, grace) {
@@ -111,8 +112,8 @@ export class Room {
 
   #broadcast(events) {
     const m = this.model, s = this.sim.state, { body, ev } = this; m.capture(s);
-    ev.reset(); writeEvents(ev, events); body.reset(); m.writeDelta(body, BUDGET - ev.n);
-    const sum = this.frame % CHECK === 0 ? m.checksum() : null, tail = this.tail ??= new Writer(16384); tail.reset(); if (sum !== null) tail.u32(sum); tail.vu(ev.n).raw(ev.b.subarray(0, ev.n)).raw(body.b.subarray(0, body.n));
+    const fell = s.ruin.takeNews() ?? NOTHING; ev.reset(); writeEvents(ev, events); body.reset(); m.writeDelta(body, BUDGET - ev.n - fell.length);      // fell: what the houses do (C.27)
+    const sum = this.frame % CHECK === 0 ? (m.checksum() ^ ruinSum(s.ruin)) >>> 0 : null, tail = this.tail ??= new Writer(16384); tail.reset(); if (sum !== null) tail.u32(sum); tail.vu(ev.n).raw(ev.b.subarray(0, ev.n)).vu(fell.length).raw(fell).raw(body.b.subarray(0, body.n));
     const vital = events.filter(e => !isEffect(e)); let whole = null;
     for (const c of this.clients) {
       const lag = c.flight.length ? this.frame - c.flight[0].frame : 0;
@@ -121,7 +122,7 @@ export class Room {
       const { msg } = this, p = s.players[c.slot]; msg.reset().u8(SERVER.snap).u8((c.full ? 1 : 0) | (!c.full && sum !== null ? 2 : 0)).u32(this.frame).u8(c.seq);
       msg.f32(p.x).f32(p.z).f32(p.ry).f32(p.aim).f32(p.kills).f32(p.stamina);        // own unit exactly: the client predicts from it, and rounding could put it inside a wall
       if (c.full) {
-        if (!whole) { body.reset(); m.writeFull(body); whole = body.done(); }
+        if (!whole) { const all = s.ruin.snapshot(); body.reset().vu(all.length).raw(all); m.writeFull(body); whole = body.done(); }
         const e = new Writer(1024); writeEvents(e, c.vital.length ? [...c.vital, ...events] : events); msg.vu(e.n).raw(e.b.subarray(0, e.n)).raw(whole); c.full = false; c.skipped = 0; c.vital = [];
       } else msg.raw(tail.b.subarray(0, tail.n));
       const b = msg.done(); c.flight.push({ frame: this.frame, bytes: b.length }); c.bytes += b.length; try { c.conn.send(b); } catch { /* its close event follows */ }
@@ -130,6 +131,6 @@ export class Room {
 
   report() {
     const n = Math.min(this.times.n, this.times.step.length), a = Array.from({ length: n }, (_, k) => this.times.step[k] + this.times.encode[k]).sort((x, y) => x - y), s = this.sim.state, r = v => Math.round((v ?? 0) * 100) / 100;
-    return { id: this.id, humans: this.humans, taken: this.taken, running: !!this.stop, match: this.matches, phase: s.phase, wave: s.wave, time: Math.round(s.time), tickMs: { mean: r(a.reduce((x, y) => x + y, 0) / (n || 1)), p95: r(a[Math.floor(n * 0.95)]), max: r(a[n - 1]) } };
+    return { id: this.id, city: this.city, humans: this.humans, taken: this.taken, running: !!this.stop, match: this.matches, phase: s.phase, wave: s.wave, time: Math.round(s.time), tickMs: { mean: r(a.reduce((x, y) => x + y, 0) / (n || 1)), p95: r(a[Math.floor(n * 0.95)]), max: r(a[n - 1]) } };
   }
 }

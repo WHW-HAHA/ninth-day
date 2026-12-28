@@ -16,21 +16,24 @@ const circData = new Uint8Array(CIRCUITS * 4).fill(127), tCirc = new THREE.DataT
 export const G = {
   uClk: { value: 0 }, tCirc: { value: tCirc }, tLamp: { value: tiny(127, 127, 0) }, uLB: { value: new THREE.Vector4(0, 0, 1, 1) }, uDay: { value: 0 },
   uBeam: { value: new THREE.Vector4(0, 1, 0, -1) }, uBeamK: { value: new THREE.Vector2(0, 0) }, uTw: { value: new THREE.Vector2(2, 0) }, tDyn: { value: tiny(0, 0, 0) }, tDynD: { value: tiny(0, 0, 0) }, uDB: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uXr: { value: new THREE.Vector4(0, 0, 50, 0) }, tWalk: { value: tiny(0, 0, 0) }, tBlood: { value: tiny(0, 0, 0) },            // tBlood: gore.js
+  uXr: { value: new THREE.Vector4(0, 0, 50, 0) }, tWalk: { value: tiny(0, 0, 0) }, tBlood: { value: tiny(0, 0, 0) }, tSeen: { value: tiny(255, 255, 255) },            // tBlood: gore.js. tSeen: sight-view.js
 };
+/** How well somebody sees this spot, 0..1 (GDD C.28). Bodies set it before the shared patch runs; everything else is drawn as it is. SEEN_AT: read from the map at a place on the ground. */
+export const SEEN = 'uniform sampler2D tSeen;\n#define SEEN_AT(p) textureLod(tSeen,((p)+320.)/640.,0.).r\n';
+const SEEN_ANY = '\n#ifndef SEEN\n#define SEEN 1.\n#endif\n#define DIM .4\n';        // DIM: what is left in the dark of the little that the night sky gives
 const PARS = `${BEAM}
-uniform sampler2D tLamp,tDyn,tDynD,tBlood;uniform vec4 uLB,uDB;uniform float uDay,uClk;
-float outside(vec2 p){return max(max(abs(p.x)-206.,-206.-p.y),p.y-146.);}`;
+uniform sampler2D tLamp,tDyn,tDynD,tBlood;uniform vec4 uLB,uDB;uniform float uDay,uClk;${SEEN_ANY}float outside(vec2 p){return max(max(abs(p.x)-206.,-206.-p.y),p.y-146.);}`;
 // tDyn.a: how much of the moving light is a lamp carried ahead of the squad. The wet street does not mirror that one: with the lamp pointing at the camera the road in front of the squad would be a white sheet.
 // Runs after three's own lights. The baked volume is scaled by how much of the light at this spot comes from circuits that are still on.
 const LIGHT = (spec, crowd) => `{
+  float sn=max(SEEN,uDay);
   vec3 wn=normalize(vWN);vec2 pw=texture(tLamp,(vWP.xz-uLB.xy)*uLB.zw).rg*2.;float amb=mix(mix(${crowd ? '.34,1.' : '.62,1.55'},min(pw.g,1.)),1.,uDay);
   amb*=1.-.68*smoothstep(0.,45.,outside(vWP.xz))*(1.-uDay);
-  reflectedLight.directDiffuse*=amb;reflectedLight.indirectDiffuse*=amb;reflectedLight.directSpecular*=amb;
+  amb=mix(min(amb,${crowd ? '.34' : '.62'})*DIM,amb,sn);reflectedLight.directDiffuse*=amb;reflectedLight.indirectDiffuse*=amb;reflectedLight.directSpecular*=amb;
   vec3 eye=normalize(cameraPosition-vWP);
   vec3 vq=(vWP+wn*.4-vec3(${VOL.min.map(v => v.toFixed(1)).join()}))/vec3(${VOL.size.map(v => v.toFixed(1)).join()});
   if(all(greaterThan(vq.xz,vec2(0.)))&&all(lessThan(vq.xz,vec2(1.)))){
-    vec3 vc=texture(tVC,vq).rgb*(1.-smoothstep(.85,1.1,vq.y))*pw.r,vd=texture(tVD,vq).xyz*2.-1.;
+    vec3 vc=texture(tVC,vq).rgb*(1.-smoothstep(.85,1.1,vq.y))*pw.r*mix(.06,1.,sn),vd=texture(tVD,vq).xyz*2.-1.;
     reflectedLight.directDiffuse+=diffuseColor.rgb*vc*RECIPROCAL_PI*max(dot(wn,vd)*.85+.15,0.);
     ${spec ? 'vec3 hv=normalize(eye+normalize(vd+.0001));float gl=1.-roughnessFactor;reflectedLight.directSpecular+=vc*pow(max(dot(wn,hv),0.),mix(6.,90.,gl))*gl*gl*.22;' : ''}
   }
@@ -93,7 +96,7 @@ function daySurface(mat, { color, rough, emit }, { xray, thin }) {
       wq=instanceMatrix*wq;wn=mat3(instanceMatrix)*wn;
       #endif
       vWP=(modelMatrix*wq).xyz;vWN=wn;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + DAY_PARS + NOISE_LITE + (DAY_GROUND.test(color) ? DAY_FUNCS : '') + (xray ? XR_PARS : ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + SEEN_ANY + DAY_PARS + NOISE_LITE + (DAY_GROUND.test(color) ? DAY_FUNCS : '') + (xray ? XR_PARS : ''))
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (xray ? XCUT[xray] : '') + DAY_FIRST)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
@@ -181,7 +184,7 @@ export function bakeLights(lights, zoneOf) {
       let low = 0;
       for (let y = lo(l.p[1] - rr, my); y <= hi(l.p[1] + rr, my, H); y++) {
         const ax = l.p[0] - (mx + (x + 0.5) * C), ay = l.p[1] - (my + (y + 0.5) * C), az = l.p[2] - (mz + (z + 0.5) * C), q = ax * ax + ay * ay + az * az; if (q > rr * rr) continue;
-        const s = Math.sqrt(q) || 1; let k = Math.pow(1 - Math.pow(s / l.r, 4), 2) / Math.max(q, 2) - 0.02 / l.k; if (aim) k *= sst(c0, c1, -(ax * d.x + ay * d.y + az * d.z) / s); if (k <= 0) continue;
+        const s = Math.sqrt(q) || 1, to = aim ? -(ax * d.x + ay * d.y + az * d.z) / s : 1; if (to <= c0 && aim) continue; const e = q / (l.r * l.r), f = 1 - e * e; let k = f * f / Math.max(q, 2) - 0.02 / l.k; if (aim) k *= sst(c0, c1, to); if (k <= 0) continue;
         const i = (z * H * W + y * W + x) * 7, m = k * l.k; acc[i] += R * k; acc[i + 1] += Gc * k; acc[i + 2] += B * k; acc[i + 3] += ax / s * m; acc[i + 4] += ay / s * m; acc[i + 5] += az / s * m; acc[i + 6] += m; if (y < 3) low += m;
       }
       if (low > 0) { const o = (z * W + x) * S; let at = -1, least = 0; for (let s = 0; s < S; s++) { if (id[o + s] === l.circ || id[o + s] === 255) { at = s; break; } if (wt[o + s] < wt[o + least]) least = s; } if (at < 0) { if (wt[o + least] > low) continue; at = least; wt[o + at] = 0; } id[o + at] = l.circ; wt[o + at] += low; }

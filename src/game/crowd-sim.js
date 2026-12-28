@@ -57,7 +57,7 @@ vec2 home(vec2 p){vec2 o=(floor(p*.25)+.5)*4.,r=vec2(0.);float best=99.;for(int 
 void save(Body b){uint k=uint(b.mode)|(uint(b.run)<<3)|((uint(fract(b.ph)*512.+rnd())&511u)<<4)|((uint(fract(b.head/6.2831853)*512.+rnd())&511u)<<13)|(uint(b.seed*1024.)<<22);
   o0=floatBitsToUint(vec4(b.p,b.v));o1=uvec4(floatBitsToUint(b.y),floatBitsToUint(b.vy),floatBitsToUint(b.t),k);}
 uvec4 A0,A1;void load(int i){if(i>=uB0){A0=uvec4(0u);A1=uvec4(0u);return;}ivec2 q=ivec2(i%${COLS},i/${COLS});A0=texelFetch(s0,q,0);A1=texelFetch(s1,q,0);}
-float ground(vec2 p){return textureLod(tWall,fuv(p),0.).g*.5+textureLod(f2,fuv(p),0.).r*1.6;}
+float ground(vec2 p){return textureLod(tWall,fuv(p),0.).g*8.+textureLod(f2,fuv(p),0.).r*1.6;}
 // how: 0 bullets and everything without a cause, 1 explosion, 2 the shell passing through, 3 run over (in the events also 4: bullets, front row first; 5: the shell's strip, everybody in it; 6: a cell that bullets have emptied; 7: nobody dies, these climb over the barricade). Only an explosion lifts anyone, and less and less towards its rim.
 void die(inout Body b,vec2 from,vec2 dir,float r,float power,float how){
   vec2 q=b.p-from;float d=length(q)+.01,u=min(d/max(r,.1),1.),a=b.head+(rnd()<.7?3.1416:0.)+(rnd()-.5)*1.6;b.mode=DROP;b.t=-rnd()*.12;b.vy=0.;vec2 f=vec2(sin(a),cos(a)),own=b.v*.15;

@@ -21,6 +21,9 @@ import blast_s from '../../assets/params/sound.blast_s.json';
 import blast_m from '../../assets/params/sound.blast_m.json';
 import blast_l from '../../assets/params/sound.blast_l.json';
 import crash from '../../assets/params/sound.crash.json';
+import ruin_crack from '../../assets/params/sound.ruin_crack.json';
+import ruin_fall from '../../assets/params/sound.ruin_fall.json';
+import ruin_land from '../../assets/params/sound.ruin_land.json';
 import tower_hit from '../../assets/params/sound.tower_hit.json';
 import acid from '../../assets/params/sound.acid.json';
 import acid_hit from '../../assets/params/sound.acid_hit.json';
@@ -46,7 +49,7 @@ export { MIX };
 export const SOUNDS = [
   cannon, canister, rocket, incoming, rifle, pistol, mg, gun,
   strike, gatling_fire, gatling_motor, gatling_cases, reload_wick, reload_rain, reload_anvil, empty,
-  supply_tick, supply_done, blast_s, blast_m, blast_l, crash, tower_hit, acid,
+  supply_tick, supply_done, blast_s, blast_m, blast_l, crash, ruin_crack, ruin_fall, ruin_land, tower_hit, acid,
   acid_hit, horde, horde_cry, boss_roar, boss_step, rain, wind, rotor,
   engine, feet, alarm, light_on, light_off, click, ping, dawn,
   lost,

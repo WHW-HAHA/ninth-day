@@ -1,0 +1,40 @@
+<h1>对局界面<small>LAST STREET · MATCH INTERFACE · C-087 · 2026-12-29</small></h1>
+<p class="lead">和门户同一张公报：墨底、骨白、宋体大字、窄体数字。平时只留必须的，出事才出现。</p>
+<p>这张图由 <code>node tools/hud-sheet.mjs</code> 生成：样式取自游戏页 <code>docs/play/index.html</code>，标记取自 <code>src/game/ui-frame.js</code>，字体取自 <code>src/ui/fonts.js</code>，和游戏用的是同一份；只有数值是摆的，底图是关掉界面的游戏截图。规则在 <code>.claude/skills/ls-ui-design/SKILL.md</code>。</p>
+
+<h2>颜色和字<small>TOKENS</small></h2>
+<div class="sw"><div style="background:#040608">墨 #040608<br>底板 80%（白昼 86%）</div><div style="background:#e9e2d0;color:#040608">骨白 #e9e2d0<br>正文、数字、耐久、弹药</div><div style="background:#a9a69b;color:#040608">次要 #a9a69b<br>标签</div><div style="background:#ffb25a;color:#040608">琥珀 #ffb25a<br>我们的、能按的、进度</div><div style="background:#ff4a26;color:#040608">红 #ff4a26<br>警报、失守、打光</div><div style="background:#ff8a2e;color:#040608">橙 #ff8a2e<br>只给「我」</div><div style="background:#39cdea;color:#040608">青 #39cdea<br>同关口的队友</div><div style="background:#cfe6ff;color:#040608">冷白 #cfe6ff<br>只给天算；对局界面里不出现</div></div>
+<p class="type" style="margin-top:26px"><span style="font:900 44px 'LS Serif'">第 3 波 · 静默塔 · 灯芯</span><span style="font:700 44px 'LS Cond';font-variant-numeric:tabular-nums">0:49 · 1,214 · 67/200</span><span style="font:500 14px 'LS Cond';letter-spacing:.14em;color:#a9a69b">TRAINING · BLOCK 8</span><span>正文：系统无衬线 14–16</span></p>
+<table><tr><th>母题</th><th>用在</th></tr>
+<tr><td><b>底板</b></td><td>每一组信息垫一块直角墨色底板，不描边、不投影、不模糊。夜和昼都靠它读得出</td></tr>
+<tr><td><b>门牌</b></td><td>骨白方块里一个窄体数字：街区号（小地图上方、开始页）、全图上的关口号。城市用琥珀线框里的罗马数字</td></tr>
+<tr><td><b>身份牌</b></td><td>空心方框里一个体系的字（中、美、俄）：单位名前、开始页。没带 <code>arsenal</code> 参数时不出现</td></tr>
+<tr><td><b>方印</b></td><td>只在结算页盖一个：守（琥珀）、陷（暗红）。只盖事实</td></tr>
+<tr><td><b>刻度</b></td><td>顶栏下沿的波次进度线、塔的十格、结算数字上沿</td></tr>
+<tr><td><b>色条</b></td><td>播报每行靠屏幕边的 3 像素色条：红 = 警报，琥珀 = 我们的好消息，灰 = 其余。前面有小三角的能点，点了自动前往</td></tr>
+<tr><td><b>祷文</b></td><td>开始页标题下、结算页末尾各一句宋体短句，只用 WORLD.md「常用句」里的</td></tr></table>
+
+<h2>电脑<small>1600 × 900</small></h2>
+<p>四角放信息，中间留空。左上：街区门牌和灯光图。上中：波次、倒计时、静默塔、尸潮数，一行。右上：击杀。右侧：播报。下中：我的单位、技能键、三张呼叫卡。</p>
+<div class="row"><!--frame pc night play--></div>
+<div class="row"><!--frame pc night alert--></div>
+<div class="row"><!--frame pc day alert--></div>
+<div class="row"><!--frame pc night boss 0.6--><!--frame pc night down 0.6--></div>
+
+<h2>iPad 和手机横屏<small>TOUCH</small></h2>
+<p>位置和以前一样：左上单位和呼叫，右上灯光图，下面两个摇杆区不放东西。手机上顶栏去掉尸潮数，单位面板去掉最后一行，灯光图的说明并进门牌那一行。</p>
+<div class="row"><!--frame pad night play--><!--frame phone night play--></div>
+<div class="row"><!--frame pad day alert--><!--frame phone night alert--></div>
+<div class="row"><!--frame pad night down 0.7--><!--frame phone day play--><!--frame phone night down 0.6--></div>
+
+<h2>开始页<small>ENLISTMENT</small></h2>
+<p>左边一页墨色的登记表，右边就是街。从上到下：标题和祷文、去哪（门牌、街区名、体系）、一句话规则、三种重装备和价格、夜战 / 白昼、呼号和唯一的琥珀按钮、操作说明。</p>
+<div class="row"><!--frame pc night menu--></div>
+<div class="row"><!--frame pad day menu 0.8--><!--frame phone night menu--></div>
+<div class="row"><!--frame pc night menu 0.6 ?city=tokyo--><!--frame pc night play 0.6 ?city=shanghai--></div>
+
+<h2>结算页<small>BULLETIN</small></h2>
+<p>一张战报：顶上一条色线（守住是琥珀，失守是红），右上盖印，三个数，右边是这一局最后的灯光图，末尾一句祷文，一个按钮。</p>
+<div class="row"><!--frame pc night won--></div>
+<div class="row"><!--frame pc night lost 0.6--><!--frame pad day won 0.7--></div>
+<div class="row"><!--frame phone night won--><!--frame phone night lost--></div>

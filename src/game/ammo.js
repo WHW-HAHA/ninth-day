@@ -8,26 +8,10 @@ import { T } from './text.js';
 
 const LOW = 0.25, WANT = 0.5, CELLS = { anvil: UNITS.anvil.load.ammo, rain: UNITS.rain.load.ammo, wick: 10, owl: 10 };       // cells in the row; anvil and rain: one per round, the others: a tenth of the load each
 const CRATE = '<svg viewBox="0 0 24 24"><path d="M3 9h18v11H3zM3 9l3-4h12l3 4M8 9v11M16 9v11"/></svg>', ARROW = '<svg class="ar" viewBox="0 0 24 24"><path d="M21 12l-10-8v5H3v6h8v5z"/></svg>';
-const CSS = `#ammo{margin:.45em -.5em .1em;padding:.35em .5em .45em;font-size:1em;background:#05080cc4;border-radius:3px}#ammo .top{display:flex;align-items:baseline;gap:.35em;white-space:nowrap}
-#ammo b{font:700 1.75em/1 var(--num);color:var(--ink);font-variant-numeric:tabular-nums}#ammo em{font-style:normal;font-size:.85em;color:var(--dim)}#ammo .st{margin-left:auto;font-size:.88em;font-weight:600;color:var(--amber)}
-#ammo .row{display:flex;gap:2px;height:.62em;margin-top:.3em}#ammo .row i{flex:1;background:#fff2;position:relative;overflow:hidden}#ammo .row i::after{content:'';position:absolute;inset:0;background:var(--amber);transform:scaleX(var(--f,0));transform-origin:0 50%}
-#ammo .row u{flex:none;width:1.5em;margin-left:3px;border:1px solid #fff5;box-sizing:border-box}#ammo .row u.on{background:var(--amber);border-color:var(--amber)}
-#ammo.low b,#ammo.low .st{color:var(--red)}#ammo.low .row i::after{background:var(--red)}#ammo.dry .row{outline:1.5px solid var(--red);outline-offset:2px}#ammo.dry b,#ammo.dry .row,#ammo.low .st{animation:ammo 1s ease-in-out infinite}
-#ammo.one b,#ammo.one .row,#ammo.one .st{animation:none!important}      /* a heavy unit: one load, no more to be had, so nothing calls the player to a depot */
-#ammo.fill .row i::after{background:#e8f4ff}#ammo.fill b,#ammo.fill .st{color:#e8f4ff;animation:none}
-@keyframes ammo{50%{opacity:.35}}
-body.daylight #ammo .row i{background:#0007}
-#ab .ch{position:absolute;right:-.35em;top:-.35em;min-width:1.45em;height:1.45em;line-height:1.45em;border-radius:1em;background:#0b1218;border:1.5px solid var(--amber);color:var(--ink);font:700 .95em/1.45em var(--num);text-align:center;box-sizing:content-box}#ab .ch.no{border-color:var(--red);color:var(--red)}
-#depots{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1;font-size:14px}
-#depots div{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.4em;white-space:nowrap;background:#e8f4ff;color:#0b1a26;font-weight:700;padding:.22em .6em .22em .45em;border-radius:3px;box-shadow:0 0 0 1.5px #0b1a26,0 2px 10px #000a;will-change:transform}
-#depots svg{width:1.45em;height:1.45em;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;flex:none}#depots svg.ar{fill:currentColor;stroke:none}
-#depots .off{background:#1b232b;color:#8b98a4;font-weight:500}#depots .want{font-size:1.25em}#depots .want::before{content:'';position:absolute;inset:-5px;border:2px solid #e8f4ff;border-radius:6px;animation:ammo 1s ease-in-out infinite}
-#depots .ptr{font-size:1.15em}#depots .ptr.dry{background:#ff5a48;color:#fff;box-shadow:0 0 0 1.5px #3a0703,0 2px 12px #000c}#depots .map{padding:.2em;font-size:1em}#depots .map span{display:none}
-#depots .sign::after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid #0000;border-top-color:#e8f4ff}#depots .sign.off::after{border-top-color:#1b232b}#depots .map::after{display:none}
-body.menu #depots,body.done #depots{opacity:0}`;
+// The look of the ammunition block, the charges and the depot signs is in docs/play/index.html (#ammo, #ab .ch, #depots).
 
 export function createAmmo(stage) {
-  const css = document.createElement('style'); css.textContent = CSS; document.head.append(css); const hud = document.getElementById('hud'), $ = q => document.querySelector(q);
+  const hud = document.getElementById('hud'), $ = q => document.querySelector(q);
   const el = document.createElement('div'); el.id = 'ammo'; $('#unit .bars').insertBefore(el, $('#unit .lbl')); el.innerHTML = '<div class="top"><b></b><em></em><em class="un"></em><em class="sp"></em><span class="st"></span></div><div class="row"></div>'; const [num, of, unit, spare, st] = el.firstChild.children, row = el.lastChild;
   const ch = document.createElement('span'); ch.className = 'ch'; $('#ab').append(ch);
   const box = document.createElement('div'); box.id = 'depots'; document.body.insertBefore(box, hud.nextSibling); const plate = (cls, svg) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = svg + '<span></span>'; e.style.display = 'none'; box.append(e); return e; };

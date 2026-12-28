@@ -1,0 +1,6 @@
+// node tools/tokyo-build.mjs [--size]：打包东京素材的预览页 docs/play/draft/tokyo/preview.js（不进 build.mjs，半成品不会挡住游戏打包）。--size：这套素材的代码和数据打包后多大。
+import { build } from 'esbuild'; import { readFileSync } from 'node:fs'; import { gzipSync } from 'node:zlib';
+const night = readFileSync('src/game/main.js', 'utf8').match(/const NIGHT = (\{[^}]*\})/)?.[1]; if (!night) throw new Error('src/game/main.js: NIGHT 那一行变了');
+await build({ bundle: true, minify: true, format: 'iife', logLevel: 'warning', entryPoints: ['tools/tokyo-preview.mjs'], outfile: 'docs/play/draft/tokyo/preview.js', define: { NIGHT_SKY: JSON.stringify(new Function('return ' + night)()) } });
+if (process.argv.includes('--size')) { const r = await build({ bundle: true, minify: true, format: 'esm', write: false, logLevel: 'warning', stdin: { contents: "export * from './src/art/make/tokyo.js';export * from './src/art/make/tokyo-land.js';export * from './src/art/make/tokyo-signs.js';", resolveDir: '.' }, plugins: [{ name: 'own', setup(b) { b.onResolve({ filter: /.*/ }, a => (a.kind !== 'entry-point' && !/tokyo/.test(a.path) ? { path: a.path, external: true } : undefined)); } }] }); const c = r.outputFiles[0].contents; console.log(`东京素材（生成函数 + 招牌 + 参数，不含颜色表）：${(c.length / 1024).toFixed(1)} KB，压缩后 ${(gzipSync(c).length / 1024).toFixed(1)} KB（预算 60 KB）`); }
+console.log('built docs/play/draft/tokyo/preview.html');

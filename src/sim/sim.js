@@ -1,8 +1,8 @@
 // One match. Runs the same in Node and in the browser; all randomness comes from the seed.
-import { layout as L } from '../shared/layout.js';
+import { layoutOf } from '../shared/layout.js';
 import { Sight } from '../shared/sight.js';
 import { DT, PLAYERS, MATCH, HORDE, GATE, ZONE, TOWER_HP, RESPAWN, MUSTER, REGEN, RUN, UNITS, KINDS, UPGRADES, FOES, SCORE, BOTS, AUTO, BULLET, WAVES, SIGHT } from '../shared/constants.js';
-import { moveUnit, landing } from './units.js';
+import { moveUnit, landing, behind } from './units.js';
 import { Field, towerField } from './field.js';
 import { createDirector } from './director.js';
 import { stepFoes } from './foes.js';
@@ -10,13 +10,16 @@ import { fire, ability, drop, stepBlasts } from './weapons.js';
 import { stock, derive, stepDepots, createKinds } from './supply.js';
 import { createBots } from './bots.js';
 import { createBeams } from './beams.js';
+import { Ground, createRuin } from './ruin.js';
 
 const NAMES = ['Ash', 'Birch', 'Cedar', 'Dune', 'Ember', 'Flint', 'Gale', 'Heron', 'Iris', 'Jade', 'Kite', 'Lark', 'Moss', 'Nettle', 'Onyx', 'Pike', 'Quill', 'Reed', 'Sable', 'Thorn', 'Umber', 'Vale', 'Wren', 'Yarrow', 'Zinc', 'Brook', 'Clover', 'Drift', 'Fern', 'Slate'];
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const IDLE = () => ({ mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, manual: false, wide: false, hold: false, day: false, ping: 0, pick: 0 });
 
-export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkill = BOTS.skillNormal } = {}) {
-  const rand = rng(seed), field = new Field(L), T = towerField(L);
+/** city: an id from shared/layout.js; without one, the city this page or process has chosen (useCity), else Block 8. */
+export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkill = BOTS.skillNormal, city } = {}) {
+  const L = new Ground(layoutOf(city)).V, rand = rng(seed),        // a map of this match's own: houses can fall on it (C.27)
+     field = new Field(L), T = towerField(L);
   const state = {
     tick: 0, time: 0, phase: 'muster', wave: 0, phaseT: 0, phaseLen: MATCH.muster, seed, difficulty,
     field: { walkers: field.walkers, runners: field.runners, flow: null, flowVersion: 0, drift: null, driftVersion: 0, hunted: null, haste: 1 },
@@ -91,9 +94,10 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     const g = Math.floor(s / 3) % L.GATES.length, kind = 'wick', hp = UNITS[kind].hp;
     const p = { slot: s, kind, x: 0, z: 0, y: 0, ry: 0, aim: 0, aimR: 30, hp, maxHp: hp, down: false, respawnT: 0, cd: 0, heat: 0, hot: false, ammo: 0, spare: 0, belt: 0, charges: 0, reload: 0, beltT: 0, gat: 0, changing: 0, tend: 0, supply: 0, stamina: 1, winded: false, run: false, aimed: true, bot: true, name: NAMES[s % NAMES.length], gate: g, kills: 0, score: 0, merit: 0, call: '', callT: 0, foeDmg: 0, elites: 0, deaths: 0, upgrades: [-1, -1], offer: -1 };
     S.priv[s] = { cmd: IDLE(), drive: IDLE(), t1: 0, t2: 0, t3: 0, hurtT: -999, offerT: 0, pingT: 0, tap: false, speed: 0, safe: 0, busy: 0, clock: 0, sweep: 0, tube: -9, pace: 1, ripple: null, guard: 0, picks: {}, line: -1, sated: -1, part: new Float32Array(4) }; state.players.push(p); stock(p); ready(p);
-    const G = L.GATES[g], far = MUSTER.behind + MUSTER.gap * (s % 3), x = G.x - G.d[0] * far, z = G.z - G.d[1] * far; if (L.unitFree(x, z, UNITS[kind].r)) place(p, x, z, Math.atan2(G.d[0], G.d[1])); else home(p);
+    const G = L.GATES[g], far = MUSTER.behind + MUSTER.gap * (s % 3), [x, z] = behind(L, g, far); if (L.unitFree(x, z, UNITS[kind].r)) place(p, x, z, Math.atan2(G.d[0], G.d[1])); else home(p);
   }
   for (let i = 0; i < L.GATES.length; i++) shut(i, true);
+  createRuin(S); Object.defineProperty(state, 'ruin', { value: S.ruin.ruin, configurable: true });                              // not listed: whoever copies or prints the state does not want 25,600 heights
   const refreshFlow = () => { field.reroute(state.zones.map(z => z.dark)); state.field.flow = field.flow; state.field.flowVersion = field.version; S.stale = false; };
   const hunt = () => { field.hunt.update(state.players, state.gates, state.field); state.field.hunted = field.hunt.cells; state.field.drift = field.hunt.drift; state.field.driftVersion = field.hunt.version; };
   refreshFlow(); hunt(); sight.update(state);
@@ -182,7 +186,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
   }
 
   function step() {
-    const s = state; S.tick = ++s.tick; s.time = s.tick * DT;
+    const s = state; S.tick = ++s.tick; s.time = s.tick * DT; S.ruin.step();
     if (S.done) { s.phaseT += DT; for (const p of s.players) if (!p.down) Object.assign(p, moveUnit(p, p.bot ? IDLE() : S.priv[p.slot].cmd, DT, L)); return; }       // epilogue: walk around, nothing fights
     director.step(); S.calm = s.phase === 'lull' || (s.phase === 'boss' && s.phaseT < MATCH.hush); field.toll = (S.calm ? HORDE.lullToll : 1) * (1 + HORDE.glare * s.zones.reduce((n, z) => n + z.dark, 0) / s.zones.length); field.ebb = S.calm ? HORDE.ebb : 1; s.field.haste = field.haste = WAVES.pace[Math.max(0, Math.min(MATCH.waves, s.wave) - 1)];
     clearVehicles(); S.kinds.step(); sight.update(s);
@@ -206,7 +210,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
   const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; if (S.stale) refreshFlow(); for (const g of state.gates) g.hot = false; for (const p of state.players) { drop(S, p); p.supply = p.tend = 0; p.call = ''; p.callT = 0; } derive(state, L); S.ev({ t: phase }); };
 
   return {
-    state, step,
+    state, step, city: L.id, layout: L,
     drainEvents() { const e = S.events; S.events = []; return e; },
     /** A human takes over a slot as it stands: place, unit, ammunition and merit. Nobody brings a kind along: heavy units are called in during the match. */
     join(slot, { name } = {}) { const p = state.players[slot]; if (!p) return false; p.bot = false; bots.reset(p); if (name) p.name = String(name).slice(0, 16); S.priv[slot].cmd = IDLE(); derive(state, L); return true; },

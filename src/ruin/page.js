@@ -12,10 +12,11 @@ import { createDay } from '../game/day-scene.js';
 import { compileAll, breathe, until } from '../game/start.js';
 import { loadModels } from '../art/baked.js';
 import { MOBILE } from '../game/device.js';
-import { Ruin, bays, houses, FLOOR, DT, BAYS } from './rules.js';
+import { Ruin, planOf, FLOOR, DT } from './rules.js';
 import { createRuinView } from './view.js';
 import { createWalkers, createTrails } from './crowd.js';
 
+const { bays, houses } = planOf(L);
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), tier = TIERS[Q.get('tier')] ? Q.get('tier') : MOBILE ? 'pad' : 'high', { min, max, hypot, floor } = Math; if (Q.get('ui') === '0') document.body.classList.add('bare');
 const NIGHT = NIGHT_SKY;                                               // copied out of src/game/main.js when this page is built, so it can never be an old one
 const stage = createStage(tier), { scene, camera, rig, renderer, look } = stage; stage.resize(); addEventListener('resize', stage.resize);

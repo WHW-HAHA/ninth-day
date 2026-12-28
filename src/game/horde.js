@@ -31,9 +31,11 @@ function wallTexture(walk, blocked, houses, groundY) {
     for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const i = z * S + x; if (d[i]) d[i] = Math.min(d[i], at(z, x - 1) + D, at(z - 1, x) + D, at(z - 1, x - 1) + E, at(z - 1, x + 1) + E); }
     for (let z = S - 1; z >= 0; z--) for (let x = S - 1; x >= 0; x--) { const i = z * S + x; if (d[i]) d[i] = Math.min(d[i], at(z, x + 1) + D, at(z + 1, x) + D, at(z + 1, x + 1) + E, at(z + 1, x - 1) + E); } };
   const signed = new Float32Array(S * S); sweep(1); for (let i = 0; i < d.length; i++) signed[i] = d[i] - 0.5; sweep(0); for (let i = 0; i < d.length; i++) if (solid[i]) signed[i] = 0.5 - d[i];
-  for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const i = z * S + x; out[i * 2] = clamp((signed[i] + 2) / 8, 0, 1) * 255; out[i * 2 + 1] = groundY ? clamp(groundY(x + ORG + 0.5, z + ORG + 0.5) * 2, 0, 1) * 255 : 0; }
-  const tex = new THREE.DataTexture(out, S, S, THREE.RGFormat); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; wallOf = { walk, tex, signed }; return tex;
+  for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const i = z * S + x; out[i * 2] = clamp((signed[i] + 2) / 8, 0, 1) * 255; out[i * 2 + 1] = groundY ? clamp(groundY(x + ORG + 0.5, z + ORG + 0.5) / 8, 0, 1) * 255 : 0; }
+  const tex = new THREE.DataTexture(out, S, S, THREE.RGFormat); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; wallOf = { walk, tex, signed, out }; return tex;
 }
+/** Kept up to date where houses fall (ruin-walls.js). */
+export const wallMap = () => wallOf;
 
 /**
  * opts: renderer, scene, materials { horde }, tier
@@ -74,7 +76,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
 
   /* ---------- how far a cell can share its bodies to both sides: the walkable run through it, east-west and north-south ---------- */
   const REACH = 5, runX = new Uint8Array(C * 2), runZ = new Uint8Array(C * 2), grain = new Float32Array(C), even = new Float32Array(C); for (let c = 0; c < C; c++) grain[c] = even[c] = 0.65 + 0.7 * hash(c * 0.37 + 1);
-  for (let c = 0; c < C; c++) if (walk[c]) { const x = c % N, z = (c / N) | 0; let k = 0; while (k < REACH && x - k > 0 && walk[c - k - 1]) k++; runX[c * 2] = k; k = 0; while (k < REACH && x + k < N - 1 && walk[c + k + 1]) k++; runX[c * 2 + 1] = k; k = 0; while (k < REACH && z - k > 0 && walk[c - (k + 1) * N]) k++; runZ[c * 2] = k; k = 0; while (k < REACH && z + k < N - 1 && walk[c + (k + 1) * N]) k++; runZ[c * 2 + 1] = k; }
+  const runs = () => { runX.fill(0); runZ.fill(0); for (let c = 0; c < C; c++) if (walk[c]) { const x = c % N, z = (c / N) | 0; let k = 0; while (k < REACH && x - k > 0 && walk[c - k - 1]) k++; runX[c * 2] = k; k = 0; while (k < REACH && x + k < N - 1 && walk[c + k + 1]) k++; runX[c * 2 + 1] = k; k = 0; while (k < REACH && z - k > 0 && walk[c - (k + 1) * N]) k++; runZ[c * 2] = k; k = 0; while (k < REACH && z + k < N - 1 && walk[c + (k + 1) * N]) k++; runZ[c * 2 + 1] = k; } }; runs();
   // The rules send everyone down the shortest line. Seen from above that is a thread, so directions are evened out across the street.
   let flowSum = NaN; function layFlow(flow) {
     let q = 0; for (let c = 7; c < C * 2; c += 61) q = (q * 31 + flow[c] + 128) % 1000003; if (q === flowSum) return; flowSum = q; bent.length = 0;
@@ -231,5 +233,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   }
   const flung = [];
   function dispose() { scene.remove(group); for (const g of geo) g.dispose(); mat.dispose(); cast?.material.dispose(); carpet.dispose(); sim.dispose(); for (const t of [f0, f1, f2, tTable, tHeap]) t.dispose(); }
-  return { update, brief, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { sim: sim.move, read: () => sim.read(), strike: e => { flung.push(e); }, want, jam, sp, heaps: H, uniforms: own } };
+  /** `walk` has changed under it: a house has come down (ruin.js). */
+  const reshape = () => { runs(); flowSum = NaN; for (let c = 0; c < C; c++) base2[c] = walk[c] ? 0 : 255; };
+  return { update, brief, reshape, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { sim: sim.move, read: () => sim.read(), strike: e => { flung.push(e); }, want, jam, sp, heaps: H, uniforms: own } };
 }

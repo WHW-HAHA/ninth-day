@@ -62,7 +62,7 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 420), casters = new THREE.Scene(), flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), W = stage.tier.cast ? 2048 : 4, H = stage.tier.cast ? 1536 : 4; casters.matrixWorldAutoUpdate = true; cam.up.set(0, 1, 0);
   const rt = new THREE.WebGLRenderTarget(W, H, { depthBuffer: true, generateMipmaps: false }); rt.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); rt.depthTexture.compareFunction = THREE.LessEqualCompare; rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.LinearFilter; renderer.setRenderTarget(rt); renderer.clear(); renderer.setRenderTarget(null); DU.tSh.value = rt.depthTexture;   // must exist on the GPU before any surface samples it
   const RX = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), RY = new THREE.Vector3().crossVectors(SUN, RX), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.0004, 0, 0, 0, 1), f = new THREE.Vector3(), marked = new WeakSet(); let odd = false;
-  function castShadows(groups, horde) {
+  function castShadows(groups, horde, more = null) {
     const on = stage.tier.cast && rig.map < 0.35; DU.uShK.value = on ? 1 - soft(rig.map / 0.35) : 0; if (!on || stage.tier === stage.tiers.mid && (odd = !odd)) return;   // mid: every other frame. Map and matrix stay a pair, so nothing slides
     const hx = rig.d * 0.268 * stage.W / stage.H * 1.16, hz = rig.d * 0.268 * 1.42, ex = Math.abs(RX.x) * hx + Math.abs(RX.z) * hz, ey = Math.abs(RY.x) * hx + Math.abs(RY.z) * hz + 2;
     f.copy(rig.focus); f.z -= rig.d * 0.05; const px = 2 * ex / W, py = 2 * ey / H, u = f.dot(RX), v = f.dot(RY); f.addScaledVector(RX, Math.round(u / px) * px - u).addScaledVector(RY, Math.round(v / py) * py - v);   // whole texels, or edges crawl as the camera moves
@@ -70,7 +70,7 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
     for (const g of groups) for (const o of g.children) if (!marked.has(o)) { marked.add(o); o.traverse(q => { if (q.isMesh && !q.material.transparent) q.layers.enable(3); }); }
     const old = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(rt); renderer.clear();
     casters.children = groups; casters.overrideMaterial = flat; cam.layers.set(3); renderer.render(casters, cam);
-    const clr = renderer.autoClear; renderer.autoClear = false; casters.children = [horde.group]; casters.overrideMaterial = null; cam.layers.set(4); renderer.render(casters, cam); renderer.autoClear = clr; casters.children = [];
+    const clr = renderer.autoClear; renderer.autoClear = false; casters.children = more ? [horde.group, more] : [horde.group]; casters.overrideMaterial = null; cam.layers.set(4); renderer.render(casters, cam); renderer.autoClear = clr; casters.children = [];
     renderer.setRenderTarget(old); renderer.shadowMap.needsUpdate = need; renderer.shadowMap.autoUpdate = auto;
   }
 

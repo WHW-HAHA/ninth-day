@@ -2,6 +2,7 @@
 // Where each body stands comes from the state textures of crowd-sim.js; nothing is sent per body from the CPU.
 import * as THREE from 'three';
 import { DAY, DAYDEAD } from './day.js';
+import { SEEN } from './look.js';
 import { STATE_GLSL, GAIT_GLSL } from './crowd-sim.js';
 
 const KIND = { leg: 0, torso: 1, head: 2, arm: 3, card: 4 }, PART = { skin: 0, top: 1, legs: 2, raw: 4, hair: 5, sleeve: 6 };
@@ -76,7 +77,7 @@ export function walkerGeometry(level) {
 
 /* One draw holds the living, the freshly dead (instances below uLive, read from the simulation) and the heaps left lying (the rest, read from tHeap). */
 const VERT_PARS = `
-attribute vec4 aL;uniform highp usampler2D s0,s1;uniform highp sampler2D tHeap;uniform sampler2D f0,f2;uniform int uLive;uniform float uT,uGrow;uniform vec3 uSkin[4],uTop[8],uLeg[4];vec3 hP,hN,hC;
+attribute vec4 aL;uniform highp usampler2D s0,s1;uniform highp sampler2D tHeap;uniform sampler2D f0,f2;uniform int uLive;uniform float uT,uGrow;uniform vec3 uSkin[4],uTop[8],uLeg[4];vec3 hP,hN,hC;float hDead;
 #define BLOODY ${DAY ? 'vec3(.115,.016,.012)' : 'vec3(.10,.010,.009)'}
 ${STATE_GLSL}${GAIT_GLSL}
 void rX(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.yz=vec2(p.y*c-p.z*s,p.y*s+p.z*c);n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);}
@@ -85,7 +86,7 @@ void rY(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xz=vec2(p.x
 // x: foot position -1..1, linear while planted so the sole does not slide; y: lift while swinging forward
 vec2 step1(float u,float d){if(u<d)return vec2(1.-2.*u/d,0.);float w=(u-d)/(1.-d);return vec2(-1.+2.*w*w*(3.-2.*w),sin(w*PI));}
 void horde(){
-  vec4 at;float ph=0.,A=.1,cl=0.,run=0.,sd,dead=0.,fall=0.,off=0.,up1=0.,buck=0.,flat_=0.;                              // at: x, y, z, heading
+  vec4 at;float ph=0.,A=.1,cl=0.,run=0.,sd,dead=0.,fall=0.,off=0.,up1=0.,buck=0.,flat_=0.;hDead=0.;                              // at: x, y, z, heading
   if(gl_InstanceID<uLive){
     Body b=body(s0,s1,gl_InstanceID);if(b.mode==FREE){hP=vec3(0.,-9e3,0.);hN=vec3(0.,1.,0.);hC=vec3(0.);return;}
     at=vec4(b.p.x,b.y,b.p.y,b.head);sd=b.seed;run=b.run;
@@ -98,7 +99,7 @@ void horde(){
   float h1=hh(sd),h2=hh(sd+1.),h3=hh(sd+2.),h4=hh(sd+3.),h5=hh(sd+4.),sc=(.96+.22*h2)*uGrow;
   float pt=aL.w;vec3 skin=uSkin[int(h1*3.99)],top=uTop[int(h2*7.99)]*mix(vec3(1.),vec3(1.5,.75,.65),run*.6);
   hC=pt<.5?skin:pt<1.5?top:pt<2.5?uLeg[int(h3*3.99)]:pt<4.5?vec3(1.):pt<5.5?skin*(.25+.5*h4):h5<.5?top:skin;
-  if(dead>0.)hC=mix(hC,BLOODY,smoothstep(0.,.5,dead)*(pt>.5&&pt<1.5?.75:hh(sd+pt)*.65));                      // the dead are bloody, above all the chest
+  hDead=smoothstep(0.,.5,dead);if(dead>0.)hC=mix(hC,BLOODY,hDead*(pt>.5&&pt<1.5?.75:hh(sd+pt)*.65));                      // the dead are bloody, above all the chest
   float limp=smoothstep(0.,.35,dead),k=min(dead/.42,1.);k*=k;k-=step(.42,dead)*.07*abs(sin((dead-.42)*11.))*exp(-(dead-.42)*7.);
   vec3 p=position,n=normal;
   if(aL.x>3.5){                                                                                          // a flat outline, turned to the camera
@@ -149,10 +150,11 @@ export function walkerMaterial(base, uniforms) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), own = { ...uniforms, ...paint() };
   mat.onBeforeCompile = (sh, r) => {
     base.onBeforeCompile(sh, r); Object.assign(sh.uniforms, own);
-    let v = put(sh.vertexShader, '#include <common>', '#include <common>\n' + VERT_PARS); v = put(v, '#include <color_vertex>', '#include <color_vertex>\nhorde();vColor.rgb*=hC;'); v = put(v, '#include <beginnormal_vertex>', 'vec3 objectNormal=hN;');
+    let v = put(sh.vertexShader, '#include <common>', '#include <common>\nvarying float vSeen;' + SEEN + VERT_PARS); v = put(v, '#include <color_vertex>', '#include <color_vertex>\nhorde();vColor.rgb*=hC;vSeen=mix(SEEN_AT(hP.xz),1.,hDead);'); v = put(v, '#include <beginnormal_vertex>', 'vec3 objectNormal=hN;');
     sh.vertexShader = put(v, '#include <project_vertex>', 'transformed=hP;vWP=hP;vWN=hN;\n#include <project_vertex>');
+    sh.fragmentShader = put(sh.fragmentShader, '#include <common>', '#include <common>\nvarying float vSeen;\n#define SEEN vSeen\n');       // the living sink into the dark where no light gives sight; the dead lie as they lay
     // at night the sky gives a body almost nothing: what is left is an outline, and a little on heads and shoulders so that a mass still reads as many, until a lamp, a fire or the beam finds it
-    if (!DAY) sh.fragmentShader = put(put(sh.fragmentShader, '#include <common>', '#include <common>\nuniform float uSky;'), '#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat up=max(normalize(vWN).y,0.);up*=up*up;reflectedLight.directDiffuse*=uSky*(.9+.15*up);reflectedLight.indirectDiffuse*=uSky*(.45+9.*up);');
+    if (!DAY) sh.fragmentShader = put(put(sh.fragmentShader, '#include <common>', '#include <common>\nuniform float uSky;'), '#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat up=max(normalize(vWN).y,0.);up*=up*up;reflectedLight.directDiffuse*=uSky*(.9+.15*up);reflectedLight.indirectDiffuse*=uSky*(.45+9.*up);totalEmissiveRadiance+=vec3(.0075,.0115,.018)*up*(1.-vSeen)*(1.-uDay);');
   };
   mat.customProgramCacheKey = () => 'walker' + base.customProgramCacheKey(); return mat;
 }

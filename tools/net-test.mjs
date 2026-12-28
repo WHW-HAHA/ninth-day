@@ -1,5 +1,6 @@
 // node tools/net-test.mjs     wire format, rooms, and the real client against the real server on a local port
 // NET_BUNDLE=file             the bundled client to try instead of docs/play/net.js (which node build.mjs makes)
+import { Ground, follower, follow, ruinSum } from '../src/sim/ruin.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
@@ -22,12 +23,12 @@ const agree = (s, f) => { const { wrong } = compare(s, f); assert(!wrong.length,
 
 /** The least a client can be: decodes synchronously, so a room can be stepped by hand. */
 function fake(room, { name = 'T', kind, token = null, ack = true } = {}) {
-  const me = { slot: -1, token: null, state: createSim({ seed: 1 }).state, events: [], fulls: 0, snaps: 0, bye: 0, open: true, matches: 0, bytes: 0 }; let model = new P.Model(me.state), seq = 0;
+  const me = { slot: -1, token: null, state: createSim({ seed: 1 }).state, events: [], fulls: 0, snaps: 0, bye: 0, open: true, matches: 0, bytes: 0 }, ground = me.ground = new Ground(L); follower(ground); let model = new P.Model(me.state), seq = 0;
   const conn = me.conn = { close() { me.open = false; }, send(b) {
     const i = new P.Reader(b), t = i.u8(); me.bytes += b.length;
     if (t === P.SERVER.bye) me.bye = i.u8(); else if (t === P.SERVER.match) { model = new P.Model(me.state); me.matches++; }
     else if (t === P.SERVER.welcome) { me.slot = i.u8(); me.resumed = !!i.u8(); me.seed = i.u32(); i.f32(); me.token = i.raw(16).slice(); me.room = i.str(); }
-    else { const f = i.u8(), frame = i.u32(); me.ackSeq = i.u8(); me.own = [i.f32(), i.f32()]; for (let k = 0; k < 4; k++) i.f32(); const sum = f & 2 ? i.u32() : null, ev = i.raw(i.vu()); model.read(i, !!(f & 1)); me.snaps++; me.fulls += f & 1; if (sum !== null) { assert.equal(sum, model.checksum()); me.checked = true; } model.apply(me.state); P.readEvents(new P.Reader(ev), me.state.players, me.events); if (ack) me.say({}, frame); }
+    else { const f = i.u8(), frame = i.u32(); me.ackSeq = i.u8(); me.own = [i.f32(), i.f32()]; for (let k = 0; k < 4; k++) i.f32(); const sum = f & 2 ? i.u32() : null, ev = i.raw(i.vu()), fell = i.raw(i.vu()); model.read(i, !!(f & 1)); me.snaps++; me.fulls += f & 1; model.apply(me.state); follow(ground, me.state.tick, fell, !!(f & 1)); if (sum !== null) { assert.equal(sum, (model.checksum() ^ ruinSum(ground.ruin)) >>> 0); me.checked = true; } P.readEvents(new P.Reader(ev), me.state.players, me.events); if (ack) me.say({}, frame); }
   } };
   me.say = (cmd, frame = 0) => conn.onmessage(P.input(new P.Writer(32), ++seq & 255, frame, { mx: 0, mz: 0, ax: 0, az: 0, ...cmd })); me.drop = () => conn.onclose();
   room.attach(conn); conn.onmessage(P.hello({ name, kind, token })); return me;

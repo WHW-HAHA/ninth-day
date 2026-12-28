@@ -10,7 +10,7 @@ export const beamAt = (L, beams, x, z) => { const dx = x - L.TOWER.x, dz = z - L
 export function createBeams(S) {
   const { L, state } = S, T = L.TOWER, raw = new Float32Array(BINS), danger = new Float32Array(BINS), aims = [0, 1].map(() => ({ goal: 0, v: 0, since: -1e9, boss: false })), bearing = (x, z) => Math.atan2(x - T.x, z - T.z);
   const gates = L.GATES.map(g => bearing(g.x, g.z)), far = (a, b) => Math.abs(wrap(a - b)) >= BEAM.apart * RAD - 1e-6;
-  aims[0].goal = gates[1]; aims[1].goal = gates[6]; state.tower.beams = aims.map(o => ({ a: o.goal, k: BEAM.lull, on: false })); state.tower.beam = aims[0].goal;
+  aims[0].goal = gates[1]; aims[1].goal = gates[Math.min(6, gates.length - 1)]; state.tower.beams = aims.map(o => ({ a: o.goal, k: BEAM.lull, on: false })); state.tower.beam = aims[0].goal;
 
   /** How bad it is in every direction: people, the closer the worse; what the barricade there still holds; elites. */
   function weigh() {

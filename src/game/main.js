@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import { layout as L } from '../shared/layout.js';
 import { UNITS, HORDE, MATCH, KINDS } from '../shared/constants.js';
 import { STYLES } from '../styles.js';
-import { M, G, GATE0, C_TOWER } from './look.js';
+import { M, G, vol, GATE0, C_TOWER } from './look.js';
 import { worldSteps, groundY, zoneCirc } from './world.js';
 import { createStage, createGovernor, TIERS } from './stage.js';
 import { createFx, MOTE, SMOKE, FLASH } from './fx.js';
 import { createActors } from './actors.js';
 import { createCues } from './cues.js';
-import { createHorde, CROWD_X, TIERS as CROWD } from './horde.js';
+import { createHorde, wallMap, CROWD_X, TIERS as CROWD } from './horde.js';
 import { createGore } from './gore.js';
 import { createKillPops } from './kill-pop.js';
 import { createHud } from './hud.js';
@@ -27,6 +27,8 @@ import { DAY, SUN } from './day.js';
 import { MOBILE } from './device.js';
 import { createPerf } from './perf.js';
 import { createBarrel } from './barrel.js';
+import { createSightView } from './sight-view.js';
+import { createRuins } from './ruin.js';
 import { createDay, repaintRings } from './day-scene.js';
 import { compileAll, enterButton, face, painted, rehearse, unroll, until } from './start.js';
 import { loadModels, stats as modelStats } from '../art/baked.js';
@@ -54,7 +56,7 @@ function sky(day, gloom) {
 }
 
 /* ---------- match ---------- */
-let fx, world, actors, cues, horde, gore = null, hud, input, holding, session = null, time = 0, menu = !DIRECT, finish = -1, result = '', mapHeld = false, seenTick = -1, cost = { sim: 0, horde: 0, actors: 0, hud: 0, draw: 0, all: 0 };
+let fx, world, actors, cues, sights, horde, gore = null, hud, input, holding, ruins = null, session = null, time = 0, menu = !DIRECT, finish = -1, result = '', mapHeld = false, seenTick = -1, cost = { sim: 0, horde: 0, actors: 0, hud: 0, draw: 0, all: 0 };
 const zoneDark = new Uint8Array(C), shut = new Uint8Array(C), pace = new Float32Array(C).fill(1), lamps = []; let cellsDark = '';
 const bearing = new Float32Array(C).fill(9);
 for (let c = 0; c < C; c++) if (L.grid.walk[c]) { const dx = L.cellX(c) - L.TOWER.x, dz = L.cellZ(c) - L.TOWER.z; if (Math.hypot(dx, dz) < HORDE.beamRange) { bearing[c] = Math.atan2(dx, dz); } }
@@ -83,6 +85,7 @@ function applyWorld(s) {
   // the crowd slows in the two rays of the lighthouse once they rest, exactly as in the simulation
   pace.fill(1); if (s.phase !== 'lost') for (const r of s.tower.beams) if (r.on) for (let c = 0; c < C; c++) if (bearing[c] < 9) { const d = Math.abs(bearing[c] - r.a) % TAU; if (Math.min(d, TAU - d) < HORDE.beamHalf) pace[c] = HORDE.beam; }
   if (s.phase === 'lull' || (s.phase === 'boss' && s.phaseT < MATCH.hush)) for (let c = 0; c < C; c++) if (L.grid.outside[c]) pace[c] *= HORDE.ebb;   // the tide outside slackens, as in the simulation
+  if (ruins) for (const c of ruins.ground.heaps) pace[c] *= L.slow[c];   // and everybody climbs over rubble at the pace of the rules
 }
 function light(s, dt) {
   if (DAY) { sunny.zones(s.zones, dt, result, time - finish); storm += ((s.phase === 'boss' ? 1 : 0) - storm) * Math.min(1, dt * 0.25); }
@@ -119,7 +122,7 @@ function react(s, list) {
 }
 const pops = createKillPops(stage, T.felled); let ammo = null, going = null, callin = null; const late = [], seenFoe = new Set(), fallen = new Set(), litAt = {};
 
-function reset() { gore?.reset(session?.state?.stats.killed ?? 0); fallen.clear(); for (const k in litAt) delete litAt[k]; actors.reset(); hud.clear(); pops.clear(); finish = -1; result = ''; gone.on = false; seenTick = -1; cellsDark = ''; for (const l of lamps) { l.on = true; l.t = time - 99; } renderer.shadowMap.needsUpdate = true; document.body.classList.remove('over', 'done'); snapNext = true; audio.reset(); input.reset(); going.reset(); callin.reset(); barrel.reset(); cues.reset(); }
+function reset() { gore?.reset(session?.state?.stats.killed ?? 0); fallen.clear(); for (const k in litAt) delete litAt[k]; actors.reset(); hud.clear(); pops.clear(); finish = -1; result = ''; gone.on = false; seenTick = -1; cellsDark = ''; for (const l of lamps) { l.on = true; l.t = time - 99; } renderer.shadowMap.needsUpdate = true; document.body.classList.remove('over', 'done'); snapNext = true; sights?.cut(); audio.reset(); input.reset(); going.reset(); callin.reset(); barrel.reset(); cues.reset(); }
 let snapNext = true;
 function conclude(kind, s) {
   if (finish >= 0) return; finish = time; result = kind; if (kind === 'dawn') audio.dawn(); else audio.lost();
@@ -146,22 +149,22 @@ function frame(dt, draw = true) {
   if (menu) { const a = time * 0.05; rig.wantMap = false; rig.update(dt, 4 + Math.sin(a) * 26, -118 + Math.cos(a * 0.7) * 22, snapNext); }
   else { const c = input.cmd, l = Math.hypot(c.ax, c.az), r = clamp((own.bot ? own.aimR : l) * 0.2, 0, 15) * (own.down ? 0 : 1), sx = own.bot ? Math.sin(u.aim) : l > 0.1 ? c.ax / l : 0, sz = own.bot ? Math.cos(u.aim) : l > 0.1 ? c.az / l : 0; rig.wantMap = mapHeld; input.cam.update(dt, u.x + sx * r, u.z + sz * r - (u.kind === 'owl' ? 6 : 0), snapNext); } snapNext = false;
   actors.update(dt, time, s, me, rig.focus, rig.radius, camera); for (const q of actors.units) if ((q.kind === 'anvil' || q.kind === 'rain') && q.speed > 0.5) { if (world.fleet.shove(q.x, q.z, UNITS[q.kind].r)) sunny?.moved(); const c = world.market?.crush(q.x, q.z, UNITS[q.kind].r); if (c) sunny.crushed(c); }
-  for (const o of world.relays) if (Math.abs(o.position.x - rig.focus.x) < rig.radius * 2.4 && Math.abs(o.position.z - rig.focus.z) < rig.radius * 2) o.userData.tick(time);   // the stage leaves out the ones off the picture; hiding them here cost them their fixed shadow
+  sights.update(dt, s, actors.units, own, actors.me, rig); for (const o of world.relays) if (Math.abs(o.position.x - rig.focus.x) < rig.radius * 2.4 && Math.abs(o.position.z - rig.focus.z) < rig.radius * 2) o.userData.tick(time);   // the stage leaves out the ones off the picture; hiding them here cost them their fixed shadow
   G.uXr.value.set(u.x, u.z, 62, clamp(1 - rig.map * 4, 0, 1) * (DAY ? 1 : 1 - look.day.value) * (u.kind === 'owl' ? 1 - (u.over ?? 0) : 1)); if (menu) G.uXr.value.set(rig.focus.x, rig.focus.z, 90, 1);
-  cues.frame(dt, s, { live: !menu && !own.bot && finish < 0, over: menu || finish >= 0, aimR: actors.me.aimR, wants: input.cmd?.ability });
-  if (!menu) callin.frame(fx.guides, u); light(s, dt); const ta = performance.now();
+  cues.frame(dt, s, { live: !menu && !own.bot && finish < 0, over: menu || finish >= 0, aimR: actors.me.aimR, wants: input.cmd?.ability, wide: !!input.cmd?.wide, sight: sights.sight });
+  if (!menu) callin.frame(fx.guides, u); light(s, dt); ruins.frame(dt, s); const ta = performance.now();
 
   feed.walkers = gone.on ? gone.walkers : s.field.walkers; feed.runners = gone.on ? gone.runners : s.field.runners; feed.flow = s.field.flow; feed.drift = s.field.drift; feed.hunted = s.field.hunted; feed.haste = s.field.haste ?? 1; feed.time = time; feed.height = renderer.domElement.height; feed.map = soft(clamp(rig.map * 1.5 - 0.5, 0, 1)); horde.update(dt, feed); const t2 = performance.now();
   fx.far.d = rig.d; const c = fx.rain.c.value, q = clamp(rig.d / 200, 0.5, 3); c.copy(rig.focus); fx.rain.box.value.set(125 * q, 70 * q, 85 * q); fx.rain.len.value = 0.95 * Math.min(q, 1.3); if (fx.update(time, camera, renderer.domElement.height)) lightsDue = true;
   const mood = s.zones[zoneCirc(u.x, u.z)]?.dark && !menu && finish < 0 ? 1 : 0; blindness += (mood - blindness) * Math.min(1, dt * 1.5); look.vg.value = DAY ? mix(mix(0.42, 1.15, blindness), 0.3, rig.map) : mix(mix(0.85, 2.3, blindness), 0.3, Math.max(rig.map, look.day.value)); look.hurt.value = finish >= 0 || menu || own.bot && !DIRECT ? 0 : clamp(1 - (time - (u.hurt || -9)) / 0.6, 0, 1) * 0.3 + (own.down ? 0.5 : own.hp < own.maxHp * 0.3 ? 0.35 + 0.12 * Math.sin(time * 6) : 0);
   if (!menu) { hud.update(time, s, me, actors, world.power.power, input); pops.update(time, rig.map > 0.5); ammo.update(time, s, me, actors.units[me]); } const t3 = performance.now();
-  if (DAY) { sunny.kick(dt, actors.units, feed, inView, time); sunny.frame(dt); if (draw) sunny.castShadows([actors.root], horde); }
+  if (DAY) { sunny.kick(dt, actors.units, feed, inView, time); sunny.frame(dt); if (draw) sunny.castShadows([actors.root], horde, ruins.casters); }
   if (draw) { if (lightsDue) { lightsDue = false; fx.paint(renderer); } stage.render(); } const t4 = performance.now();
   cost.sim = session.cost ?? 0; cost.horde = t2 - ta; cost.actors = ta - t1 + (performance.now() - t4); cost.hud = t3 - t2; cost.draw = t4 - t3; cost.all = t4 - t0;
 }
 
 /* ---------- quality ---------- */
-const setTier = n => { tier = n; stage.setTier(n); audio.tier?.(n); newHorde(); };
+const setTier = n => { tier = n; stage.setTier(n); audio.tier?.(n); ruins?.quality(n); newHorde(); };
 const governor = MOBILE ? createGovernor(() => {                  // smoother edges first, then the crowd and the low tier, resolution last; when the scripts are what is slow, fewer pixels would not help
   const busy = governor.script() > 13; if (stage.samples && !busy) { stage.setSamples(0); return 'aa off'; }
   if (tier !== 'low') { setTier('low'); return 'tier low'; }
@@ -183,7 +186,7 @@ window.__benchDetail = n => {
 window.__step = (dt = 1 / 30, n = 1, draw = true) => { hold = true; for (let i = 0; i < n; i++) frame(dt, draw && i === n - 1); return info(); }; window.__hold = v => { hold = v; };
 
 function info() { const s = session.state, u = actors.units[session.me]; return { tier, scale: stage.scale, phase: s.phase, wave: s.wave, time: s.time, me: session.me, x: u.x, z: u.z, dark: s.zones.map((z, i) => (z.dark ? i : -1)).filter(i => i >= 0), gates: s.gates.map(g => Math.round(g.hp)), tower: Math.round(s.tower.hp), alive: Math.round(s.stats.alive), horde: horde.stats, foes: s.foes.length, ms: governor.avg(), steps: governor.steps }; }
-window.__squad = () => actors.units[session.me].model.userData.soldiers?.map(m => m.root.rotation.y) ?? []; window.__muzzles = () => (actors.units[session.me].model.userData.soldiers ?? []).map(m => { m.muzzle.updateWorldMatrix(true, false); const e = m.muzzle.matrixWorld.elements; return e[13] - groundY(e[12], e[14]); }); window.__info = info; window.__cost = () => ({ ...cost, programs: renderer.info.programs.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }); window.__census = () => { for (const k in M) M[k].name = k; return stage.census(); }; window.__sim = () => session.sim; window.__stills = () => world.gates.map(o => { const lo = [1e9, 1e9], hi = [-1e9, -1e9], v = o.position.clone(); o.traverse(m => { if (!m.isMesh || !m.visible || !m.parent.visible || m.material.transparent) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); lo[0] = Math.min(lo[0], v.x); lo[1] = Math.min(lo[1], v.z); hi[0] = Math.max(hi[0], v.x); hi[1] = Math.max(hi[1], v.z); } }); return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]; }); window.__barrel = () => actors.units[session.me].aim; window.__shaders = () => { const g = renderer.getContext(), all = renderer.info.programs; return { count: all.length, failed: all.filter(p => !g.getProgramParameter(p.program, g.LINK_STATUS)).map(p => p.name + ' ' + g.getProgramInfoLog(p.program)) }; }; window.__crowd = () => horde; window.__view = v => Object.assign(rig, v); // for the test scripts
+window.__squad = () => actors.units[session.me].model.userData.soldiers?.map(m => m.root.rotation.y) ?? []; window.__muzzles = () => (actors.units[session.me].model.userData.soldiers ?? []).map(m => { m.muzzle.updateWorldMatrix(true, false); const e = m.muzzle.matrixWorld.elements; return e[13] - groundY(e[12], e[14]); }); window.__info = info; window.__cost = () => ({ ...cost, programs: renderer.info.programs.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }); window.__census = () => { for (const k in M) M[k].name = k; return stage.census(); }; window.__sim = () => session.sim; window.__stills = () => world.gates.map(o => { const lo = [1e9, 1e9], hi = [-1e9, -1e9], v = o.position.clone(); o.traverse(m => { if (!m.isMesh || !m.visible || !m.parent.visible || m.material.transparent) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); lo[0] = Math.min(lo[0], v.x); lo[1] = Math.min(lo[1], v.z); hi[0] = Math.max(hi[0], v.x); hi[1] = Math.max(hi[1], v.z); } }); return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]; }); window.__barrel = () => actors.units[session.me].aim; window.__shaders = () => { const g = renderer.getContext(), all = renderer.info.programs; return { count: all.length, failed: all.filter(p => !g.getProgramParameter(p.program, g.LINK_STATUS)).map(p => p.name + ' ' + g.getProgramInfoLog(p.program)) }; }; window.__crowd = () => horde; window.__ruins = () => ruins; window.__sight = { get view() { return sights; }, show: on => sights.show(on), parts: () => ({ G, vol, fx, renderer, L }) }; window.__view = v => Object.assign(rig, v); // for the test scripts
 
 /** By day the portraits are cut out: a black backdrop that vanishes at night would sit on a sunlit street as a dark halo. */
 function blackout(c) { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data, r = p[0] + 5, q = p[1] + 5, b = p[2] + 5; for (let i = 0; i < p.length; i += 4) { p[i] = Math.max(0, p[i] - r); p[i + 1] = Math.max(0, p[i + 1] - q); p[i + 2] = Math.max(0, p[i + 2] - b); p[i + 3] = Math.min(255, Math.max(p[i], p[i + 1], p[i + 2]) * 9); } g.putImageData(d, 0, 0); }
@@ -224,11 +227,13 @@ async function boot() {
   $('plan').textContent = T.plan; $('kinds').innerHTML = HEAVY.map(k => `<figure title="${T.role[k]}"><img alt="" src="${faces[k]}"><figcaption>${T.kind[k]}<span>${T.callin.merit} <b>${fmt(price(k))}</b></span></figcaption></figure>`).join('');
   $('enter').onclick = button.press; $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') button.press(); }); await painted();
   mark('page'); await loadModels(); button.step(0.05); fx = createFx(scene, { dust: stage.tier.dust }); await breathe(); let part = 0; world = await unroll(worldSteps(scene, renderer), () => button.step(0.05 + 0.05 * ++part)); for (let i = 0; i < 38; i++) lamps.push(new Lamp(i)); await breathe();
-  mark('city'); actors = createActors(scene, fx, () => (tier === 'pad' ? 'low' : tier)); cues = createCues({ fx, audio, actors, rig, camera, late, horde: () => horde }); actors.props.onFall = () => sunny?.moved(); if (DAY) { repaintRings(scene); sunny = createDay({ scene, stage, fx, world, sun: moon, hemi }); } for (const _ of actors.warm()) await breathe(); button.step(0.5); newHorde(); mark('models'); marks.live = modelStats.live; if (Q.get('faces')) window.__faces = await portraits();   // tools/art-sheet.mjs --faces
+  mark('city'); ruins = stage.ruins = createRuins({ scene, renderer, fx, rig, world, tier, onMoved: () => { if (DAY) sunny?.moved(); else if (moon.castShadow) renderer.shadowMap.needsUpdate = true; } });      // reads the city's triangles, so before createActors() lets go of them
+  actors = createActors(scene, fx, () => (tier === 'pad' ? 'low' : tier)); cues = createCues({ fx, audio, actors, rig, camera, late, horde: () => horde }); sights = createSightView(scene); if (Q.get('seen') === '1') sights.show(); actors.props.onFall = () => sunny?.moved(); if (DAY) { repaintRings(scene); sunny = createDay({ scene, stage, fx, world, sun: moon, hemi }); } for (const _ of actors.warm()) await breathe(); button.step(0.5); newHorde(); mark('models'); marks.live = modelStats.live; if (Q.get('faces')) window.__faces = await portraits();   // tools/art-sheet.mjs --faces
   hud = createHud({ stage, input: () => input, on: { mute: () => audio.toggle(), muted: () => audio.muted, map: () => { mapHeld = !mapHeld; } } }); ammo = createAmmo(stage); input = createInput(stage, { sl: $('sl'), sr: $('sr'), ability: $('ab') }, { hold: () => audio.click?.(), map: v => { mapHeld = v; }, call: i => callin.press(HEAVY[i]) }); holding = createHold(input, $('ab'), () => audio.click?.()); going = createGoto({ nav: input.nav, cam: input.cam, say: k => hud.going(k), shut: () => { mapHeld = false; } }); callin = createCallIn({ faces, input, going, say: (...a) => hud.say(...a), click: () => audio.click(), chime: () => audio.supply?.('done') });
+  ruins.connect({ sight: () => sights.sight, horde: () => horde, wall: wallMap, nav: () => input.nav, props: actors.props, sunny: () => sunny, audio, cues: () => cues, clock: () => time }); for (const _ of ruins.rehearse()) await breathe(); mark('ruins');
   // one of every kind of thing stands in the scene while the driver builds the shaders, on its own threads
   const all = actors.showcase(rig.focus), none = { walkers: new Float32Array(C), runners: new Float32Array(C), flow: new Int8Array(C * 2) }, away = camera.clone(); away.position.y = 5000;
-  const shaders = compileAll(stage, () => { horde.update(0, { ...feed, ...none, camera: away }); fx.paint(renderer); if (DAY) sunny.castShadows([actors.root], horde); stage.render(); }); settle(); if (DAY) sunny.moved(); mark('compile'); button.step(0.55); await breathe();
+  const shaders = compileAll(stage, () => ruins.warm(() => { horde.update(0, { ...feed, ...none, camera: away }); fx.paint(renderer); if (DAY) sunny.castShadows([actors.root], horde, ruins.casters); stage.render(); })); settle(); if (DAY) sunny.moved(); mark('compile'); button.step(0.55); await breathe();
   if (DIRECT) await enter(Q.get('name') ?? localStorage.getItem('ls.name') ?? T.you); else { session = new LocalSession({ seed: 11, watch: true, slot: 3 }); await rehearse(session.sim, 96, DT, quick, k => button.step(0.55 + 0.25 * k)); }
   mark('session'); await until(shaders.ready); await shaders.collect(); mark('link'); button.step(0.85);
   // draw every kind of thing once, so that no shader is compiled in the middle of a fight

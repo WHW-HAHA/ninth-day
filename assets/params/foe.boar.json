@@ -1,0 +1,20 @@
+{
+  "id": "foe.boar",
+  "note": "冲阵兽 · 野猪（东京）：前高后低的楔子，头占身长四成，肩峰约 1.7 米、长约 2.8 米。从头顶到肩一道竖起的深色硬鬃，平吻盘，两根外翻的獠牙。",
+  "params": {
+    "fur": {"name": "毛", "color": "boarFur"},
+    "furTop": {"name": "朝上的毛", "color": "boarTop"},
+    "skin": {"name": "毛掉了露出的病皮", "color": "beastSkin"},
+    "hoof": {"name": "蹄和小腿", "color": "beastHoof"},
+    "maneCol": {"name": "鬃", "color": "boarMane"},
+    "tusk": {"name": "獠牙", "color": "bruteTooth"},
+    "eye": {"name": "眼（沿用巨汉的眼色）", "color": "bruteEye"},
+    "size": {"name": "整体大小（1 = 肩峰 1.5 米）", "v": 1, "min": 0.7, "max": 1.4, "step": 0.01},
+    "girth": {"name": "身子有多宽（越小越瘦）", "v": 1, "min": 0.8, "max": 1.3, "step": 0.01},
+    "mane": {"name": "鬃有多高", "v": 1, "min": 0, "max": 1.6, "step": 0.01},
+    "tusks": {"name": "獠牙有多长", "v": 1.5, "min": 0.5, "max": 1.8, "step": 0.01},
+    "mange": {"name": "毛掉了多少", "v": 0.45, "min": 0, "max": 1, "step": 0.01},
+    "eyes": {"name": "眼睛大小（0 = 不要）", "v": 1, "min": 0, "max": 2, "step": 0.05},
+    "tris": {"name": "身体的三角形数", "v": 280, "min": 200, "max": 320, "step": 10}
+  }
+}

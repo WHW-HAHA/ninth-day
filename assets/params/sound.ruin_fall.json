@@ -1,0 +1,24 @@
+{
+  "id": "ruin_fall",
+  "name": "楼层垮塌",
+  "group": "爆炸和倒塌",
+  "note": "一层压一层往下砸：四五下越来越密的闷撞，中间是墙板互相磨的轰隆，越滚越响。",
+  "version": 1,
+  "level": 0.92,
+  "length": 2.4,
+  "variants": 3,
+  "pitch": 0.05,
+  "carry": 125,
+  "drive": 2.0,
+  "tail": { "mix": 0.34, "time": 1.5, "low": 1000, "echoes": [[0.16,0.5],[0.34,0.35]] },
+  "layers": [
+    { "name": "第一层松脱", "type": "tone", "f0": 120, "f1": 44, "sweep": 0.14, "attack": 0.002, "hold": 0.04, "decay": 0.4, "gain": 0.7, "drive": 1.9 },
+    { "name": "第二层", "type": "tone", "f0": 108, "f1": 40, "sweep": 0.14, "at": 0.34, "attack": 0.002, "hold": 0.05, "decay": 0.42, "gain": 0.8, "drive": 1.9 },
+    { "name": "第三层", "type": "tone", "f0": 100, "f1": 37, "sweep": 0.15, "at": 0.61, "attack": 0.002, "hold": 0.05, "decay": 0.46, "gain": 0.9, "drive": 2 },
+    { "name": "第四层", "type": "tone", "f0": 92, "f1": 34, "sweep": 0.16, "at": 0.83, "attack": 0.002, "hold": 0.07, "decay": 0.6, "gain": 1, "drive": 2 },
+    { "name": "墙板互相磨", "type": "noise", "filter": "lowpass", "f0": 420, "f1": 1500, "f2": 180, "sweep": 0.8, "sweep2": 0.9, "attack": 0.45, "hold": 0.35, "decay": 1.1, "gain": 1.15, "am": { "rate": 9, "depth": 0.45, "sharp": 1.4 } },
+    { "name": "大块碎裂", "type": "grains", "count": 95, "span": 1.6, "early": 0.75, "f0": 180, "f1": 1400, "short": 0.012, "long": 0.06, "gain": 1.0 },
+    { "name": "砖头", "type": "grains", "count": 150, "span": 1.9, "early": 0.8, "f0": 700, "f1": 3600, "short": 0.004, "long": 0.02, "at": 0.12, "gain": 0.55 },
+    { "name": "栏杆铁皮", "type": "metal", "f0": 205, "ratios": [1,1.41,2.3,3.1,4.4], "decay": 0.6, "at": 0.5, "gain": 0.14 }
+  ]
+}

@@ -1,7 +1,8 @@
 // Browser session: looks like the local game to the renderer. Bundled to docs/play/net.js as window.LastStreetNet.
 import { createSim, buildFlow, Hunt } from '../sim/index.js';
 import { HORDE } from '../shared/constants.js';
-import { layout as L } from '../shared/layout.js';
+import { layoutOf, isCity } from '../shared/layout.js';
+import { Ground, follower, follow, ruinSum } from '../sim/ruin.js';
 import { Model, Reader, Writer, readEvents, hello, input, CLIENT, SERVER, BYE, TOKEN, STEP_MS } from './protocol.js';
 
 const SEND_MS = 50, IDLE_MS = 250, DEAD_MS = 5000, GIVE_UP_MS = 60e3, MAX_WAIT = 150, KEEP = 'last-street-seat', now = () => performance.now();
@@ -9,14 +10,14 @@ const store = { get() { try { const s = JSON.parse(sessionStorage.getItem(KEEP))
 function defaultUrl() { const l = globalThis.location; return l && /^https?:$/.test(l.protocol) ? `${l.protocol === 'https:' ? 'wss' : 'ws'}://${l.host}/ws` : null; }
 
 class Session {
-  constructor({ url, name, kind, room = null, token = null }) {
-    Object.assign(this, { url, name, kind, room, token }); this.me = -1; this.stepMs = STEP_MS; this.stateTime = 0; this.status = 'joining'; this.rtt = 0; this.lag = 0;
-    this.state = createSim({}).state; this.model = new Model(this.state); this.dark = this.state.zones.map(z => z.dark).join(); this.route = null;
+  constructor({ url, name, kind, room = null, token = null, city }) {
+    const L = this.layout = layoutOf(city); Object.assign(this, { url, name, kind, room, token, city: L.id }); this.me = -1; this.stepMs = STEP_MS; this.stateTime = 0; this.status = 'joining'; this.rtt = 0; this.lag = 0;
+    this.state = createSim({ city: L.id }).state; this.ground = new Ground(L); Object.defineProperty(this.state, 'ruin', { value: follower(this.ground), configurable: true }); this.model = new Model(this.state, L); this.dark = this.state.zones.map(z => z.dark).join(); this.route = null;
     this.out = new Writer(64); this.list = []; this.queue = []; this.timer = 0; this.frame = 0; this.seq = 0; this.sentAt = new Float64Array(256); this.acked = -1;
     this.held = { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, manual: false, wide: false, hold: false, day: false }; this.taps = { ability: false, ping: 0, pick: 0, kind: null }; this.last = ''; this.lastSend = 0; this.sendTimer = 0;
     this.early = [Infinity, Infinity]; this.earlyAt = 0; this.wait = 0; this.ready = null; this.tries = 0; this.lostAt = 0;
     this.watch = setInterval(() => { if (this.ws && now() - this.heard > DEAD_MS) this.#lost(this.ws); }, 1000);
-    this.leaving = () => { if (this.token && this.status === 'live') store.set({ room: this.room, token: this.token }); }; globalThis.addEventListener?.('pagehide', this.leaving);
+    this.leaving = () => { if (this.token && this.status === 'live') store.set({ room: this.room, token: this.token, city: this.city }); }; globalThis.addEventListener?.('pagehide', this.leaving);
   }
 
   /* ---- what the renderer uses ---- */
@@ -39,9 +40,9 @@ class Session {
 
   /* ---- receiving ---- */
   open() {
-    const q = this.room ? (this.url.includes('?') ? '&' : '?') + 'r=' + encodeURIComponent(this.room) : ''; let ws; this.heard = now();
+    const q = (this.url.includes('?') ? '&' : '?') + 'city=' + this.city + (this.room ? '&r=' + encodeURIComponent(this.room) : ''); let ws; this.heard = now();
     try { ws = new WebSocket(this.url + q); } catch { this.#retry(); return; } this.ws = ws; ws.binaryType = 'arraybuffer';
-    ws.onopen = () => ws.send(hello({ name: this.name, kind: this.kind, token: this.token && Uint8Array.from(this.token) }));
+    ws.onopen = () => ws.send(hello({ name: this.name, kind: this.kind, token: this.token && Uint8Array.from(this.token), city: this.city }));
     ws.onmessage = e => { if (this.ws === ws && typeof e.data !== 'string') this.#message(new Uint8Array(e.data)); };
     ws.onclose = ws.onerror = () => this.#lost(ws);
   }
@@ -81,10 +82,10 @@ class Session {
     const i = new Reader(b), s = this.state;
     if (i.u8() === SERVER.match) { s.seed = i.u32(); s.difficulty = i.f32(); this.whole = false; this.list.push({ t: 'match', seed: s.seed }); return; }
     const f = i.u8(), full = !!(f & 1); i.u32(); const seq = i.u8(), own = { x: i.f32(), z: i.f32(), ry: i.f32(), aim: i.f32(), kills: i.f32(), stamina: i.f32() }; if (!full && !this.whole) return;
-    const sum = f & 2 ? i.u32() : null, ev = i.raw(i.vu()); this.model.read(i, full); this.whole = true; if (sum !== null && sum !== this.model.checksum()) throw new Error('out of step with the server');
-    this.model.apply(s); Object.assign(s.players[this.me], own); readEvents(new Reader(ev), s.players, this.list); if (this.list.length > 3000) this.list.splice(0, 1500);
-    const dark = s.zones.map(z => z.dark), key = dark.join(); if (key !== this.dark) { this.dark = key; this.route = buildFlow(L, dark, this.route); s.field.flow = this.route.flow; s.field.flowVersion++; }
-    { const h = this.hunt ??= new Hunt(L); if (full || Math.abs(s.tick - (this.huntAt ?? -99)) >= HORDE.hunt.every) { this.huntAt = s.tick; h.update(s.players, s.gates, s.field); s.field.drift = h.drift; s.field.hunted = h.cells; s.field.driftVersion = h.version; } }       // who goes for whom: worked out here like on the server
+    const sum = f & 2 ? i.u32() : null, ev = i.raw(i.vu()), fell = i.raw(i.vu()); this.model.read(i, full); this.whole = true; this.model.apply(s); const turned = follow(this.ground, s.tick, fell, full); if (sum !== null && sum !== (this.model.checksum() ^ ruinSum(s.ruin)) >>> 0) throw new Error('out of step with the server');
+    Object.assign(s.players[this.me], own); readEvents(new Reader(ev), s.players, this.list); if (this.list.length > 3000) this.list.splice(0, 1500);
+    const dark = s.zones.map(z => z.dark), key = dark.join(); if (key !== this.dark || turned) { this.dark = key; this.route = buildFlow(this.ground.V, dark, this.route); s.field.flow = this.route.flow; s.field.flowVersion++; }
+    { const h = this.hunt ??= new Hunt(this.ground.V); if (full || Math.abs(s.tick - (this.huntAt ?? -99)) >= HORDE.hunt.every) { this.huntAt = s.tick; h.update(s.players, s.gates, s.field); s.field.drift = h.drift; s.field.hunted = h.cells; s.field.driftVersion = h.version; } }       // who goes for whom: worked out here like on the server
     const t = now(); this.stateTime = t - due > STEP_MS ? t : due; if (this.sentAt[seq]) { const l = t - this.sentAt[seq]; if (seq !== this.shown && l < 1e4) this.lag = this.lag ? this.lag * 0.8 + l * 0.2 : l; this.shown = seq; }
     if (this.ready) { this.ready(this); this.ready = null; }
   }
@@ -110,12 +111,12 @@ class Session {
  * Resolves to a session shaped like the local one, or null when no server lets us in within `timeout` ms.
  * Beyond { state, me, events, input, stateTime, stepMs, close } it has: status 'live' | 'reconnecting' | 'closed', room,
  * rtt (ms) and lag (ms from input() to seeing its effect in `state`). Extra events: { t:'match', seed } when a new match starts
- * in the same room, { t:'net', status } when the connection drops, returns or is given up.
+ * in the same room, { t:'net', status } when the connection drops, returns or is given up. city: the map the page shows; this file is a bundle of its own and does not know, so say it (without: Block 8).
  */
-export function connect({ name = '', kind, url = defaultUrl(), room = null, timeout = 3000 } = {}) {
+export function connect({ name = '', kind, url = defaultUrl(), room = null, timeout = 3000, city } = {}) {
   if (!url || typeof WebSocket === 'undefined') return Promise.resolve(null);
   return new Promise(resolve => {
-    const seat = room ? null : store.get(), s = new Session({ url, name, kind, room: room ?? seat?.room ?? null, token: seat?.token ?? null });
+    const here = isCity(city) ? city : layoutOf().id, old = room ? null : store.get(), seat = old && (old.city ?? 'block8') === here ? old : null, s = new Session({ url, name, kind, city: here, room: room ?? seat?.room ?? null, token: seat?.token ?? null });
     const t = setTimeout(() => { if (s.ready) { s.ready = null; s.close(); resolve(null); } }, timeout); s.ready = v => { clearTimeout(t); resolve(v); }; s.open();
   });
 }

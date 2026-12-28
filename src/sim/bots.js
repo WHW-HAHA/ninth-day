@@ -5,7 +5,7 @@
 import { UNITS, FOES, BOTS, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT } from '../shared/constants.js';
 import { navField, UNIT } from './field.js';
 import { clear, sight, stop, reaches, open, below, spot, spies, marks } from './weapons.js';
-import { wrap } from './units.js';
+import { wrap, behind, landing } from './units.js';
 import { loadOf, isFull, depotWorks, callable } from './supply.js';
 
 const N = 160, POST = { anvil: [6, 0], wick: [9, 6], rain: [58, 2], owl: [22, 5] };   // metres behind the barricade, sideways
@@ -13,8 +13,8 @@ const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 
 export function createBots(S, skill) {
   const { L, state, field, rand } = S, G = L.GATES, mix = ([a, b]) => a + (b - a) * Math.max(0, Math.min(1, (skill - 0.5) * 2));
-  const intel = { out: new Float32Array(10), inn: new Float32Array(10), need: new Float32Array(10), hands: new Float32Array(10), away: new Float32Array(10), zhands: new Float32Array(L.zones.length), core: 0 }, coarse = new Float32Array(1600), claim = new Int32Array(L.zones.length).fill(-1), sos = [];
-  const midOf = G.map(g => L.MID.reduce((a, m) => (Math.hypot(m[0] - g.x, m[1] - g.z) < Math.hypot(a[0] - g.x, a[1] - g.z) ? m : a)));
+  const each = () => new Float32Array(G.length), intel = { out: each(), inn: each(), need: each(), hands: each(), away: each(), zhands: new Float32Array(L.zones.length), core: 0 }, coarse = new Float32Array(1600), claim = new Int32Array(L.zones.length).fill(-1), sos = [];
+  const midOf = G.map((g, i) => L.lanes ? L.lanes[i][10] : L.MID.reduce((a, m) => (Math.hypot(m[0] - g.x, m[1] - g.z) < Math.hypot(a[0] - g.x, a[1] - g.z) ? m : a)));
   const disc = []; for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) { const d = Math.hypot(i, j) * 4; if (d <= 120) disc.push([i, j, d]); } disc.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
   const fresh = () => ({ task: { type: 'gate', i: 0 }, nextT: 0, cmd: { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 }, tx: 0, tz: 0, rx: 0, rz: 0, tn: 0, hand: null, look: true, back: false, post: 0, want: '', wantT: 0, dryT: 0 });
   const brain = state.players.map(p => { const b = fresh(); b.task.i = b.post = p.gate; b.nextT = Math.floor(rand() * 20); return b; });
@@ -28,7 +28,7 @@ export function createBots(S, skill) {
     intel.away.fill(0); for (const p of state.players) if (!p.down && p.bot && ['supply', 'call'].includes(brain[p.slot].task.type)) intel.away[brain[p.slot].post]++;
     intel.hands.fill(0); for (const p of state.players) if (!p.down) { const t = brain[p.slot].task; const i = p.bot ? (t.type === 'gate' ? t.i : -1) : G.findIndex(g => Math.hypot(g.x - p.x, g.z - p.z) < 60); if (i >= 0) intel.hands[i]++; }
     G.forEach((g, i) => {
-      const at = f => field.count(g.x + g.d[0] * f, g.z + g.d[1] * f, 14); intel.out[i] = at(14) + at(40) * 0.6; intel.inn[i] = at(-16) + at(-46) + (state.gates[i].broken ? field.count(midOf[i][0], midOf[i][1], 26) * 0.7 : 0);
+      const at = f => field.count(...behind(L, i, -f), 14); intel.out[i] = at(14) + at(40) * 0.6; intel.inn[i] = at(-16) + at(-46) + (state.gates[i].broken ? field.count(midOf[i][0], midOf[i][1], 26) * 0.7 : 0);
       let foes = 0; for (const f of state.foes) if (Math.hypot(f.x - g.x, f.z - g.z) < 70) foes += f.type === 'boss' ? 150 : 25;
       const h = state.gates[i]; intel.need[i] = intel.out[i] * 0.4 + intel.inn[i] * 1.1 + foes + (h.broken ? (S.calm ? 80 : 45) : (1 - h.hp / h.maxHp) * 90) + (h.hot ? 25 : 0);
     });
@@ -37,7 +37,7 @@ export function createBots(S, skill) {
 
   /** Seconds until this unit would be served at depot i. */
   function errand(p, i) {
-    const d = L.depots[i]; let way = Math.hypot(d.x - p.x, d.z - p.z); if (p.kind !== 'owl') { const c = L.cellOf(p.x, p.z), D = navField(L, d.x, d.z)[c]; if (D < 0xffff) way = Math.max(way, D * UNIT); }
+    const d = L.depots[i]; let way = Math.hypot(d.x - p.x, d.z - p.z); if (p.kind !== 'owl') { const c = L.cellOf(p.x, p.z), D = navField(L, d.x, d.z, p.kind)[c]; if (D < 0xffff) way = Math.max(way, D * UNIT); }
     let ahead = 0; for (const q of state.players) if (q !== p && q.bot && !q.down && brain[q.slot].task.type === 'supply' && brain[q.slot].task.i === i) ahead++; const o = state.depots[i];
     return way / UNITS[p.kind].speed + Math.max(0, Math.max(ahead, o.serving + o.waiting) - 2) * 4 + Math.min(40, field.count(d.x, d.z, 14) * 0.6);
   }
@@ -101,11 +101,18 @@ export function createBots(S, skill) {
     if (t.type === 'boss') { const B = S.boss, a = Math.atan2(L.TOWER.x - B.x, L.TOWER.z - B.z) + ((p.slot % 7) - 3) * 0.3, r = { anvil: 60, wick: 46, rain: 105, owl: 72 }[p.kind]; return [B.x + Math.sin(a) * r, B.z + Math.cos(a) * r]; }
     if (t.type === 'tower') { const a = p.slot * 2.4; return [L.TOWER.x + Math.sin(a) * 27, L.TOWER.z + Math.cos(a) * 27]; }
     const g = G[t.i], lost = state.gates[t.i].broken && intel.inn[t.i] > (S.calm ? 120 : 35) + 22 * intel.hands[t.i];
-    if (lost && p.kind !== 'owl') { const m = midOf[t.i]; return [m[0] - g.d[0] * (4 + f * 0.5) - g.d[1] * s * side * 0.8, m[1] - g.d[1] * (4 + f * 0.5) - g.d[0] * s * side * 0.8]; }      // fall back to the crossing
-    if (p.kind === 'rain' && p.reload <= 0 && state.gates[t.i].hp < state.gates[t.i].maxHp && intel.out[t.i] < 60) return [g.x - g.d[0] * 13 + g.d[1] * s * side, g.z - g.d[1] * 13 + g.d[0] * s * side];     // quiet: lend a hand at the barricade
-    const k = p.kind === 'anvil' ? (p.slot % 3 ? 5 : 0) * side : p.kind === 'wick' ? s * (p.slot % 3 - 1) : s * side; return [g.x - g.d[0] * f + g.d[1] * k, g.z - g.d[1] * f + g.d[0] * k];
+    if (lost && p.kind !== 'owl') { if (L.lanes) return behind(L, t.i, 104 + f * 0.5, s * side * 0.8); const m = midOf[t.i]; return [m[0] - g.d[0] * (4 + f * 0.5) - g.d[1] * s * side * 0.8, m[1] - g.d[1] * (4 + f * 0.5) - g.d[0] * s * side * 0.8]; }      // fall back to the crossing
+    if (p.kind === 'rain' && p.reload <= 0 && state.gates[t.i].hp < state.gates[t.i].maxHp && intel.out[t.i] < 60) return behind(L, t.i, 13, s * side);     // quiet: lend a hand at the barricade
+    const k = p.kind === 'anvil' ? (p.slot % 3 ? 5 : 0) * side : p.kind === 'wick' ? s * (p.slot % 3 - 1) : s * side; return behind(L, t.i, f, k);
   }
 
+  /** Does the whole unit get from where it is to x, z in a straight line. */
+  function fits(p, x, z) { const r = UNITS[p.kind].r, dx = x - p.x, dz = z - p.z, n = Math.ceil(Math.hypot(dx, dz)); for (let k = 1; k <= n; k++) if (!L.unitFree(p.x + dx * k / n, p.z + dz * k / n, r)) return false; return true; }
+  /** Streets that bend have corners the plan of the way knows nothing of: whoever gets nowhere for two seconds backs off to one side for a moment. */
+  function loosen(p, b, cmd) {
+    if ((b.turn = ((b.turn ?? 0) + 1) % 7) === 0) { if (Math.hypot(cmd.mx, cmd.mz) > 0.3 && b.asks && Math.hypot(p.x - b.atX, p.z - b.atZ) < 0.8) { b.side = (rand() < 0.5 ? 1 : -1) * (1.2 + rand()); b.sideT = S.tick + 14; } b.asks = Math.hypot(cmd.mx, cmd.mz) > 0.3; b.atX = p.x; b.atZ = p.z; }
+    if (S.tick < b.sideT) { const c = Math.cos(b.side), s = Math.sin(b.side), { mx, mz } = cmd; cmd.mx = mx * c - mz * s; cmd.mz = mx * s + mz * c; }
+  }
   function steer(p, b, cmd) {
     cmd.mx = cmd.mz = 0; cmd.run = false; const supply = b.task.type === 'supply' || b.task.type === 'call'; let [x, z] = station(p, b), gap = supply ? 5.5 : 2;
     /** Sprint on errands, on the way to another gate and for dear life, but not away from something worth shooting. */
@@ -116,13 +123,15 @@ export function createBots(S, skill) {
       if (b.back || crowd > fear) { x = L.TOWER.x; z = L.TOWER.z + 18; if (!b.back) gap = 0; }            // step back along the way home, firing
     } else {
       const s = state.foes.find(f => f.type === 'spitter' && Math.hypot(f.x - p.x, f.z - p.z) < 26); if (p.hp / p.maxHp < 0.35) b.back = true; else if (p.hp / p.maxHp > 0.8) b.back = false;
-      if (b.back) { x = L.depots[5].x; z = L.depots[5].z; } else if (s && skill > 0.7) { x = p.x * 2 - s.x; z = p.z * 2 - s.z; }
+      if (b.back) { x = L.depots[L.airbase].x; z = L.depots[L.airbase].z; } else if (s && skill > 0.7) { x = p.x * 2 - s.x; z = p.z * 2 - s.z; }
       const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); cmd.run = hurry(d); if (d > (supply ? 5 : 3)) { const q = Math.min(1, d / 10) / d; cmd.mx = dx * q; cmd.mz = dz * q; } return;
     }
+    if (L.free && !L.unitFree(x, z, UNITS[p.kind].r)) { if (b.offX !== x || b.offZ !== z) { b.offX = x; b.offZ = z; b.near = landing(L, x, z, UNITS[p.kind].r); } [x, z] = b.near; }       // a post among crooked houses may lie in one of them
     let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < gap || (p.kind === 'rain' && p.reload > 0 && !b.back && gap && !supply)) return; cmd.run = hurry(d);       // the pod is changed standing still
-    if (d > 14 || !clear(L, p.x, p.z, x, z)) {                         // follow the streets
-      const D = navField(L, x, z), c = L.cellOf(p.x, p.z), i = c % N, j = (c / N) | 0; let best = D[c], t = -1;
+    if (d > 14 || !clear(L, p.x, p.z, x, z) || (L.free && !fits(p, x, z))) {                         // follow the streets
+      const D = navField(L, x, z, p.kind), c = L.cellOf(p.x, p.z), i = c % N, j = (c / N) | 0; let best = D[c], t = -1;
       for (const [u, v] of STEPS) { const k = (j + v) * N + i + u; if (D[k] < best && (!u || !v || (L.grid.nav[c + u] && L.grid.nav[c + v * N]))) { best = D[k]; t = k; } }
+      if (t >= 0 && L.free && L.grid.nav[c] && Math.hypot(L.cellX(c) - p.x, L.cellZ(c) - p.z) > 0.8 && !fits(p, L.cellX(t), L.cellZ(t))) t = c;       // caught on a corner: back to the middle of the road first
       if (t >= 0) { dx = L.cellX(t) - p.x; dz = L.cellZ(t) - p.z; } else if (!L.grid.nav[c]) { let m = 1e9; field.around(p.x, p.z, 9, (k, e) => { if (L.grid.nav[k] && e < m) { m = e; dx = L.cellX(k) - p.x; dz = L.cellZ(k) - p.z; } }); }
       d = Math.hypot(dx, dz) || 1; cmd.mx = dx / d; cmd.mz = dz / d; return;
     }
@@ -222,7 +231,7 @@ export function createBots(S, skill) {
       if (b.task.type === 'call') { if (p.kind !== 'wick') { b.task = { type: 'gate', i: b.post }; b.want = ''; b.nextT = S.tick; } else if (!p.call && b.want && !callable(state, L, p, b.want)) S.kinds.ask(p.slot, b.want); else if (!p.call && !shop(p, b)) { b.task = { type: 'gate', i: b.post }; b.nextT = S.tick; } }
       b.dryT = p.kind !== 'wick' && p.ammo < 1 && !(p.reload > 0) ? b.dryT + 1 : 0; if (b.dryT > 150) { b.dryT = 0; S.kinds.ask(p.slot, 'wick'); }       // a last canister nobody comes near enough for
       if (S.tick >= b.nextT) { decide(p, b); b.nextT = S.tick + Math.round((1 + (1.2 - skill) * 3) * (0.8 + rand() * 0.4) / DT); }
-      if ((S.tick + p.slot) % 3 === 0) steer(p, b, c);
+      if ((S.tick + p.slot) % 3 === 0) { steer(p, b, c); if (L.free && p.kind !== 'owl') loosen(p, b, c); }
       if ((S.tick + p.slot * 3) % Math.round(mix(BOTS.think)) === 0) target(p, b);
       if (b.tn > 0) { c.ax = b.tx - p.x; c.az = b.tz - p.z; if ((S.tick + p.slot) % 5 === 0 && !c.run) c.ability = wantAbility(p, b); } else watch(p, b, c);
       return c;

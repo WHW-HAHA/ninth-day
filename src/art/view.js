@@ -12,7 +12,10 @@ import { DAY, DAYPAL, SUN } from '../game/day.js';
 import { STYLES } from '../styles.js';
 import * as X from '../game/models.js';
 import { CATALOG, byId } from './catalog.js';
-import { loadModels, override } from './baked.js';
+import { arsenalRig } from './arsenal-rig.js';                  // 军械体系的车辆（C-085）：部件名照现役单位，接进游戏前由素材台自己装上动作
+import { loadModels, override, proto } from './baked.js';
+import { stamp, MAT } from '../game/kit.js';
+import { beast } from './make/beast-pack.js';                 // 变异兽：游戏里的 models.js 还没有它们时，素材台自己装上材质和动作
 
 // 与 src/game/main.js 的 NIGHT 同一组数（那边是局部常量；art-check 会核对两边一致）
 const NIGHT = { bg: '#030609', fog: '#060b11', sky: '#6486b0', soil: '#141416', hemi: 0.24, sun: '#86abdc', sunK: 0.17, ex: 1.32, fogK: 0.0018 };
@@ -38,7 +41,7 @@ function where(a) {
 function build(a, s) {
   const team = X.TEAM[s.team], v = s.v ?? a.variants?.[0] ?? {}; let o;
   if (a.from === 'live') {
-    const k = a.id.split('.')[1]; o = k === 'barricade' ? X.barricade(v.w) : k === 'relay' ? X.relay() : k === 'respawn' ? X.respawnMark(v.r, v.y) : X[k](team); if (k === 'barricade') o.userData.setState(['ok', 'hurt', 'broken'][v.st]);
+    const k = a.id.split('.')[1]; o = a.like ? arsenalRig(a, team, v) : k === 'barricade' ? X.barricade(v.w) : k === 'relay' ? X.relay() : k === 'respawn' ? X.respawnMark(v.r, v.y) : X[k] ? X[k](team) : beast(stamp(proto(a.id)), MAT.brute); if (k === 'barricade') o.userData.setState(['ok', 'hurt', 'broken'][v.st]);
     o.userData.move = t => { const u = o.userData; if (k === 'owl') u.spin(t); else if (k === 'relay') u.tick(t); else u.pose?.(t, k === 'wick' ? s.state ?? 'aim' : s.state ?? 'walk'); };
   } else { o = new THREE.Group(); const b = a.make(P, DAY); for (const c of Object.keys(b.parts)) { const g = b.geometry(c); if (c === 'glow' || c === 'facade' || c === 'tower') g.setAttribute('aZ', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count), 1)); o.add(new THREE.Mesh(g, M[c] ?? M.soft)); } o.userData.solidAll = true; }
   o.traverse(m => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = !m.material.transparent; m.receiveShadow = true; } }); return o;

@@ -1,0 +1,26 @@
+{
+  "id": "unit.rain.cn",
+  "note": "连枷 · 中系：PHL-16 箱式火箭炮，公约军改装。四轴八轮，平头驾驶室，并排两只发射箱；车号横跨两只箱顶，队伍色在驾驶室顶。",
+  "params": {
+    "hull": {"name": "车体主色", "color": "arsCn"},
+    "hullDark": {"name": "车体暗面", "color": "arsCnDark"},
+    "deep": {"name": "车体最暗处", "color": "arsCnDeep"},
+    "metal": {"name": "枪炮和支架", "color": "gunmetal"},
+    "steel": {"name": "裸钢、栅栏", "color": "steel"},
+    "band": {"name": "色带", "color": "arsBone"},
+    "bone": {"name": "大字车号", "color": "arsBone"},
+    "amber": {"name": "灯桅的灯", "color": "arsLamp"},
+    "lamp": {"name": "车灯", "color": "headlight"},
+    "tail": {"name": "尾灯", "color": "tailRed"},
+    "no": {"name": "车号（三位数）", "v": 191, "min": 0, "max": 999, "step": 1},
+    "mark": {"name": "车号大小", "v": 1, "min": 0.6, "max": 1.15, "step": 0.01},
+    "box": {"name": "发射箱大小", "v": 1, "min": 0.8, "max": 1.2, "step": 0.01},
+    "tube": {"name": "发射口大小", "v": 1, "min": 0.6, "max": 1.15, "step": 0.01},
+    "teamArea": {"name": "队伍色面积", "v": 1, "min": 0.5, "max": 1.4, "step": 0.01},
+    "lampHalo": {"name": "车灯光晕亮度", "v": 0.7, "min": 0, "max": 2, "step": 0.01},
+    "lampThrow": {"name": "车灯照地亮度", "v": 0.32, "min": 0, "max": 1, "step": 0.01},
+    "tailPool": {"name": "尾灯照地亮度", "v": 0.07, "min": 0, "max": 0.5, "step": 0.01},
+    "mastHalo": {"name": "灯桅光晕亮度", "v": 0.8, "min": 0, "max": 2, "step": 0.01},
+    "mastPool": {"name": "灯桅照地亮度", "v": 0.1, "min": 0, "max": 0.6, "step": 0.01}
+  }
+}

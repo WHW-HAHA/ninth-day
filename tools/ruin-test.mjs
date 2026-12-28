@@ -1,6 +1,7 @@
 // node tools/ruin-test.mjs : the rules of breaking buildings (src/ruin/rules.js). About ten seconds.
-import { Ruin, Way, BAYS, bays, houses, houseOf, cellBay, open, cost, pace, tough, dirOf, HOME, RUIN, UNIT, FLOOR } from '../src/ruin/rules.js';
+import { Ruin, Way, planOf, cost, pace, tough, dirOf, RUIN, UNIT, FLOOR } from '../src/ruin/rules.js';
 import { layout as L } from '../src/shared/layout.js';
+const { BAYS, bays, houses, houseOf, cellBay, open, home: HOME } = planOf(L);
 let bad = 0, n = 0; const ok = (t, name, more = '') => { n++; if (!t) bad++; console.log(`${t ? 'ok  ' : 'FAIL'} ${name}${more ? ' · ' + more : ''}`); };
 const C = L.grid.n ** 2, rng = a => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const same = (a, b) => Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0;

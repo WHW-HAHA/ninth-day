@@ -148,6 +148,16 @@ export const WAVES = {
   pendingMax: 400,                           // bodies that may wait behind a full road before the director stops sending more
 };
 
+/**
+ * What differs from map to map, and nothing else does: units, weapons and rules are the same everywhere. flow: on top of WAVES.flow. gates: how much of a wave each barricade gets, in the order of layout.GATES (1: as much as any).
+ * hot: main-assault gates per wave, where a map has not ten of them (WAVES.hot). wave, lull: seconds, in place of MATCH. A city that is not listed plays like Block 8.
+ */
+export const CITY = {
+  block8: {},
+  shanghai: { flow: 1, gates: [1, 1, 1, 1, 1, 1, 1, 1] },
+  tokyo: { flow: 1, gates: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+};
+
 // row: bodies in the front row beyond which it is all the same to a rifle squad where it aims
 // go: a bot leaves for ammunition below this load if nobody else of its gate is away; low: it must; top: in a quiet moment it goes below this; eve: and before the boss arrives below this
 export const BOTS = { think: [14, 5], error: [7, 1], nerve: [1.6, 1], rally: [0.47, 0.85], go: 0.28, low: 0.15, top: 0.4, eve: [0.4, 0.8], row: 5,

@@ -3,10 +3,11 @@
 // The server keeps one quantized picture of the match (`Model`) and broadcasts the difference to the previous frame, encoded
 // once for everybody. WebSocket is reliable and ordered, so a client that got every frame can apply every difference; one that
 // joins late or was skipped because its link is slow gets a full picture instead (also encoded once per frame at most).
-import { layout as L } from '../shared/layout.js';
+import { layout, layoutOf } from '../shared/layout.js';
 import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, SIGHT } from '../shared/constants.js';
 import { derive } from '../sim/supply.js';
 import { PRIORS } from './priors.js';
+import { planOf } from '../ruin/rules.js';
 
 export const STEP_MS = Math.round(DT * 1000);
 export const CLIENT = { hello: 1, input: 2, resync: 3, leave: 4 };
@@ -54,10 +55,12 @@ export class Reader {
 /* ---------------- version: both ends must agree on the map and on the numbers a client computes with ---------------- */
 // Server-only balance (waves, damage to gates...) is left out, so tuning it does not lock out pages built before.
 const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
-export const VERSION = (() => {
-  let h = 2166136261; for (const c of 'last-street/6' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT])) h = hash(h, c.charCodeAt(0));
+// One for every city: whoever holds another map is turned away as if he had another version.
+const versions = new Map(), versionFor = L => {
+  let h = 2166136261; for (const c of 'last-street/7' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT])) h = hash(h, c.charCodeAt(0));
   for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); return h;
-})();
+};
+export const versionOf = city => { const L = layoutOf(city); if (!versions.has(L.id)) versions.set(L.id, versionFor(L)); return versions.get(L.id); };
 
 /* ---------------- quantizers ---------------- */
 export const Q = { pos: 32, ang: 1024, hp: 2, kills: 4, light: 255, relay: 200, crowd: 2, aimR: 1, heat: 100, stamina: 20, level: 100 };
@@ -151,17 +154,23 @@ class Decoder {
 
 /* ---------------- density field ---------------- */
 // Levels follow a square root: a thin crowd needs fine steps, a packed one does not.
-const CELLS = [], TILES = [];                                          // walkable cells, grouped into tiles of 8 x 8 (32 m)
-for (let tz = 0; tz < 160; tz += 8) for (let tx = 0; tx < 160; tx += 8) { const from = CELLS.length; for (let j = tz; j < tz + 8; j++) for (let i = tx; i < tx + 8; i++) if (L.grid.walk[j * 160 + i]) CELLS.push(j * 160 + i); if (CELLS.length > from) TILES.push(from, CELLS.length); }
-export const CELL_COUNT = CELLS.length, TILE_COUNT = TILES.length / 2;
+const maps = new WeakMap();
+/** Walkable cells of a map, grouped into tiles of 8 x 8 (32 m). TILES: where in CELLS a tile begins and ends. */
+function mapOf(L) {
+  let m = maps.get(L); if (m) return m; const CELLS = [], TILES = [];
+  for (let tz = 0; tz < 160; tz += 8) for (let tx = 0; tx < 160; tx += 8) { const from = CELLS.length; for (let j = tz; j < tz + 8; j++) for (let i = tx; i < tx + 8; i++) if (L.grid.walk[j * 160 + i]) CELLS.push(j * 160 + i); if (CELLS.length > from) TILES.push(from, CELLS.length); }
+  // and the ground under every house that can fall (C.27), in tiles of its own at the end: they say nothing until somebody walks there
+  { const { cellBay, open } = planOf(L), in_ = c => cellBay[c] >= 0 && open[c] && Math.abs(L.cellX(c)) < L.LINE && Math.abs(L.cellZ(c)) < L.LINE; for (let tz = 0; tz < 160; tz += 8) for (let tx = 0; tx < 160; tx += 8) { const from = CELLS.length; for (let j = tz; j < tz + 8; j++) for (let i = tx; i < tx + 8; i++) if (in_(j * 160 + i)) CELLS.push(j * 160 + i); if (CELLS.length > from) TILES.push(from, CELLS.length); } }
+  maps.set(L, m = { CELLS, TILES, cells: CELLS.length, tiles: TILES.length / 2 }); return m;
+}
 const BODIES = Float32Array.from({ length: 256 }, (_, q) => HORDE.cap * (q / Q.level) ** 2), level = n => Math.min(255, Math.round(Math.sqrt(n / HORDE.cap) * Q.level));
 const UNARY = 14, C_TILE = 0, C_LAYER = 6, C_ZERO = 14, C_SIGN = C_ZERO + 2 * 3 * 3 * 2, C_MAG = C_SIGN + 2 * 3 * 3, C_RAW = C_MAG + 2 * 2 * 2 * UNARY;
 export const CONTEXTS = C_RAW + 8;
 const klass = v => (v === 0 ? 0 : v < 30 ? 1 : 2);
 
-/** The same walk over the cells writes and reads: `io.bit` returns the bit either way. */
-function codeTile(io, from, to, base, next) {
-  const n = CELL_COUNT, { hint } = io; hint.fill(0);                    // hint: did the walkers of this cell change
+/** The same walk over the cells writes and reads: `io.bit` returns the bit either way. n: walkable cells of the map, so base[n + k] are the runners. */
+function codeTile(io, from, to, base, next, n) {
+  const { hint } = io; hint.fill(0);                    // hint: did the walkers of this cell change
   for (let l = 0; l < 2; l++) {
     const o = l * n; let any = 0; if (next) for (let k = from; k < to; k++) if (next[o + k] !== base[o + k]) { any = 1; break; }
     let full = 0; for (let k = from; k < to; k++) if (base[o + k]) { full = 1; break; }
@@ -181,7 +190,7 @@ function codeTile(io, from, to, base, next) {
 
 /* ---------------- events ---------------- */
 const EV = { shot: 1, acid: 2, blast: 3, kills: 4, gateHit: 5, offer: 6, json: 7, bore: 8 }, SAME_SLOT = 32, SAME_POS = 64, SAME_W = 128;
-export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone'];
+export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone', 'rubble'];
 const FX = new Set(['shot', 'blast', 'kills', 'gateHit']);             // pure effects: a client that falls behind may miss them
 export const isEffect = e => FX.has(e.t);
 const enc12 = v => Math.max(0, Math.min(4095, Math.round((v + 320) / 640 * 4095))), dec12 = q => q / 4095 * 640 - 320;
@@ -228,9 +237,9 @@ export function readEvents(i, players, out) {
 
 /* ---------------- the quantized picture of a match ---------------- */
 export class Model {
-  /** `shape` is the state of any fresh sim: it tells which statistics exist. */
-  constructor(shape) {
-    this.stats = Object.keys(shape.stats); const st = shape.stats;
+  /** `shape` is the state of any fresh sim in this city: it tells which statistics exist, how many blocks and gates. */
+  constructor(shape, L = layout) {
+    this.L = L; this.map = mapOf(L); const CELL_COUNT = this.map.cells, TILE_COUNT = this.map.tiles; this.stats = Object.keys(shape.stats); const st = shape.stats;
     const STAT = this.stats.map(k => (typeof st[k] === 'boolean' ? c(k, o => (o[k] ? 1 : 0), (o, v) => { o[k] = !!v; }) : num(k, 1)));
     this.tables = { head: new Table(HEAD, 1), players: new Table(PLAYER, shape.players.length), foes: new Table(FOE, MAX_FOES), zones: new Table(ZONE, shape.zones.length), gates: new Table(GATE, shape.gates.length), stats: new Table(STAT, 1) };
     this.list = Object.values(this.tables); this.names = shape.players.map(() => ''); this.renamed = [];
@@ -245,7 +254,7 @@ export class Model {
     this.renamed.length = 0; s.players.forEach((p, i) => { if (this.names[i] !== p.name) { this.names[i] = p.name; this.renamed.push(i); } });
     s.zones.forEach((z, i) => T.zones.row(i, z, t)); s.gates.forEach((g, i) => T.gates.row(i, g, t)); if (all || t % 5 === 0) T.stats.row(0, s.stats, t);
     this.#rows(s.foes, this.foeRow, T.foes, f => f.id, (r, f) => T.foes.row(r, f, t));
-    const { next } = this, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const w = W[CELLS[k]], r = R[CELLS[k]]; next[k] = w > 0 ? level(w) : 0; next[CELL_COUNT + k] = r > 0 ? level(r) : 0; }
+    const { next } = this, { CELLS, cells: CELL_COUNT } = this.map, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const w = W[CELLS[k]], r = R[CELLS[k]]; next[k] = w > 0 ? level(w) : 0; next[CELL_COUNT + k] = r > 0 ? level(r) : 0; }
   }
   /** Gives every listed object a row for as long as it lives. */
   #rows(list, map, table, key, put) {
@@ -262,7 +271,7 @@ export class Model {
     const start = o.n;
     o.vu(this.tick); for (const t of this.list) t.write(o, false);
     o.vu(this.renamed.length); for (const i of this.renamed) o.u8(i).str(this.names[i]);
-    const { base, next, waited, pickd, weight } = this, N = CELL_COUNT, cand = []; let total = 0;
+    const { base, next, waited, pickd, weight } = this, { TILES, cells: N, tiles: TILE_COUNT } = this.map, cand = []; let total = 0;
     for (let t = 0; t < TILE_COUNT; t++) {
       // Differences of one level can wait for the tile's own turn, twice a second; they would be a third of the traffic.
       const turn = (this.tick + t) % 5 === 0; let n = 0, e = 0; for (let k = TILES[t * 2]; k < TILES[t * 2 + 1]; k++) for (const q of [k, k + N]) { const d = next[q] - base[q]; if (!d) continue; if (!turn && (d === 1 || d === -1) && next[q] && base[q]) continue; n++; e += d < 0 ? -d : d; }
@@ -278,13 +287,13 @@ export class Model {
   settle() { this.base.set(this.next); this.waited.fill(0); }
   /** Everything, for whoever has nothing. Matches what the others hold after the same frame. */
   writeFull(o) {
-    o.vu(this.tick); for (const t of this.list) t.write(o, true); o.vu(this.names.length); this.names.forEach((s, i) => o.u8(i).str(s));
+    const { TILES, cells: CELL_COUNT } = this.map; o.vu(this.tick); for (const t of this.list) t.write(o, true); o.vu(this.names.length); this.names.forEach((s, i) => o.u8(i).str(s));
     const zero = this.zero ??= new Uint8Array(CELL_COUNT * 2); zero.fill(0); const z = this.enc.start(o), b = this.base; this.#tiles(z, t => { for (let k = TILES[t * 2]; k < TILES[t * 2 + 1]; k++) if (b[k] || b[k + CELL_COUNT]) return 1; return 0; }, b, zero); z.end();
   }
   #tiles(io, wants, next, base = this.base) {
-    let last = 0; for (let t = 0; t < TILE_COUNT; t++) {
+    const { TILES, cells: CELL_COUNT, tiles: TILE_COUNT } = this.map; let last = 0; for (let t = 0; t < TILE_COUNT; t++) {
       const a = TILES[t * 2], b = TILES[t * 2 + 1]; let full = 0; for (let k = a; k < b; k++) if (base[k] || base[k + CELL_COUNT]) { full = 1; break; }
-      last = io.bit(C_TILE + full * 2 + last, next ? wants(t) : 0); if (last) codeTile(io, a, b, base, next);
+      last = io.bit(C_TILE + full * 2 + last, next ? wants(t) : 0); if (last) codeTile(io, a, b, base, next, CELL_COUNT);
     }
   }
   /** Client side. Reads either form; throws on nonsense, after which only a full picture helps. */
@@ -300,8 +309,8 @@ export class Model {
     const T = this.tables, t = s.tick = this.tick; s.time = t * DT; T.head.set(0, s, t);
     s.players.forEach((p, i) => { T.players.set(i, p, t); p.name = this.names[i]; }); s.zones.forEach((z, i) => T.zones.set(i, z, t)); s.gates.forEach((g, i) => T.gates.set(i, g, t)); T.stats.set(0, s.stats, t);
     this.#objects(T.foes, 7, this.foeObj, s.foes, t, () => ({ id: 0, type: '', x: 0, z: 0, ry: 0, hp: 0, maxHp: 0, state: 'walk', hitT: 0, gate: 0, t: 0 }), (r, f) => { T.foes.cols[8].s(f, T.foes.cur[r * T.foes.w + 8]); });   // the type first: another column asks for it
-    derive(s, L);
-    const { base } = this, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const at = CELLS[k]; W[at] = BODIES[base[k]]; R[at] = BODIES[base[CELL_COUNT + k]]; }
+    derive(s, this.L);
+    const { base } = this, { CELLS, cells: CELL_COUNT } = this.map, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const at = CELLS[k]; W[at] = BODIES[base[k]]; R[at] = BODIES[base[CELL_COUNT + k]]; }
   }
   #objects(table, idCol, map, list, tick, make, first) {
     const rows = []; for (let r = 0; r < table.rows; r++) { const id = table.cur[r * table.w + idCol]; if (id > 0) rows.push([id, r]); }
@@ -316,7 +325,7 @@ export const FOE_KEYS = ['id', 'type', 'x', 'z', 'ry', 'hp', 'maxHp', 'state', '
 /* ---------------- client messages ---------------- */
 export const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '').trim().slice(0, 16);
 export const TOKEN = 16;
-export function hello({ name = '', kind, token = null }) { const o = new Writer(96).u8(CLIENT.hello).u32(VERSION).u8(KINDS.includes(kind) ? KINDS.indexOf(kind) : NONE).u8(token ? 1 : 0); if (token) o.raw(token); return o.str(cleanName(name), 64).done(); }
+export function hello({ name = '', kind, token = null, city }) { const o = new Writer(96).u8(CLIENT.hello).u32(versionOf(city)).u8(KINDS.includes(kind) ? KINDS.indexOf(kind) : NONE).u8(token ? 1 : 0); if (token) o.raw(token); return o.str(cleanName(name), 64).done(); }
 export function readHello(i) { const version = i.u32(), k = i.u8(), token = i.u8() ? i.raw(TOKEN).slice() : null; return { version, kind: KINDS[k], token, name: cleanName(i.str(64)) }; }
 const s8 = v => Math.round(Math.max(-1, Math.min(1, +v || 0)) * 127), AIM = 90, s16 = v => Math.round(Math.max(-364, Math.min(364, +v || 0)) * AIM);       // rockets reach 350 m
 /** 11 bytes, 12 with a tap. seq comes back in snapshots; ack is the last frame the client holds. */

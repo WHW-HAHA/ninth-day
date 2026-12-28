@@ -1,5 +1,6 @@
 // Drives the player's own unit to a place on the map. Pure client side: it only fills cmd.mx / cmd.mz, so the simulation and the server see an ordinary stick.
 import { UNITS } from '../shared/constants.js';
+import { weigh, rough } from './ruin-nav.js';
 
 const S = 1.5, X0 = -202.5, Z0 = -202.5, W = 271, H = 233, N = W * H;        // nodes on multiples of 1.5 m: buildings stand on a 3 m lattice, so there is a node down the middle of every alley
 const ROOM = 1, SKIN = 0.1, OUT = 236;                                        // clearance a route likes to keep, clearance it must have, how far out the gunship may be sent
@@ -10,16 +11,24 @@ export function createNav(L) {
   const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1];
   /** cost 0 = blocked, 1 = open, 4 = only just wide enough; part = which connected piece of the map a node belongs to. */
   function bake(r) {
-    let m = maps.get(r); if (m) return m; const cost = new Uint8Array(N), part = new Int32Array(N); for (let c = 0; c < N; c++) cost[c] = !L.unitFree(nx(c), nz(c), r + SKIN) ? 0 : L.unitFree(nx(c), nz(c), r + ROOM) ? 1 : 4;
-    m = { r, cost, part }; const q = []; let id = 0; for (let s = 0; s < N; s++) { if (!cost[s] || part[s]) continue; part[s] = ++id; q.push(s); while (q.length) { const c = q.pop(); for (let k = 0; k < 8; k++) { const o = step(cost, c, k); if (o >= 0 && !part[o]) { part[o] = id; q.push(o); } } } }
-    maps.set(r, m); return m;
+    let m = maps.get(r); if (m) { if (m.old.size) renew(m); return m; } const cost = new Uint8Array(N), part = new Int32Array(N); const at = c => { const x = nx(c), z = nz(c); return weigh(L, r, x, z, !L.unitFree(x, z, r + SKIN) ? 0 : L.unitFree(x, z, r + ROOM) ? 1 : 4); }; for (let c = 0; c < N; c++) cost[c] = at(c);
+    m = { r, cost, part, at, old: new Set() }; join(m); maps.set(r, m); return m;
+  }
+  /** Which piece of the map each node belongs to. */
+  function join(m) { const { cost, part } = m, q = []; part.fill(0); let id = 0; for (let s = 0; s < N; s++) { if (!cost[s] || part[s]) continue; part[s] = ++id; q.push(s); while (q.length) { const c = q.pop(); for (let k = 0; k < 8; k++) { const o = step(cost, c, k); if (o >= 0 && !part[o]) { part[o] = id; q.push(o); } } } }
+  }
+  /** Cells of 4 m where rubble has come down or gone (ruin.js). Only noted: the nodes around them are worked out again when somebody next asks for a way. */
+  const refresh = cells => { for (const m of maps.values()) for (const k of cells) m.old.add(k); };
+  function renew(m) {
+    const near = new Set(); for (const k of m.old) { const x = k % 160 * 4 - 318, z = Math.floor(k / 160) * 4 - 318, i0 = Math.max(0, Math.ceil((x - 7 - X0) / S)), i1 = Math.min(W - 1, Math.floor((x + 7 - X0) / S)), j0 = Math.max(0, Math.ceil((z - 7 - Z0) / S)), j1 = Math.min(H - 1, Math.floor((z + 7 - Z0) / S)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) near.add(j * W + i); }
+    m.old.clear(); for (const c of near) m.cost[c] = m.at(c); join(m);
   }
   function step(cost, c, k) {                                       // neighbour k, or -1; a diagonal may not clip a corner
     const i = c % W + DI[k], j = Math.floor(c / W) + DJ[k]; if (i < 0 || j < 0 || i >= W || j >= H) return -1; const o = j * W + i; if (!cost[o]) return -1; return k < 4 || (cost[c + DI[k]] && cost[c + DJ[k] * W]) ? o : -1;
   }
   function nearest(m, x, z, part) { let best = -1, bd = 1e9; for (let c = 0; c < N; c++) { if (!m.cost[c] || (part && m.part[c] !== part)) continue; const dx = nx(c) - x, dz = nz(c) - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = c; } } return best; }
   /** Can a round unit go straight from a to b. */
-  function clear(ax, az, bx, bz, r) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.7); for (let k = 1; k <= n; k++) if (!L.unitFree(ax + (bx - ax) * k / n, az + (bz - az) * k / n, r)) return false; return true; }
+  function clear(ax, az, bx, bz, r) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.7); for (let k = 1; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (!L.unitFree(x, z, r) || rough(L, x, z)) return false; } return true; }
 
   /* binary heap of nodes ordered by f */
   const heap = new Int32Array(N * 4), key = new Float32Array(N * 4); let size = 0;
@@ -43,7 +52,7 @@ export function createNav(L) {
 
   /* ---------- following ---------- */
   const nav = {
-    pts: null, i: 1, kind: '', serial: 0, left: 0, plan, warm() { for (const k in UNITS) if (k !== 'owl') bake(UNITS[k].r); }, get goal() { return nav.pts?.at(-1) ?? null; },
+    pts: null, i: 1, kind: '', serial: 0, left: 0, plan, refresh, warm() { for (const k in UNITS) if (k !== 'owl') bake(UNITS[k].r); }, get goal() { return nav.pts?.at(-1) ?? null; },
     go(kind, x, z, tx, tz) { nav.pts = plan(kind, x, z, tx, tz); nav.want = [tx, tz]; nav.i = 1; nav.base = nav.pts[0]; nav.tight = kind !== 'owl' && !clear(x, z, nav.pts[1][0], nav.pts[1][1], UNITS[kind].r + ROOM * 0.9); nav.kind = kind; nav.best = 1e9; nav.still = 0; nav.tries = 0; nav.serial++; },
     stop() { nav.pts = null; },
     /** Writes the stick for this frame into cmd. False once there is nothing left to do. */
