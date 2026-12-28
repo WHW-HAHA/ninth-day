@@ -9,12 +9,12 @@ export const GROUPS = {
     flood: ['#e4eeff', '路障泛光灯'], relayLit: ['#ff8f24', '配电箱：亮着'], relayOut: ['#ff2a14', '配电箱：断电'], markAmber: ['#ffc070', '重生点的光圈'], beacon: ['#fff2d0', '灯塔灯室'], mastRed: ['#ff3020', '高楼顶的航空障碍灯'],
   } },
   vehicle: { name: '车体和装备', of: {
-    hullOlive: ['#4c5446', '车体主色'], hullOliveDark: ['#3c433a', '车体暗一档的面、军服'], hullDeep: ['#262b28', '车体最暗处、裤子'], gunmetal: ['#2b3033', '枪炮、支架'], steel: ['#596063', '裸钢、履带'], pitch: ['#0d0f10', '孔洞、格栅底'], rubber: ['#121314', '轮胎、履带胶面'], canvas: ['#5b5342', '帆布、背包'], glassDark: ['#0c1419', '车窗'], humanSkin: ['#a07a60', '士兵的脸'], rotorBlur: ['#5c6b78', '旋翼虚影'],
+    hullOlive: ['#4c5446', '车体主色'], hullOliveDark: ['#3c433a', '车体暗一档的面、军服'], hullDeep: ['#262b28', '车体最暗处、裤子'], gunmetal: ['#2b3033', '枪炮、支架'], steel: ['#596063', '裸钢、履带'], pitch: ['#0d0f10', '孔洞、格栅底'], rubber: ['#121314', '轮胎、履带胶面'], canvas: ['#5b5342', '帆布、背包'], glassDark: ['#0c1419', '车窗'], humanSkin: ['#a07a60', '士兵的脸'], rotorBlur: ['#5c6b78', '旋翼虚影'], helmetPale: ['#8a9180', '步兵头盔：比军服亮，从上面先看到头'], gunPale: ['#a8b0b2', '步兵枪管：夜里也看得出一条线'], gunGrey: ['#737b7e', '步兵枪身'], brass: ['#8a6a34', '弹链'],
   } },
   foe: { name: '敌人', of: {
     bruteSkin: ['#a19e93', '巨汉：皮肤'], bruteCloth: ['#2c3038', '巨汉：破裤子'], bruteFist: ['#6f5a54', '巨汉：拳头'], bruteBack: ['#6f6964', '巨汉：背脊'], bruteEye: ['#ff9a3c', '巨汉：眼'], bruteTooth: ['#b5a88c', '巨汉：獠牙'], maw: ['#140b0c', '嘴里'],
     spitSkin: ['#6e5f62', '喷吐者：皮肤'], spitSac: ['#2f3018', '喷吐者：囊壁'], spitClaw: ['#3a3032', '喷吐者：爪和脚'], spitEye: ['#ffb45a', '喷吐者：眼'],
-    bossHide: ['#1d1c1f', 'Boss：皮'], bossHideTop: ['#2b2a2d', 'Boss：朝上的皮，亮一档'], bossRib: ['#17100f', 'Boss：胸口的肋条'], bossTooth: ['#6d6152', 'Boss：牙'], bossPole: ['#3b4043', 'Boss：背上的灯杆'], bossPoleRust: ['#4d4038', 'Boss：锈了的灯杆'], bossLampHead: ['#30363a', 'Boss：灭了的灯头'], bossCable: ['#101214', 'Boss：断电线'],
+    bossHide: ['#18171a', 'Boss：皮'], bossHideTop: ['#232225', 'Boss：朝上的皮，亮一档'], bossRib: ['#17100f', 'Boss：胸口的肋条'], bossTooth: ['#6d6152', 'Boss：牙'], bossPole: ['#5a6267', 'Boss：背上的灯杆'], bossPoleRust: ['#6a5040', 'Boss：锈了的灯杆'], bossLampHead: ['#4b5358', 'Boss：灭了的灯头'], bossCable: ['#101214', 'Boss：断电线'], bossSlab: ['#34353a', 'Boss：长进背里的路面'], bossSlabPale: ['#4b4a48', 'Boss：长进背里的路缘石'], bossLane: ['#8f8c80', 'Boss：路面碎块上残留的车道线'],
   } },
   prop: { name: '路障、配电箱、街上物件', of: {
     sandA: ['#6a5f49', '沙袋一'], sandB: ['#5b5140', '沙袋二'], sandC: ['#72664e', '沙袋三'], jersey: ['#6e6e69', '水泥隔离墩'], hazard: ['#a34a20', '隔离墩橙条'], hazardPale: ['#8d8a80', '隔离墩白条'], wreckDark: ['#30353a', '废车下半'], wreck: ['#4d5a62', '废车车身'], wreckRust: ['#5a3322', '废车引擎盖锈'], wreckTail: ['#4a1410', '废车灭了的尾灯'],

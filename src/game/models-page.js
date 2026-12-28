@@ -12,7 +12,7 @@ import * as X from './models.js';
 const Q = new URLSearchParams(location.search), P = STYLES.A.pal, num = (k, d) => Q.has(k) ? +Q.get(k) : d;
 const m = Q.get('m') ?? 'anvil', viewName = Q.get('view') ?? 'close', sil = Q.get('sil') === '1', t = num('t', .6), team = X.TEAM[Q.get('team') ?? 'me'], ry = num('ry', viewName === 'close' ? 145 : 30) * Math.PI / 180, w = num('w', 18), state = Q.get('s');
 const PLAYER = { anvil: X.anvil, rain: X.rain, wick: X.wick, owl: X.owl }, ALT = m === 'owl' || m === 'units' ? 12 : 0;
-const SIZE = { anvil: 8, rain: 9, wick: 6.5, owl: 10, units: 40, brute: 4, spitter: 4, boss: 17, barricade: 21, relay: 6.5, respawn: 34 }[m] ?? 9, MID = { boss: 4, relay: 2.6, wick: .9, brute: 1.4, spitter: 1.3, respawn: 0 }[m] ?? 1.2;
+const SIZE = { anvil: 8, rain: 9, wick: 6.5, owl: 10, units: 40, brute: 4, spitter: 4, boss: 34, barricade: 21, relay: 6.5, respawn: 34 }[m] ?? 9, MID = { boss: 9, relay: 2.6, wick: .9, brute: 1.4, spitter: 1.3, respawn: 0 }[m] ?? 1.2;
 const BY = viewName === 'close' ? num('ry', 25) * Math.PI / 180 : Math.PI + ry;                 // barricade: 0 = outside faces the camera
 Object.assign(VOL, { min: [-48, 0, -48], size: [96, 16, 96], cell: 1 });
 

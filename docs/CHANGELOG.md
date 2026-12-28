@@ -62,6 +62,17 @@
 
 ## 记录
 
+### C-036 灯芯改成三人组；噬灯者重做成街上最大的东西
+- 时间：2026-12-28 晚　谁做的：Opus agent　状态：已验收（主会话看过小队四种状态、Boss 六个姿势和夜战、白昼实景；名牌高度和受伤倒地转给别的 agent）
+- 改了（灯芯）：六个人 → 三个人（机枪手、步枪手、班长），松散三角，按 1.25 倍画。机枪手背弹鼓、端多管加特林，放技能时架三脚架、枪管转；班长有天线和小旗，出发时抬手；每人脚下一个队伍色细圆环，三人之间一块很淡的队伍色三角。900 个三角形（预算 900）。
+- 改了（噬灯者）：全新模型。静止时宽约 19 米（含手肘和灯杆）、长约 26 米、连灯杆高 22 米，立起来约 24 米；背上 15 根拔出来的路灯杆，胸口是炉膛。5910 个三角形（预算 6000）。姿势参数：walk、rear、strike、hurl、die；`setStage(0..2)` 每档少三分之一灯杆（还没有人调用）。命中半径和规则没有动。
+- 改了（通用）：特效层加了「盖上去」的画法（类型 7、8，`src/game/kit.js`），地上的队伍色在白昼不再发白。菜单头像和选单位大图重拍。
+- 文件：src/art/make/wick.js、src/art/make/boss.js、src/art/tokens.js、src/art/catalog.js、src/game/models.js、src/game/models-page.js、src/game/kit.js、assets/params/unit.wick.json、assets/params/foe.boss.json、assets/status.json、docs/play/assets、skill：ls-unit-design、ls-assets
+- 怎么确认的：`art-check` 全部通过；构建通过；真实页面夜战、白昼各打开一次零报错；`controls-test shots` 三项页面无报错。截图看过站立、开火、加特林、受伤、全灭；Boss 走路和立起来（坦克旁）、走路（楼旁）。新旧各测 3 次（1920×1080，机器上有别人在跑）：30 个步兵小队同屏，夜战整帧平均 6.8 → 6.1 毫秒，白昼 7.3 → 6.7 毫秒，画面少约 1.1 万个三角形；Boss 夜战 5.4 → 6.0 毫秒、白昼 5.4 → 5.3 毫秒，多约 3000 个三角形，绘制次数不变，差别在测量误差之内。
+- 没确认的：真 iPad、WebKit、联网局；strike、hurl、die 只在棚拍里看过；Boss 名牌还停在 13 米高（`hud.js`），应该跟着 `userData.drawn`、升到约 24 米；Boss 走小巷要等规则层的新路线；菜单小头像里枪口和小旗被裁掉一点（机位在 `main.js` 的 `portraits`）。
+- 图：docs/art/sheets/unit.wick/v2-compare.jpg、docs/art/sheets/foe.boss/v2-compare.jpg、docs/play/draft/squad-boss/
+- 提交：
+
 ### C-035 弹药量、技能次数、补给点提示；击杀数字改成血迹
 - 时间：2026-12-28 晚　谁做的：主会话　状态：已验收
 - 原因：用户要求明确的弹药量指示、更血腥的击杀数字、更明显的补给点提示。

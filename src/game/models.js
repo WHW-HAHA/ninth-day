@@ -3,9 +3,11 @@
 // Each function returns a THREE.Group; moving parts are in group.userData.parts (rest position in part.userData.p0 / r0).
 import * as THREE from 'three';
 import { MAT, clock, stamp } from './kit.js';
+import { look } from './look.js';
+import { layout as L } from '../shared/layout.js';
 import { proto } from '../art/baked.js';
 import { TEAM } from '../art/tokens.js';
-import { SQUAD } from '../art/make/wick.js';
+import { SQUAD, ROLES } from '../art/make/wick.js';
 
 export { TEAM, SQUAD };
 export const tickModels = t => { clock.value = t; };           // call once a frame: fire, sacs, rotor shimmer
@@ -36,15 +38,20 @@ export function rain(team = TEAM.me) {
 /* ================= wick ================= */
 export function wick(team = TEAM.me) {
   const G = stamp(proto('unit.wick', { team })), u = G.userData, P = u.parts;
-  u.soldiers = SQUAD.map((_, i) => ({ root: P['m' + i], body: P[`m${i}body`], torso: P[`m${i}torso`], arms: P[`m${i}arms`], legs: ['L', 'R'].map(a => [P[`m${i}thigh${a}`], P[`m${i}shin${a}`]]), kneels: !!SQUAD[i][2] }));
-  // state: 'aim' (front pair kneel) | 'stand' | 'walk'; one: only this soldier index
+  const point = (p, on) => { const o = new THREE.Object3D(); o.position.set(...p); on.add(o); return o; };
+  u.soldiers = SQUAD.map((_, i) => ({ role: ROLES[i], root: P['m' + i], body: P[`m${i}body`], torso: P[`m${i}torso`], arms: P[`m${i}arms`], legs: ['L', 'R'].map(a => [P[`m${i}thigh${a}`], P[`m${i}shin${a}`]]), kneels: !!SQUAD[i][2], muzzle: point(u.at.muzzle[i], P[`m${i}arms`]) }));
+  // the gatling is part of the gunner. deploy: 0 = carried, 1 = resting on its tripod (for the ability); spin: barrels, seconds
+  u.gatling = { muzzle: u.soldiers[0].muzzle, eject: point(u.at.eject, P.m0arms), spin: t => { P.barrels.rotation.z = t * 38; }, deploy: k => { P.stand.scale.setScalar(Math.max(.001, k)); } };
+  u.gesture = k => { P.sign.rotation.set(-1.5 * k, 0, -.5 * k); };                        // the leader's left forearm goes up, elbow bent: "with me"
+  // state: 'aim' (rifleman and leader kneel) | 'stand' | 'walk' | 'gatling' (everybody down, gun on its tripod, barrels turning); one: only this soldier index
   u.pose = (t, state = 'aim', one = -1) => u.soldiers.forEach((m, i) => {
-    if (one >= 0 && one !== i) return; const kn = state === 'aim' && m.kneels, walk = state === 'walk', a = t * 7.5 + i * 1.9, s = Math.sin(a);
+    if (one >= 0 && one !== i) return; const kn = state === 'gatling' || state === 'aim' && m.kneels, walk = state === 'walk', a = t * 7.5 + i * 1.9, s = Math.sin(a);
     m.body.position.y = (kn ? -.42 * u.at.size : walk ? .04 * Math.abs(s) : 0);
     m.legs.forEach(([th, sh], j) => { const q = j ? -1 : 1; if (kn) { th.rotation.x = j ? .15 : -1.45; sh.rotation.x = j ? 1.35 : 1.45; } else if (walk) { th.rotation.x = -.62 * s * q; sh.rotation.x = .75 * Math.max(0, Math.cos(a) * q); } else { th.rotation.x = j ? .2 : -.22; sh.rotation.x = .1; } });
-    m.torso.rotation.set(walk ? .2 : kn ? .1 : .13, walk ? .12 * s : 0, 0); m.arms.rotation.x = walk ? .45 : state === 'stand' ? .5 : -.02;
+    m.torso.rotation.set(walk ? .2 : kn ? .1 : .13, walk ? .12 * s : 0, 0); m.arms.rotation.x = walk ? .45 : state === 'stand' ? .5 : -.02; if (state === 'gatling' && !i) { m.torso.rotation.x = .06; }
+    if (!i) { u.gatling.deploy(state === 'gatling' ? 1 : 0); u.gatling.spin(state === 'gatling' ? t : 0); }
   });
-  u.pose(0, 'aim'); return G;
+  u.gesture(0); u.pose(0, 'aim'); return G;
 }
 
 /* ================= owl ================= */
@@ -84,15 +91,72 @@ export function spitter() {
   u.pose(0); return G;
 }
 
+/** How far something `R` metres wide to each side has to step aside at x, z so that no house wall is nearer than R; in the middle of the street if it is narrower than that. */
+function aside(x, z, R, out) {
+  let px = x, pz = z; for (let k = 0; k < 14; k++) {
+    let mx = 0, mz = 0; for (const b of L.buildings) { const ax = Math.max(b.x0 - px, 0, px - b.x1), az = Math.max(b.z0 - pz, 0, pz - b.z1); if (ax >= R || az >= R) continue; const d = Math.hypot(ax, az); if (d >= R) continue;
+      if (d < .01) { const l = px - b.x0, r = b.x1 - px, t = pz - b.z0, u = b.z1 - pz, m = Math.min(l, r, t, u); if (m === l) mx -= m + 1; else if (m === r) mx += m + 1; else if (m === t) mz -= m + 1; else mz += m + 1; } else { mx += (px < b.x0 ? -ax : ax) / d * (R - d); mz += (pz < b.z0 ? -az : az) / d * (R - d); } }
+    if (Math.hypot(mx, mz) < .05) break; px += mx * .6; pz += mz * .6; } out.x = px - x; out.z = pz - z;
+}
+/* The boss walks on planted hands and feet: each pose places the trunk, says where the four palms and soles are, and two-bone limbs reach for them.
+   Set G.position and G.rotation.y before calling pose: from them it works out how far the rear lags behind in a turn, and it stands a little to the side
+   of its place in the rules where that place is too close to a wall (the parts move, not the group; u.furnace and the like move with them). */
+const POOL = look.time === 'day' ? .5 : 1;                          // in sunlight the glow on the ground is smaller
 export function boss() {
-  const G = stamp(proto('foe.boss')), u = G.userData, { P, leg, arm } = rig(G), hot = MAT.boss.userData.glow, hot0 = new THREE.Color(u.at.fire);
-  u.heat = k => { hot.copy(hot0).multiplyScalar(k); const f = Math.max(.001, Math.min(1.25, k)); P.floor.scale.set(f, 1, f); };          // furnace brightness, 0..1+ (one boss per match, so it is shared)
-  u.muzzle = new THREE.Object3D(); u.muzzle.position.set(...u.at.muzzle); P.head.add(u.muzzle);                                                                  // where the fire comes from
-  u.pose = (t, state = 'walk') => { reset(P); u.heat(state === 'die' ? 1 - ease((t - .5) / 2.5) : 1);
-    if (state === 'walk') { const a = t * 1.9, s = Math.sin(a), c = Math.cos(a); arm('L', -.3 * s, -.3 * Math.max(0, c)); arm('R', .3 * s, -.3 * Math.max(0, -c)); P.handL.rotation.x = .3 * s; P.handR.rotation.x = -.3 * s; leg('R', -.32 * s, .4 * Math.max(0, c)); leg('L', .32 * s, .4 * Math.max(0, -c)); P.hips.position.y += .12 * Math.cos(2 * a); P.spine.rotation.set(.02 * Math.sin(2 * a), .05 * s, .05 * c); P.chest.rotation.set(0, .05 * s, -.04 * c); P.head.rotation.set(.05 * Math.cos(2 * a), -.12 * s, 0); P.jaw.rotation.x = .12 + .08 * Math.sin(t * 2.3); }
-    if (state === 'attack') { const q = t % 3.2, up = bump(q, 0, 1.3, 1.75), hit = bump(q, 1.6, 1.8, 3); P.spine.rotation.x = -.5 * up + .12 * hit; P.chest.rotation.x = -.14 * up + .1 * hit; P.hips.position.y += .7 * up - .3 * hit; P.hips.position.z += 1.0 * up; P.head.rotation.x = .35 * up; P.jaw.rotation.x = .5 * up + .25 * hit; arm('L', -1.6 * up + .1 * hit, -.6 * up, .3 * up); arm('R', -1.6 * up + .1 * hit, -.6 * up, .3 * up); leg('L', -.25 * up, .3 * up); leg('R', -.1 * up, .15 * up); u.heat(1 + .8 * up); }
-    if (state === 'die') { const q = ease(t / 1.6), w = ease((t - .7) / 1.6); P.hips.position.y -= 1.9 * w; P.spine.rotation.x = .3 * q; P.chest.rotation.set(.22 * q, 0, .16 * w); arm('L', -.75 * q, .7 * q, .45 * w); arm('R', .55 * q, -.9 * q, .3 * w); P.head.rotation.set(.35 * q, .3 * w, 0); P.jaw.rotation.x = .5 * q; leg('L', -.9 * w, 1.3 * w); leg('R', -.7 * w, 1.1 * w); } };
-  u.pose(0); return G;
+  const G = stamp(proto('foe.boss')), u = G.userData, P = u.parts, Z = u.at.size, hot = MAT.boss.userData.glow, hot0 = new THREE.Color(u.at.fire), sin = Math.sin, cos = Math.cos, max = Math.max, min = Math.min;
+  const spot = (p, on) => { const o = new THREE.Object3D(); o.position.set(...p); on.add(o); return o; }, V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), M = () => new THREE.Matrix4();
+  let stage = 0; const lamps = Object.keys(P).filter(n => n.startsWith('lamps')).map(n => [+n[5], P[n]]);
+  u.heat = k => { k *= 1 + .22 * stage; hot.copy(hot0).multiplyScalar(k); const f = max(.001, min(1.35, k)); P.floor.scale.set(f * POOL, 1, f * POOL); };      // furnace brightness, 0..1+ (one boss per match, so it is shared)
+  u.setStage = n => { stage = n; for (const [b, o] of lamps) o.scale.setScalar(b < n ? .0001 : 1); };                                            // 0 whole, 1 and 2: a third of the lamp posts gone each time, and hotter
+  u.muzzle = spot(u.at.muzzle, P.head); u.furnace = spot(u.at.furnace, P.chest);                                                                  // where the slag leaves; the middle of the fire
+  /* limbs: rest lengths and the hinge of the elbow, in the space of the part they hang on */
+  const limb = (hang, up, low, end) => { const S = P[up].userData.p0.clone(), a = P[low].userData.p0.clone(), b = P[end].userData.p0.clone(), h = V().crossVectors(a, b).normalize(), rest = Math.acos(min(1, max(-1, a.dot(b) / a.length() / b.length()))); return { hang: P[hang], up: P[up], low: P[low], end: P[end], S, a, b, h, la: a.length(), lb: b.length(), rest, at: V(), home: V() }; };
+  const H = [limb('chest', 'armL', 'foreL', 'handL'), limb('chest', 'armR', 'foreR', 'handR')], F = [limb('hips', 'thighL', 'shinL', 'footL'), limb('hips', 'thighR', 'shinR', 'footR')], all = [...H, ...F];
+  u.hands = [0, 1].map(i => spot([0, -1.5 * Z, 1.5 * Z], H[i].end)); u.feet = [0, 1].map(i => spot([0, -.95 * Z, .9 * Z], F[i].end));                                       // on the ground under each palm and sole
+  const w0 = V(), w1 = V(), w2 = V(), q0 = Q(), q1 = Q(), q2 = Q(), m0 = M(), up1 = new THREE.Vector3(0, 1, 0);
+  const chain = o => { m0.identity(); const l = []; for (let n = o; n && n !== P.root; n = n.parent) l.push(n); for (let i = l.length - 1; i >= 0; i--) { l[i].updateMatrix(); m0.multiply(l[i].matrix); } return m0; };
+  G.updateMatrixWorld(true); for (const l of all) { chain(l.end); l.home.setFromMatrixPosition(m0); }
+  /** Puts the wrist of a limb at l.at (group space) and keeps the palm level, turned by yaw. */
+  function reach(l, yaw = 0, tilt = 0) {
+    chain(l.hang); q2.setFromRotationMatrix(m0); m0.invert(); w0.copy(l.at).applyMatrix4(m0).sub(l.S); const d = min(l.la + l.lb - .05, max(Math.abs(l.la - l.lb) + .3, w0.length()));
+    const bend = Math.acos(min(1, max(-1, (d * d - l.la * l.la - l.lb * l.lb) / (2 * l.la * l.lb)))) - l.rest; q1.setFromAxisAngle(l.h, bend); w1.copy(l.b).applyQuaternion(q1).add(l.a); l.up.quaternion.setFromUnitVectors(w1.normalize(), w2.copy(w0).normalize()); l.low.quaternion.copy(q1);
+    q2.multiply(l.up.quaternion).multiply(q1).invert(); l.end.quaternion.copy(q2).multiply(q0.setFromAxisAngle(up1, yaw)); if (tilt) l.end.quaternion.multiply(q1.setFromAxisAngle(w1.set(1, 0, 0), tilt));
+  }
+  u.drawn = { x: 0, z: 0 };                                       // where the body is really drawn: at most 3 m from its place in the rules. Labels, light and smoke go here
+  const want = { x: 0, z: 0 }, step = { x: 0, z: 0 }; let tail = 0, ox = 1e9, oz = 0;   // tail: which way the rear still points; step: metres moved away from walls
+  function trailing() { const ry = G.rotation.y, ds = Math.hypot(G.position.x - ox, G.position.z - oz), wrap = a => a - 2 * PI * Math.floor(a / (2 * PI) + .5); ox = G.position.x; oz = G.position.z; aside(ox, oz, 9 * Z, want); const far = Math.hypot(want.x, want.z), cut = far > 3 ? 3 / far : 1; want.x *= cut; want.z *= cut; const near = ds > 8 ? 1 : 1 - Math.exp(-ds / 3), c = cos(ry), s = sin(ry); step.x += (want.x - step.x) * near; step.z += (want.z - step.z) * near; u.drawn.x = ox + step.x; u.drawn.z = oz + step.z; P.root.position.set(step.x * c - step.z * s, 0, step.x * s + step.z * c); if (ds > 8) tail = ry; else tail += wrap(ry - tail) * (1 - Math.exp(-ds / 7)); const b = wrap(ry - tail); if (Math.abs(b) > 1.1) tail = ry - Math.sign(b) * 1.1; return Math.sign(b) * min(Math.abs(b), 1.1); }
+  const CYCLE = 2 * PI / 1.9, DUTY = .62, STRIDE = 2.35 * CYCLE * DUTY;  // 2.35 m/s: its speed in the rules, so what is planted stays where it is
+  const swing = ph => { ph -= Math.floor(ph); if (ph < DUTY) return [STRIDE * (.5 - ph / DUTY), 0]; const x = (ph - DUTY) / (1 - DUTY); return [STRIDE * (ease(x) - .5), sin(PI * Math.pow(x, .8))]; };
+  u.pose = (t, state = 'walk') => {
+    reset(P); let heat = 1, jaw = .14 + .08 * sin(t * 2.3); const lag = trailing(), T = P.hips.position, sp = P.spine.rotation, ch = P.chest.rotation, hd = P.head.rotation, gone = [0, 0, 0, 0]; for (const l of all) l.at.copy(l.home);
+    if (state === 'attack') state = 'strike';
+    if (state === 'walk') {
+      const a = t * 1.9, ph = (a - PI / 2) / (2 * PI), thud = Math.exp(-(((a - PI / 2) / PI) % 1 + 1) % 1 * 5), s = sin(a), c = cos(a);       // one hand comes down at a = PI/2, the other half a cycle later (cues.js sounds the footfall there)
+      [[H[0], ph, 2.1], [H[1], ph + .5, 2.1], [F[1], ph - .06, 1.0], [F[0], ph + .44, 1.0]].forEach(([l, q, lift], i) => { const [z, y] = swing(q); l.at.z += z * Z; l.at.y += y * lift * Z; gone[i] = y; });
+      T.y += (.22 * cos(2 * a - .6) - .38 * thud) * Z; T.x += .4 * s * Z; sp.set(.035 * sin(2 * a), .07 * c, .05 * s); ch.set(.03 * thud, .07 * c, .09 * s); hd.set(.12 * thud - .05, -.13 * c + .05 * sin(t * .7), -.06 * s);
+      P.armL.position.y += .55 * gone[0] * Z; P.armR.position.y += .55 * gone[1] * Z;                                                                        // the shoulder over the lifted hand rides up
+    } else {
+      const rear = state === 'rear' ? ease(t / 1.6) : 0, q = state === 'strike' ? t % 3.2 : 0, up = state === 'strike' ? bump(q, 0, 1.3, 1.78) : rear, hit = state === 'strike' ? bump(q, 1.62, 1.78, 3.1) : 0;
+      if (up || hit) {                                            // up on its hind legs, arms over the head; then all of it comes down
+        const sway = sin(t * 1.4) * .03 * up; T.y += (.9 * up - .9 * hit) * Z; T.z += (4.2 * up + .8 * hit) * Z; P.hips.rotation.x = -.5 * up + .04 * hit; sp.set(-.5 * up + .06 * hit, 0, sway); ch.set(-.42 * up + .16 * hit, 0, sway); hd.x = .85 * up - .25 * hit; jaw = .3 + .5 * max(up, hit); heat = 1 + .55 * max(up, hit);
+        const lash = state === 'rear' ? .1 * sin(t * 2.1) : 0; H.forEach((l, i) => { const s = i ? 1 : -1; l.at.lerp(w2.set(s * (4.6 + lash), 23 + (i ? lash : -lash) * 6, 5).multiplyScalar(Z), up); l.at.z += 2.2 * hit * Z; }); F.forEach(l => { l.at.z += 4.0 * up * Z; });
+      }
+      if (state === 'hurl') {                                     // scoops slag out of its own chest and throws it overarm; it leaves the hand at t = 1.0
+        const dig = bump(t, 0, .45, .85), lift = bump(t, .5, .88, 1.05), go = bump(t, .9, 1.06, 1.9); sp.set(-.1 * lift + .08 * go, -.22 * lift + .3 * go, 0); ch.set(-.2 * lift + .14 * go, -.3 * lift + .34 * go, 0); hd.set(.1 - .2 * go, .3 * lift, 0); T.y += .5 * lift * Z; heat = 1 + .7 * max(dig, lift); jaw = .5 * go;
+        const l = H[1]; l.at.lerp(w2.set(1.6, 6.8, 9.0).multiplyScalar(Z), dig).lerp(w2.set(6.5, 18, .5).multiplyScalar(Z), lift).lerp(w2.set(2.6, 11, 12).multiplyScalar(Z), go);
+      }
+      if (state === 'die') {                                      // the hands slide away, the chest hits the street, the fire goes out
+        const s = bump(t, 0, .5, 1.3), k = ease((t - .7) / 1.1), roll = ease((t - 1.5) / 1.5), b = t > 1.75 ? Math.exp(-(t - 1.75) * 4) * sin((t - 1.75) * 13) * .25 : 0; T.y += (.6 * s - 4.2 * k + b) * Z; T.z += .8 * k * Z; P.hips.rotation.set(.0, 0, .1 * roll); sp.set(-.16 * s + .06 * k, .1 * roll, .08 * roll); ch.set(-.2 * s + .1 * k, .16 * roll, .12 * roll); hd.set(-.5 * s + .5 * k, .3 * roll, .25 * roll); jaw = .6 * k;
+        const slip = [[-3.4, 1.2, 3.4], [2.8, 0, 4.6]]; H.forEach((l, i) => { l.at.x += slip[i][0] * k * Z; l.at.z += slip[i][2] * k * Z; }); F.forEach((l, i) => { l.at.x += (i ? 2.2 : -2.2) * k * Z; l.at.z -= 2.0 * k * Z; }); heat = (1 + .5 * s) * (1 - ease((t - .9) / 2.8));
+      }
+    }
+    P.jaw.rotation.x = jaw; u.heat(heat);
+    if (lag) {                                                    // the rear still points the old way: turn everything behind the chest about the group's origin
+      const c = cos(-lag), s = sin(-lag), rot = v => { const x = v.x * c + v.z * s; v.z = v.z * c - v.x * s; v.x = x; }; rot(T); for (const l of F) rot(l.at); P.hips.rotation.y -= lag; sp.y += lag * .5; ch.y += lag * .5;
+    }
+    H.forEach((l, i) => reach(l, 0, .5 * (gone[i] ?? 0))); F.forEach((l, i) => reach(l, -lag, .35 * (gone[3 - i] ?? 0)));
+  };
+  u.setStage(0); u.pose(0); return G;
 }
 
 /* ================= barricade: outside is +z, w = road width ================= */

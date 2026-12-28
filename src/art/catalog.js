@@ -21,13 +21,13 @@ export const CATALOG = [
   /* ---------- 己方单位 ---------- */
   { id: 'unit.anvil', kind: 'unit', name: '铁砧', en: 'Anvil', from: 'live', file: 'anvil', team: true, params: true, budget: { tris: 1500, bytes: 40000 }, size: 8, mid: 1.2, rules: 'ls-unit-design' },
   { id: 'unit.rain', kind: 'unit', name: '连枷', en: 'Flail', from: 'live', file: 'rain', team: true, params: true, budget: { tris: 1500, bytes: 40000 }, size: 9, mid: 1.2, rules: 'ls-unit-design' },
-  { id: 'unit.wick', kind: 'unit', name: '灯芯', en: 'Wick', from: 'live', file: 'wick', team: true, params: true, budget: { tris: 1800, bytes: 40000 }, size: 6.5, mid: 0.9, rules: 'ls-unit-design', note: '现在是六个人；用户已定改成三人一组（每人 ≤ 300），改完把预算降到 900' },
+  { id: 'unit.wick', kind: 'unit', name: '灯芯', en: 'Wick', from: 'live', file: 'wick', team: true, params: true, budget: { tris: 900, bytes: 40000 }, size: 6.5, mid: 1.1, rules: 'ls-unit-design', note: '三人一组：机枪手（抱着加特林，全组最宽）、步枪手（最瘦）、班长（电台和天线旗）' },
   { id: 'unit.owl', kind: 'unit', name: '游隼', en: 'Falcon', from: 'live', file: 'owl', team: true, params: true, budget: { tris: 1500, bytes: 40000 }, size: 10, mid: 0, fly: 12, rules: 'ls-unit-design' },
   /* ---------- 敌人 ---------- */
   { id: 'foe.walker', kind: 'foe', name: '行尸、奔袭者', from: 'note', budget: { tris: 120 }, rules: 'ls-unit-design', note: '尸群由 src/game/walker.js 和 horde.js 现场生成、实例化绘制，不烘焙；这里只留一行' },
   { id: 'foe.brute', kind: 'foe', name: '巨汉', en: 'Brute', from: 'live', file: 'brute', budget: { tris: 600, bytes: 20000 }, size: 4, mid: 1.4, rules: 'ls-unit-design' },
   { id: 'foe.spitter', kind: 'foe', name: '喷吐者', en: 'Spitter', from: 'live', file: 'spitter', budget: { tris: 500, bytes: 20000 }, size: 4, mid: 1.3, rules: 'ls-unit-design' },
-  { id: 'foe.boss', kind: 'foe', name: '噬灯者', en: 'The Lamp Eater', from: 'live', file: 'boss', params: true, budget: { tris: 6000, bytes: 90000 }, size: 17, mid: 4, rules: 'ls-unit-design', note: '评审决定放大重做（肩高约 14 米），还没做' },
+  { id: 'foe.boss', kind: 'foe', name: '噬灯者', en: 'The Lamp Eater', from: 'live', file: 'boss', params: true, budget: { tris: 6000, bytes: 90000 }, size: 30, mid: 9, rules: 'ls-unit-design', note: '肩高约 14 米、长约 25 米；胸口到喉咙是炉火，背上的灯杆分三批掉（setStage）' },
   /* ---------- 路障和配电箱 ---------- */
   { id: 'prop.barricade', kind: 'prop', name: '关口路障', from: 'live', file: 'barricade', variants: WIDTHS.flatMap(w => STATES.map(st => ({ w, st }))), names: v => `${v.w} 米 · ${['完好', '受损', '破口'][v.st]}`, budget: { tris: 5500, bytes: 215000 }, size: 17, mid: 1.6, turn: 0, rules: 'ls-scene-design', note: '每个路宽三种状态；三角形预算按最大的一个算，大小是六个加起来（占整个模型包的大半，以后重做时应当瘦下来）' },
   { id: 'prop.relay', kind: 'prop', name: '配电箱', from: 'live', file: 'relay', budget: { tris: 500, bytes: 15000 }, size: 6.5, mid: 2.6, turn: 0.4, rules: 'ls-scene-design' },
