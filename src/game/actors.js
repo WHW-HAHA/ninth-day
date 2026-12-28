@@ -5,8 +5,9 @@ import { UNITS, FOES, PLAYERS, UPGRADES } from '../shared/constants.js';
 import { moveUnit } from '../sim/units.js';
 import * as X from './models.js';
 import { SMOKE, SPARK } from './fx.js';
-import { groundY, roofAt } from './world.js';
+import { groundY, roofAt, zoneCirc } from './world.js';
 import { createUnitFx } from './unit-fx.js';
+import { createBeams } from './beams.js';
 import { createUnitAnim, makeRig } from './unit-anim.js';
 import { createArms } from './arms.js';
 import { createProps } from './props.js';
@@ -14,7 +15,7 @@ import { createDepots } from './depots.js';
 import { RING, DISC } from './guides.js';
 import { DAY } from './day.js';
 
-const TAU = Math.PI * 2, wrap = a => a - TAU * Math.floor(a / TAU + 0.5), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k));
+const { abs } = Math, TAU = Math.PI * 2, wrap = a => a - TAU * Math.floor(a / TAU + 0.5), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k));
 const MAKE = { anvil: X.anvil, rain: X.rain, wick: X.wick, owl: X.owl }, FOE = { brute: X.brute, spitter: X.spitter, boss: X.boss };
 
 /** Last few samples of one body, played back a little in the past. */
@@ -32,7 +33,7 @@ const RING_NIGHT = 0.045;
 
 /** tier: returns the quality now in force; the low one goes without spray, rotor wash and damage flames. */
 export function createActors(scene, fx, tier = () => 'high') {
-  const ufx = createUnitFx(scene), anim = createUnitAnim(fx, ufx, tier);
+  const ufx = createUnitFx(scene), anim = createUnitAnim(fx, ufx, tier, createBeams(scene));
   const root = new THREE.Group(); scene.add(root); const v3 = new THREE.Vector3();
   const units = Array.from({ length: PLAYERS }, (_, slot) => ({ slot, tr: new Track(), x: 0, z: 0, y: 0, ry: 0, aim: 0, lx: 0, lz: 0, vx: 0, vz: 0, speed: 0, head: 0, dist: 0, fire: [-9, -9], side: 0, shotT: -9, model: null, key: '', bank: {}, rig: makeRig(), mx: 0, mz: 0, flat: true, shown: false, hurt: 0, hp: 0, seen: false }));
   const pools = { brute: [], spitter: [], boss: [] }, foes = new Map(), dying = [];
@@ -97,7 +98,7 @@ export function createActors(scene, fx, tier = () => 'high') {
     sync, predict,
     update(dt, time, state, slot, focus, radius, camera) {
       t = time; const goal = latest + Math.min(3, (time - arrived) * 10) - 1.05; if (Math.abs(goal - play) > 8) play = goal; else play += dt * 10 + (goal - play - dt * 10) * Math.min(1, dt * 6);
-      { const u = units[slot]; fx.guard?.(u.x, u.y + 1, u.z, u.kind === 'owl' ? 5 : 6); } fx.quality(tier()); anim.begin(t, tier(), fx.far.d > 420); arms.begin(t, focus, radius, state); const armed = state.phase === 'wave' || state.phase === 'boss', mine = state.players[slot], bot = mine.bot; rings.material.uniforms.uPx.value = fx.uT ? camera.userData.px : 0.001;
+      { const u = units[slot]; fx.guard?.(u.x, u.y + 1, u.z, u.kind === 'owl' ? 5 : 6); } fx.quality(tier()); anim.begin(t, tier(), fx.far.d > 420, units); arms.begin(t, focus, radius, state); const armed = state.phase === 'wave' || state.phase === 'boss', mine = state.players[slot], bot = mine.bot; rings.material.uniforms.uPx.value = fx.uT ? camera.userData.px : 0.001;
       for (let i = 0; i < units.length; i++) {
         const u = units[i], p = state.players[i], own = i === slot; dress(u, p.kind, own ? 'me' : p.gate === mine.gate ? 'mate' : 'other');
         if (own && !bot && me.live) { u.x = me.x; u.z = me.z; u.ry = me.ry; u.aim = me.aim; } else { u.tr.at(play); u.x = u.tr.x; u.z = u.tr.z; u.ry = u.tr.ry; u.aim = u.tr.aim; }
@@ -108,7 +109,7 @@ export function createActors(scene, fx, tier = () => 'high') {
         const vis = Math.abs(u.x - focus.x) < radius * 1.9 && Math.abs(u.z - focus.z) < radius * 1.5; if (u.kind === 'owl') { const roof = roofAt(u.x, u.z, 5), top = roofAt(u.x, u.z, 9), here = roofAt(u.x, u.z); u.floor = here ? topAt(u.x, u.z) : groundY(u.x, u.z); u.flat = roof === here; u.over = ease(u.over ?? 0, here ? 1 : 0, dt, 3); ringA[o + 1] = u.floor + 0.1;
           if (on) { const low = p.supply === 1 && u.flat && u.speed < 1.5 && t - u.shotT > 1.5; const out = p.call === 'wick'; u.y = ease(u.y, out ? (roof || u.floor) + 2.4 : low ? u.floor + 2.4 : Math.max(UNITS.owl.y, top + 3.5), dt, low && !out ? 1.1 : 2.2);      // always at the same height, but for the lift housing on the tallest houses: that stands higher than it flies
             if (!fx.whole()) under(u, own); } } else u.y = groundY(u.x, u.z);
-        anim.notice(u, p, vis); show(u, vis); if (vis) anim.pose(u, p, dt, armed);
+        anim.notice(u, p, vis); show(u, vis); if (vis) { if (u.kind === 'wick') u.model.userData.lite(!own && (tier() === 'low' || abs(u.x - focus.x) + abs(u.z - focus.z) > 90)); anim.pose(u, p, dt, armed, state.zones[zoneCirc(u.x, u.z)]?.dark, own); }
       }
       for (let i = 0; i < units.length; i++) { const p = state.players[i]; units[i].up_r = p.kind === 'rain' ? UPGRADES.rain[0][p.upgrades?.[0]]?.r ?? 1 : 1; } ra.needsUpdate = rc.needsUpdate = true; arms.frame(dt, state.players); props.frame(dt, t, units, foes, state.players); depots.frame(dt, t, state, units, slot, focus, radius);
       A.boss = null;

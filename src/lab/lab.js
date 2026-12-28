@@ -43,10 +43,10 @@ function start() {
     ...slide('离我多远出现', 10, 120, 5, () => set.far, v => { set.far = v; g.clear(); g.fill(); }, v => v + ' 米'),
     el('div', { className: 'ck' }, flip('still', '站着不动当靶子'), flip('refill', '死了自动补'), btn('重新摆一批', () => { g.clear(); g.fill(); }), btn('清空', () => { set.n = 0; g.clear(); })),
     el('h3', {}, '加一只特殊的'), el('div', { className: 'seg' }, btn('巨汉', () => g.elite('brute')), btn('喷吐者', () => g.elite('spitter')), btn('Boss', () => g.elite('boss'))),
-    el('h3', {}, '我自己'), el('div', { className: 'ck' }, flip('god', '无敌'), flip('ammo', '无限弹药'), flip('cd', '技能无冷却'), flip('safe', '灯和路障不坏'), btn('战功加满', () => g.merit()), btn('战功清零', () => g.merit(0))),
+    el('h3', {}, '我自己'), el('div', { className: 'ck' }, flip('god', '无敌'), flip('ammo', '无限弹药'), flip('cd', '技能无冷却'), flip('safe', '灯和路障不坏'), btn('战功加满', () => g.merit()), btn('战功清零', () => g.merit(0)), btn('受伤，剩一半血', () => g.wound(0.5)), btn('重伤，剩两成血', () => g.wound(0.2))),
     el('h3', {}, 'AI 小队', troop), el('div', { className: 'seg' }, ...[['wick', '＋步兵'], ['anvil', '＋坦克'], ['rain', '＋火箭车'], ['owl', '＋直升机']].map(([k, t]) => btn(t, () => { if (set.mates.length < 29) { set.mates = [...set.mates, k]; g.call(k); } }))),
     el('div', { style: 'height:2px' }), seg([['follow', '跟着我'], ['stay', '守在原地']], () => set.order, k => { set.order = k; g.hold(); }), el('div', { style: 'height:2px' }), el('div', { className: 'seg' }, btn('撤走一队', () => { if (set.mates.length) { set.mates = set.mates.slice(0, -1); g.dismiss(1); } }), btn('全部撤走', () => { set.mates = []; g.dismiss(); })),
-    el('h3', {}, '场地'), seg([['road', '大路'], ['tall', '高楼旁'], ['tower', '灯塔'], ['depot', '补给点']], () => '', k => g.go(k)), el('div', { style: 'height:2px' }), seg([['open', '路障打开'], ['shut', '路障关上']], () => set.gate, k => { set.gate = k; }), el('div', { style: 'height:2px' }), seg([['night', '夜战'], ['day', '白昼']], () => (day ? 'day' : 'night'), t => { if ((t === 'day') !== day) turn(t); }),
+    el('h3', {}, '场地'), seg([['road', '大路'], ['side', '暗的小街'], ['tall', '高楼旁'], ['tower', '灯塔'], ['depot', '补给点']], () => '', k => g.go(k)), el('div', { style: 'height:2px' }), seg([['open', '路障打开'], ['shut', '路障关上']], () => set.gate, k => { set.gate = k; }), el('div', { style: 'height:2px' }), seg([['night', '夜战'], ['day', '白昼']], () => (day ? 'day' : 'night'), t => { if ((t === 'day') !== day) turn(t); }), el('div', { style: 'height:2px' }), seg([[false, '街灯亮着'], [true, '街灯全灭']], () => set.dark, k => { set.dark = k; }),
     el('h3', {}, '时间'), seg([[0, '暂停'], [0.1, '1/10'], [0.3, '1/3'], [1, '正常']], () => rate, clock), el('div', { style: 'height:2px' }), btn('走一帧', () => { clock(0); window.__step(1 / 30); }),
     el('h3', {}, '读数'), el('div', { className: 'rd' }, ...[['rate', '我每秒击杀'], ['mates', '队友每秒击杀'], ['alive', '场上丧尸'], ['near', '最近的丧尸'], ['hit', '打中的平均距离'], ['ms', '每帧耗时'], ['hp', '我的血量']].map(([k, t]) => el('span', {}, t, rd[k]))),
     el('p', { className: 'note', textContent: '强度只影响子弹、咬人和速度。炮弹和火箭范围内的仍然全死，这是游戏规则。' }));
@@ -54,7 +54,7 @@ function start() {
   paint.push(() => { troop.textContent = set.mates.length ? set.mates.length + ' 队' : '没有'; });
 
   /* ---- verdicts ---- */
-  const key = i => `${i.id}/${i.v}`, scene = s => { const { spot, foe, low, merit, ...o } = s; Object.assign(set, DEFAULTS, o); g.kind(set.kind); g.go(spot ?? 'road'); g.recall(); if (foe) g.elite(foe); if (low) g.p.ammo = Math.ceil(g.p.ammo * 0.3); g.merit(merit ?? 0); };
+  const key = i => `${i.id}/${i.v}`, scene = s => { const { spot, foe, low, merit, wound, ...o } = s; Object.assign(set, DEFAULTS, o); g.kind(set.kind); g.go(spot ?? 'road'); g.recall(); if (foe) g.elite(foe); if (low) g.p.ammo = Math.ceil(g.p.ammo * 0.3); g.merit(merit ?? 0); if (wound) g.wound(wound); };
   const row = i => {
     const st = el('i'), note = el('textarea', { placeholder: '哪里不对？写一句就行' }), mark = v => { const m = marks[key(i)] ??= {}; m.v = m.v === v ? '' : v; save('ls.lab.marks', marks); }, now = () => marks[key(i)]?.v ?? '';
     note.value = marks[key(i)]?.note ?? ''; note.oninput = () => { (marks[key(i)] ??= {}).note = note.value; save('ls.lab.marks', marks); }; paint.push(() => { const v = now(); st.className = v === 'ok' ? 'y' : v === 'no' ? 'n' : ''; st.textContent = !i.ready ? '还在做' : v === 'ok' ? '通过' : v === 'no' ? '不行' : '待测'; note.hidden = v !== 'no'; });

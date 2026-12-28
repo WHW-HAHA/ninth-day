@@ -142,7 +142,8 @@ export class Field {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i * 4 - 318 - x, j * 4 - 318 - z); if (d < r + 2) fn(j * N + i, d); }
   }
   at(x, z) { const c = this.L.cellOf(x, z); return c < 0 ? 0 : this.walkers[c] + this.runners[c]; }
-  count(x, z, r) { let s = 0; this.around(x, z, r, (c, d) => { s += (this.walkers[c] + this.runners[c]) * Math.min(1, (r + 2 - d) / 4); }); return s; }
+  /** ok(cell): leave out those one cannot see. */
+  count(x, z, r, ok = null) { let s = 0; this.around(x, z, r, (c, d) => { if (!ok || ok(c)) s += (this.walkers[c] + this.runners[c]) * Math.min(1, (r + 2 - d) / 4); }); return s; }
 
   step(tick) {
     const { walkers: W, runners: R, shut, slowT, zoneMul } = this, { order, nb, wt, side } = this.route, zone = this.L.grid.zone, out = this.L.grid.outside, cap = HORDE.cap, { cells, next, walkers: hw, runners: hr } = this.hunt, pace = c => { let m = out[c] ? HORDE.dark * this.ebb : zoneMul[zone[c]]; if (slowT[c] >= tick) m *= HORDE.beam; return m; };
@@ -196,11 +197,11 @@ export class Field {
     let k = 0; while (k < CELLS.length && CELLS[k] !== c) k += 2; if (k < CELLS.length) { avail += all - CELLS[k + 1]; CELLS[k + 1] = all; } else { CELLS.push(c, all); avail += all; }
     return this.take(avail, n, HORDE.share);
   }
-  /** Bodies in a strip from x, z along the unit vector dx, dz for len metres, half metres to each side; leaves them in the list that take() works on. Walks it in patches of one square metre. */
-  mass(x, z, dx, dz, len, half) {
+  /** Bodies in a strip from x, z along the unit vector dx, dz for len metres, half metres to each side; leaves them in the list that take() works on. Walks it in patches of one square metre. ok(cell): leave out those one cannot see. */
+  mass(x, z, dx, dz, len, half, ok = null) {
     const { walkers: W, runners: R, cover } = this, w = Math.max(1, Math.round(half * 2)), seen = SEEN; seen.length = 0; CELLS.length = 0;
     for (let d = 0.5; d < len; d++) for (let k = 0; k < w; k++) { const s = k - (w - 1) / 2, c = this.L.cellOf(x + dx * d - dz * s, z + dz * d + dx * s); if (c < 0) continue; if (!cover[c]) seen.push(c); cover[c] += 1 / 16; }
-    let avail = 0; for (const c of seen) { const a = (W[c] + R[c]) * Math.min(1, cover[c]); cover[c] = 0; if (a > 0) { avail += a; CELLS.push(c, a); } } return avail;
+    let avail = 0; for (const c of seen) { const a = (W[c] + R[c]) * Math.min(1, cover[c]); cover[c] = 0; if (a > 0 && (!ok || ok(c))) { avail += a; CELLS.push(c, a); } } return avail;
   }
   take(avail, n, share) {
     const { walkers: W, runners: R, toll } = this, cells = CELLS; if (avail <= 0 || n <= 0) return 0; const q = Math.min(1, n / avail, Math.max(share, 1.2 / avail)); let dead = 0;

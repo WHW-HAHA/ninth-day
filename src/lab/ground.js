@@ -8,7 +8,7 @@ import { clear as straight } from '../sim/weapons.js';
 import { landing } from '../sim/units.js';
 
 export const DRAWN = 3;                                                  // one body in the rules is drawn as three (CROWD_X in game/horde.js); the panel counts drawn ones
-export const DEFAULTS = { kind: 'wick', n: 300, tough: 1, bite: 1, speed: 1, runners: 0.15, from: 'front', far: 45, still: false, refill: true, god: true, ammo: true, cd: true, safe: true, gate: 'open', mates: [], order: 'follow' };
+export const DEFAULTS = { kind: 'wick', n: 300, tough: 1, bite: 1, speed: 1, runners: 0.15, from: 'front', far: 45, still: false, refill: true, god: true, ammo: true, cd: true, safe: true, dark: false, gate: 'open', mates: [], order: 'follow' };
 const GATE = 1, C = 160 * 160;                                           // the north road: straight, wide, houses on both sides
 
 export function createGround(set) {
@@ -47,8 +47,10 @@ export function createGround(set) {
   function gate() {
     state.gates.forEach((g, i) => { const wide = i === GATE && set.gate === 'open'; g.hot = false; if (wide) { g.hp = 0; g.broken = true; } else if (set.safe || g.broken) { g.hp = g.maxHp; g.broken = false; } for (const c of L.gateCells[i].wall) field.shut[c] = wide ? field.shut[c] & ~1 : field.shut[c] | 1; });
   }
-  function mend() { state.zones.forEach(z => { z.light = 1; if (z.dark) { z.dark = false; S.stale = true; } }); state.tower.hp = state.tower.maxHp; }
-  const SPOTS = { road: [G.x - G.d[0] * 34, G.z - G.d[1] * 34], tower: [L.TOWER.x + 4, L.TOWER.z - 30], depot: [L.depots[1].x, L.depots[1].z + 2] };
+  function mend() { state.zones.forEach(z => { z.light = set.dark ? 0 : 1; if (z.dark !== set.dark) { z.dark = set.dark; S.stale = true; } }); if (set.safe) state.tower.hp = state.tower.maxHp; }      // set.dark: every street lamp in town is out, as in a lost neighbourhood
+  /** Everybody on my side is wounded down to this share of his health, to see who lies down and the medic at work. */
+  function wound(share) { for (const q of [p, ...mates.map(m => m.q)]) if (!q.down) { q.hp = Math.min(q.hp, q.maxHp * share); S.priv[q.slot].hurtT = state.tick; } }
+  const SPOTS = { road: [G.x - G.d[0] * 34, G.z - G.d[1] * 34], tower: [L.TOWER.x + 4, L.TOWER.z - 30], depot: [L.depots[1].x, L.depots[1].z + 2], side: [70, -100] };      // side: a street the lighthouse's light does not run along
   const tall = L.buildings.filter(b => Math.hypot((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) < 150).reduce((a, b) => (b.h > a.h ? b : a));
   for (const [x, z] of [[tall.x1 + 6, (tall.z0 + tall.z1) / 2], [tall.x0 - 6, (tall.z0 + tall.z1) / 2], [(tall.x0 + tall.x1) / 2, tall.z1 + 6], [(tall.x0 + tall.x1) / 2, tall.z0 - 6]]) if (!SPOTS.tall && L.unitFree(x, z, 2.4)) SPOTS.tall = [x, z];
   function go(name) { const s = SPOTS[name]; if (!s) return; [p.x, p.z] = s; p.ry = p.aim = Math.atan2(G.d[0], G.d[1]); mates.forEach((m, i) => { if (!m.q.down) { [m.q.x, m.q.z] = beside(i, m.q.kind); m.hold = [m.q.x, m.q.z]; } }); clear(); fill(); }
@@ -86,7 +88,7 @@ export function createGround(set) {
   /* ---- one step ---- */
   const run = sim.step;
   sim.step = () => {
-    state.phase = 'wave'; state.wave = 1; state.phaseT = 0; state.phaseLen = 64; alone(); gate(); if (set.safe) mend(); else state.tower.hp = Math.max(state.tower.hp, state.tower.maxHp * 0.2);       // the match must never end in here
+    state.phase = 'wave'; state.wave = 1; state.phaseT = 0; state.phaseLen = 64; alone(); gate(); if (set.safe || set.dark) mend(); if (!set.safe) state.tower.hp = Math.max(state.tower.hp, state.tower.maxHp * 0.2);       // the match must never end in here
     if (p.kind !== was) { full = null; was = p.kind; }                   // out of ammunition: the crew got out, as in the game
     if (set.ammo) { full ??= Object.fromEntries(STORES.map(s => [s, p[s]])); for (const k of STORES) p[k] = Math.max(p[k], full[k]); } if (set.cd) p.cd = 0;
     for (const m of mates) { const q = m.q; if (q.down) { m.full = null; continue; } if (q.kind !== m.was) { m.was = q.kind; m.full = null; } if (set.ammo) { m.full ??= Object.fromEntries(STORES.map(s => [s, q[s]])); for (const k of STORES) q[k] = Math.max(q[k], m.full[k]); } }
@@ -102,5 +104,5 @@ export function createGround(set) {
     stats.near = Infinity; field.around(p.x, p.z, 60, (c, r) => { if (field.walkers[c] + field.runners[c] > 0.3 && r < stats.near) stats.near = r; });
   }
   kind(set.kind); go('road'); recall();
-  return { S, p, stats, call, dismiss, recall, hold, get mates() { return mates.map(m => m.q); }, kind, fill, clear, elite, go, merit, spots: Object.keys(SPOTS), get kindNow() { return p.kind; } };
+  return { S, p, stats, call, dismiss, recall, hold, get mates() { return mates.map(m => m.q); }, kind, fill, clear, elite, go, merit, wound, spots: Object.keys(SPOTS), get kindNow() { return p.kind; } };
 }

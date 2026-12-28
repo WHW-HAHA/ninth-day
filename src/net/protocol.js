@@ -4,7 +4,7 @@
 // once for everybody. WebSocket is reliable and ordered, so a client that got every frame can apply every difference; one that
 // joins late or was skipped because its link is slow gets a full picture instead (also encoded once per frame at most).
 import { layout as L } from '../shared/layout.js';
-import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT } from '../shared/constants.js';
+import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, SIGHT } from '../shared/constants.js';
 import { derive } from '../sim/supply.js';
 import { PRIORS } from './priors.js';
 
@@ -55,7 +55,7 @@ export class Reader {
 // Server-only balance (waves, damage to gates...) is left out, so tuning it does not lock out pages built before.
 const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
 export const VERSION = (() => {
-  let h = 2166136261; for (const c of 'last-street/4' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.lure])) h = hash(h, c.charCodeAt(0));
+  let h = 2166136261; for (const c of 'last-street/6' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT])) h = hash(h, c.charCodeAt(0));
   for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); return h;
 })();
 
@@ -71,7 +71,7 @@ const slow = col => ({ ...col, slow: true });
 // Columns ordered by how often they change: the first seven fit a one-byte mask, the first fourteen a two-byte one.
 const PLAYER = [
   num('x', Q.pos), num('z', Q.pos), c('ry', p => ang(p.ry), (p, v) => { p.ry = unang(v); }), c('aim', p => ang(p.aim), (p, v) => { p.aim = unang(v); }), hp('hp'), num('aimR', Q.aimR), num('heat', Q.heat),
-  c('ammo', p => Math.floor(p.ammo), (p, v) => { p.ammo = v; }), c('reload', (p, t, o) => until(p.reload, t, o), (p, v, t) => { p.reload = left(v, t); }), num('changing', 1), num('stamina', Q.stamina), num('belt', 1),
+  c('ammo', p => Math.floor(p.ammo), (p, v) => { p.ammo = v; }), c('reload', (p, t, o) => until(p.reload, t, o), (p, v, t) => { p.reload = left(v, t); }), c('changing', p => p.changing | p.tend << 4, (p, v) => { p.changing = v & 15; p.tend = v >> 4; }), num('stamina', Q.stamina), num('belt', 1),
   c('cd', (p, t, o) => until(p.cd, t, o), (p, v, t) => { p.cd = left(v, t); }),
   c('flags', p => (p.down ? 1 : 0) | (p.hot ? 2 : 0) | (p.bot ? 0 : 4) | (p.winded ? 8 : 0) | (p.run ? 16 : 0) | p.supply << 5 | (p.aimed ? 0 : 128), (p, v) => { p.down = !!(v & 1); p.hot = !!(v & 2); p.bot = !(v & 4); p.winded = !!(v & 8); p.run = !!(v & 16); p.supply = v >> 5 & 3; p.aimed = !(v & 128); }),
   c('gat', (p, t, o) => until(p.gat, t, o), (p, v, t) => { p.gat = left(v, t); }), num('charges', 1), num('spare', 1), c('beltT', (p, t, o) => until(p.beltT, t, o), (p, v, t) => { p.beltT = left(v, t); }),
@@ -181,17 +181,18 @@ function codeTile(io, from, to, base, next) {
 
 /* ---------------- events ---------------- */
 const EV = { shot: 1, acid: 2, blast: 3, kills: 4, gateHit: 5, offer: 6, json: 7, bore: 8 }, SAME_SLOT = 32, SAME_POS = 64, SAME_W = 128;
-export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp'];
+export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone'];
 const FX = new Set(['shot', 'blast', 'kills', 'gateHit']);             // pure effects: a client that falls behind may miss them
 export const isEffect = e => FX.has(e.t);
 const enc12 = v => Math.max(0, Math.min(4095, Math.round((v + 320) / 640 * 4095))), dec12 = q => q / 4095 * 640 - 320;
+const DRONE = UNITS.wick.ability.drone;                                 // a burst always has as many rounds, so the wire leaves that out
 const SIZE = { shot: 9, blast: 5, kills: 7, gateHit: 4, offer: 4 };
 const tidy = (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);
 export function writeEvents(o, list) {
   let slot = -1, pos = -1, w = -1; o.vu(list.length);
   const at = (x, z) => enc12(x) * 4096 + enc12(z), put = q => { o.u8(q >>> 16).u8(q >>> 8 & 255).u8(q & 255); pos = q; };
   for (const e of list) {
-    const wi = 'w' in e ? WEAPONS.indexOf(e.w) : 0, plain = SIZE[e.t] === Object.keys(e).length && wi >= 0 && (e.slot === undefined || (e.slot >= 0 && e.slot < NONE));
+    const wi = 'w' in e ? WEAPONS.indexOf(e.w) : 0, plain = (SIZE[e.t] === Object.keys(e).length || e.w === 'drone') && wi >= 0 && (e.slot === undefined || (e.slot >= 0 && e.slot < NONE));
     if (e.t === 'shot' && e.w === 'cannon' && e.from !== undefined) { o.u8(EV.bore).u8(slot = e.slot); put(at(e.tx, e.tz)); o.u8(Math.min(255, Math.round(e.from))); w = wi; }
     else if (plain && e.t === 'shot' && e.slot !== undefined) {
       const q = at(e.tx, e.tz), fly = e.ft > 0, f = (e.slot === slot ? SAME_SLOT : 0) | (q === pos ? SAME_POS : 0) | (wi === w && !fly ? SAME_W : 0); o.u8(EV.shot | f);
@@ -212,7 +213,7 @@ export function readEvents(i, players, out) {
   for (let n = i.vu(); n > 0; n--) {
     const h = i.u8(), f = h & 224;
     switch (h & 31) {
-      case EV.shot: { if (!(f & SAME_SLOT)) slot = i.u8(); let fly = false; if (!(f & SAME_W)) { const b = i.u8(); w = b & 127; fly = b > 127; } if (!(f & SAME_POS)) take(); const ft = fly ? i.u8() / 50 : 0, p = players[slot]; if (!p) throw new RangeError('slot'); out.push({ t: 'shot', slot, w: WEAPONS[w], x: p.x, z: p.z, y: p.y, tx: X(pos), tz: Z(pos), ft }); break; }
+      case EV.shot: { if (!(f & SAME_SLOT)) slot = i.u8(); let fly = false; if (!(f & SAME_W)) { const b = i.u8(); w = b & 127; fly = b > 127; } if (!(f & SAME_POS)) take(); const ft = fly ? i.u8() / 50 : 0, p = players[slot]; if (!p) throw new RangeError('slot'); if (WEAPONS[w] === 'drone') { out.push({ t: 'shot', slot, w: 'drone', tx: X(pos), tz: Z(pos), n: DRONE.rounds }); break; } out.push({ t: 'shot', slot, w: WEAPONS[w], x: p.x, z: p.z, y: p.y, tx: X(pos), tz: Z(pos), ft }); break; }
       case EV.bore: { slot = i.u8(); take(); w = WEAPONS.indexOf('cannon'); const p = players[slot]; if (!p) throw new RangeError('slot'); out.push({ t: 'shot', slot, w: 'cannon', x: p.x, z: p.z, y: p.y, tx: X(pos), tz: Z(pos), ft: 0, from: i.u8() }); break; }
       case EV.acid: { const foe = i.vu(), a = take(), b = take(); out.push({ t: 'shot', foe, w: 'acid', x: X(a), z: Z(a), y: i.u8() / 8, tx: X(b), tz: Z(b), ft: i.u8() / 50 }); break; }
       case EV.blast: if (!(f & SAME_W)) w = i.u8(); if (!(f & SAME_POS)) take(); out.push({ t: 'blast', x: X(pos), z: Z(pos), r: i.u8() / 8, w: WEAPONS[w] }); break;
@@ -309,7 +310,7 @@ export class Model {
   }
 }
 /** Field names of a player the wire carries, so a test can notice when the simulation grows a new one. */
-export const PLAYER_KEYS = ['slot', 'kind', 'x', 'z', 'y', 'ry', 'aim', 'aimR', 'hp', 'maxHp', 'down', 'respawnT', 'cd', 'heat', 'hot', 'ammo', 'spare', 'belt', 'charges', 'reload', 'beltT', 'gat', 'changing', 'supply', 'stamina', 'winded', 'run', 'aimed', 'bot', 'name', 'gate', 'kills', 'score', 'foeDmg', 'elites', 'deaths', 'merit', 'call', 'callT', 'upgrades', 'offer'];
+export const PLAYER_KEYS = ['slot', 'kind', 'x', 'z', 'y', 'ry', 'aim', 'aimR', 'hp', 'maxHp', 'down', 'respawnT', 'cd', 'heat', 'hot', 'ammo', 'spare', 'belt', 'charges', 'reload', 'beltT', 'gat', 'changing', 'tend', 'supply', 'stamina', 'winded', 'run', 'aimed', 'bot', 'name', 'gate', 'kills', 'score', 'foeDmg', 'elites', 'deaths', 'merit', 'call', 'callT', 'upgrades', 'offer'];
 export const FOE_KEYS = ['id', 'type', 'x', 'z', 'ry', 'hp', 'maxHp', 'state', 'hitT', 'gate', 't'];
 
 /* ---------------- client messages ---------------- */
@@ -321,9 +322,9 @@ const s8 = v => Math.round(Math.max(-1, Math.min(1, +v || 0)) * 127), AIM = 90, 
 /** 11 bytes, 12 with a tap. seq comes back in snapshots; ack is the last frame the client holds. */
 export function input(o, seq, ack, cmd) {
   const extra = (cmd.ping & 7) | (cmd.pick & 3) << 3 | (KINDS.indexOf(cmd.kind) + 1) << 5;
-  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0) | (cmd.manual ? 8 : 0) | (cmd.wide ? 16 : 0) | (cmd.hold ? 32 : 0)); if (extra) o.u8(extra); return o.done();
+  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0) | (cmd.manual ? 8 : 0) | (cmd.wide ? 16 : 0) | (cmd.hold ? 32 : 0) | (cmd.day ? 64 : 0)); if (extra) o.u8(extra); return o.done();
 }
 export function readInput(i) {
-  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, manual: false, wide: false, hold: false, ping: 0, pick: 0, kind: null }, f = i.u8(); cmd.hold = !!(f & 32); cmd.ability = !!(f & 1); cmd.run = !!(f & 4); cmd.manual = !!(f & 8); cmd.wide = !!(f & 16);
+  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, manual: false, wide: false, hold: false, day: false, ping: 0, pick: 0, kind: null }, f = i.u8(); cmd.day = !!(f & 64); cmd.hold = !!(f & 32); cmd.ability = !!(f & 1); cmd.run = !!(f & 4); cmd.manual = !!(f & 8); cmd.wide = !!(f & 16);
   if (f & 2) { const e = i.u8(); cmd.ping = e & 7; cmd.pick = e >> 3 & 3; cmd.kind = KINDS[(e >> 5) - 1] ?? null; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; } return { seq, ack, cmd };
 }

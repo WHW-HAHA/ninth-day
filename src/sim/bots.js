@@ -1,7 +1,8 @@
 // Computer players. They see what a player sees on the minimap (crowds, barricades, lamps) and send the same commands a player sends.
 // The same eyes pick the targets of a human unit that is not aimed by hand (auto).
+// Neither picks anybody the lamps do not show (S.sees, GDD C.28); a computer player that sees nobody turns its light to where it stands guard and sweeps it slowly.
 // skill 0.5 is an ordinary player, 1 an expert: it changes reaction time, aim, when abilities are used and how well help is spread.
-import { UNITS, FOES, BOTS, AUTO, BULLET, DT, ZONE, MATCH, MERIT, KIT } from '../shared/constants.js';
+import { UNITS, FOES, BOTS, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT } from '../shared/constants.js';
 import { navField, UNIT } from './field.js';
 import { clear, sight, stop, reaches, open, below, spot, spies, marks } from './weapons.js';
 import { wrap } from './units.js';
@@ -140,32 +141,34 @@ export function createBots(S, skill) {
     const home = auto ? nearest(p) : b.task.type === 'gate' ? b.task.i : -1;
     for (const f of state.foes) {                                      // elites first, for the kinds that are good at them
       const d = Math.hypot(f.x - p.x, f.z - p.z), want = { anvil: f.type === 'spitter' ? 6 : 16, wick: 26, rain: f.type === 'brute' ? 12 : 26, owl: f.type === 'spitter' ? 26 : 12 }[p.kind] + (f.type === 'boss' ? 30 : 0);
-      if (d > reach || (M.min && d < M.min)) continue; const v = want * (1.2 - 0.5 * d / M.range) * like(f.x, f.z, d); if (v > best && (p.kind === 'rain' || (fly ? marks(S, p, f) : p.kind === 'wick' ? open(S, p, f) : clear(L, p.x, p.z, f.x, f.z)))) { best = v; x = f.x; z = f.z; n = 12; }
+      if (d > reach || (M.min && d < M.min) || !S.spots(p, f)) continue; const v = want * (1.2 - 0.5 * d / M.range) * like(f.x, f.z, d); if (v > best && (p.kind === 'rain' || (fly ? marks(S, p, f) : p.kind === 'wick' ? open(S, p, f) : clear(L, p.x, p.z, f.x, f.z)))) { best = v; x = f.x; z = f.z; n = 12; }
     }
     if (p.kind === 'anvil') {                                          // look down the streets for the line with the most on it
-      const g = G[auto ? Math.max(0, home) : b.post], ahead = Math.atan2(g.d[0], g.d[1]), near = home >= 0, turn = rand();
+      const g = G[auto ? Math.max(0, home) : b.post], ahead = Math.atan2(g.d[0], g.d[1]), near = home >= 0, turn = rand(), see = c => S.sees(p, c);
       for (let k = had ? -1 : 0; k < (auto && near ? 48 : 28); k++) {        // a human's tank: out of its gate and all round, and first of all where it points already
-        const a = k < 0 ? Math.atan2(b.rx - p.x, b.rz - p.z) : near && k < 28 ? ahead + (k + turn - 14) * 0.085 : (k + turn) / (auto ? 20 : 28) * Math.PI * 2, o = sight(S, p, a, M.range); if (o.at < 0) continue; const dx = Math.sin(a), dz = Math.cos(a), m = field.mass(p.x + dx * o.at, p.z + dz * o.at, dx, dz, Math.min(M.pierce, o.wall - o.at), M.half);
+        const a = k < 0 ? Math.atan2(b.rx - p.x, b.rz - p.z) : near && k < 28 ? ahead + (k + turn - 14) * 0.085 : (k + turn) / (auto ? 20 : 28) * Math.PI * 2, o = sight(S, p, a, M.range); if (o.at < 0) continue; const dx = Math.sin(a), dz = Math.cos(a), m = field.mass(p.x + dx * o.at, p.z + dz * o.at, dx, dz, Math.min(M.pierce, o.wall - o.at), M.half, see);
         const v = Math.min(m, 120) * 0.3 * (1.3 - 0.5 * o.at / M.range) * like(p.x + dx * (o.at + 4), p.z + dz * (o.at + 4), o.at); if (m < (auto ? AUTO : BOTS).worth.anvil) continue; if (v > best) { best = v; x = p.x + dx * (o.at + 4); z = p.z + dz * (o.at + 4); n = Math.max(1, m); }
       }
     } else if (p.kind === 'rain') {
       let q = -1, mass = 0; const own = home, least = (auto ? AUTO : BOTS).worth.rain, due = S.blasts.filter(b => b.w === 'rocket');       // where rockets are about to come down nobody will be left
-      for (let k = 0; k < 1600; k++) { const m = coarse[k]; if (m < least) continue; const X = k % 40 * 16 - 312, Z = (k / 40 | 0) * 16 - 312, d = Math.hypot(X - p.x, Z - p.z); if (d < M.min + 6 || d > reach) continue; const g = sector[k], v = m * 0.2 * (due.some(b => Math.hypot(b.x - X, b.z - Z) < 14) ? 0.2 : 1) * (1.15 - d / 600) * (Math.max(Math.abs(X), Math.abs(Z)) < 184 ? 1.5 : 1) * (g < 0 ? 1 : (g === own ? (auto ? AUTO.own : 1.35) : 1) + Math.min(1, intel.need[g] / 200)) * luck(0.8, 0.4) * (auto && had && Math.hypot(X - b.rx, Z - b.rz) < 14 ? AUTO.keep : 1); if (v > best) { best = v; q = k; mass = m; } }       // any gate it can reach, the hard-pressed ones first
-      if (q >= 0) { let m = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const c = ((q / 40 | 0) * 4 + j) * N + (q % 40) * 4 + i, s = W[c] + R[c]; if (s > m) { m = s; x = L.cellX(c); z = L.cellZ(c); } } n = mass; }
+      for (let k = 0; k < 1600; k++) { if (coarse[k] < least) continue; const m = lit(p, k); if (m < least) continue; const X = k % 40 * 16 - 312, Z = (k / 40 | 0) * 16 - 312, d = Math.hypot(X - p.x, Z - p.z); if (d < M.min + 6 || d > reach) continue; const g = sector[k], v = m * 0.2 * (due.some(b => Math.hypot(b.x - X, b.z - Z) < 14) ? 0.2 : 1) * (1.15 - d / 600) * (Math.max(Math.abs(X), Math.abs(Z)) < 184 ? 1.5 : 1) * (g < 0 ? 1 : (g === own ? (auto ? AUTO.own : 1.35) : 1) + Math.min(1, intel.need[g] / 200)) * luck(0.8, 0.4) * (auto && had && Math.hypot(X - b.rx, Z - b.rz) < 14 ? AUTO.keep : 1); if (v > best) { best = v; q = k; mass = m; } }       // any gate it can reach, the hard-pressed ones first
+      if (q >= 0) { let m = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const c = ((q / 40 | 0) * 4 + j) * N + (q % 40) * 4 + i, s = S.sees(p, c) ? W[c] + R[c] : 0; if (s > m) { m = s; x = L.cellX(c); z = L.cellZ(c); } } n = mass; }
     } else {
       const range = p.kind === 'wick' && p.ammo < 1 ? U.sidearm.range : reach, c0 = L.cellOf(p.x, p.z), i0 = c0 % N, j0 = (c0 / N) | 0;
-      for (const [i, j, d] of disc) { if (d > range) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; let s = W[c] + R[c]; if (s <= (fly ? 0.8 : BULLET.blocks)) continue;
+      for (const [i, j, d] of disc) { if (d > range) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; let s = W[c] + R[c]; if (s <= (fly ? 0.8 : BULLET.blocks) || !S.sees(p, c)) continue;
         if (!fly) { const t = Math.abs(i) > Math.abs(j) ? c + Math.sign(i) : c + Math.sign(j) * N; s = Math.min(BOTS.row, s + (W[t] ?? 0) + (R[t] ?? 0)); }       // a volley brings down so many and no more, and the first ones to fall uncover the next
         const k = s * (1.5 - d / range) * luck(0.75, 0.5) * like(L.cellX(c), L.cellZ(c), d);      // spread the fire: ten guns on one cell waste most of it. On the ground only what a bullet can get to counts, not the thick of it behind the first row
         if (k > best && (fly ? spies(S, p, L.cellX(c), L.cellZ(c)) : reaches(S, p, c))) { best = k; x = L.cellX(c); z = L.cellZ(c); n = s; } }
     }
     b.tn = n; if (n > 0) { const e = (auto ? AUTO.error : mix(BOTS.error)) * (p.kind === 'rain' ? 1.4 : 0.6); b.rx = x; b.rz = z; b.tx = x + gauss() * e; b.tz = z + gauss() * e; }
   }
-  /** The nearest body or elite this unit's rifles can get at within r metres, or null. [x, z, metres] */
+  /** The people in a patch of 16 m that this unit can see. */
+  function lit(p, k) { let n = 0; const c0 = (k / 40 | 0) * 4 * N + k % 40 * 4; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const c = c0 + j * N + i; if (W[c] + R[c] > 0 && S.sees(p, c)) n += W[c] + R[c]; } return n; }
+  /** The nearest body or elite this unit's rifles can get at within r metres and see, or null. Whoever is within SIGHT.near is noticed in any dark. [x, z, metres] */
   function close(p, r) {
     let best = null, bd = r; const c0 = L.cellOf(p.x, p.z), i0 = c0 % N, j0 = (c0 / N) | 0;
-    for (const [i, j, d] of disc) { if (d > r + 3) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; if (W[c] + R[c] <= BULLET.blocks) continue; const x = L.cellX(c), z = L.cellZ(c), e = Math.max(0, Math.hypot(x - p.x, z - p.z) - 1.5); if (e < bd && reaches(S, p, c)) { bd = e; best = [x, z, e]; } }
-    for (const f of state.foes) { const e = Math.hypot(f.x - p.x, f.z - p.z) - FOES[f.type].r; if (e < bd && open(S, p, f)) { bd = e; best = [f.x, f.z, e]; } } return best;
+    for (const [i, j, d] of disc) { if (d > r + 3) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; if (W[c] + R[c] <= BULLET.blocks) continue; const x = L.cellX(c), z = L.cellZ(c); if (Math.hypot(x - p.x, z - p.z) > SIGHT.near && !S.sees(p, c)) continue; const e = Math.max(0, Math.hypot(x - p.x, z - p.z) - 1.5); if (e < bd && reaches(S, p, c)) { bd = e; best = [x, z, e]; } }
+    for (const f of state.foes) { const e = Math.hypot(f.x - p.x, f.z - p.z) - FOES[f.type].r; if (e < bd && S.spots(p, f) && open(S, p, f)) { bd = e; best = [f.x, f.z, e]; } } return best;
   }
   /** What stands within AUTO.cone of the bearing a, the closest to it first; for rain within 15 m of the place itself. */
   function pointed(p, a, far, cone) {
@@ -182,12 +185,19 @@ export function createBots(S, skill) {
   /** The gate a human unit stands at, -1 when it is nowhere near one. */
   function nearest(p) { let g = -1, m = AUTO.gate; G.forEach((o, i) => { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < m) { m = d; g = i; } }); return g; }
 
+  /** Nobody in sight: which way to hold the light. Out of the gate it guards, past the lamp it holds, away from the lighthouse; slowly to and fro, every unit in its own time. */
+  function watch(p, b, c) {
+    const t = b.task, K = BOTS.watch, o = t.type === 'hold' || t.type === 'relight' ? L.zones[t.i].relay : null, g = G[t.type === 'gate' ? t.i : b.post]; let x, z;
+    if (t.type === 'boss' && S.boss) { x = S.boss.x - p.x; z = S.boss.z - p.z; } else if (t.type === 'tower') { x = p.x - L.TOWER.x; z = p.z - L.TOWER.z; } else if (o) { const d = Math.hypot(o[0], o[1]) || 1; x = o[0] * (1 + K.past / d) - p.x; z = o[1] * (1 + K.past / d) - p.z; } else { x = g.x + g.d[0] * K.past - p.x; z = g.z + g.d[1] * K.past - p.z; }
+    const a = Math.atan2(x, z) + Math.sin((S.tick * DT / K.period + p.slot * 0.38) * Math.PI * 2) * K.swing; c.ax = Math.sin(a) * K.far; c.az = Math.cos(a) * K.far;
+  }
+
   function wantAbility(p, b) {
     if (p.cd > 0 || p.gat > 0 || (p.kind === 'rain' ? p.ammo < 1 || p.reload > 0 : p.charges < 1) || !b.tn || rand() > 0.12 + (skill - 0.5) * 0.6) return false; const near = field.count(b.tx, b.tz, 12), d = Math.hypot(b.tx - p.x, b.tz - p.z), eager = p.ammo < 1 ? 0.35 : 0.9, off = Math.abs(Math.atan2(Math.sin(Math.atan2(b.tx - p.x, b.tz - p.z) - p.aim), Math.cos(Math.atan2(b.tx - p.x, b.tz - p.z) - p.aim)));
     if (off > 0.35) return false; const big = state.foes.some(f => f.hp > 300 && Math.hypot(f.x - b.tx, f.z - b.tz) < 10);
     if (p.kind === 'anvil') return (d < 40 && field.count(p.x + Math.sin(p.aim) * 24, p.z + Math.cos(p.aim) * 24, 14) > 70 * eager) || (big && d < 45);
     if (p.kind === 'rain') return S.boss && Math.hypot(S.boss.x - b.tx, S.boss.z - b.tz) < 10 ? p.ammo > 2 : p.ammo <= 4 && near > 120;       // the salvo is for the boss and for the last few: one at a time a pod does far more
-    if (p.kind === 'wick') return d < 60 && field.count(b.tx, b.tz, 14) > 55 * eager;
+    if (p.kind === 'wick') return d < 60 && field.count(b.tx, b.tz, 14) > 55 * eager || (big && d > UNITS.wick.ability.rocket.min && d < UNITS.wick.ability.rocket.range);       // a crowd for everybody, or an elite for the rocket
     return (d > 18 && field.count(b.tx, b.tz, 12) > 40 * eager) || (big && d < 95);
   }
 
@@ -214,7 +224,7 @@ export function createBots(S, skill) {
       if (S.tick >= b.nextT) { decide(p, b); b.nextT = S.tick + Math.round((1 + (1.2 - skill) * 3) * (0.8 + rand() * 0.4) / DT); }
       if ((S.tick + p.slot) % 3 === 0) steer(p, b, c);
       if ((S.tick + p.slot * 3) % Math.round(mix(BOTS.think)) === 0) target(p, b);
-      if (b.tn > 0) { c.ax = b.tx - p.x; c.az = b.tz - p.z; if ((S.tick + p.slot) % 5 === 0 && !c.run) c.ability = wantAbility(p, b); } else { const g = G[b.task.type === 'gate' ? b.task.i : p.gate]; c.ax = g.d[0] * 30; c.az = g.d[1] * 30; }
+      if (b.tn > 0) { c.ax = b.tx - p.x; c.az = b.tz - p.z; if ((S.tick + p.slot) % 5 === 0 && !c.run) c.ability = wantAbility(p, b); } else watch(p, b, c);
       return c;
     },
   };

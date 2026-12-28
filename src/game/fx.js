@@ -22,7 +22,7 @@ export function puffs() {                                               // four 
 // JET: earth thrown up, a streak from where it started to where its tip flies; r, g, b albedo. SHOCK: ring of dust or spray running out along the ground. EMPTY: the "out of ammunition" sign.
 // ROCKET: a rocket in flight, drawn along its path: nose, body, fins, a short flame at the tail. size at birth = length of the body, at death = half width over the fins; r, g, b = the band that says whose it is.
 // What others blow up keeps off the player's own unit: the billows thin out round it on the screen (uMe). What is written with rank 3 is exempt; it is marked by a quarter added to the kind.
-export const FIRE = 0, SMOKE = 1, FLASH = 2, SPARK = 3, WAVE = 5, HEAD = 6, MOTE = 8, DUST = 9, SHOCK = 10, JET = 11, EMPTY = 12, BALL = 13, ROCKET = 14;
+export const FIRE = 0, SMOKE = 1, FLASH = 2, SPARK = 3, WAVE = 5, HEAD = 6, PLUS = 7, MOTE = 8, DUST = 9, SHOCK = 10, JET = 11, EMPTY = 12, BALL = 13, ROCKET = 14;
 // parts, trac, trail, cols: the limits of the skill. k: how much of an explosion is drawn. bits: flying debris at once (unit-fx.js draws it).
 const LIMIT = { high: { parts: 1500, trac: 256, trail: 600, cols: 6, k: 1, seg: 12, bits: 300 }, mid: { parts: 900, trac: 160, trail: 350, cols: 4, k: 0.62, seg: 9, bits: 160 }, low: { parts: 400, trac: 96, trail: 160, cols: 2, k: 0.34, seg: 5, bits: 60 } };
 const WIND = [1.5, -0.7], WGL = 'vec2(1.5,-.7)';
@@ -47,6 +47,7 @@ export function createFx(scene, { dust = 1 } = {}) {
       if(T>10.5&&T<11.5){vec4 b=viewMatrix*vec4(mix(a0.xyz,p,smoothstep(.15,1.,u)*.8),1.);vec2 d=m.xy-b.xy;float l=length(d);d=l>.05?d/l:vec2(0.,1.);float e=position.y*.5+.5,W=a2.x*mix(.45,1.,e)+a2.y*u*e;m=mix(b,m,e);m.xy+=d*position.y*W*.8+vec2(-d.y,d.x)*position.x*W;}
       else if(T>2.5&&T<3.5){vec3 w=v*exp(-drag*t);w.y+=a2.w*t;vec2 d=(viewMatrix*vec4(w,0.)).xy;float l=length(d);d=l>.001?d/l:vec2(0.,1.);float W=max(a2.x,-m.z*uPx*.9);m.xy+=d*position.y*(W+l*.022)+vec2(-d.y,d.x)*position.x*W;}
       else if(T>11.5&&T<12.5)m.xy+=position.xy*max(s,-m.z*uPx*11.);
+      else if(T>6.5&&T<7.5)m.xy+=position.xy*max(s,-m.z*uPx*4.);
       else{float a=sd*6.28+(sd-.5)*u*1.5,k=cos(a),n=sin(a);s=max(s,T>5.5&&T<7.5?-m.z*uPx*2.:0.);m.xyz+=normalize(-m.xyz)*min(s*.6,3.);m.xy+=mat2(k,n,-n,k)*position.xy*s;q=T>12.5||T<1.5||T>8.5?mat2(k,n,-n,k)*position.xy:position.xy;}
       gl_Position=projectionMatrix*m;}`,
     fragmentShader: `varying vec2 q,uv2;varying vec3 c,L;varying float u,T;uniform sampler2D map;uniform vec3 uMe;
@@ -65,6 +66,7 @@ export function createFx(scene, { dust = 1 } = {}) {
       if(T<2.5){float k=max(1.-r,0.);k*=k;gl_FragColor=vec4(c*k*k*f*f,0.);return;}
       if(T<3.5){gl_FragColor=vec4(c*max(1.-q.x*q.x,0.)*f,0.);return;}
       if(T<5.5){float s=sqrt(r);float k=smoothstep(.72,.96,s)*(1.-smoothstep(.96,1.,s));${DAY ? PAINT + 'k*=f*f*pa*.8;gl_FragColor=vec4(c/hi*k,k*.8);return;' : 'gl_FragColor=vec4(c*k*f*f,0.);return;'}}
+      if(T>6.5&&T<7.5){vec2 b=abs(q);float w=fwidth(q.x)*1.1,e=min(max(b.x-.28,b.y-.9),max(b.x-.9,b.y-.28)),k=(1.-smoothstep(-w*.5,w*.5,e))*smoothstep(0.,.18,u)*smoothstep(0.,.5,f);gl_FragColor=vec4(c*k,k*.8);return;}      // a wounded man being looked after: a small plus sign, upright
       if(T<6.5){float s=sqrt(r);if(s>1.)discard;gl_FragColor=vec4(c*(pow(1.-s,2.)+1.6*exp(-r*18.)),0.);return;}
       if(T<8.5){float k=max(1.-r,0.);gl_FragColor=vec4(c*k*k*k*sin(min(u*8.,1.)*1.57)*f,0.);return;}
       if(T<9.5){float d=texture2D(map,uv2).a,a=d*smoothstep(0.,.14,u)*f*.5;gl_FragColor=vec4(${NIGHT ? 'c*L*lit(d)*.62' : 'c*(.66+.5*smoothstep(-.7,.8,q.y-q.x*.4))'}*a,a);return;}
@@ -106,15 +108,18 @@ export function createFx(scene, { dust = 1 } = {}) {
   }
 
   /* ---------- moving light: every flash is one additive splat in a small map of the ground, so surfaces pay the same for 1 or 60 ---------- */
-  const FIX = 16, LN = 112, la = new Float32Array(LN * 12), lb = new THREE.InstancedInterleavedBuffer(la, 12), lg = quad(); lb.setUsage(THREE.DynamicDrawUsage); ['a0', 'a1', 'a2'].forEach((n, i) => lg.setAttribute(n, new THREE.InterleavedBufferAttribute(lb, 4, i * 4))); lg.instanceCount = LN; let lat = FIX;       // the first FIX places are held lights
+  const FIX = 72, LN = 168, la = new Float32Array(LN * 12), lb = new THREE.InstancedInterleavedBuffer(la, 12), lg = quad(); lb.setUsage(THREE.DynamicDrawUsage); ['a0', 'a1', 'a2'].forEach((n, i) => lg.setAttribute(n, new THREE.InterleavedBufferAttribute(lb, 4, i * 4))); lg.instanceCount = LN; let lat = FIX;       // the first FIX places are held lights
   const dynScene = new THREE.Scene(), dynCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), rt = new THREE.WebGLRenderTarget(HALF, HALF, { count: 2, type: THREE.HalfFloatType, depthBuffer: false }); for (const t of rt.textures) t.generateMipmaps = false;
-  { const m = new THREE.Mesh(lg, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uT, box: G.uDB },
-    vertexShader: 'in vec4 a0,a1,a2;uniform float uT;uniform vec4 box;out vec2 q;out vec3 c;out float h,r;void main(){float t=uT-a2.x,u=t/a2.y;if(a2.x<0.||u<0.||u>1.||a0.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}r=a0.w;h=a0.y;float k=(1.-u);c=a1.rgb*mix(k*k*k,1.,a2.z)*min(1.,t*60.+.3);q=position.xy*r;gl_Position=vec4(((a0.xz+q-box.xy)*box.zw)*2.-1.,0.,1.);}',
-    fragmentShader: 'in vec2 q;in vec3 c;in float h,r;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;void main(){float d2=dot(q,q)+h*h,s=sqrt(d2)/length(vec2(r,h));float e=max(1.-dot(q,q)/(r*r),0.);float k=e*e/max(d2,3.);vec3 l=c*k;float w=dot(l,vec3(.4,.5,.1));o0=vec4(l,1.);o1=vec4(vec3(-q.x,h,-q.y)/sqrt(d2)*w,w);}' })); m.frustumCulled = false; dynScene.add(m); }
+  { const m = new THREE.Mesh(lg, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uT, box: G.uDB, tWalk: G.tWalk },
+    // a cone (a2.w = half its angle, a1.w = where it points) is a torch in somebody's hands: even along its length, soft at the rim, and it stops at the first house
+    vertexShader: 'in vec4 a0,a1,a2;uniform float uT;uniform vec4 box;out vec2 q;out vec3 c;out float h,r;flat out vec2 o,cn;void main(){o=a0.xz;cn=vec2(a1.w,a2.w);float t=uT-a2.x,u=t/a2.y;if(a2.x<0.||u<0.||u>1.||a0.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}r=a0.w;h=a0.y;float k=(1.-u);c=a1.rgb*mix(k*k*k,1.,a2.z)*min(1.,t*60.+.3);q=position.xy*r;if(cn.y>0.){vec2 d=vec2(sin(cn.x),cos(cn.x));q=d*(position.y*.5+.5)*r+vec2(d.y,-d.x)*position.x*(1.+r*tan(cn.y*1.15));}gl_Position=vec4(((a0.xz+q-box.xy)*box.zw)*2.-1.,0.,1.);}',
+    fragmentShader: 'in vec2 q;in vec3 c;in float h,r;flat in vec2 o,cn;uniform sampler2D tWalk;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;void main(){if(cn.y>0.){float d=length(q),a=abs(atan(q.x,q.y)-cn.x);a=min(a,6.28319-a);float k=(1.-smoothstep(cn.y*.62,cn.y*1.12+.5/max(d,1.),a))*(1.-smoothstep(r*.68,r,d))*smoothstep(0.,3.,d);if(k<.004)discard;float v=1.,e=max(d-2.5,0.);for(int i=1;i<11;i++)v=min(v,texture(tWalk,(o+q/max(d,.01)*e*float(i)/10.)/640.+.5).r);k*=smoothstep(.22,.5,v)/(1.+d*d*.0007);vec3 l=c*k;float w=dot(l,vec3(.4,.5,.1));o0=vec4(l,w);o1=vec4(normalize(vec3(-q.x,h+d*.3,-q.y))*w,w);return;}float d2=dot(q,q)+h*h,s=sqrt(d2)/length(vec2(r,h));float e=max(1.-dot(q,q)/(r*r),0.);float k=e*e/max(d2,3.);vec3 l=c*k;float w=dot(l,vec3(.4,.5,.1));o0=vec4(l,cn.x<-.5?w:0.);o1=vec4(vec3(-q.x,h,-q.y)/sqrt(d2)*w,w);}' })); m.frustumCulled = false; dynScene.add(m); }
   G.tDyn.value = rt.textures[0]; G.tDynD.value = rt.textures[1]; G.uDB.value.set(VOL.min[0], VOL.min[2], 1 / VOL.size[0], 1 / VOL.size[2]);
   let lit = 1, held = 0;                                                // held: lights that stay as long as somebody asks for them every frame
   function light(x, y, z, r, k, cr, cg, cb, life, delay = 0) { const o = lat * 12, a = la; if (++lat === LN) lat = FIX; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = r; a[o + 4] = cr * k; a[o + 5] = cg * k; a[o + 6] = cb * k; a[o + 7] = 0; a[o + 8] = now + delay; a[o + 9] = life; a[o + 10] = 0; a[o + 11] = 0; lit = max(lit, now + delay + life + 0.1); }
-  function hold(x, y, z, r, k, cr, cg, cb) { if (held >= FIX) return; const o = held++ * 12, a = la; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = r; a[o + 4] = cr * k; a[o + 5] = cg * k; a[o + 6] = cb * k; a[o + 8] = max(0, now - 1); a[o + 9] = 1e9; a[o + 10] = 1; }
+  function hold(x, y, z, r, k, cr, cg, cb, matte = false) { if (held >= FIX) return; const o = held++ * 12, a = la; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = r; a[o + 4] = cr * k; a[o + 5] = cg * k; a[o + 6] = cb * k; a[o + 7] = matte ? -1 : 0; a[o + 8] = max(0, now - 1); a[o + 9] = 1e9; a[o + 10] = 1; a[o + 11] = 0; }
+  /** The same for a torch: from x, y, z towards dir as far as reach, half: half its angle. */
+  function cone(x, y, z, reach, half, dir, k, cr, cg, cb) { if (held >= FIX) return; hold(x, y, z, reach, k, cr, cg, cb); const o = held * 12 - 12; la[o + 7] = dir; la[o + 11] = half; }
 
   /* ---------- rain follows the camera; drops fall in the shader and land in little rings. Seen only where light falls on it: under lamps, by fires, in the two rays, never over a dark street or roof ---------- */
   const rainU = { uT, c: { value: new THREE.Vector3() }, box: { value: new THREE.Vector3(120, 60, 90) }, k: { value: 0.2 }, len: { value: 1.6 }, uPx, tVC: airUniforms().tVC ?? { value: null }, tLamp: G.tLamp, tDyn: G.tDyn, uLB: G.uLB, uDB: G.uDB, uBeam: G.uBeam, uBeamK: G.uBeamK, uTw: G.uTw };
@@ -184,7 +189,7 @@ export function createFx(scene, { dust = 1 } = {}) {
     if (!big) { sparks(x, y + 0.6, z, some(n * 0.6), 18 * sqrt(k), 13, 0.7); if (y < 2) skirt(x, z, some(n * 0.4), 11 * k, k * 0.8, 1.4); } light(x, y + 3 * k, z, 30 + 14 * k, 1900 * k * hot, 1, 0.50, 0.16, 0.42);
   };
   const fx = {
-    uT, uPx, put, fireball, tracer, trail, light, hold, far, beams, aimBeams, rain: rainU, boom, explode, column, marks, guides, whole, some, skirt, jets, sparks,
+    uT, uPx, put, fireball, tracer, trail, light, hold, cone, far, beams, aimBeams, rain: rainU, boom, explode, column, marks, guides, whole, some, skirt, jets, sparks,
     /** Set by main.js: throws everyone standing or lying within r of a point (horde.js). */
     fling: null,
     /** Where the player's own unit is: what others blow up leaves r metres round it in sight. r 0: nowhere. */

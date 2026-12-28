@@ -1,0 +1,17 @@
+{
+  "id": "unit.drone",
+  "note": "灯芯小队的无人机：浅色十字机身、四个圆形桨影、背上一条队伍色、机腹一盏暖白灯。它和小队是同一个模型，不多占一次绘制；改完要连 unit.wick 一起重新烘焙。",
+  "params": {
+    "hull": {"name": "机身", "color": "gunPale"},
+    "arm": {"name": "机臂", "color": "gunGrey"},
+    "dark": {"name": "电机、镜头、枪", "color": "gunmetal"},
+    "blur": {"name": "桨影", "color": "rotorBlur"},
+    "lamp": {"name": "机腹灯", "color": "droneLamp"},
+    "span": {"name": "机身对角宽（米）", "v": 1.9, "min": 1.2, "max": 3, "step": 0.05},
+    "body": {"name": "机身大小", "v": 1.15, "min": 0.7, "max": 1.8, "step": 0.05},
+    "rotor": {"name": "桨影半径（米）", "v": 0.5, "min": 0.3, "max": 0.9, "step": 0.01},
+    "blurK": {"name": "桨影浓淡", "v": 0.32, "min": 0, "max": 1, "step": 0.01},
+    "lampHalo": {"name": "灯的光晕亮度", "v": 0.7, "min": 0, "max": 2, "step": 0.05},
+    "lampSize": {"name": "灯的光晕大小（米）", "v": 0.34, "min": 0.1, "max": 1, "step": 0.01}
+  }
+}

@@ -51,7 +51,7 @@ docs/play/    成品页面 index.html + game.js
 const sim = createSim({ seed, players: 30, difficulty: 1 });
 sim.join(slot, { name })              // 真人接管某个空位，单位和战功照旧；不能带单位进来，重装备要用战功呼叫（8.9）
 sim.leave(slot)                        // 交还给电脑
-sim.input(slot, cmd)                   // cmd: { mx, mz, ax, az, manual, run, wide, ability, ping, pick, kind }；不传 manual = 自动开火（8.5）；kind = 呼叫重装备（8.9）
+sim.input(slot, cmd)                   // cmd: { mx, mz, ax, az, manual, run, wide, day, ability, ping, pick, kind }；不传 manual = 自动开火（8.5）；kind = 呼叫重装备（8.9）
 sim.step()                             // 前进 0.1 秒
 sim.state                              // 见下
 sim.drainEvents()                      // 本步产生的事件数组
@@ -258,7 +258,8 @@ sim.drainEvents()                      // 本步产生的事件数组
   - `manual` 为真 = 强制打 `ax, az` 指的地方，没有敌人也一样，满射速。
   - 两种情况都是逻辑自己写 `aim`、`aimR`，按 `aimTurn` 转过去；`mx, mz, run` 不受影响。
   - 技能：`ax, az` 不为零就立刻朝那里放（`aim` 当步直接转到，不等炮塔），架着加特林时也一直跟着 `ax, az`；为零时朝炮塔此刻的方向，也就是自动目标。
-  - 协议里占输入标志位的 8，不加字节；`src/net` 已经会传。`wide`（布尔）占 16：触屏页面传真，电脑不传。
+  - 协议里占输入标志位的 8，不加字节；`src/net` 已经会传。`wide`（布尔）占 16：触屏页面传真，电脑不传。`day`（布尔）占 64：这个玩家选了白昼画面，自动选目标时除了失守的街坊都看得见（GDD C.28）；不传 = 不改，开局是夜里。
+- **看得见的格子**（`src/shared/sight.js`，GDD C.28）：`new Sight(L)`，每步 `update(state)`，`seen[c]` 是 1 就有光，白昼再加上 `sky[c]`；`foe(f, day)` 判断一只精英。规则层里是 `S.sight`、`S.sees(p, c)`、`S.spots(p, f)`。只读状态里已有的字段，所以不进协议，客户端自己算，结果和服务器一样。
 - **客户端要做的**（逻辑这边不改 `src/game`）：
   1. `input.js`（已做，按 GDD C.16）：每帧写 `ax, az`＝玩家指的点减去单位位置，全图时也一样；触屏右摇杆松开写 0, 0，表示没有瞄准。`cmd.manual` 只有电脑按住 Ctrl 才为真，触屏永远为假。
   2. `actors.predict`（本机预测，已做，在 `src/game/barrel.js`；鼠标移动时仍立刻跟鼠标）：`manual` 为假时，预测里 `moveUnit` 算出的 `aim`、`aimR` 不要用，改用状态里自己那一行的 `aim`、`aimR`（联网时自己的 `aim` 是精确值），两次状态之间按最短角插值；为真时照旧用本机预测。不做这一步，屏幕上的炮塔指着鼠标、子弹却从别的方向出去。从手动切回自动时，从当前画面上的角度慢慢转过去，不要跳。

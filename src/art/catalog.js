@@ -21,7 +21,8 @@ export const CATALOG = [
   /* ---------- 己方单位 ---------- */
   { id: 'unit.anvil', kind: 'unit', name: '铁砧', en: 'Anvil', from: 'live', file: 'anvil', team: true, params: true, budget: { tris: 1500, bytes: 40000 }, size: 8, mid: 1.2, rules: 'ls-unit-design' },
   { id: 'unit.rain', kind: 'unit', name: '连枷', en: 'Flail', from: 'live', file: 'rain', team: true, params: true, budget: { tris: 1500, bytes: 40000 }, size: 9, mid: 1.2, rules: 'ls-unit-design' },
-  { id: 'unit.wick', kind: 'unit', name: '灯芯', en: 'Wick', from: 'live', file: 'wick', team: true, params: true, budget: { tris: 900, bytes: 40000 }, size: 6.5, mid: 1.1, rules: 'ls-unit-design', note: '三人一组：机枪手（抱着加特林，全组最宽）、步枪手（最瘦）、班长（电台和天线旗）' },
+  { id: 'unit.wick', kind: 'unit', name: '灯芯', en: 'Wick', from: 'live', file: 'wick', team: true, params: true, variants: [{}, { lite: 1 }], names: v => (v.lite ? '远处和弱设备用的简版' : '近处'), budget: { tris: 1360, bytes: 60000 }, size: 8, mid: 1.6, rules: 'ls-unit-design', note: '四人一组：机枪手（背加特林和圆弹鼓，全组最宽）、火箭手（背着比人还长的发射筒）、无人机操作员（电台和天线旗，头上飞着无人机）、医疗兵（白十字）。预算是四个人 1200 加无人机 160' },
+  { id: 'unit.drone', kind: 'prop', name: '小队的无人机', en: 'Drone', from: 'live', file: 'drone', team: true, params: true, budget: { tris: 160, bytes: 12000 }, size: 3.4, mid: 0.2, rules: 'ls-unit-design', note: '游戏里它是 unit.wick 的一部分（少一次绘制），这里单独登记是为了看样子和调参数；改完执行 node tools/bake.mjs unit.wick' },
   { id: 'unit.owl', kind: 'unit', name: '游隼', en: 'Falcon', from: 'live', file: 'owl', team: true, params: true, budget: { tris: 1500, bytes: 40000 }, size: 10, mid: 0, fly: 12, rules: 'ls-unit-design' },
   /* ---------- 敌人 ---------- */
   { id: 'foe.walker', kind: 'foe', name: '行尸、奔袭者', from: 'note', budget: { tris: 120 }, rules: 'ls-unit-design', note: '尸群由 src/game/walker.js 和 horde.js 现场生成、实例化绘制，不烘焙；这里只留一行' },

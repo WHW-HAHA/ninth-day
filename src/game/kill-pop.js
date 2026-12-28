@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CROWD_X } from './horde.js';
 
-const LIVE = 12, BLAST = new Set(['rocket', 'strike', 'canister', 'cannon']), LIFE = 1.1;
+const LIVE = 12, BLAST = new Set(['rocket', 'bazooka', 'strike', 'canister', 'cannon']), LIFE = 1.1;
 /** Three splashes, drawn once as pictures: a ragged blot, thrown drops, runs downwards. */
 const splash = seed => { let a = seed; const r = () => (a = (a * 16807) % 2147483647) / 2147483647, N = 22, p = []; for (let i = 0; i < N; i++) { const w = i / N * 6.2832, d = (i % 2 ? 21 : 29) + r() * 13; p.push([50 + Math.cos(w) * d * 1.18, 44 + Math.sin(w) * d * 0.74]); }
   const mid = (q, s) => [(q[0] + s[0]) / 2, (q[1] + s[1]) / 2], f = q => q.map(n => n.toFixed(1)).join(' '); let d = 'M' + f(mid(p[N - 1], p[0])); p.forEach((q, i) => { d += 'Q' + f(q) + ' ' + f(mid(q, p[(i + 1) % N])); });

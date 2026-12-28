@@ -36,29 +36,45 @@ export function rain(team = TEAM.me) {
 }
 
 /* ================= wick ================= */
+// Thirty squads are fifteen hundred bones a frame. Three rebuilds every one of them from angles, whether it moved or not; these write the matrix themselves, and only when something moved.
+const ONE = new THREE.Vector3(1, 1, 1), still = b => { b.matrixAutoUpdate = false; b.updateMatrix(); b.bent = 1e9; return b; }, moved = b => { b.updateMatrix(); };
+/** Turn a leg about its joint, x axis only. It is a bone that still() has taken over; a change nobody can see is left out. */
+export function bend(b, a) { if (Math.abs(a - b.bent) < 2e-4) return; b.bent = a; const e = b.matrix.elements, s = Math.sin(a), c = Math.cos(a); e[5] = e[10] = c; e[6] = s; e[9] = -s; b.matrixWorldNeedsUpdate = true; }
 export function wick(team = TEAM.me) {
-  const G = stamp(proto('unit.wick', { team })), u = G.userData, P = u.parts;
-  const point = (p, on) => { const o = new THREE.Object3D(); o.position.set(...p); on.add(o); return o; };
-  u.soldiers = SQUAD.map((_, i) => ({ role: ROLES[i], root: P['m' + i], body: P[`m${i}body`], torso: P[`m${i}torso`], arms: P[`m${i}arms`], legs: ['L', 'R'].map(a => [P[`m${i}thigh${a}`], P[`m${i}shin${a}`]]), kneels: !!SQUAD[i][2], muzzle: point(u.at.muzzle[i], P[`m${i}arms`]) }));
-  // The gunner fights with a rifle; the gatling rides on his back. deploy(k): 0 = there, 1 = in his hands on its tripod, with the rifle slung instead. In between it comes over his right shoulder.
-  // Call it after the arms have been posed: what is in the hands follows them. spin: barrels, seconds
-  const z = u.at.size, arms = P.m0arms, slung = (x, y, zz, side, up) => { const d = new THREE.Vector3(side, up, 0).normalize(), b = new THREE.Vector3(0, 0, -1); return { p: new THREE.Vector3(x, y - .92, zz).multiplyScalar(z), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(b, d), b, d)) }; };
-  const back = { gat: slung(-.6, 1.0, -.8, .8, .6), rifle: slung(.42, .95, -.74, -.62, .78) }, v = new THREE.Vector3(), ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-  /** k: 0 = in the hands, 1 = on the back */
-  const hang = (part, k) => { const b = P[part], s = back[part], hop = Math.sin(k * Math.PI) * z; v.copy(b.userData.p0).sub(arms.userData.p0).applyQuaternion(arms.quaternion).add(arms.position); b.position.copy(v).lerp(s.p, k); b.position.y += .75 * hop; b.position.x += (part === 'gat' ? .35 : -.35) * hop; b.quaternion.copy(arms.quaternion).slerp(s.q, k); };
-  u.gatling = { muzzle: point(u.at.big, P.m0arms), eject: point(u.at.eject, P.m0arms), spin: t => { P.barrels.rotation.z = t * 38; }, deploy: k => { hang('rifle', ease(k * 2)); hang('gat', 1 - ease((k - .25) / .75)); P.belt.scale.setScalar(Math.max(.001, ease((k - .7) / .3))); P.stand.scale.setScalar(Math.max(.001, ease((k - .7) / .3))); } };
-  u.gesture = k => { P.sign.rotation.set(-1.5 * k, 0, -.5 * k); };                        // the leader's left forearm goes up, elbow bent: "with me"
-  // state: 'aim' (rifleman and leader kneel) | 'stand' | 'walk' | 'gatling' (everybody down, gun on its tripod, barrels turning); one: only this soldier index
+  const G = stamp(proto('unit.wick', { team })), u = G.userData, P = u.parts; for (const o of G.children) if (o.isBone) o.visible = false;      // bones are never drawn; this spares the renderer from looking at fifteen hundred of them in every pass
+  const point = (p, on) => { const o = new THREE.Object3D(); o.position.set(...p); o.parent = on; return o; };      // not among the children: nobody works out where it is until somebody asks (updateWorldMatrix)
+  u.soldiers = SQUAD.map((_, i) => ({ role: ROLES[i], root: P['m' + i], body: P[`m${i}body`], torso: P[`m${i}torso`], arms: P[`m${i}arms`], legs: ['L', 'R'].map(a => [still(P[`m${i}thigh${a}`]), still(P[`m${i}shin${a}`])]), kneels: !!SQUAD[i][2], muzzle: point(u.at.muzzle[i], P[`m${i}arms`]) }));
+  // Some things are in a man's hands at one moment and on his back at another: the gunner's gatling and rifle, the rocket man's launcher and rifle, the medic's rifle. All are drawn in the hands; hang(thing, k) carries them between the two (0 = hands, 1 = back).
+  // Call it after the arms have been posed: what is in the hands follows them. In between it comes over the shoulder.
+  const z = u.at.size, slung = (x, y, zz, side, up) => { const d = new THREE.Vector3(side, up, 0).normalize(), b = new THREE.Vector3(0, 0, -1); return { p: new THREE.Vector3(x, y - .92, zz).multiplyScalar(z), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(b, d), b, d)) }; };
+  const thing = (part, man, hop, s) => ({ b: still(P[part]), arms: P[`m${man}arms`], hop, s, k: -1 }), v = new THREE.Vector3(), w = new THREE.Quaternion(), show = x => Math.max(.001, ease(x));
+  const gat = thing('gat', 0, .35, slung(-.6, 1.0, -.8, .8, .6)), rifle0 = thing('rifle', 0, -.35, slung(.42, .95, -.74, -.62, .78)), tube = thing('tube', 1, .2, slung(.1, 1.2, -.6, -.8, .6)), rifle1 = thing('rifle1', 1, -.35, slung(.36, .96, -.52, -.5, .86)), rifle3 = thing('rifle3', 3, -.4, slung(.44, 1.0, -.44, -.2, .98));
+  const hang = (o, k) => { const { b, arms, hop, s } = o; if (k >= 1 && o.k >= 1) return; o.k = k; v.copy(b.userData.p0).sub(arms.userData.p0).applyQuaternion(arms.quaternion).add(arms.position); w.copy(arms.quaternion); if (k > 0) { const h = Math.sin(k * PI) * z; v.lerp(s.p, k); v.y += .75 * h; v.x += hop * h; w.slerp(s.q, k); } b.matrix.compose(v, w, ONE); b.matrixWorldNeedsUpdate = true; };
+  const size = b => { let was = -1; still(b); return k => { if (k !== was) { was = k; b.scale.setScalar(show(k)); moved(b); } }; }, belt = size(P.belt), stand = size(P.stand), round = size(P.round); still(P.barrels); still(P.sign);
+  /** The gunner fights with a rifle; the gatling rides on his back. deploy(k): 0 = there, 1 = in his hands on its tripod, with the rifle slung instead. spin: barrels, seconds */
+  u.gatling = { muzzle: point(u.at.big, P.m0arms), eject: point(u.at.eject, P.m0arms), spin: t => { if (P.barrels.rotation.z !== t * 38) { P.barrels.rotation.z = t * 38; moved(P.barrels); } }, deploy: k => { hang(rifle0, ease(k * 2)); hang(gat, 1 - ease((k - .25) / .75)); const up = Math.max(0, (k - .7) / .3); belt(up); stand(up); } };
+  /** The same for the rocket man: 0 = launcher across his back, 1 = on his shoulder. loaded: the warhead stands out of the tube (0 = just fired). */
+  u.launcher = { muzzle: point(u.at.tube, P.m1arms), breech: point(u.at.breech, P.m1arms), deploy: k => { hang(rifle1, ease(k * 2)); hang(tube, 1 - ease((k - .2) / .8)); }, load: round };
+  u.stow = k => hang(rifle3, ease(k));                                                  // the medic needs both hands
+  let arm = 0; u.gesture = k => { if (k !== arm) { arm = k; P.sign.rotation.set(-1.5 * k, 0, -.5 * k); moved(P.sign); } };                        // the operator's left forearm goes up, elbow bent: "with me"
+  // the drone and the patch of light under it: src/game/drone.js flies them. For portraits it hangs still over his shoulder
+  u.drone = P.drone;
+  /** Far away and on weak devices: the same bones carry a mesh with half the triangles. */
+  const full = u.body.geometry; const thin = proto('unit.wick', { team, lite: 1 }).g; u.lite = on => { u.body.geometry = on ? thin : full; };
+  for (const m of [u.body, u.fx]) m.boundingSphere.set(v.set(0, 5, 0), 24);               // the drone and its light hang far from the men
+  // state: 'aim' (those who kneel do) | 'stand' | 'walk' | 'gatling' (the ability: gun on its tripod, launcher on the shoulder); one: only this soldier index
   u.pose = (t, state = 'aim', one = -1) => u.soldiers.forEach((m, i) => {
-    if (one >= 0 && one !== i) return; const kn = state === 'gatling' || state === 'aim' && m.kneels, walk = state === 'walk', a = t * 7.5 + i * 1.9, s = Math.sin(a);
+    if (one >= 0 && one !== i) return; const all = state === 'gatling', kn = all || state === 'aim' && m.kneels, walk = state === 'walk', a = t * 7.5 + i * 1.9, s = Math.sin(a);
     m.body.position.y = (kn ? -.42 * u.at.size : walk ? .04 * Math.abs(s) : 0);
-    m.legs.forEach(([th, sh], j) => { const q = j ? -1 : 1; if (kn) { th.rotation.x = j ? .15 : -1.45; sh.rotation.x = j ? 1.35 : 1.45; } else if (walk) { th.rotation.x = -.62 * s * q; sh.rotation.x = .75 * Math.max(0, Math.cos(a) * q); } else { th.rotation.x = j ? .2 : -.22; sh.rotation.x = .1; } });
+    m.legs.forEach(([th, sh], j) => { const q = j ? -1 : 1; if (kn) { bend(th, j ? .15 : -1.45); bend(sh, j ? 1.35 : 1.45); } else if (walk) { bend(th, -.62 * s * q); bend(sh, .75 * Math.max(0, Math.cos(a) * q)); } else { bend(th, j ? .2 : -.22); bend(sh, .1); } });
     m.torso.rotation.set(walk ? .2 : kn ? .1 : .13, walk ? .12 * s : 0, 0); m.arms.rotation.x = walk ? .22 : state === 'stand' ? .28 : kn ? -.07 : -.1;      // long barrels: any lower and they are in the ground
-    if (state === 'gatling' && !i) { m.torso.rotation.x = .06; }
-    if (!i) { u.gatling.deploy(state === 'gatling' ? 1 : 0); u.gatling.spin(state === 'gatling' ? t : 0); }
+    if (all && !i) m.torso.rotation.x = .06;
+    if (!i) { u.gatling.deploy(all ? 1 : 0); u.gatling.spin(all ? t : 0); } else if (i === 1) { u.launcher.deploy(all ? 1 : 0); u.launcher.load(1); } else if (i === 3) u.stow(0);
   });
   u.gesture(0); u.pose(0, 'aim'); return G;
 }
+/** The drone by itself, for the asset desk. */
+export function drone(team = TEAM.me) { return stamp(proto('unit.drone', { team })); }
 
 /* ================= owl ================= */
 export function owl(team = TEAM.me) {

@@ -7,8 +7,9 @@ import { clear } from './arms.js';
 import * as W from '../sim/weapons.js';
 
 const BAND = DAY ? 0.3 : 0.07, HOT = [1.15, 0.34, 0.035], BAD = [1.5, 0.2, 0.12], { sin, cos, min, max } = Math;
-/** Metres a bullet flies on this bearing before the first living body or a wall: the rules' own function, so the line cannot say anything else. */
-const S = { field: null, L, state: { foes: [] } }, body = (x, z, a, far) => { const h = W.stop(S, x, z, a, far); return h.at < 0 ? h.wall : h.at; };
+/** Metres a bullet flies on this bearing before the first living body or a wall: the rules' own function, so the line cannot say anything else.
+ *  sees, spots: along the aim the rules fire into the dark as well (GDD C.28), and a unit that picks for itself only turns to whom it sees, so the line needs no answer about light. */
+const S = { field: null, L, state: { foes: [] }, sees: () => true, spots: () => true }, body = (x, z, a, far) => { const h = W.stop(S, x, z, a, far); return h.at < 0 ? h.wall : h.at; };
 const AT = { a: 0, d: 0, hit: false }, SPOT = { t: -9, x: 0, z: 0, dx: 0, dz: 0, on: false }, ME = { x: 0, z: 0, y: 0, aim: 0, aimR: 0 };
 /** Where the squad's next bullet stops, asked of the rules: the elite it would take, somebody ahead, or nobody at all. */
 function target(x, z, a, far) {

@@ -164,6 +164,24 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
     if (random() < dt * (low() ? 8 : own ? 30 : 14)) anim.ejector(u, V) && ufx.put(CHUNK, V.x, V.y, V.z, dz * 3 + rnd(1.5), 2.5 + random() * 2, -dx * 3 + rnd(1.5), 1.1, 0.09, groundY(x, z), 0.75, 0.5, 0.18, 0.1, -20); if (random() < dt * 1.1) fx.marks.casings(x + dz * 1.4 + rnd(0.8) - dx * 0.8, z - dx * 1.4 + rnd(0.8) - dz * 0.8, 1.2);
   }
 
+  const GAS = DAY ? [0.62, 0.6, 0.57] : [0.6, 0.6, 0.62];
+  /** The squad's rocket (GDD C.26): one straight shot from the shoulder. The gas goes out behind the man, so his back is where the smoke is. */
+  function bazooka(e, u) {
+    if (u.kind !== 'wick') return; anim.tuber(u, V); const x = V.x, y = V.y, z = V.z, end = 1.1 + (roofAt(e.tx, e.tz) ? 0 : groundY(e.tx, e.tz)), D = max(1, hypot(e.tx - x, e.tz - z)), ft = max(0.08, e.ft ?? D / UNITS.wick.ability.rocket.velocity), vx = (e.tx - x) / ft, vy = (end - y) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], dx = (e.tx - x) / D, dz = (e.tz - z) / D; u.rig.boomT = t;
+    landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'bazooka' }); fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.1, 1.5, low() ? 2 : max(3, Math.ceil(D / 14)), -0.34); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 2.3, 0.52, ...LINE[u.team], 0);
+    if (!seen(x, z) || fx.whole()) return; fx.put(FLASH, x, y, z, 0, 0, 0, 0.07, 0.8, 1.3, 2.6 * k, 1.6 * k, 0.6 * k); anim.breech(u, V); const X = V.x, Y = V.y, Z = V.z, g = u.y + 0.35; fx.light(X - dx, Y, Z - dz, 14, 80 * (0.4 + 0.6 * k), 1, 0.62, 0.28, 0.12); fx.put(BALL, X - dx * 0.4, Y, Z - dz * 0.4, -dx * 15, -1, -dz * 15, 0.35, 0.3, 1.1, 0.16, DAY ? 0.4 : 0.22, 0.9, 0, 5);
+    for (let i = 0, c = fx.some(8) + 3; i < c; i++) { const q = rnd(0.5), v = 7 + random() * 13, sx = -dx * cos(q) - dz * sin(q), sz = -dz * cos(q) + dx * sin(q); fx.put(DUST, X + sx * 0.4, Y - 0.1, Z + sz * 0.4, sx * v, -1.2 + random() * 1.4, sz * v, 1.2 + random() * 0.8, 0.4, 1.7 + random() * 0.9, ...GAS, 0, 3.4); }      // grey smoke, and the street under it thrown up
+    for (let i = 0, c = fx.some(3); i < c; i++) { const q = rnd(1.4), v = 5 + random() * 5; fx.put(DUST, X - dx * 2, g, Z - dz * 2, (-dx * cos(q) - dz * sin(q)) * v, 0.6, (-dz * cos(q) + dx * sin(q)) * v, 1 + random() * 0.5, 0.5, 2, DR, DG, DB, 0, 3); }
+  }
+  /** A burst from the drone: a few thin short tracers, straight down on somebody. Much quieter to look at than any gun on the ground. */
+  function drone(e, u) {
+    if (u.kind !== 'wick') return; const f = u.rig.fly; f.tx = e.tx; f.tz = e.tz; f.seen = t; anim.droneAt(u, V); const x = V.x, y = V.y, z = V.z, k = BRIGHT[u.team], own = u.team === 'me', n = own ? min(4, e.n ?? 4) : low() ? 1 : 2; if (fx.whole()) return; const elite = [...foes.values()].find(f => hypot(f.x - e.tx, f.z - e.tz) < 1.5);
+    for (let i = 0; i < n; i++) {
+      const tx = e.tx + rnd(1.6), tz = e.tz + rnd(1.6), h = groundY(tx, tz) + (elite ? HEART[elite.type] : 1.2), dl = i * 0.085, d = max(1, hypot(tx - x, h - y, tz - z)); fx.tracer(x, y, z, tx, h, tz, SPEED * 0.8, 0.028, 2.5 * k, (DAY ? 1.7 : 1.45) * k, 0.62 * k, dl, 1.7);
+      if (random() < (own ? 0.8 : 0.35)) { E.x = tx; E.y = h; E.z = tz; E.d = d; E.into = 'body'; impact(E, x, z, 0.75, dl + d / (SPEED * 0.8), own); }
+    } fx.put(FLASH, x, y, z, 0, 0, 0, 0.05, 0.25, 0.42, 1.7 * k, 1.05 * k, 0.4 * k);
+  }
+
   /* ---------- the gunship ---------- */
   /** How far along the straight line from a to b (0..1) the first house is; 1: nothing in between. Houses are boxes as high as their roofs. */
   function wall(ax, ay, az, bx, by, bz) {
@@ -204,21 +222,21 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   /** Whose rocket just came down here: the landing announced nearest to this place and moment. */
   function whose(x, z, w) { let best = -1, bd = 9; landings.forEach((l, i) => { const d = hypot(l.x - x, l.z - z) + Math.abs(l.t - t) * 6; if ((l.w === w || w === 'acid' && l.w === 'slag') && d < bd) { bd = d; best = i; } }); return best < 0 ? null : landings.splice(best, 1)[0]; }
 
-  const FIRE = { cannon, canister, mg: coax, rocket, rifle: (e, u) => { (u.volley ??= []).push(e); }, pistol: (e, u) => { (u.volley ??= []).push(e); }, gatling: (e, u) => { const S = u.jet ??= {}, x = e.tx - u.x, z = e.tz - u.z; S.a0 = t - (S.t ?? -9) < 0.5 ? S.a1 : Math.atan2(x, z); S.d0 = t - (S.t ?? -9) < 0.5 ? S.d1 : hypot(x, z); S.a1 = Math.atan2(x, z); S.d1 = hypot(x, z); S.t = t; }, gun, strike: strafe };
+  const FIRE = { cannon, canister, mg: coax, rocket, rifle: (e, u) => { (u.volley ??= []).push(e); }, pistol: (e, u) => { (u.volley ??= []).push(e); }, gatling: (e, u) => { const S = u.jet ??= {}, x = e.tx - u.x, z = e.tz - u.z; S.a0 = t - (S.t ?? -9) < 0.5 ? S.a1 : Math.atan2(x, z); S.d0 = t - (S.t ?? -9) < 0.5 ? S.d1 : hypot(x, z); S.a1 = Math.atan2(x, z); S.d1 = hypot(x, z); S.t = t; }, bazooka, drone, gun, strike: strafe };
   const self = {
     clear, whose, LINE, props: null,         // props: lamps and trees near a big hit go over (props.js)
     begin(now, at, radius, state) { t = now; field = state.field; for (let i = 0; i < units.length; i++) { units[i].changing = state.players[i].changing ?? 0; units[i].aimed = state.players[i].aimed; } focus = at; R = radius; if (landings.length && landings[0].t < t - 1) landings.shift(); }, salvo,
     /** One `shot` event. Shots nobody can see still count (landings), but draw nothing. */
     shot(e) {
       if (e.foe !== undefined) { if (seen(e.x, e.z) || seen(e.tx, e.tz)) hurl(e); return; } const u = units[e.slot], f = FIRE[e.w]; if (!f || !u?.model || u.rig.downT >= 0) return;
-      const vis = seen(e.x, e.z) || seen(e.tx, e.tz) || e.w === 'cannon' && seen((e.x + e.tx) / 2, (e.z + e.tz) / 2); u.shotT = t; if (vis || e.w === 'rocket' || e.w === 'rifle' || e.w === 'pistol') fx.ranked(rankOf(u.team, u.x, u.z), () => f(e, u));
+      const vis = seen(e.x ?? u.x, e.z ?? u.z) || seen(e.tx, e.tz) || e.w === 'cannon' && seen((e.x + e.tx) / 2, (e.z + e.tz) / 2); u.shotT = t; if (vis || e.w === 'rocket' || e.w === 'bazooka' || e.w === 'rifle' || e.w === 'pistol') fx.ranked(rankOf(u.team, u.x, u.z), () => f(e, u));
     },
     hit, /** For tools: rounds fired and tracers among them, by weapon. */ tally,
     /** One `blast` event. size: s, m, l. */
     blast(e) {
       const l = whose(e.x, e.z, e.w); if (!seen(e.x, e.z, 1.3)) return; if (e.w === 'acid') { splat(e.x, e.z, e.r, l?.w === 'slag'); return; }
       if (e.w === 'stomp') { fx.ranked(2, () => { fx.put(SHOCK, e.x, 0.3, e.z, 0, 0, 0, 0.7, 2, e.r * 1.5, DR, DG, DB); fx.skirt(e.x, e.z, fx.some(16), 26, 2, 2); fx.jets(e.x, e.z, fx.some(9), 15, 1.1, 0.9); fx.marks.crater(e.x, e.z, 4.2); fling(e.x, e.z, e.r, { power: 1, n: 60 }); pieces(e.x, e.z, low() ? 3 : 10, 12, 0.24); }); return; }
-      const big = e.w === 'rocket', top = e.w === 'strike' ? l?.y ?? roofAt(e.x, e.z) : 0; if (big) self.props?.hit(e.x, e.z, 4, t); fx.ranked(l?.team === 'me' ? 3 : 2, () => { fx.explode(big ? 'l' : 'm', e.x, e.z, e.r, top); if (fx.whole()) return; pieces(e.x, e.z, rounds((big ? 20 : 7) * (low() ? 0.3 : fx.limit.k)), big ? 15 : 10, big ? 0.24 : 0.17); fling(e.x, e.z, e.r * (big ? 0.85 : 0.9), { power: big ? 1.5 : 1.1, n: big ? 60 : 24 }); });
+      const big = e.w === 'rocket', small = e.w === 'bazooka', top = e.w === 'strike' ? l?.y ?? roofAt(e.x, e.z) : 0; if (big) self.props?.hit(e.x, e.z, 4, t); fx.ranked(l?.team === 'me' ? 3 : 2, () => { fx.explode(big ? 'l' : 'm', e.x, e.z, e.r, top); if (fx.whole()) return; pieces(e.x, e.z, rounds((big ? 20 : small ? 5 : 7) * (low() ? 0.3 : fx.limit.k)), big ? 15 : 10, big ? 0.24 : 0.17); fling(e.x, e.z, e.r * (big ? 0.85 : 0.9), { power: big ? 1.5 : 1.1, n: big ? 60 : 24 }); });
     },
     /** Every frame. */
     frame(dt, players) { units.forEach((u, i) => { if (u.volley?.length) u.model && u.rig.downT < 0 ? take(u) : u.volley.length = 0; if (u.squad && u.model && u.kind === 'wick') fx.ranked(rankOf(u.team, u.x, u.z), () => squad(u, players[i], dt)); if (players[i].gat > 0 && u.kind === 'wick' && !players[i].down && u.model) { u.shotT = t; fx.ranked(rankOf(u.team, u.x, u.z), () => stream(u, dt)); } }); },

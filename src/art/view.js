@@ -15,7 +15,7 @@ import { CATALOG, byId } from './catalog.js';
 import { loadModels, override } from './baked.js';
 
 // 与 src/game/main.js 的 NIGHT 同一组数（那边是局部常量；art-check 会核对两边一致）
-const NIGHT = { bg: '#0a1018', fog: '#101a26', sky: '#6f8fb5', soil: '#1b1a1c', hemi: 0.95, sun: '#8fb2e0', sunK: 0.95, ex: 1.5, fogK: 0.0018 };
+const NIGHT = { bg: '#030609', fog: '#060b11', sky: '#6486b0', soil: '#141416', hemi: 0.24, sun: '#86abdc', sunK: 0.17, ex: 1.32, fogK: 0.0018 };
 const TAN = Math.tan(15 * Math.PI / 180), PITCH = 55 * Math.PI / 180, PXM = 10.4, UP = 600, rad = v => v * Math.PI / 180, P = DAY ? DAYPAL : STYLES.A.pal;
 const stage = createStage('high'), { scene, renderer, camera, look, rig, composer } = stage; stage.resize();
 const hemi = new THREE.HemisphereLight(NIGHT.sky, NIGHT.soil, NIGHT.hemi), sun = new THREE.DirectionalLight(NIGHT.sun, NIGHT.sunK), rim = new THREE.DirectionalLight('#ffffff', 0); scene.background = new THREE.Color(NIGHT.bg); scene.fog = new THREE.FogExp2(NIGHT.fog, NIGHT.fogK); scene.add(hemi, sun, rim, rim.target);

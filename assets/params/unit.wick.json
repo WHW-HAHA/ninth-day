@@ -1,6 +1,6 @@
 {
   "id": "unit.wick",
-  "note": "灯芯：三个人。机枪手抱着加特林、背着圆弹鼓；步枪手最瘦；班长背电台，天线上有一小面队伍色的旗。",
+  "note": "灯芯：四个人。机枪手背加特林和圆弹鼓；火箭手背一根比人还长的发射筒；无人机操作员背电台，天线上有一小面队伍色的旗；医疗兵深色头盔、深色方背包，上面都是白十字。",
   "params": {
     "jacket": {"name": "军服", "color": "hullOlive"},
     "deep": {"name": "裤子", "color": "hullOliveDark"},
@@ -12,20 +12,27 @@
     "steel": {"name": "天线、箍", "color": "steel"},
     "drum": {"name": "机枪手背上的弹鼓", "color": "steel"},
     "drumLid": {"name": "弹鼓盖", "color": "gunmetal"},
-    "brass": {"name": "弹链", "color": "brass"},
+    "brass": {"name": "弹链、火箭弹头", "color": "brass"},
     "lantern": {"name": "提灯", "color": "lantern"},
+    "tubeCol": {"name": "火箭筒", "color": "gunGrey"},
+    "medicDark": {"name": "医疗兵的头盔和背包", "color": "hullDeep"},
+    "cross": {"name": "白十字", "color": "medicWhite"},
     "size": {"name": "人的大小（1 = 真人）", "v": 1.25, "min": 1, "max": 1.6, "step": 0.01},
     "helmet": {"name": "头盔大小", "v": 1.06, "min": 0.8, "max": 1.6, "step": 0.01},
     "gun": {"name": "枪的大小", "v": 1.3, "min": 0.8, "max": 1.6, "step": 0.01},
     "gunnerWide": {"name": "机枪手的宽度", "v": 1.22, "min": 1, "max": 1.6, "step": 0.01},
-    "riflemanSlim": {"name": "步枪手的宽度", "v": 0.86, "min": 0.7, "max": 1.2, "step": 0.01},
+    "rocketSlim": {"name": "火箭手的宽度", "v": 0.86, "min": 0.7, "max": 1.2, "step": 0.01},
     "drumSize": {"name": "弹鼓大小", "v": 1.05, "min": 0.7, "max": 1.5, "step": 0.01},
-    "aerial": {"name": "班长天线长度（米）", "v": 1.5, "min": 0.6, "max": 2.4, "step": 0.01},
+    "tube": {"name": "火箭筒长度", "v": 1, "min": 0.7, "max": 1.5, "step": 0.01},
+    "bore": {"name": "火箭筒粗细（米）", "v": 0.115, "min": 0.06, "max": 0.2, "step": 0.005},
+    "medicPack": {"name": "医疗背包大小", "v": 1, "min": 0.7, "max": 1.4, "step": 0.01},
+    "torchGlow": {"name": "手电灯头光晕", "v": 0.5, "min": 0, "max": 2, "step": 0.05},
+    "aerial": {"name": "操作员天线长度（米）", "v": 1.5, "min": 0.6, "max": 2.4, "step": 0.01},
     "teamBand": {"name": "肩上队伍色的高度", "v": 1, "min": 0.4, "max": 1.9, "step": 0.01},
     "lanternHalo": {"name": "提灯光晕亮度", "v": 0.8, "min": 0, "max": 3, "step": 0.01},
     "lanternSize": {"name": "提灯光晕大小（米）", "v": 0.3, "min": 0.1, "max": 1, "step": 0.01},
     "lanternPool": {"name": "提灯照地亮度", "v": 0.05, "min": 0, "max": 0.6, "step": 0.01},
     "ring": {"name": "脚下队伍色圆环的浓淡", "v": 0.08, "min": 0, "max": 1, "step": 0.01},
-    "field": {"name": "三人之间队伍色三角的浓淡", "v": 0.05, "min": 0, "max": 0.3, "step": 0.005}
+    "field": {"name": "四人之间队伍色的浓淡", "v": 0.015, "min": 0, "max": 0.3, "step": 0.005}
   }
 }

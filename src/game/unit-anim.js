@@ -1,31 +1,35 @@
 // How the players' own units move: suspension, tracks and wheels, soldiers as single people, banking, damage, wrecks and the way back.
 // Everything is worked out from the smoothed state the client already has. Poses are absolute every frame, so a unit that was off screen needs no catching up.
 import { RESPAWN, UNITS } from '../shared/constants.js';
-import { SQUAD } from './models.js';
+import { SQUAD, bend } from './models.js';
 import { look } from './look.js';
 import { groundY, roofAt } from './world.js';
-import { FLASH, SPARK, SMOKE, DUST, EMPTY } from './fx.js';
+import { FLASH, SPARK, SMOKE, DUST, EMPTY, PLUS } from './fx.js';
+import { fly, makeFlight, pool, LAMP } from './drone.js';
+import { TORCH } from './squad-light.js';
 import { PUFF, FLAME, CHUNK, RING, DROP } from './unit-fx.js';
 import { POOL } from './guides.js';
 
-const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, hypot, random, floor } = Math;
+const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, random, floor } = Math, hypot = (a, b) => Math.sqrt(a * a + b * b);      // Math.hypot leaves garbage behind at every call
 const wrap = a => a - TAU * floor(a / TAU + 0.5), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k)), smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const kick = (age, len) => (age < 0 || age > len ? 0 : age < 0.03 ? age / 0.03 : (1 - (age - 0.03) / (len - 0.03)) ** 2), rnd = n => (random() - 0.5) * n, often = (rate, dt) => random() < rate * dt;
+const BEAM = look.time === 'day' ? 22 : 11;                               // how bright a torch is on what it hits
 const DAY = look.time === 'day', [AR, AG, AB] = DAY ? [0.62, 0.5, 0.35] : [0.50, 0.54, 0.58];      // what the street throws up: dust or spray
 
 /** One damped spring in S[i] (value) and S[i + 1] (speed); small sub-steps keep it stable at 10 frames a second. */
 function spring(S, i, goal, w, z, dt) { const n = Math.ceil(dt * w / 0.35) || 1, h = dt / n; for (let k = 0; k < n; k++) { S[i + 1] += ((goal - S[i]) * w * w - 2 * z * w * S[i + 1]) * h; S[i] += S[i + 1] * h; } return S[i]; }
 const LEVEL = 0.03, CLEAR = 0.45;                                // soldiers: a gun that fires points this far down; a muzzle never comes closer to the ground than this, metres
-const MEN = UNITS.wick.main.men ?? 6, SOOT = DAY ? 0.05 : 0.15;   // SOOT: on a black street really black smoke is no smoke at all
+const MEN = UNITS.wick.main.men, TUBE = UNITS.wick.ability.rocket, FALL = [2, 1, 0, 3], FELL = FALL.map((_, i) => FALL.indexOf(i));      // FALL: in what order the wounded lie down (GDD C.26): the operator, the rocket man; the medic is the last
+const SOOT = DAY ? 0.05 : 0.15;   // SOOT: on a black street really black smoke is no smoke at all
 const PITCH = 0, ROLL = 2, HEAVE = 4, RACK = 6;
 
 export function makeRig() {
-  return { S: new Float32Array(8), known: false, ry: 0, yaw: 0, fwd: 0, acc: 0, trk: 0, trkL: 0, trkR: 0, steer: 0, spin: random() * 6, power: 1, downT: -1, upT: -99, landed: true, code: -1, pulseT: -9, salvoT: -9, y0: 0, crashed: false, form: 0, turning: false, flip: false, next: 0, aimed: 0, wash: 0, seed: random() * 99, twist: 0, dip: 0, empty: -9, still: 0, sign: -9, deploy: 0,
+  return { S: new Float32Array(8), known: false, ry: 0, yaw: 0, fwd: 0, acc: 0, trk: 0, trkL: 0, trkR: 0, steer: 0, spin: random() * 6, power: 1, downT: -1, upT: -99, landed: true, code: -1, pulseT: -9, salvoT: -9, y0: 0, crashed: false, form: 0, turning: false, flip: false, next: 0, aimed: 0, wash: 0, seed: random() * 99, twist: 0, dip: 0, empty: -9, still: 0, sign: -9, deploy: 0, tube: 0, upAt: -9, boomT: -9, ends: false, turnT: -9, care: 0, stow: 0, plus: 0, fly: makeFlight(random() * 3),
     men: SQUAD.map((s, i) => ({ x: 0, z: 0, vx: 0, vz: 0, ry: 0, ph: i * 1.9, kn: 0, prone: 0, nth: 0, off: 0, fireT: -9, load: 0, arm: 0.5, side: i % 3 ? 1 : -1, wait: 0.05 + (i * 0.37 % 1) * 0.5 })) };
 }
 
-export function createUnitAnim(fx, ufx, tier) {
-  let t = 0, low = false, far = false, wx = 0, wz = 0, fires = 0;
+export function createUnitAnim(fx, ufx, tier, beams) {
+  let t = 0, low = false, far = false, wx = 0, wz = 0, fires = 0, lamps = 0, crowd = 0, all = null;
   const at = (u, a, x, z) => { const s = sin(a), c = cos(a); wx = u.x + x * c + z * s; wz = u.z - x * s + z * c; };
   const smoke = (x, y, z, dark, k, must) => dark ? ufx.put(PUFF, x, y, z, 0.7 + rnd(0.8), 2.6 + random(), rnd(0.8), 1.5 + random() * 0.7, 0.7 * k, 3 * k, SOOT, SOOT * 0.93, SOOT * 0.88, 0.8, 0, 0, must) : ufx.put(PUFF, x, y, z, 0.7 + rnd(0.6), 1.9 + random() * 0.7, rnd(0.6), 1.1 + random() * 0.5, 0.5 * k, 1.9 * k, 0.46, 0.46, 0.47, 0.45, 0, 0, must);
   const flame = (x, y, z, s, must) => ufx.put(FLAME, x, y, z, 0.25, 1.1, 0, 0.3 + random() * 0.25, s, s * 0.75, 1.25, 1.1, 1, 1, 0, 0, must);
@@ -123,49 +127,79 @@ export function createUnitAnim(fx, ufx, tier) {
   /* ---------- the squad: however many people the model has ---------- */
   /** The rules count MEN magazines; every model soldier answers for his share of them. */
   const changing = (u, i, n) => { for (let k = floor(i * MEN / n); k < floor((i + 1) * MEN / n); k++) if (u.changing >> k & 1) return true; return false; };
-  /** The hurt ones are taken from the back; the first man carries the gatling and keeps going. They lie down and fire now and then from there; on the march they limp behind. Healed, they get up again. */
+  /** The hurt ones lie down in the order of FALL and fire now and then from there; on the march they limp behind. Healed, they get up again. */
   const hurtMen = (hp, n) => (hp < 0.3 ? Math.ceil(n / 2) : hp < 0.6 ? max(1, floor(n / 6)) : 0);
-  function wick(u, r, d, dt, hp) {
-    const M = d.soldiers, N = M.length, gat = u.gat > 0, bad = hurtMen(hp, N), down = r.downT >= 0, q = t - r.downT, up = t - r.upT, moving = u.speed > 0.8, busy = t - u.shotT < 2.5, fight = !down && !run_ && (gat || t - u.shotT < 3.2);      // fight: eyes and rifles stay on the enemy, the feet go where they must: backwards or sideways. Only a sprint turns the back
+  function wick(u, r, d, dt, hp, own) {
+    const M = d.soldiers, N = M.length, gat = u.gat > 0, bad = hurtMen(hp, N), tube = launcher(r, d, gat, r.downT >= 0, dt), care = tends(u, r, bad, dt, own), down = r.downT >= 0, q = t - r.downT, up = t - r.upT, moving = u.speed > 0.8, busy = t - u.shotT < 2.5, fight = !down && !run_ && (gat || t - u.shotT < 3.2);      // fight: eyes and rifles stay on the enemy, the feet go where they must: backwards or sideways. Only a sprint turns the back
     u.model.rotation.y = 0; u.model.position.set(u.x, u.y, u.z);
     // the group only turns round when it has a reason to; each man turns on his own
-    const go_ = moving && !fight, want = go_ ? Math.atan2(u.vx, u.vz) : u.aim; let off = wrap(want - r.form); if (abs(off) > 1.75 && !fight) { r.form = wrap(r.form + PI); r.flip = !r.flip; off = wrap(want - r.form); } // about turn: the last man leads, nobody runs through the others
+    const go_ = moving && !fight, want = go_ ? Math.atan2(u.vx, u.vz) : u.aim; let off = wrap(want - r.form); if (abs(off) > 1.75 && !fight) { r.form = wrap(r.form + PI); r.flip = !r.flip; r.ends = !r.ends; r.turnT = t; off = wrap(want - r.form); } // about turn: the last man leads, nobody runs through the others
+    if (r.ends && t - r.turnT > 0.7) r.ends = false;                // and once they are on their way the gunner goes up to the front again and the medic falls back
      if (go_ || abs(off) > 0.9 || r.turning) { r.form += off * min(1, dt * (go_ ? 5 : 4)); r.turning = !go_ && abs(off) > 0.08; }
     const go = fight ? 0 : smooth(u.speed / 5), sf = sin(r.form), cf = cos(r.form), snap = r.men[0].x > 1e8 || abs(r.men[0].x - u.x) + abs(r.men[0].z - u.z) > 16; u.head = r.form; if (snap) r.form = u.aim;
     for (let i = 0; i < N; i++) {
-      const j6 = r.flip ? N - 1 - i : i, b = M[i], m = r.men[i], K = SQUAD[j6], lag = j6 / max(1, N - 1), weak = i >= N - bad, age = t - m.fireT, gunner = gat && i === 0;
+      const j6 = (i === 0 || i === N - 1 ? r.ends : r.flip) ? N - 1 - i : i, b = M[i], m = r.men[i], K = SQUAD[j6], lag = j6 / (N - 1), tuber = i === 1 && tube > 0.01, weak = FELL[i] < bad && !tuber, age = t - m.fireT, gunner = gat && i === 0, nurse = i === 3 && care && !down;      // tuber: he gets up on a knee for his shot even when wounded
       if (!down) {
-        const ox = K[0] * (1 + 0.12 * go) + go * 0.3 * sin(t * 0.7 + i * 2.1), oz = K[1] * (1 + 0.3 * go) - go * (lag + (weak ? 1.1 : 0)) - m.prone * 1.1, tx = u.x + ox * cf + oz * sf, tz = u.z - ox * sf + oz * cf;
+        const ox = K[0] * (1 + 0.12 * go) + go * 0.3 * sin(t * 0.7 + i * 2.1), oz = K[1] * (1 + 0.3 * go) - go * (lag + (weak ? 1.1 : 0)) - m.prone * 1.1; let tx = u.x + ox * cf + oz * sf, tz = u.z - ox * sf + oz * cf; if (nurse && !moving) { tx = CARE.x; tz = CARE.z; }
         if (snap) { m.x = tx; m.z = tz; m.vx = m.vz = 0; m.ry = u.aim; }
         const ex = tx - m.x, ez = tz - m.z, e = hypot(ex, ez), k = moving ? 3.4 - lag : 2.6, hold = !moving && e < (hypot(m.vx, m.vz) > 0.3 ? 0.06 : 0.4); let gx = hold ? 0 : u.vx * 0.9 + ex * k, gz = hold ? 0 : u.vz * 0.9 + ez * k; const g = hypot(gx, gz), cap = 9; if (g > cap) { gx *= cap / g; gz *= cap / g; }
         const o = up < 1.1 ? 0 : 1; m.vx = ease(m.vx, gx * o, dt, 9); m.vz = ease(m.vz, gz * o, dt, 9); m.x += m.vx * dt; m.z += m.vz * dt;
       }
       const v = down ? 0 : hypot(m.vx, m.vz), walk = smooth((v - 0.25) / 1.6), stride = 1.5 + 0.33 * v;
-      const mine = u.aim + (t - m.fireT < 0.8 ? m.off : 0), way = Math.atan2(m.vx, m.vz), rel = wrap(way - mine);      // mine: he may be on somebody of his own
+      const mine = nurse && !fight && walk < 0.3 ? Math.atan2(CARE.px - m.x, CARE.pz - m.z) : u.aim + (t - m.fireT < 0.8 ? m.off : 0), way = Math.atan2(m.vx, m.vz), rel = wrap(way - mine);      // mine: he may be on somebody of his own
       if (!fight || walk < 0.3) m.back = false; else if (abs(rel) > 1.75) m.back = true; else if (abs(rel) < 1.4) m.back = false; const hip = m.back ? wrap(rel + PI) : rel, face = walk > 0.3 ? (fight ? mine + clamp(hip * 0.65, -0.95, 0.95) : way) : mine; m.ph += (m.back ? -1 : 1) * v * dt / stride * TAU;      // the hips turn part of the way towards the step, the chest turns back
       if (!down) m.ry += wrap(face - m.ry) * min(1, dt * (walk > 0.3 ? 9 : 6 + i * 0.5));
-      const engaged = busy && !weak, s = sin(m.ph), cc = cos(m.ph), amp = min(0.82, 0.26 + 0.09 * v) * walk; m.kn = ease(m.kn, gat && !down && walk < 0.2 ? 1 : K[2] && engaged && walk < 0.2 && !down ? 1 : 0, dt, 9); if (!down) m.prone = ease(m.prone, weak && walk < 0.2 && !moving ? 1 : 0, dt, 3.2); const kn = m.kn;
+      const engaged = busy && !weak, s = sin(m.ph), cc = cos(m.ph), amp = min(0.82, 0.26 + 0.09 * v) * walk; m.kn = ease(m.kn, (gat || nurse && !moving) && !down && walk < 0.2 ? 1 : SQUAD[i][2] && engaged && walk < 0.2 && !down ? 1 : 0, dt, 9); if (!down) m.prone = ease(m.prone, weak && walk < 0.2 && !moving ? 1 : 0, dt, 3.2); const kn = m.kn;
       b.root.position.set(m.x - u.x, 0, m.z - u.z); b.root.rotation.y = m.ry;
       // lying: falls like a cut tree, gets up through a crouch
       let lie = 0, side = m.side; if (down) { const f = q - m.wait; lie = f < 0 ? 0 : f < 0.42 ? (f / 0.42) ** 2.2 : 1 - 0.05 * Math.exp(-(f - 0.42) * 9) * abs(sin((f - 0.42) * 16)); if (m.prone > 0.5) { side = 1; lie = max(lie, smooth(m.prone)); } } else if (up < 2) { const f = up - 0.15 - m.wait * 1.1; lie = 1 - smooth(f / 0.6); side = 1; } const pr = m.prone > 0.01 && !lie ? smooth(m.prone) : 0; if (pr) { lie = pr; side = 1; }
       const crouch = down ? min(0.6, lie) * 0.6 : up < 2 || pr ? sin(min(1, lie) * PI) * 0.75 : 0, kk = max(kn, crouch);
       b.body.rotation.set(side * lie * 1.5, pr ? 0 : lie * (m.side * 0.5), 0); b.body.position.y = -0.51 * kk * (1 - lie) + 0.05 * abs(cc) * walk * (0.4 + v * 0.1) + (side > 0 ? 0.2 + 0.14 * pr : 0.42) * lie; const tall = b.body.position.y; if (down) b.body.position.y -= sink(q) * 0.5;
-      for (let j = 0; j < 2; j++) { const [th, sh] = b.legs[j], g = j ? -1 : 1, ths = j ? 0.15 : -1.45, shs = j ? 1.35 : 1.45, sth = j ? 0.2 : -0.22, w = 1 - max(walk, kk), a = max(0, kk - walk); th.rotation.x = sth * w + ths * a - amp * s * g - 0.12 * walk + lie * (j ? 0.25 : -0.3) * (1 - kk); sh.rotation.x = 0.1 * w + shs * a + (0.25 + 1.25 * max(0, cc * g)) * amp * 1.1 + lie * 0.35; }
-      m.load = ease(m.load, !down && !gunner && (changing(u, i, N) || u.supply === 1 && !gat) ? 1 : 0, dt, 8); const reload = m.load * (1 - 0.6 * walk), rec = gunner && r.deploy > 0.98 ? 0.35 + 0.3 * sin(t * 90) : kick(age, 0.13), shooting = (age < 0.7 || gunner) && !down, twist = (shooting || fight && !weak) && walk > 0.2 ? clamp(wrap(mine - m.ry), -1.2, 1.2) : 0;
-      const lean = 0.13 * (1 - walk) + (m.back ? 0.05 : 0.14 + 0.02 * v + (run_ ? 0.22 : 0)) * walk + (0.34 + 0.05 * sin(t * 9 + i * 2)) * reload + (weak ? 0.38 * (1 - pr) - 0.12 * pr : 0), yaw = 0.13 * s * walk + twist; b.torso.rotation.set(lean - 0.09 * rec, yaw, 0);
+      for (let j = 0; j < 2; j++) { const [th, sh] = b.legs[j], g = j ? -1 : 1, ths = j ? 0.15 : -1.45, shs = j ? 1.35 : 1.45, sth = j ? 0.2 : -0.22, w = 1 - max(walk, kk), a = max(0, kk - walk); bend(th, sth * w + ths * a - amp * s * g - 0.12 * walk + lie * (j ? 0.25 : -0.3) * (1 - kk)); bend(sh, 0.1 * w + shs * a + (0.25 + 1.25 * max(0, cc * g)) * amp * 1.1 + lie * 0.35); }
+      m.load = ease(m.load, !down && !gunner && !tuber && (changing(u, i, N) || u.supply === 1 && !gat) ? 1 : 0, dt, 8); const reload = m.load * (1 - 0.6 * walk), hands = i === 3 ? r.stow * (1 - walk) : 0, rec = gunner && r.deploy > 0.98 ? 0.35 + 0.3 * sin(t * 90) : tuber ? 2.2 * kick(t - r.boomT, 0.3) : kick(age, 0.13), shooting = (age < 0.7 || gunner || tuber) && !down, twist = (shooting || fight && !weak) && walk > 0.2 ? clamp(wrap(mine - m.ry), -1.2, 1.2) : 0;
+      const lean = 0.13 * (1 - walk) + (m.back ? 0.05 : 0.14 + 0.02 * v + (run_ ? 0.22 : 0)) * walk + (0.34 + 0.05 * sin(t * 9 + i * 2)) * reload + hands * (0.42 + 0.05 * sin(t * 2.6)) + (weak ? 0.38 * (1 - pr) - 0.12 * pr : 0), yaw = 0.13 * s * walk + twist; b.torso.rotation.set(lean - 0.09 * rec, yaw, 0);
       // m.arm is how far the GUN points down, seen from the street, whatever the back does: the barrels are longer than an arm, a little too much and they are in the ground
-      const back = b.body.rotation.x + lean * cos(yaw), raise = gunner ? LEVEL - 0.7 * sin(PI * r.deploy) : shooting || engaged && (fight || walk < 0.3) ? LEVEL : 0.42;
+      const back = b.body.rotation.x + lean * cos(yaw), raise = gunner ? LEVEL - 0.7 * sin(PI * r.deploy) : tuber ? LEVEL - 0.6 * sin(PI * tube) : hands > 0.1 ? 0.75 + 0.16 * sin(t * 5.2) : shooting || engaged && (fight || walk < 0.3) ? LEVEL : 0.42;
       m.arm = ease(m.arm, down ? back + 0.9 : reload > 0.1 ? 0.42 - 0.75 * reload : weak ? 0.45 * (1 - pr) - 0.1 * pr : raise, dt, 13);
-      const mz = (i === 0 && r.deploy > 0.4 ? d.gatling : b).muzzle.position, R = hypot(mz.y, mz.z), hs = tall + d.at.size * (0.92 * cos(b.body.rotation.x) + 0.44 * cos(back)), low_ = Math.atan2(mz.y, mz.z) - Math.asin(clamp(((down ? 0.14 : pr ? 0.4 : CLEAR) - hs) / R, -1, 1));
+      const mz = (i === 0 && r.deploy > 0.4 ? d.gatling : i === 1 && tube > 0.4 ? d.launcher : b).muzzle.position, R = hypot(mz.y, mz.z), hs = tall + d.at.size * (0.92 * cos(b.body.rotation.x) + 0.44 * cos(back)), low_ = Math.atan2(mz.y, mz.z) - Math.asin(clamp(((down ? 0.14 : pr ? 0.4 : hands > 0.5 ? -0.7 : CLEAR) - hs) / R, -1, 1));
       b.arms.rotation.x = min(m.arm, low_) - back - 0.05 * rec; b.arms.rotation.y = 0.5 * reload; b.arms.position.z = b.arms.userData.p0.z - 0.10 * rec;
     }
     // the gatling rides on the gunner's back; for the ability he slings his rifle and takes it down, and puts it back afterwards
-    const g = d.gatling; if (g) { r.deploy = down ? r.deploy : clamp(r.deploy + (gat ? dt : -dt) / UNITS.wick.ability.draw, 0, 1); g.deploy(r.deploy); if (gat && !down && r.deploy > 0.7) r.spin += dt; g.spin(r.spin); }
+    const g = d.gatling; if (g) { r.deploy = down ? r.deploy : clamp(r.deploy + (gat ? dt : -dt) / UNITS.wick.ability.draw, 0, 1); g.deploy(r.deploy); if (gat && !down && r.deploy > 0.7) r.spin += dt; g.spin(r.spin); } d.launcher.deploy(tube); d.stow(r.stow);
     if (moving) { if (r.still > 1.5) r.sign = t; r.still = 0; } else r.still += dt; d.gesture?.(down ? 0 : smooth((t - r.sign) / 0.18) * (1 - smooth((t - r.sign - 0.7) / 0.3)));      // setting off: the leader waves them on
   }
+  /** The rocket man (GDD C.26): from the tap `draw` seconds to get the launcher from his back to his shoulder, one rocket, `stow` seconds to put it back. If the rules send none (nobody in reach) he puts it away again. */
+  function launcher(r, d, gat, down, dt) {
+    if (gat && !r.was) r.upAt = t; r.was = gat; if (down) return r.tube; const up = t - r.upAt < TUBE.draw + (r.boomT > r.upAt ? 0 : 0.35) || t - r.boomT < 0.16; r.tube = clamp(r.tube + (up ? dt / (TUBE.draw - 0.08) : -dt / TUBE.stow), 0, 1); d.launcher.load(r.boomT > r.upAt - 1 && t - r.boomT < 5 ? 0 : 1); return smooth(r.tube);
+  }
+  const CARE = { x: 0, z: 0, px: 0, pz: 0 };
+  /** The medic: whom he kneels beside, and the small pale plus signs that rise from that man, never more than two at once. A squad of its own first, otherwise he turns to the neighbours he helps. Returns whether he is at it. */
+  function tends(u, r, bad, dt, own) {
+    const to = u.tend > 0 && r.downT < 0 ? all?.[u.tend - 1] : null; r.care = clamp(r.care + (to ? dt * 2.5 : -dt * 1.2), 0, 1); const at = r.care > 0.5, m = r.men[3], fighting = t - m.fireT < 1.1 || u.gat > 0 || t - u.shotT < 0.9; r.stow = clamp(r.stow + (at && !fighting && u.speed < 0.8 ? dt : -dt) / 0.4, 0, 1); if (!at) return false;
+    const w = to ?? u, home = w === u, q = w.rig?.men[2]; if (!q || q.x > 1e8) return false; CARE.px = q.x; CARE.pz = q.z;
+    if (home) { const K = SQUAD[3], s = sin(r.form), c = cos(r.form), dx = u.x + K[0] * c + K[1] * s - q.x, dz = u.z - K[0] * s + K[1] * c - q.z, l = max(0.3, hypot(dx, dz)); CARE.x = q.x + dx / l * 1.35; CARE.z = q.z + dz / l * 1.35; } else { const dx = w.x - u.x, dz = w.z - u.z, l = max(1, hypot(dx, dz)), k = min(4, max(0, l - 4)); CARE.x = u.x + dx / l * k; CARE.z = u.z + dz / l * k; }
+    if (far || !to || !home && to.tend === to.slot + 1) return true;      // they have a medic of their own at it: one lot of signs is enough
+    if ((r.plus -= dt) <= 0) { r.plus = own ? 1.3 : 2.6; const k = (own ? 1 : 0.5) * (DAY ? 1 : 0.62); fx.ranked(own ? 3 : 0, () => fx.put(PLUS, q.x + rnd(0.7), w.y + 1.7 + random() * 0.3, q.z + rnd(0.5), 0, 0.85, 0, 1.7, 0.34, 0.3, 0.82 * k, 0.9 * k, 0.84 * k)); } return true;
+  }
+  /** The drone, its light, and the torches on the rifles (squad-light.js). All of it goes into the one map of moving light, so thirty squads cost no more to draw than one. Ours shine at full strength; the others' are fainter the more of them there are, or thirty lamps would bleach the street. */
+  function drone(u, r, d, dt, dark, own) {
+    const f = fly(u, r.fly, dt, t, u.gat > 0, r.downT >= 0), o = d.drone, m = u.model.position, z = u.model.scale.x; o.position.set((f.x - m.x) / z, (f.y - m.y) / z, (f.z - m.z) / z); o.rotation.set(f.pitch, f.yaw, f.roll, 'YXZ');
+    const p = pool(u, f, dt, dark, r.downT >= 0), k = p.k, g = groundY(p.x, p.z), w = p.w; if (!own) lamps++; const share = own ? 1 : 0.2 / max(1, crowd / 4);
+    if (k > 0.02 && (own || dark)) { const l = max(1, hypot(p.x - f.x, p.z - f.z)), b = (1 - w) / l; fx.hold(p.x + (f.x - p.x) * b, g + LAMP.y + (LAMP.wide.y - LAMP.y) * w, p.z + (f.z - p.z) * b, LAMP.r + (LAMP.wide.r - LAMP.r) * w, (LAMP.k + (LAMP.wide.k - LAMP.k) * w) * k * share, LAMP.rgb[0], LAMP.rgb[1], LAMP.rgb[2], true); }
+    // the light leaves the drone at a slant and lands ahead of the squad. While the drone circles only the pool stays: a ray that turns round the squad would tire the eye
+    if (own && !DAY) { const ax = f.x + sin(f.yaw) * 0.45, az = f.z + cos(f.yaw) * 0.45, ay = f.y - 0.2; beams.set(4, ax, ay, az, p.x - ax, g + 0.1 - ay, p.z - az, 4.6, 0.12 * smooth((k * (1 - f.k) - 0.03) / 0.6)); }
+    // torches: they follow the aim a little late, like hands do, and sink to the ground ahead at a sprint
+    const on = r.downT < 0 && (!DAY || dark), ran = run_, to = ran ? u.head : u.aim, q = 1 - Math.exp(-dt * 11); if (f.tr === 0) { f.ta = to; f.tr = TORCH.reach; } f.ta = wrap(f.ta + wrap(to - f.ta) * q); f.tr += ((ran ? TORCH.run : TORCH.reach) - f.tr) * min(1, dt * 4); f.tk += ((on ? 1 : 0) - f.tk) * min(1, dt * 5);
+    if (f.tk > 0.02) fx.cone(u.x, u.y + 2.6, u.z, f.tr * 1.12, TORCH.half, f.ta, BEAM * (dark ? 1 : 0.7) * f.tk * share, 1, 0.93, 0.8);
+    if (own && !DAY) for (let i = 0; i < d.soldiers.length; i++) { const n = r.men[i], e = d.soldiers[i].arms.matrixWorld.elements, k = 0.07 * f.tk * smooth(1 - n.load * 3) * smooth(1 - n.prone * 2) * (u.shown ? 1 : 0), x = 0.1, y = -0.24, q = 1.1; /* the matrix is last frame's: nobody sees that */ beams.set(i, e[12] + e[0] * x + e[4] * y + e[8] * q, e[13] + e[1] * x + e[5] * y + e[9] * q, e[14] + e[2] * x + e[6] * y + e[10] * q, e[8] / z * 15, e[9] / z * 15 - 1.4, e[10] / z * 15, 2.3, k); }      // a man who changes his magazine points his gun at the sky: his beam goes out meanwhile
+  }
+  /** Where the drone is, for its shots. */
+  const droneAt = (u, out) => { const f = u.rig.fly; return u.shown && f.on ? out.set(f.x, f.y - 0.3, f.z) : out.set(u.x, u.y + 9, u.z); };
+  /** The muzzle of the launcher, and the open end at the back where the hot gas comes out. */
+  const tuber = (u, out) => tip(u, 1, u.kind === 'wick' ? u.model.userData.launcher.muzzle : null, 1.6, out), breech = (u, out) => tip(u, 1, u.kind === 'wick' ? u.model.userData.launcher.breech : null, -1.4, out);
   /** Man i fires: false if he cannot (changing his magazine, or badly hurt); leaves the muzzle in out. */
   function rifle(u, i, delay, hp, out, to = u.aim) {
-    const r = u.rig, S = u.model.userData.soldiers, N = S.length; if (i >= N || i >= max(1, N - hurtMen(hp, N)) && ++r.men[i].nth % 3 || i === 0 && (u.gat > 0 || r.deploy > 0.4) || changing(u, i, N)) return false; r.men[i].fireT = t + delay; const m = r.men[i], up = m.arm - LEVEL; if (up > 0.08 && m.prone < 0.3) { S[i].arms.rotation.x -= up; m.arm = LEVEL; }      // the first round does not leave a gun that still hangs down
+    const r = u.rig, S = u.model.userData.soldiers, N = S.length; if (i >= N || FELL[i] < hurtMen(hp, N) && ++r.men[i].nth % 3 || i === 0 && (u.gat > 0 || r.deploy > 0.4) || i === 1 && (r.tube > 0.3 || t - r.upAt < TUBE.draw) || changing(u, i, N)) return false; r.men[i].fireT = t + delay; const m = r.men[i], up = m.arm - LEVEL; if (up > 0.08 && m.prone < 0.3) { S[i].arms.rotation.x -= up; m.arm = LEVEL; }      // the first round does not leave a gun that still hangs down
     r.men[i].off = wrap(to - u.aim); tip(u, i, S[i].muzzle, 1.45, out); return true;
   }
   /** Where the muzzle of man i really is; for a squad nobody sees, about where it would be. */
@@ -213,13 +247,14 @@ export function createUnitAnim(fx, ufx, tier) {
   }
 
   return {
-    shove, rocketOff, rifle, gunner, ejector, notice,
-    begin(now, quality, whole) { t = now; low = quality === 'low'; far = whole; fires = 0; ufx.begin(now); },
-    end() { ufx.end(); },
-    pose(u, p, dt, armed) {
-      const m = u.model, d = m.userData, P = d.parts, r = u.rig, hp = p.hp / p.maxHp, down = r.downT >= 0; dt_ = dt; run_ = !!p.run && u.speed > 1.5; u.reload = p.reload; u.gat = p.gat; u.changing = p.changing; u.supply = p.supply;
-      if (u.kind === 'owl') owl(u, r, d, P, dt, hp, p); else if (u.kind === 'wick') wick(u, r, d, dt, hp); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'anvil' ? anvil(u, r, d, P, dt) : rain(u, r, d, P, dt, armed); }
-      if (!down) { sprint(u, r, dt); emptyMark(u, r, p); } wear(u, r, hp, dt); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, t - r.downT, (u.kind === 'owl' ? u.floor ?? 0 : u.y) - sink(t - r.downT), dt);
+    shove, rocketOff, rifle, gunner, ejector, notice, droneAt, tuber, breech,
+    begin(now, quality, whole, units) { t = now; low = quality === 'low'; far = whole; fires = 0; crowd += (lamps - crowd) * 0.05; lamps = 0; all = units; ufx.begin(now); },
+    end() { ufx.end(); beams.end(); },
+    /** dark: the street lamps where it stands are out. own: the player's. */
+    pose(u, p, dt, armed, dark = false, own = false) {
+      const m = u.model, d = m.userData, P = d.parts, r = u.rig, hp = p.hp / p.maxHp, down = r.downT >= 0; dt_ = dt; run_ = !!p.run && u.speed > 1.5; u.reload = p.reload; u.gat = p.gat; u.changing = p.changing; u.supply = p.supply; u.tend = p.tend;
+      if (u.kind === 'owl') owl(u, r, d, P, dt, hp, p); else if (u.kind === 'wick') wick(u, r, d, dt, hp, own); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'anvil' ? anvil(u, r, d, P, dt) : rain(u, r, d, P, dt, armed); }
+      if (!down) { sprint(u, r, dt); emptyMark(u, r, p); } wear(u, r, hp, dt); if (u.kind === 'wick') drone(u, r, d, dt, dark, own); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, t - r.downT, (u.kind === 'owl' ? u.floor ?? 0 : u.y) - sink(t - r.downT), dt);
     },
     clear() { ufx.clear(); },
   };

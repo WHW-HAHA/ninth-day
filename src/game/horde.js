@@ -141,10 +141,10 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
     E0[ev].set(x, z, r, p); E1[ev].set(power, dx, dz, how); ev++; const m = p * have * real; dying += m; dead[deadT | 0] += m; if (real === 1) bury(x, z, r, m); return m;         // real: below 1 for effects, whose dead are counted by the kills that come with them
   }
   // How people die goes by the weapon, never by the size of the circle: only explosions throw bodies. Anything not listed is a bullet or has no cause: they drop where they stand.
-  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1 }, shells = [], ways = [];
+  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, bazooka: 1.1, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1 }, shells = [], ways = [];
   /* Whoever is inside when a rocket, a shell or a strike goes off is dead, however many they are; `n` of the event is not asked. The hole stays: evening the crowd out across the street must not pour it full again,
      and nobody rises in it (crowd-sim.js). It closes from its edge as fast as people walk. */
-  const ALL = new Set(['rocket', 'strike', 'cannon', 'canister']), WIDE = UNITS.anvil.main.half + 0.3, holes = [], dents = []; let dented = 0;
+  const ALL = new Set(['rocket', 'bazooka', 'strike', 'cannon', 'canister']), WIDE = UNITS.anvil.main.half + 0.3, holes = [], dents = []; let dented = 0;
   function wipe(e, how) {
     const line = how === LINE, r = e.r ?? 1.5; if (ev >= EVENTS || !inside(e.x, 1, e.z, r + 14)) return 0; const push = line || how === DROP ? 1 : 0, dx = (e.dx ?? 0), dz = (e.dz ?? 0);
     const m = line ? along(e.x, e.z, dx, dz, r, WIDE) : around(e.x, e.z, r); E0[ev].set(e.x, e.z, line ? r + 0.2 : r, line ? WIDE : 1); E1[ev].set(line ? 1 : FORCE[e.w], dx * push, dz * push, line ? 5 : BLAST); ev++;

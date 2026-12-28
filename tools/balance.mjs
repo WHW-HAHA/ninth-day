@@ -3,6 +3,7 @@
 //   --into file.json            add these matches to the file and report on everything in it: large samples in runs of under a minute
 //   --set WAVES.flow=1.1        try another value of a constant without editing it (repeatable)
 //   --foot                      nobody ever calls a heavy unit: what infantry can do alone (GDD C.25)
+//   --jobs 6                    so many worker threads at most (12 if left out)
 //   --brief                     three lines instead of the full report
 //   --sens                      ordinary win rate with the horde 10 % thinner, as is, and 10 % thicker
 //   --upgrades [anvil rain ..]  every upgrade pick: all units of a kind take option A, then option B
@@ -14,8 +15,8 @@ import { sight } from '../src/sim/weapons.js';
 import { GATES, layout as L } from '../src/shared/layout.js';
 import * as K from '../src/shared/constants.js';
 
-const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), nums = [], sets = [], flags = new Set(), words = []; let into = null;
-for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--set') sets.push(argv[++i]); else if (a === '--into') into = argv[++i]; else if (a.startsWith('--')) flags.add(a.slice(2)); else if (KINDS.includes(a)) words.push(a); else nums.push(+a); }
+const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), nums = [], sets = [], flags = new Set(), words = []; let into = null, threads = 12;
+for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--set') sets.push(argv[++i]); else if (a === '--into') into = argv[++i]; else if (a === '--jobs') threads = +argv[++i]; else if (a.startsWith('--')) flags.add(a.slice(2)); else if (KINDS.includes(a)) words.push(a); else nums.push(+a); }
 const [n = 60, skill = 0.5, difficulty = 1, seed0 = 1, nx = Math.round(n / 2)] = nums;
 const setConst = (path, v) => { const ks = path.split('.'), last = ks.pop(); let o = K; for (const k of ks) o = o[k]; if (o?.[last] === undefined) throw new Error('no constant ' + path); o[last] = v; };
 for (const s of sets) { const [p, v] = s.split('='); setConst(p, JSON.parse(v)); }
@@ -110,7 +111,7 @@ function report(name, runs) {
 // Matches are independent, so they are dealt out to worker threads. Step times are measured with all of them busy: an upper bound.
 async function pool(jobs) {
   setPriority(10);                                                      // never in the way of a page being measured next to it
-  const out = []; let at = 0; const size = Math.min(jobs.length, Math.max(1, Math.min(12, availableParallelism() - 2)));
+  const out = []; let at = 0; const size = Math.min(jobs.length, Math.max(1, Math.min(threads, availableParallelism() - 2)));
   await Promise.all(Array.from({ length: size }, () => new Promise((done, fail) => { const w = new Worker(new URL(import.meta.url), { argv }); const next = () => { if (at < jobs.length) { w.job = at; w.postMessage(jobs[at++]); } else { w.terminate(); done(); } }; w.on('message', r => { out[w.job] = r; next(); }); w.on('error', fail); next(); })));
   return out;
 }
