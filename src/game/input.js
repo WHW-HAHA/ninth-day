@@ -15,7 +15,8 @@ export function createInput(stage, el, on) {
   const nav = createNav(L), mark = createNavMark(stage.scene), cam = createCam(stage), left = { on: false, x: 0, y: 0 }, right = { on: false, drag: false, x: 0, y: 0, t: 0 }, spot = { x: 0, z: 0 }; let order = false, finger = false, seen = performance.now(); nav.warm();
   const KIND = { KeyZ: 'anvil', KeyX: 'rain', KeyC: 'wick', KeyV: 'owl' };
   addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.ctrlKey && /^(Key[WASDFQEM]|Digit[1-4])$/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);   // Ctrl is a key of the game: no saving or searching while it is held touch = false;
+    if (e.target.tagName === 'INPUT') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.ctrlKey && /^(Key[WASDFQEM]|Digit[1-4])$/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);   // Ctrl is a key of the game: no saving or searching while it is held
+    touch = false;
     if (e.code === 'Space') tap.ability = true; if (e.code === 'KeyM') on.map(true); if (e.code === 'KeyF' || e.code === 'Home') cam.home(); if (e.code === 'KeyQ') tap.pick = 1; if (e.code === 'KeyE') tap.pick = 2; if (KIND[e.code]) tap.kind = KIND[e.code]; const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (n) tap.ping = +n[1];
   });
   addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyM') on.map(false); });

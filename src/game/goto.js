@@ -1,0 +1,41 @@
+// Click a notice, go there: whatever on the screen carries data-go="..." sends the player's own unit to that event by the same route as a right click.
+// Keys: gate:<index>, depot:<index>, zone:<index> (its relay box), tower:0, at:<x>,<z> (a teammate's call), self (only brings the picture back).
+// The stick, WASD or a right click take over at any time; clicking the same notice again stops.
+import { UNITS } from '../shared/constants.js';
+import { layout as L } from '../shared/layout.js';
+
+const BACK = { anvil: 14, wick: 12, rain: UNITS.rain.main.min + 15, owl: 8 }, LOST = 30;      // metres behind the barricade; that much further in when it is down
+const CSS = '[data-go]{pointer-events:auto!important;cursor:pointer;touch-action:none}[data-go]:hover{filter:brightness(1.25)}.edge[data-go]::after,.tag[data-go]::after,#depots .ptr[data-go]::after{content:"";position:absolute;inset:-12px}#feed [data-go]{padding:.25em 0;margin:-.25em 0;text-decoration:underline;text-decoration-color:#fff4;text-underline-offset:.3em}#hud.whole #feed [data-go],body.menu [data-go],body.done [data-go]{pointer-events:none!important}';
+
+export function createGoto({ nav, cam, say, shut }) {
+  const add = t => { const e = document.createElement('style'); e.textContent = t; document.head.append(e); return e; }; add(CSS); const mark = add('');
+  let key = '', at = [0, 0], next = 0, s = null, me = 0, u = null;
+  const setKey = k => { if (k === key) return; key = k; mark.textContent = k ? `[data-go="${k}"]{outline:2px solid #ffb25a;outline-offset:4px;border-radius:3px}` : ''; };
+  /** Where to stand for an event, for this kind of unit, as things are now. */
+  function spot(k) {
+    const [t, v] = k.split(':'), p = s.players[me], i = +v;
+    if (t === 'gate') { const g = L.GATES[i]; if (!g) return null; const b = BACK[p.kind] + (s.gates[i].broken && p.kind !== 'owl' ? LOST : 0); return [g.x - g.d[0] * b, g.z - g.d[1] * b]; }
+    if (t === 'depot') {
+      const air = p.kind === 'owl', far = d => Math.hypot(d.x - u.x, d.z - u.z), open = d => d.air === air && (s.depots[d.id]?.on ?? true), d = L.depots[i] && open(L.depots[i]) ? L.depots[i] : L.depots.filter(open).sort((a, b) => far(a) - far(b))[0]; if (!d) return null;
+      const l = far(d) || 1, r = Math.min(l, d.r * 0.4); return [d.x + (u.x - d.x) / l * r, d.z + (u.z - d.z) / l * r];
+    }
+    if (t === 'zone') return L.zones[i]?.relay ?? null;
+    if (t === 'tower') { const l = Math.hypot(u.x - L.TOWER.x, u.z - L.TOWER.z) || 1, r = L.TOWER.r + 9; return [L.TOWER.x + (u.x - L.TOWER.x) / l * r, L.TOWER.z + (u.z - L.TOWER.z) / l * r]; }
+    if (t === 'at') { const q = v.split(',').map(Number); return q.every(Number.isFinite) ? q : null; }
+    return null;
+  }
+  const send = q => { at = q; nav.go(s.players[me].kind, u.x, u.z, q[0], q[1]); };
+  function press(k) {
+    if (k === 'self') { cam.home(); return; } if (!s || !u || s.players[me].down || s.phase === 'dawn' || s.phase === 'lost') return; if (k === key) { nav.stop(); setKey(''); return; }
+    const q = spot(k); if (!q) return; send(q); setKey(k); cam.home(); shut(); say(k);
+  }
+  document.addEventListener('pointerdown', e => { const o = e.target.closest?.('[data-go]'); if (!o || !document.body.classList.contains('play')) return; e.preventDefault(); e.stopPropagation(); press(o.dataset.go); }, true);
+  return {
+    press, get key() { return key; }, reset() { setKey(''); s = u = null; },
+    /** Every frame, before the devices are read. A gate that falls or a depot that goes dark on the way moves the destination. */
+    update(now, state, slot, unit) {
+      s = state; me = slot; u = unit; if (!key) return; if (!nav.pts || nav.want[0] !== at[0] || nav.want[1] !== at[1]) { setKey(''); return; }
+      if (now < next) return; next = now + 0.5; const q = spot(key); if (!q) { nav.stop(); setKey(''); } else if (Math.hypot(q[0] - at[0], q[1] - at[1]) > 8) send(q);
+    },
+  };
+}

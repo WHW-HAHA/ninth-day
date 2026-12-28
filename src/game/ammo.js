@@ -30,7 +30,7 @@ export function createAmmo(stage) {
   const el = document.createElement('div'); el.id = 'ammo'; $('#unit .bars').insertBefore(el, $('#unit .lbl')); el.innerHTML = '<div class="top"><b></b><em></em><em class="un"></em><em class="sp"></em><span class="st"></span></div><div class="row"></div>'; const [num, of, unit, spare, st] = el.firstChild.children, row = el.lastChild;
   const ch = document.createElement('span'); ch.className = 'ch'; $('#ab').append(ch);
   const box = document.createElement('div'); box.id = 'depots'; document.body.insertBefore(box, hud.nextSibling); const plate = (cls, svg) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = svg + '<span></span>'; e.style.display = 'none'; box.append(e); return e; };
-  const signs = L.depots.map(d => ({ d, e: plate('sign', CRATE) })), ptr = plate('ptr', ARROW + CRATE), arrow = ptr.firstChild;
+  const signs = L.depots.map(d => { const e = plate('sign', CRATE); e.dataset.go = 'depot:' + d.id; return { d, e }; }), ptr = plate('ptr', ARROW + CRATE), arrow = ptr.firstChild;
   const was = new WeakMap(), put = (e, k, v) => { let m = was.get(e); if (!m) was.set(e, m = {}); if (m[k] === v) return; m[k] = v; if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v; else if (k === 'show') e.style.display = v ? '' : 'none'; else if (k[0] === '-') e.style.setProperty(k, v); else e.style[k] = v; };
   const v = new THREE.Vector3(), at = (x, y, z) => { v.set(x, y, z).project(stage.camera); return [(v.x + 1) / 2 * stage.W, (1 - v.y) / 2 * stage.H, v.z > 1]; };
   let kind = '', cells = [], pods = [], longest = 1, clock = -9, last = null;
@@ -61,7 +61,7 @@ export function createAmmo(stage) {
       }
       const show = live && !map && best && want && !best.seen && p.supply === 0; put(ptr, 'show', !!show); if (!show) return;
       const [px, py, back] = at(best.d.x, 0, best.d.z), W = stage.W, H = stage.H, cx = W / 2, cy = H / 2, small = H < 520, dx = back ? (best.d.x - stage.rig.focus.x) * 9 : px - cx, dy = back ? (best.d.z - stage.rig.focus.z) * 7 : py - cy;       // an inner ring: the gate arrows keep the rim; above the unit while the upgrade cards are up below it
-      const k = Math.min(1, (cx - (small ? 210 : 270)) / Math.abs(dx || 1), (cy - (small ? 105 : 250)) / Math.abs(dy || 1)); put(ptr.lastChild, 'text', T.ammo.to(Math.round(bd))); put(ptr, 'class', 'ptr' + (dry || low ? ' dry' : '')); put(arrow, 'transform', `rotate(${Math.atan2(dy, dx).toFixed(1)}rad)`);
+      const k = Math.min(1, (cx - (small ? 210 : 270)) / Math.abs(dx || 1), (cy - (small ? 105 : 250)) / Math.abs(dy || 1)); put(ptr.lastChild, 'text', T.ammo.to(Math.round(bd))); if (ptr.dataset.go !== 'depot:' + best.d.id) ptr.dataset.go = 'depot:' + best.d.id; put(ptr, 'class', 'ptr' + (dry || low ? ' dry' : '')); put(arrow, 'transform', `rotate(${Math.atan2(dy, dx).toFixed(1)}rad)`);
       put(ptr, 'transform', `translate(${(cx + dx * k).toFixed(0)}px,${(cy + (p.offer >= 0 && dy > 0 ? -1 : 1) * dy * k).toFixed(0)}px) translate(-50%,-50%)`);
     },
   };

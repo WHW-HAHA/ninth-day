@@ -56,7 +56,10 @@ export function createHud({ stage, input, on, faces }) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(mapCss * dpr), H = Math.round(W * 392 / 452); if (mm.width !== W) { mm.width = W; mm.height = H; } const k = W / 452; g.setTransform(k, 0, 0, k, 226 * k, 226 * k); g.clearRect(-226, -226, 452, 392);
     g.fillStyle = '#060a10cc'; g.beginPath(); g.roundRect(-216, -216, 432, 372, 4); g.fill(); g.fillStyle = '#1d3140'; g.fillRect(-216, 118, 432, 22);
     L.zones.forEach((o, i) => { const [x0, z0, x1, z1] = o.rect, z = s.zones[i], v = z.dark ? 0 : clamp(power[i], 0, 1); g.beginPath(); g.roundRect(x0, z0, x1 - x0, z1 - z0, 3); if (z.dark) { g.fillStyle = '#141c26'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#2a3644'; g.stroke(); if (z.relayProgress > 0) { g.fillStyle = '#ffb25a'; g.globalAlpha = 0.6; g.fillRect(x0, z1 - (z1 - z0) * z.relayProgress, x1 - x0, (z1 - z0) * z.relayProgress); g.globalAlpha = 1; } } else { g.globalAlpha = (o.ring === 2 ? 0.95 : 0.7) * (0.25 + 0.75 * v) * (z.light < 0.6 ? 0.7 + 0.3 * Math.sin(now * 14) : 1); g.fillStyle = '#ffb25a'; g.fill(); g.globalAlpha = 1; } });
-    const { x: tx, z: tz } = L.TOWER, a = s.tower.beam; g.strokeStyle = '#fff'; g.lineCap = 'round'; if (s.tower.hp > 0 && s.phase !== 'dawn') { g.globalAlpha = 0.25; g.lineWidth = 7; g.beginPath(); for (const q of [1, -1]) { g.moveTo(tx, tz); g.lineTo(tx + Math.sin(a) * 175 * q, clamp(tz + Math.cos(a) * 175 * q, -200, 140)); } g.stroke(); } g.globalAlpha = 0.6; g.lineWidth = 2; g.beginPath(); g.arc(tx, tz, 20, 0, 7); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(tx, tz, 9, 0, 7); g.fill();
+    const { x: tx, z: tz } = L.TOWER; g.strokeStyle = '#fff'; g.lineCap = 'round';
+    if (s.tower.hp > 0 && s.phase !== 'dawn') { g.lineWidth = 7;   // two lights, each on one side of the tower only; k is dimmer while a light turns
+      for (const { a, k: b } of s.tower.beams) { const x = Math.sin(a), z = Math.cos(a), far = Math.min(175, z < 0 ? (tz + 200) / -z : z > 0 ? (140 - tz) / z : 175); g.globalAlpha = 0.5 * clamp(b, 0, 1); g.beginPath(); g.moveTo(tx + x * 20, tz + z * 20); g.lineTo(tx + x * far, tz + z * far); g.stroke(); } }
+    g.globalAlpha = 0.6; g.lineWidth = 2; g.beginPath(); g.arc(tx, tz, 20, 0, 7); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(tx, tz, 9, 0, 7); g.fill();
     L.GATES.forEach((q, i) => { const e = s.gates[i], hp = e.hp / e.maxHp, x = q.d[0] ? Math.sign(q.x) * 212 : q.x, z = q.d[1] < 0 ? -212 : q.d[1] > 0 ? 150 : q.z, v = !!q.d[0], N = 26, low = hp < GATE.low; const bar = (f, c) => { g.fillStyle = c; g.beginPath(); v ? g.roundRect(x - 3, z - N / 2, 6, N * f, 2) : g.roundRect(x - N / 2, z - 3, N * f, 6, 2); g.fill(); };
       bar(1, '#0008'); if (!e.broken) bar(Math.max(0.06, hp), low ? '#ff5a48' : '#eef2f5'); else { g.strokeStyle = '#ff5a48'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(x - 7, z - 7); g.lineTo(x + 7, z + 7); g.moveTo(x + 7, z - 7); g.lineTo(x - 7, z + 7); g.stroke(); } if (e.hot && Math.sin(now * 7) > -0.2) { g.strokeStyle = '#ff5a48'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, z, 17, 0, 7); g.stroke(); } });
     const dot = (x, z, r, c) => { g.fillStyle = c; g.strokeStyle = '#05080c'; g.lineWidth = 2; g.beginPath(); g.arc(clamp(x, -214, 214), clamp(z, -214, 154), r, 0, 7); g.fill(); g.stroke(); };
@@ -69,8 +72,9 @@ export function createHud({ stage, input, on, faces }) {
   /* ---------- labels that follow things in the world ---------- */
   const tags = Array.from({ length: 26 }, () => { const e = document.createElement('div'); e.className = 'tag'; e.innerHTML = '<span></span><i><b></b></i>'; $('tags').append(e); return { e, s: e.firstChild, i: e.children[1], b: e.children[1].firstChild }; }); let used = 0;
   const v = stage.camera.position.clone(), at = (x, y, z) => { v.set(x, y, z).project(stage.camera); return [(v.x + 1) / 2 * stage.W, (1 - v.y) / 2 * stage.H]; };
-  function tag(x, y, z, text, color, hp = -1, cls = '') { const [px, py] = at(x, y, z); if (px < -60 || py < 0 || px > stage.W + 60 || py > stage.H + 40) return; plate(px, py, text, color, hp, cls); }
-  function plate(px, py, text, color, hp, cls) { if (used >= tags.length) return; const t = tags[used++]; hide(t.e, false); set(t.e, 'class', 'tag ' + cls); set(t.s, 'text', text); set(t.e, 'color', color); set(t.e, 'transform', `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-100%)`); set(t.i, 'hide', hp < 0); if (hp >= 0) bar(t.b, hp); }
+  const link = (e, k = '') => { if ((e.dataset.go ?? '') === k) return; if (k) e.dataset.go = k; else delete e.dataset.go; };      // a notice that can be clicked: goto.js sends the unit there
+  function tag(x, y, z, text, color, hp = -1, cls = '', go = '') { const [px, py] = at(x, y, z); if (px < -60 || py < 0 || px > stage.W + 60 || py > stage.H + 40) return; plate(px, py, text, color, hp, cls, go); }
+  function plate(px, py, text, color, hp, cls, go = '') { if (used >= tags.length) return; const t = tags[used++]; link(t.e, go); hide(t.e, false); set(t.e, 'class', 'tag ' + cls); set(t.s, 'text', text); set(t.e, 'color', color); set(t.e, 'transform', `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-100%)`); set(t.i, 'hide', hp < 0); if (hp >= 0) bar(t.b, hp); }
   const clear = (x, y) => { for (const b of solid) if (x > b.left - 72 && x < b.right + 72 && y > b.top - 16 && y < b.bottom + 16) return false; return true; };
   /** The boss is 22 m tall: its plate hangs over the lamp posts, and stays in the picture as long as any of the body does, under the wave line and beside the panels. */
   function bossTag(o) {
@@ -83,8 +87,8 @@ export function createHud({ stage, input, on, faces }) {
     const q = Math.min(1, k), Y0 = cy + dy * q; let X = cx + dx * q, Y = Y0; seek: for (let i = 0; i < 5; i++, X += X > cx ? -44 : 44) for (let d = 0; d < H; d += 10) for (const e of [Y0 + d, Y0 - d]) if (e > 60 && e < H - 24 && clear(X, e)) { Y = e; break seek; }   // the nearest height where no panel is in the way, else a little further in
     const left = dx < 0 && Math.abs(dx * q) > mx * 0.6; hide(el, false); set(el, 'class', 'edge' + (left ? '' : ' rev')); set(el, 'transform', `translate(${X.toFixed(0)}px,${Y.toFixed(0)}px) translate(-50%,-50%)`); set(el.firstChild, 'transform', `rotate(${Math.atan2(dy, dx).toFixed(1)}rad)`); set(el.children[1], 'text', text);
   }
-  function say(text, cls = '') { feed.unshift({ text, cls, t: now }); if (feed.length > 3) feed.length = 3; paintFeed(); }
-  const paintFeed = () => { set($('feed'), 'html', feed.map((f, i) => `<div class="${f.cls} ${i > 1 || now - f.t > 5 ? 'old' : ''}">${f.text.replace(/[<&]/g, '')}</div>`).join('')); };
+  function say(text, cls = '', go = '') { feed.unshift({ text, cls, go, t: now }); if (feed.length > 3) feed.length = 3; paintFeed(); }
+  const paintFeed = () => { set($('feed'), 'html', feed.map((f, i) => `<div class="${f.cls} ${i > 1 || now - f.t > 5 ? 'old' : ''}"${f.go ? ` data-go="${f.go}"` : ''}>${f.text.replace(/[<&]/g, '')}</div>`).join('')); };
   const URGENT = new Set(['gateLow', 'gateBroken', 'zoneLost', 'towerHalf', 'towerLow', 'boss', 'bossPlaza', 'hot']);
 
   /** The gate that needs hands most: about to break first, then broken ones close by. */
@@ -100,7 +104,9 @@ export function createHud({ stage, input, on, faces }) {
 
   return {
     say,
-    call(code, e = {}) { const f = T.call[code]; if (f) say(f((e.gate ?? 0) + 1, e.zone !== undefined ? zoneName(e.zone) : ''), URGENT.has(code) ? 'hot' : code === 'brute' || code === 'spitter' ? '' : 'ok'); },
+    call(code, e = {}) { const f = T.call[code]; if (f) say(f((e.gate ?? 0) + 1, e.zone !== undefined ? zoneName(e.zone) : ''), URGENT.has(code) ? 'hot' : code === 'brute' || code === 'spitter' ? '' : 'ok', code === 'zoneLit' || code === 'gateRepaired' || code === 'waveEnd' ? '' : e.zone !== undefined ? 'zone:' + e.zone : e.gate !== undefined ? 'gate:' + e.gate : code.startsWith('tower') || code === 'bossPlaza' ? 'tower:0' : ''); },
+    /** The line that answers a click on a notice. */
+    going(k) { const [t, v] = k.split(':'); say(T.going(t === 'gate' ? T.gate(+v + 1) : t === 'zone' ? zoneName(+v) : t === 'depot' ? T.depot : t === 'tower' ? T.tower : T.there), 'ok'); },
     ping(e, p) { pings.push({ x: e.x, z: e.z, k: e.kind, t: now, n: p.name }); if (pings.length > 12) pings.shift(); },
     net(s) { set($('net'), 'text', s === 'live' ? '' : s === 'reconnecting' ? T.reconnect : T.offline); },
     clear() { feed.length = pings.length = 0; offerKey = ''; paintFeed(); },
@@ -120,15 +126,15 @@ export function createHud({ stage, input, on, faces }) {
         aid(t, s, p, u, map, inp); target = urgent(t, s, p, u, map);
       } else if (t - mapT > 0.21 && !map && (!fresh || t - mapT > 0.4)) { mapT = t; drawMap(s, slot, units, power, actors.boss); }   // never in the same frame as the numbers
 
-      if (map) L.GATES.forEach((o, i) => { const e = s.gates[i]; tag(o.x, 8, o.z, String(o.id), e.broken ? '#ff5a48' : '#ffb25a', e.broken ? 0 : e.hp / e.maxHp, 'gate'); });
+      if (map) L.GATES.forEach((o, i) => { const e = s.gates[i]; tag(o.x, 8, o.z, String(o.id), e.broken ? '#ff5a48' : '#ffb25a', e.broken ? 0 : e.hp / e.maxHp, 'gate', 'gate:' + i); });
       else units.forEach((o, i) => { const e = s.players[i]; if (e.down || !o.shown || i === slot || (inp.touch && o.team !== 'mate')) return; const top = o.y + (o.kind === 'owl' ? 3 : o.kind === 'wick' ? 3.4 : 4.6); if (o.team === 'mate') tag(o.x, top, o.z, e.name, 'var(--cyan)', e.hp / e.maxHp); else { const [px, py] = at(o.x, top, o.z), m = inp.mouse; if (Math.hypot(px - m.x, py - m.y) < 70) tag(o.x, top, o.z, e.name, '#fff', e.hp / e.maxHp); } });
       for (const o of actors.foes.values()) if (o.G.parent && (o.hp < 1 || o.type === 'boss') && !map) { if (o.type === 'boss') bossTag(o); else tag(o.x, 4, o.z, '', '#ff5a48', o.hp); }
-      for (const o of pings) { const a = t - o.t; if (a < 4) tag(o.x, 9 + Math.min(1, a * 6) * 1.5, o.z, `${o.n} · ${T.ping[o.k - 1]}`, o.k <= 2 ? '#ff5a48' : '#39cdea', -1, 'big'); }
+      for (const o of pings) { const a = t - o.t; if (a < 4) tag(o.x, 9 + Math.min(1, a * 6) * 1.5, o.z, `${o.n} · ${T.ping[o.k - 1]}`, o.k <= 2 ? '#ff5a48' : '#39cdea', -1, 'big', o.k === 1 ? `at:${o.x.toFixed(0)},${o.z.toFixed(0)}` : ''); }
       for (let i = used; i < tags.length; i++) hide(tags[i].e, true);
 
       const out = p.down || s.phase === 'dawn' || s.phase === 'lost' || map, best = target;
       const [sx, sy] = at(u.x, u.y, u.z), loose = inp.cam.detached && !map, away = loose && (v.z > 1 || sx < 0 || sy < 0 || sx > stage.W || sy > stage.H); hide($('back'), !loose); edge($('self'), u.x, u.z, T.self(T.kind[p.kind], Math.round(Math.hypot(u.x - stage.rig.x, u.z - stage.rig.z))), away);   // the picture has been dragged away
-      const o = L.GATES[best < 0 ? 0 : best], h = L.GATES[p.gate], hd = Math.hypot(h.x - u.x, h.z - u.z); edge($('sos'), o.x, o.z, T.toGate(o.id, Math.round(Math.hypot(o.x - u.x, o.z - u.z))), !out && best >= 0 && best !== p.gate); edge($('home'), h.x, h.z, T.mine(h.id, Math.round(hd)), !out && hd > 60 && !away && (best < 0 || best === p.gate || s.phase !== 'wave'));
+      link($('self'), 'self'); if (best >= 0) link($('sos'), 'gate:' + best); link($('home'), 'gate:' + p.gate); const o = L.GATES[best < 0 ? 0 : best], h = L.GATES[p.gate], hd = Math.hypot(h.x - u.x, h.z - u.z); edge($('sos'), o.x, o.z, T.toGate(o.id, Math.round(Math.hypot(o.x - u.x, o.z - u.z))), !out && best >= 0 && best !== p.gate); edge($('home'), h.x, h.z, T.mine(h.id, Math.round(hd)), !out && hd > 60 && !away && (best < 0 || best === p.gate || s.phase !== 'wave'));
     },
   };
 }
