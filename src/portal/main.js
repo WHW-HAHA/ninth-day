@@ -10,6 +10,8 @@ const page = document.getElementById('page'), canvas = document.getElementById('
 
 let lang = [Q.get('lang'), keep('ls.lang'), navigator.language].find(Boolean).toLowerCase().startsWith('zh') ? 'zh' : 'en', T = TEXT[lang];
 let screen = '', city = null, brief = null, war = null, opening = 0, openTimer = 0, me = { name: keep('ls.name') ?? '', arsenal: ARMS.includes(keep('ls.arsenal')) ? keep('ls.arsenal') : null }, draft = { ...me }, unfolded = false;
+/** The address of a street in the game. city: one of the six, or 'block8' for training. The game reads these (docs/design/TECH.md, "门户"). */
+const play = city => 'index.html?' + new URLSearchParams({ from: 'portal', city, arsenal: me.arsenal ?? 'cn', lang, ...(me.name ? { name: me.name } : {}) }), trained = () => keep('ls.trained') === '1';
 const time = { held: false, at: 0, shift: 0, now: () => (time.held ? time.at : Date.now() + time.shift) };
 const $ = {};                                                                              // the parts that change by themselves, by name
 
@@ -18,6 +20,8 @@ const en = (s, cls = '') => (s ? h('span', { class: 'en ' + cls }, s) : null), p
 const seal = (kind, cls = '') => h('div', { class: `seal ${cls} ${kind === 'held' ? 'ok' : kind === 'fallen' ? 'off' : ''} ${kind === 'building' ? 'tall' : ''}`, role: 'img', 'aria-label': T.seal[kind][1] }, T.seal[kind][0]);
 const name = id => T.city[id][0], no = id => CITIES.find(c => c.id === id).no;
 const lampRow = (act, cls = '') => h('div', { class: 'lamps ' + cls, role: 'group' }, CITIES.map(c => h(act ? 'button' : 'span', act ? { type: 'button', 'data-lamp': c.id, 'aria-label': `${c.no} ${name(c.id)}`, onclick: () => choose(c.id) } : { 'data-lamp': c.id }, h('i'), h('b', {}, c.no))));
+const plate = (cls = '') => h('span', { class: 'plate ' + cls, 'aria-hidden': 'true' }, '8');            // a house number: Block 8 belongs to no city, so it has no lamp and no roman numeral
+const toBlock = (cls, ...kids) => h('a', { class: cls, 'data-way': 'train', href: play('block8'), onclick: () => keep('ls.trained', '1') }, ...kids);
 const topBar = (...right) => h('header', { class: 'top' }, h('div', { class: 'brand' }, h('span', { class: 'zh' }, T.title), en(T.latin)), ...right);
 const languages = () => h('div', { class: 'langs' }, ['zh', 'en'].map((l, i) => [i ? h('i', {}, '/') : null, button(l === lang ? 'on' : '', () => setLang(l), l === 'zh' ? '中' : 'EN')]));
 
@@ -29,12 +33,13 @@ function home() {
       h('nav', { class: 'tools' }, button('', () => go('archive'), T.nav.archive), button('', () => go('arsenal'), T.nav.arsenal), languages())),
     h('div', { class: 'stage' }),
     h('div', { class: 'panel' },
+      toBlock('drill' + (trained() ? '' : ' first'), plate(), h('span', { class: 'what' }, h('span', { class: 'n' }, h('span', { class: 'zh' }, `${T.train.head} · ${T.train.block}`), en(T.train.en)), h('span', { class: 'tell' }, T.train.line.split(/(?<=，)/).map(s => h('span', {}, s))), h('b', {}, trained() ? T.train.again : T.train.first))),
       h('div', { class: 'stats' }, ['fallen', 'alive', 'fighting', 'forging'].map(stat)),
       h('div', { class: 'feed' }, $.fold = h('button', { type: 'button', class: 'head', 'aria-expanded': String(unfolded), onclick: () => { unfolded = !unfolded; root.classList.toggle('unfolded', unfolded); $.fold.setAttribute('aria-expanded', String(unfolded)); put($.more, unfolded ? T.feed.less : T.feed.more); if (unfolded && phone.matches) $.fold.scrollIntoView({ block: 'start' }); } }, h('span', { class: 'zh' }, T.feed.head), en(T.feed.en), $.issue = h('span', { class: 'no' }), $.more = h('span', { class: 'more' }, unfolded ? T.feed.less : T.feed.more)), $.feed = h('div', { class: 'list' })),
       h('div', { class: 'oath' }, h('p', {}, T.oath[0]), h('p', {}, T.oath[1]), h('p', { class: 'lamp' }, T.oath[2]), h('span', { class: 'en' }, T.oath[3])),
       button('me', () => { draft = { ...me }; go('login'); }, h('span', { class: 'mark' }, me.arsenal ? T.arsenal[me.arsenal].mark : ''), h('span', { class: 'who' }, h('span', { class: 'n' }, me.name || T.unnamed), h('span', { class: 'r' }, me.arsenal ? T.me(me.name, `${T.arsenal[me.arsenal].name} · ${T.arsenal[me.arsenal].trait}`) : ''))),
       $.card = h('article', { class: 'card', hidden: true }), $.entry = h('div', { class: 'entry', hidden: true })),
-    $.hint = h('div', { class: 'hint' }, T.hint), $.coord = h('div', { class: 'coord en' }), h('div', { class: 'demo' }, T.demo),
+    $.nogl = h('div', { class: 'nogl', role: 'status', hidden: !globe.lost }, h('span', { class: 'zh' }, T.nogl[0]), h('p', {}, T.nogl[1])), $.hint = h('div', { class: 'hint' }, T.hint), $.coord = h('div', { class: 'coord en' }), h('div', { class: 'demo' }, T.demo),
     h('footer', { class: 'alert' }, h('div', { class: 'stripe' }), h('span', { class: 'zh' }, T.offensive.head), en(T.offensive.en), $.target = h('span', { class: 'city' }), $.count = h('span', { class: 'num' }), h('span', { class: 'left' }, T.offensive.left), button('go', () => choose(war.offensive.city), T.offensive.go)));
   root.classList.toggle('unfolded', unfolded); root.classList.toggle('close', near); return root;
 }
@@ -46,20 +51,22 @@ function cardOf(id) {
   shownCard = cardSign(); const held = document.activeElement?.dataset?.way;
   const c = war.cities.find(q => q.id === id), i = CITIES.findIndex(q => q.id === id), t = T.city[id], hot = war.offensive.city === id;
   const block = (cls, head, ...rest) => h('div', { class: 'part ' + cls }, h('div', { class: 'k' }, ...head), ...rest), bar = v => h('div', { class: 'bar' + (v < 45 ? ' low' : '') }, h('i', { style: `width:${v}%` }));
-  $.card.replaceChildren(h('div', { class: 'part who' }, h('div', { class: 'side' }, T.card.side(i + 1, c.no)), seal(c.state), h('h2', { class: 'zh' + (t[0].length > 10 ? ' long' : '') }, t[0]), h('div', { class: 'sub' }, [t[1], t[2]].filter(Boolean).join(' · '), hot ? [' · ', $.left = h('span', { class: 'num' })] : ($.left = null)), button('shut', () => choose(null), T.nav.close)),
+  $.card.replaceChildren(...[h('div', { class: 'part who' }, h('div', { class: 'side' }, T.card.side(i + 1, c.no)), seal(c.state), h('h2', { class: 'zh' + (t[0].length > 10 ? ' long' : '') }, t[0]), h('div', { class: 'sub' }, [t[1], t[2]].filter(Boolean).join(' · '), hot ? [' · ', $.left = h('span', { class: 'num' })] : ($.left = null)), button('shut', () => choose(null), T.nav.close)),
+    T.level[id] ? block('level', [h('span', { class: 'zh' }, T.level[id][0]), en(T.level[id][1]), h('small', { class: 'end' }, T.card.level)], h('p', {}, T.level[id][2])) : null,
     block('silence', [h('span', { class: 'zh' }, T.card.silence[0]), en(T.card.silence[1]), h('span', { class: 'num' + (c.silence < 45 ? ' alarm' : '') }, String(c.silence)), h('small', {}, '/ 100')], bar(c.silence)),
-    block('stock', [h('span', { class: 'zh' }, T.card.stock[0]), en(T.card.stock[1]), h('small', { class: 'end' }, T.card.people(c.people, c.online))], STOCK.map(s => h('div', { class: 'st' }, h('b', {}, T.unit[s][0], h('small', {}, T.unit[s][1])), h('div', { class: 'bar' + (c.stock[s] < 30 ? ' low' : '') }, h('i', { style: `width:${c.stock[s]}%` })), h('span', { class: 'num' + (c.stock[s] < 30 ? ' alarm' : '') }, String(c.stock[s]))))),
-    block('fronts', pair(T.card.fronts), h('div', { class: 'fr' }, c.fronts.map((f, n) => h('div', { class: f.state }, h('b', {}, T.fronts[id][n]), h('span', { class: 'num' }, String(f.hold)), ' ', T.card.state[f.state])))));
+    block('stock', [h('span', { class: 'zh' }, T.card.stock[0]), en(T.card.stock[1]), h('small', { class: 'end' }, T.card.people(c.people))], STOCK.map(s => h('div', { class: 'st' }, h('b', {}, T.unit[s][0], h('small', {}, T.unit[s][1])), h('div', { class: 'bar' + (c.stock[s] < 30 ? ' low' : '') }, h('i', { style: `width:${c.stock[s]}%` })), h('span', { class: 'num' + (c.stock[s] < 30 ? ' alarm' : '') }, String(c.stock[s]))))),
+    block('fronts', pair(T.card.fronts), h('div', { class: 'fr' }, c.fronts.map((f, n) => h('div', { class: f.state }, h('b', {}, T.fronts[id][n]), h('span', { class: 'num' }, String(f.hold)), ' ', T.card.state[f.state]))))].filter(Boolean));
   const worst = c.fronts.reduce((a, f, n) => (f.hold < c.fronts[a].hold ? n : a), 0), f = c.fronts[worst], short = STOCK.reduce((a, b) => (c.stock[b] < c.stock[a] ? b : a));
   const way = (kind, note, need, href) => { const kids = [h('span', { class: 'zh' }, T.entry[kind][0]), h('span', { class: 'say' }, en(T.entry[kind][1]), h('b', {}, note)), need ? seal('urgent', 'tag') : null]; return kind !== 'defend' ? h('button', { type: 'button', class: 'btn', 'data-way': kind, onclick: () => explain(kind) }, ...kids) : href ? h('a', { class: 'btn on', 'data-way': kind, href }, ...kids) : h('button', { type: 'button', class: 'btn closed', 'data-way': kind, disabled: true }, ...kids); };
-  const link = c.open ? `index.html?from=portal&city=${id}&arsenal=${me.arsenal ?? 'cn'}` : null;
+  const link = c.open ? play(id) : null;
   $.entry.replaceChildren(h('div', { class: 'for' }, T.entry.chosen, h('b', {}, `${c.no} ${t[0]}`), T.entry.note(c.silence, hot)),
-    h('div', { class: 'btns' }, way('defend', link ? T.entry.wanted(c.wanted) : T.entry.closed, link && hot, link), way('front', f.state === 'lost' ? T.entry.losing(T.fronts[id][worst]) : f.state === 'fought' ? T.entry.fought(T.fronts[id][worst]) : T.entry.holding, f.state === 'lost'), way('forge', c.stock[short] < 45 ? T.entry.short(T.unit[short][1]) : T.entry.stocked, c.stock[short] < 30)));
+    h('div', { class: 'btns' }, way('defend', link ? T.level[id][0] : T.entry.closed, link && hot, link), way('front', f.state === 'lost' ? T.entry.losing(T.fronts[id][worst]) : f.state === 'fought' ? T.entry.fought(T.fronts[id][worst]) : T.entry.holding, f.state === 'lost'), way('forge', c.stock[short] < 45 ? T.entry.short(T.unit[short][1]) : T.entry.stocked, c.stock[short] < 30)));
   if (held) $.entry.querySelector(`[data-way=${held}]`)?.focus({ preventScroll: true });
 }
 function explain(kind) {
-  brief?.remove(); brief = null; if (!kind) return; const back = document.activeElement, [a, b, lines] = T.brief[kind], shut = () => { explain(null); back?.isConnected && back.focus?.(); };
-  brief = h('div', { class: 'veil', onclick: e => { if (e.target === brief) shut(); } }, h('div', { class: 'brief', role: 'dialog', 'aria-modal': 'true', 'aria-label': a }, seal('building'), h('h2', { class: 'zh' }, a), en(b), ...lines.map(l => h('p', {}, l)), button('pick', shut, T.nav.close))); page.append(brief); brief.querySelector('.pick').focus({ preventScroll: true });
+  brief?.remove(); brief = null; if (!kind) return; const back = document.activeElement, [a, b, lines] = T.brief[kind] ?? [], shut = () => { explain(null); back?.isConnected && back.focus?.(); };
+  const drill = kind === 'train', body = drill ? [plate('large'), h('h2', { class: 'zh' }, T.train.ask), en(T.train.askEn), h('p', {}, T.train.line), h('p', {}, T.train.after), h('div', { class: 'two' }, toBlock('pick big', T.train.go), button('pick', shut, T.train.later))] : [seal('building'), h('h2', { class: 'zh' }, a), en(b), ...lines.map(l => h('p', {}, l)), button('pick', shut, T.nav.close)];
+  brief = h('div', { class: 'veil', onclick: e => { if (e.target === brief) shut(); } }, h('div', { class: 'brief' + (drill ? ' order' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': drill ? T.train.ask : a }, body)); page.append(brief); brief.querySelector('.pick').focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- opening, sign-on, arsenal, archive
@@ -74,16 +81,16 @@ const columns = (picked, pick) => h('div', { class: 'arsenal' }, ARMS.map(k => {
 const sheet = (id, title, latin, body, back = () => go('globe')) => h('section', { id, class: 'screen sheet' }, h('header', { class: 'top' }, back ? button('back', back, T.nav.back) : null, h('div', { class: 'brand' }, h('span', { class: 'zh' }, title), en(latin)), h('span', { class: 'grow' }), languages()), h('div', { class: 'scroll', tabindex: '-1' }, body), id === 'archive' || id === 'arsenal' ? h('div', { class: 'demo' }, T.demo) : null);
 function login() {
   const again = !!(me.arsenal && me.name), field = h('input', { id: 'nick', maxlength: '12', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done', placeholder: T.login.name, 'aria-label': T.login.name, oninput: e => { draft.name = e.target.value; say.classList.remove('bad'); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { if (draft.arsenal) enter(); else e.target.blur(); } } }), say = h('p', { class: 'note' }, T.login.note); field.value = draft.name;
-  const enter = () => { const n = draft.name.trim(); if (!n || !draft.arsenal) { put(say, T.login.need); say.classList.add('bad'); if (!n) field.focus(); return; } me = { name: n, arsenal: draft.arsenal }; keep('ls.name', n); keep('ls.arsenal', me.arsenal); go('globe'); };
+  const enter = () => { const n = draft.name.trim(); if (!n || !draft.arsenal) { put(say, T.login.need); say.classList.add('bad'); if (!n) field.focus(); return; } me = { name: n, arsenal: draft.arsenal }; keep('ls.name', n); keep('ls.arsenal', me.arsenal); go('globe'); if (!again && !trained()) explain('train'); };
   return sheet('login', T.title, T.latin, [h('div', { class: 'sign' }, h('label', {}, h('span', { class: 'zh' }, T.login.head), field), h('span', { class: 'zh ask' }, T.login.pick), h('span', { class: 'ask2' }, T.arsenal.note)), columns(draft.arsenal, k => { draft.arsenal = k; show(true); }), h('div', { class: 'foot' }, say, button('pick big', enter, again ? T.login.save : T.login.enter))], again ? undefined : null);
 }
 const arsenal = () => sheet('arsenal', T.arsenal.head, '', [columns(me.arsenal, k => { me.arsenal = k; keep('ls.arsenal', k); show(true); }), h('p', { class: 'note' }, T.arsenal.note)]);
 function archive() {
   const A = T.archive, jump = id => () => page.querySelector('#' + id).scrollIntoView({ block: 'start' }), lit = l => h('div', { class: 'lit' }, l.map(s => h('p', {}, s)));
   const chapters = A.chapters.map((c, i) => h('article', { class: 'chap', id: 'ch' + (i + 1) }, h('div', { class: 'no', 'aria-hidden': 'true' }, A.numeral(i + 1)), h('div', { class: 'yr en' }, c.y), h('h2', { class: 'zh' }, c.t), c.p.map(p => h('p', {}, p)), c.lamps ? lampRow(false, 'wide') : null, c.tally ? h('div', { class: 'lit cold' }, h('p', {}, c.tally(war.alive))) : null, c.lit ? lit(c.lit) : null));
-  const table = (cols, rows, cls) => h('div', { class: 'table ' + cls, role: 'table' }, cols ? h('div', { class: 'tr th', role: 'row' }, h('span', { role: 'columnheader' }), cols.map(c => h('span', { role: 'columnheader' }, c))) : null, rows.map(r => h('div', { class: 'tr', role: 'row' }, h('b', { role: 'rowheader' }, r[0]), r.slice(1).map((c, i) => h('span', { role: 'cell', 'data-col': cols?.[i] }, c)))));
+  const marked = k => k && h('span', { class: 'mk en ' + k }, A.foes.mark[k]), table = (cols, rows, cls, marks = []) => h('div', { class: 'table ' + cls, role: 'table' }, cols ? h('div', { class: 'tr th', role: 'row' }, h('span', { role: 'columnheader' }), cols.map(c => h('span', { role: 'columnheader' }, c))) : null, rows.map((r, n) => h('div', { class: 'tr ' + (marks[n] ?? ''), role: 'row' }, h('b', { role: 'rowheader' }, r[0], marked(marks[n])), r.slice(1).map((c, i) => h('span', { role: 'cell', 'data-col': cols?.[i] }, c)))));
   const book = h('div', { class: 'book' }, chapters,
-    h('article', { class: 'chap list', id: 'foes' }, h('div', { class: 'yr en' }, A.foes.en), h('h2', { class: 'zh' }, A.foes.head), A.foes.groups.map(g => [h('h3', {}, h('span', { class: 'zh' }, g.t), en(g.en)), h('p', {}, g.note), table(g.cols, g.rows, 'c' + (g.cols?.length ?? 1))])),
+    h('article', { class: 'chap list', id: 'foes' }, h('div', { class: 'yr en' }, A.foes.en), h('h2', { class: 'zh' }, A.foes.head), A.foes.groups.map(g => [h('h3', {}, h('span', { class: 'zh' }, g.t), en(g.en)), h('p', {}, g.note), table(g.cols, g.rows, 'c' + (g.cols?.length ?? 1), g.marks)])),
     h('article', { class: 'chap list', id: 'six' }, h('div', { class: 'yr en' }, A.cities.en), h('h2', { class: 'zh' }, A.cities.head), table(A.cities.cols, CITIES.map(c => [h('span', {}, h('i', {}, c.no), name(c.id), h('small', {}, T.city[c.id][2])), ...A.cities.rows[c.id]]), 'c4')),
     h('article', { class: 'chap list says', id: 'words' }, h('div', { class: 'yr en' }, A.sayings.en), h('h2', { class: 'zh' }, A.sayings.head), A.sayings.rows.map(s => h('p', { class: 'zh' }, s)), button('pick', () => { opening = 0; go('intro'); }, A.replay)));
   const link = (id, a, b) => button('', jump(id), h('i', {}, a), b), index = h('nav', { class: 'index' }, A.chapters.map((c, i) => link('ch' + (i + 1), A.numeral(i + 1), c.t)), h('hr'), link('foes', '', A.foes.head), link('six', '', A.cities.head), link('words', '', A.sayings.head), h('hr'), button('', () => { opening = 0; go('intro'); }, h('i'), A.replay));
@@ -130,20 +137,21 @@ function moved(spots, centre) {
 }
 
 // ---------------------------------------------------------------- layout and frames
-const globe = createGlobe(canvas, { pick: choose, moved }), view = { w: 0, h: 0, y: 0, left: 0, right: 0, top: 0, bottom: 0 }, phone = matchMedia('(max-width: 700px)');
+const globe = createGlobe(canvas, { pick: choose, moved, lost: gone => { if ($.nogl) $.nogl.hidden = !gone; } }), view = { w: 0, h: 0, y: 0, left: 0, right: 0, top: 0, bottom: 0 }, phone = matchMedia('(max-width: 700px)');
 let sized = '';
 /** Where the globe stands. Reads the page once, only when something about its size changed. */
 function measure() {
   const W = innerWidth, H = innerHeight, small = phone.matches, u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, stage = page.querySelector('.stage'), sign = [W, H, u, small, !!city, lang, devicePixelRatio, screen === 'globe'].join(); if (sign === sized) return; sized = sign; let box;
   if (small) { const b = stage ? stage.getBoundingClientRect() : { top: 96, height: Math.min(W, H * 0.44) }, r = Math.min(W * 0.355, b.height * 0.41); canvas.style.top = b.top + 'px'; box = { w: W, h: Math.round(b.height), cx: W / 2 - 9, cy: b.height * 0.5, r }; box.near = { cx: W / 2, cy: b.height * 0.62 }; view.left = 0; view.right = W; view.y = b.top; view.top = 6; view.bottom = b.height - 6; }
   else { const tall = (s, d) => page.querySelector(s)?.getBoundingClientRect().height || d, bar = tall('.top', Math.max(44, 64 * u)), foot = tall('.alert', Math.max(44, 56 * u)), room = H - bar - foot, r = Math.min(326 * u, room / 2 - 52 * u); canvas.style.top = '0px'; box = { w: W, h: H, cx: W / 2, cy: bar + room / 2 - 8 * u, r }; box.near = { cx: W / 2 - 55 * u, cy: bar + room * 0.44 }; const l = page.querySelector('.stats')?.getBoundingClientRect(), r2 = page.querySelector(city ? '.card' : '.feed')?.getBoundingClientRect(); view.left = l?.right ?? 0; view.right = r2?.left ?? W; view.y = 0; view.top = bar + 10; view.bottom = H - foot - 20; }
-  for (const t of tags) t.reach = t.out * u * (small ? 0.5 : 1) + (t.e.lastChild.offsetWidth || 0); canvas.style.height = box.h + 'px'; view.w = W; view.h = H; document.documentElement.style.setProperty('--globe-foot', `${(box.cy + box.r).toFixed(0)}px`); globe.layout(box, Math.min(2, devicePixelRatio || 1)); if (time.held) paint(true);
+  for (const t of tags) t.reach = t.out * u * (small ? 0.5 : 1) + (t.e.lastChild.offsetWidth || 0); canvas.style.height = box.h + 'px'; view.w = W; view.h = H; for (const [k, v] of [['x', box.cx], ['y', view.y + box.cy], ['r', box.r]]) document.documentElement.style.setProperty('--globe-' + k, v.toFixed(0) + 'px'); globe.layout(box, Math.min(2, devicePixelRatio || 1)); if (time.held) paint(true);
 }
 let raf = 0, last = 0, frames = 0;
 const awake = () => screen === 'globe' && !document.hidden && !time.held;
 function paint(jump) { if (jump) globe.settle(); globe.frame(time.now(), 0); frames++; }
 function loop(t) { raf = 0; if (!awake()) { last = 0; return; } raf = requestAnimationFrame(loop); globe.frame(time.now(), last ? Math.min(0.1, (t - last) / 1000) : 0.016); last = t; frames++; }
 function wake() { if (awake() && !raf) { last = 0; raf = requestAnimationFrame(loop); } }
+addEventListener('pageshow', e => { if (e.persisted && screen === 'globe') show(true); });          // back from the game: the training plate has changed
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); wake(); } });
 let beat = 0; const beatOn = () => { clearTimeout(beat); if (time.held) return; beat = setTimeout(() => { if (!document.hidden) refresh(); beatOn(); }, 1000 - (time.now() % 1000) + 4); };   // on the second
 addEventListener('resize', () => { measure(); if (!awake()) paint(true); }); phone.addEventListener('change', () => { sized = ''; measure(); });
@@ -160,6 +168,6 @@ measure(); globe.war(war); refresh(); beatOn(); requestAnimationFrame(() => { pa
 
 window.__portal = {
   hold(on = true) { time.at = time.now(); time.held = !!on; document.body.classList.toggle('held', time.held); clearTimeout(openTimer); if (time.held) { refresh(); paint(true); } else { time.shift = time.at - Date.now(); beatOn(); wake(); if (screen === 'intro') showLine(opening); } },
-  setTime(ms) { if (time.held) time.at = ms; else time.shift = ms - Date.now(); refresh(); paint(true); }, select(id) { if (screen !== 'globe') go('globe'); choose(id ?? null); }, go, lang: setLang,
+  setTime(ms) { if (time.held) time.at = ms; else time.shift = ms - Date.now(); refresh(); paint(true); }, select(id) { if (screen !== 'globe') go('globe'); choose(id ?? null); }, order() { go('globe'); explain('train'); }, go, lang: setLang,
   info: () => ({ screen, lang, city, held: time.held, now: time.now(), frames, arsenal: me.arsenal, ...globe.info(), day: war.day, offensive: war.offensive.city, serif: FONT.serif, lost: globe.lost }),
 };

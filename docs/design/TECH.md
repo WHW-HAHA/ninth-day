@@ -260,6 +260,8 @@ sim.drainEvents()                      // 本步产生的事件数组
   - 技能：`ax, az` 不为零就立刻朝那里放（`aim` 当步直接转到，不等炮塔），架着加特林时也一直跟着 `ax, az`；为零时朝炮塔此刻的方向，也就是自动目标。
   - 协议里占输入标志位的 8，不加字节；`src/net` 已经会传。`wide`（布尔）占 16：触屏页面传真，电脑不传。`day`（布尔）占 64：这个玩家选了白昼画面，自动选目标时除了失守的街坊都看得见（GDD C.28）；不传 = 不改，开局是夜里。
 - **看得见的格子**（`src/shared/sight.js`，GDD C.28）：`new Sight(L)`，每步 `update(state)`，`seen[c]` 是 1 就有光，白昼再加上 `sky[c]`；`foe(f, day)` 判断一只精英。规则层里是 `S.sight`、`S.sees(p, c)`、`S.spots(p, f)`。只读状态里已有的字段，所以不进协议，客户端自己算，结果和服务器一样。
+  - 页面这一侧是 `src/game/sight-view.js`：每 0.05 秒按正在画的单位重算一次（只算镜头附近），做成一张 160×160 的单通道贴图给尸群的着色器用，内容变了才上传，平均每帧 0.02–0.04 毫秒。瞄准线（`aim.js`）问的也是这张地图。`?seen=1` 把格子盖在地面上。
+  - 核对工具：`tools/sight-check.mjs`（每种光源画的和规则差几米）、`sight-aim.mjs`（瞄准线和规则选的目标是不是同一个）、`sight-shots.mjs`（截图）、`sight-start.mjs`（两个版本的启动耗时）。
 - **客户端要做的**（逻辑这边不改 `src/game`）：
   1. `input.js`（已做，按 GDD C.16）：每帧写 `ax, az`＝玩家指的点减去单位位置，全图时也一样；触屏右摇杆松开写 0, 0，表示没有瞄准。`cmd.manual` 只有电脑按住 Ctrl 才为真，触屏永远为假。
   2. `actors.predict`（本机预测，已做，在 `src/game/barrel.js`；鼠标移动时仍立刻跟鼠标）：`manual` 为假时，预测里 `moveUnit` 算出的 `aim`、`aimR` 不要用，改用状态里自己那一行的 `aim`、`aimR`（联网时自己的 `aim` 是精确值），两次状态之间按最短角插值；为真时照旧用本机预测。不做这一步，屏幕上的炮塔指着鼠标、子弹却从别的方向出去。从手动切回自动时，从当前画面上的角度慢慢转过去，不要跳。
@@ -350,21 +352,21 @@ sim.drainEvents()                      // 本步产生的事件数组
 5. 触屏传 `cmd.wide = true`；电脑按住 Ctrl 传 `manual`。
 6. 光柱读 `beams`；丧尸朝向读 `drift`；步速乘 `haste`；空袭落在楼上时爆炸画在屋顶高度。
 
-## 9. 门户（C-076，`src/portal/`）
+## 9. 门户（C-076、C-082，`src/portal/`）
 
-世界和规则在 `EXPANSION.md` §3、§9、§10，文案在 `WORLD.md`。页面是 `docs/play/portal.html` + `portal.js` + `portal.css`，双击可开，不发任何网络请求。
+世界和规则在 `EXPANSION.md` §3、§9、§10，文案在 `WORLD.md`，样子和文案的规则在 `.claude/skills/ls-portal/SKILL.md`。页面是 `docs/play/portal.html` + `portal.js` + `portal.css`，双击可开，不发任何网络请求。
 
 | 文件 | 内容 |
 |---|---|
-| `main.js` | 五屏、城市卡、说明卡、数字刷新（每秒一次，词变了才写）、三种布局的尺寸、测试钩子 |
-| `globe.js` | 地球。8 次绘制，自己的投影（没有相机和深度），从后往前画；拖动、缩放、回到默认姿态也在这里。大小都是设计图上的像素（半径 326） |
+| `main.js` | 五屏、城市卡、训练入口、说明卡、去游戏的地址（`play()`）、数字刷新（每秒一次，词变了才写）、四种布局的尺寸、测试钩子 |
+| `globe.js` | 地球。8 次绘制，自己的投影（没有相机和深度），从后往前画；拖动、缩放、回到默认姿态也在这里。大小都是设计图上的像素（半径 326）。没有 WebGL 或显卡上下文丢了，`lost` 为真，页面显示 `.nogl`，选城照常可用 |
 | `war.js` | 演示战局，`state(nowMs)` |
 | `text.js` | 全部中英文；`serif()` 列出用宋体显示的字 |
 | `portal.css` | 样式。长度写 `24u` = 设计图 1600×900 上的 24 像素，随窗口缩放；颜色变量由 `tokens.js` 的 `portal` 组生成 |
 | `fonts.css`、`fonts.json` | 由 `tools/portal-font.py` 生成，不手改 |
 | `land.js` | 陆地数据 |
 
-**命令**：`node tools/portal-build.mjs` 只打包门户；`portal-check.mjs` 走一遍操作（约 12 秒）；`portal-shots.mjs`（`VER=v2`）出图；`portal-bench.mjs` 量体积、帧、内存；`portal-webkit.mjs` 用 Safari 内核打开。
+**命令**：`node tools/portal-build.mjs` 只打包门户；`portal-check.mjs` 走一遍操作，查缺字、出界、重叠、对比度（约 17 秒）；`portal-shots.mjs`（`VER=v2`）出图；`portal-bench.mjs` 量体积、帧、内存；`portal-webkit.mjs` 用 Safari 内核打开。
 
 **改了文案**：先 `python tools/portal-font.py`（重做字体子集，要 `.tmp/py` 里的 fontTools 和 `.tmp/fonts` 里的 Barlow，见 `src/portal/FONTS.md`），再打包。漏跑时 `portal-check` 会报缺哪个字。新加的宋体文字要加进 `serif()`。
 
@@ -374,18 +376,28 @@ sim.drainEvents()                      // 本步产生的事件数组
 { demo, now, day, date,                       // 零日后第几天；date 是故事里的时刻（毫秒）
   fallen, total, lit, contested,              // 1928、1934、还亮几座、没守住的战区数
   alive, change, fighting, forging,           // 清点数和较昨日；参战、生产
-  online: { fight, forge }, battles, delivered,
+  battles, delivered,
   cities: [{ id, no, silence, stock: { anvil, owl, rain, herd, mule }, supply, people,
              state: 'held' | 'pressed' | 'fallen', fronts: [{ hold, state: 'held' | 'fought' | 'lost' } × 3],
-             open, online, wanted, low: { kind, gap } | null }],   // 顺序固定：上海、东京、纽约、巴黎、伦敦、圣彼得堡
+             open, low: { kind, gap } | null }],   // 顺序固定：上海、东京、纽约、巴黎、伦敦、圣彼得堡
   offensive: { city, start, end, next },
   foundry: { city, km },                      // 行进工厂，页面还没用；supply（后勤）也没用
   reports: [{ id, at, city, kind, bad, …数字 } × 6],               // 最新的在前；怎么说由 text.js 的 report[kind] 决定
   tally: { at, n } }                          // 今天零点那条
 ```
 
-城市的坐标、战区方位、主厂在 `war.js` 的 `CITIES`；战区的名字在 `text.js` 的 `fronts`。
+没有任何在线人数：那只能是真数，等后端有了再加字段。攻势每 8 小时一场，隔一场轮到一座能进的城（`open`），上海、东京合计占一半时间。
 
-**存在浏览器里的**：`ls.name`（和游戏共用）、`ls.arsenal`（`cn` / `us` / `ru`）、`ls.intro`（看过开场）、`ls.lang`。`?lang=en` 可以指定语言。进游戏的地址：`index.html?from=portal&city=<id>&arsenal=<cn|us|ru>`，游戏还没读这些参数，也不知道门户里切换过的语言。
+城市的坐标、战区方位、主厂、能不能进（`open`）在 `war.js` 的 `CITIES`；战区的名字在 `text.js` 的 `fronts`，关卡的名字和说明在 `level`。
 
-**测试钩子**：`__ready`（地球画出第一帧）；`__portal.hold(on)` 停住时钟和动画，`setTime(ms)`、`select(id | null)`、`go('intro' | 'login' | 'globe' | 'arsenal' | 'archive')`、`lang('zh' | 'en')`、`info()`。停住时每次调用都直接跳到最终姿态再画一帧，截图每次一样。
+**存在浏览器里的**：`ls.name`（和游戏共用）、`ls.arsenal`（`cn` / `us` / `ru`）、`ls.intro`（看过开场）、`ls.lang`、`ls.trained`（点过训练入口）。`?lang=en` 可以指定语言。
+
+**进游戏的地址**（同一个目录，全部由 `main.js` 的 `play(city)` 拼）：
+
+```
+index.html?from=portal&city=shanghai|tokyo|block8&arsenal=cn|us|ru&lang=zh|en&name=<昵称>
+```
+
+参数顺序固定，用 `URLSearchParams` 编码：空格写成 `+`，中文是百分号编码，游戏要用 `new URLSearchParams(location.search).get('name')` 读，不要自己拆。`name` 最长 12 个字，什么字符都可能有，显示前要当纯文本处理；没登记过名字时没有这一项。`block8` 是训练，不计入战局。
+
+**测试钩子**：`__ready`（地球画出第一帧）；`__portal.hold(on)` 停住时钟和动画，`setTime(ms)`、`select(id | null)`、`order()`（新人的「先去训练」）、`go('intro' | 'login' | 'globe' | 'arsenal' | 'archive')`、`lang('zh' | 'en')`、`info()`。停住时每次调用都直接跳到最终姿态再画一帧，截图每次一样。

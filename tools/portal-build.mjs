@@ -3,8 +3,11 @@
 import { build, transform } from 'esbuild'; import { readFileSync, writeFileSync, statSync } from 'node:fs'; import { gzipSync } from 'node:zlib'; import { resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), at = f => resolve(ROOT, f), read = f => readFileSync(at(f), 'utf8');
 export async function portal() {
-  await build({ entryPoints: [at('src/portal/main.js')], bundle: true, minify: true, format: 'iife', charset: 'utf8', target: ['safari16', 'chrome110'], outfile: at('docs/play/portal.js'), logLevel: 'error' });
-  const { GROUPS } = await import('../src/art/tokens.js'), vars = Object.entries(GROUPS.portal.of).map(([k, [hex]]) => `--${k}:${hex}`).join(';');
+  const { GROUPS } = await import('../src/art/tokens.js'), own = Object.entries(GROUPS.portal.of).map(([k, [hex]]) => [k, hex]);
+  // the page takes only its own nine colours along: the game's table grows with every city and beast
+  const colours = { name: 'colours', setup(b) { b.onLoad({ filter: /art[\\/]tokens\.js$/ }, () => ({ contents: `export const C = ${JSON.stringify(Object.fromEntries(own))};`, loader: 'js' })); } };
+  await build({ entryPoints: [at('src/portal/main.js')], bundle: true, minify: true, format: 'iife', charset: 'utf8', target: ['safari16', 'chrome110'], outfile: at('docs/play/portal.js'), logLevel: 'error', plugins: [colours] });
+  const vars = own.map(([k, hex]) => `--${k}:${hex}`).join(';');
   const css = read('src/portal/portal.css').replace(/(?<![\w#.])(\d*\.?\d+)u\b/g, (_, n) => `${+(n / 16).toFixed(5)}rem`), small = (await transform(css, { loader: 'css', minify: true, charset: 'utf8', target: ['safari16', 'chrome110'] })).code;
   writeFileSync(at('docs/play/portal.css'), `:root{${vars}}\n${small}${read('src/portal/fonts.css')}`);
 }

@@ -68,10 +68,11 @@ function world() {
   return { dots, fallen, tone, steles, walks, grid, lines, legs };
 }
 
-/** hooks: pick(cityId | null), moved(labels: [{x, y, on}], centre: {lat, lon}). layout comes from the page: { w, h, cx, cy, r, near: { cx, cy } } in CSS pixels. */
+/** hooks: pick(cityId | null), lost(gone), moved(labels: [{x, y, on}], centre: {lat, lon}). layout comes from the page: { w, h, cx, cy, r, near: { cx, cy } } in CSS pixels. */
 export function createGlobe(canvas, hooks) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), W = world(), U = { uR: { value: new Matrix3() }, uC: { value: new Vector2() }, uV: { value: new Vector2(1, 1) }, uS: { value: 1 }, uU: { value: 1 }, uDpr: { value: 1 }, uT: { value: 0 }, uSun: { value: new Vector3(1, 0, 0) } };
   let gl = null; try { gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' }); } catch { /* no WebGL: the page goes on without the picture */ }
+  for (const [e, gone] of [['webglcontextlost', true], ['webglcontextrestored', false]]) canvas.addEventListener(e, () => { if (!gone) gl?.setClearColor(C.ink, 1); hooks.lost?.(gone); });      // the browser took the picture away, or gave it back
   const scene = new Scene(), camera = new Camera(); scene.matrixAutoUpdate = false;
   const add = (kind, geometry, points) => { const m = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: U, vertexShader: HEAD + SHADERS[kind][0], fragmentShader: FRAG + SHADERS[kind][1], transparent: true, depthTest: false, depthWrite: false, blending: NormalBlending }), o = points ? new Points(geometry, m) : new Mesh(geometry, m); o.frustumCulled = false; o.matrixAutoUpdate = false; scene.add(o); return o; };
   const cloud = sets => { const g = new BufferGeometry(); for (const [k, [a, n, live]] of Object.entries(sets)) { const b = new BufferAttribute(a instanceof Float32Array ? a : new Float32Array(a), n); if (live) b.setUsage(DynamicDrawUsage); g.setAttribute(k, b); } return g; };
@@ -113,7 +114,7 @@ export function createGlobe(canvas, hooks) {
     trips.forEach((s, i) => sp.set(slerp(s.a, s.b, (s.from + t / (s.w * 2600)) % 1), (still + PULSES + i) * 3)); sparks.geometry.attributes.position.needsUpdate = sparks.geometry.attributes.aCol.needsUpdate = true;
   }
   return {
-    lost: !gl, info: () => ({ calls: gl?.info.render.calls ?? 0, triangles: gl?.info.render.triangles ?? 0, points: gl?.info.render.points ?? 0, land: W.dots.length / 3, fallen: W.fallen.length / 3, steles: still, zoom: eye.zoom, chosen: CITIES[chosen]?.id ?? null, size: [canvas.width, canvas.height] }),
+    get lost() { return !gl || gl.getContext().isContextLost(); }, info: () => ({ calls: gl?.info.render.calls ?? 0, triangles: gl?.info.render.triangles ?? 0, points: gl?.info.render.points ?? 0, land: W.dots.length / 3, fallen: W.fallen.length / 3, steles: still, zoom: eye.zoom, chosen: CITIES[chosen]?.id ?? null, size: [canvas.width, canvas.height] }),
     layout(next, dpr) { const first = L.w === 1; L = next; U.uV.value.set(L.w, L.h); U.uDpr.value = dpr; U.uU.value = L.r / SHEET; gl?.setPixelRatio(dpr); gl?.setSize(L.w, L.h, false); if (first) settle(); else if (!free()) { const c = chosen >= 0 ? L.near : L; eye.cx = c.cx; eye.cy = c.cy; } },
     choose(id) { chosen = id ? CITIES.findIndex(c => c.id === id) : -1; touched = -Infinity; spin.set(0, 0); if (calm.matches) settle(); }, settle,
     war(state) { attack = CITIES.findIndex(c => c.id === state.offensive.city); const h = state.date, hour = h / 3600e3 % 24, n = (h - Date.UTC(new Date(h).getUTCFullYear(), 0, 0)) / 864e5; U.uSun.value.set(...at(23.44 * Math.sin(2 * Math.PI * (284 + n) / 365), (12 - hour) * 15)); state.cities.forEach((c, i) => { lampOn[i * 2 + 1] = c.state === 'fallen' ? 0 : 1; }); const s = [...lampOn].join(); if (s !== sign) { sign = s; lamps.geometry.attributes.aOne.needsUpdate = true; } mark(state); },

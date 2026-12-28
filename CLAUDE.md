@@ -26,6 +26,7 @@
 | 单位和敌人怎么设计 | `.claude/skills/ls-unit-design/SKILL.md` |
 | 街区、建筑、地标、破坏 | `.claude/skills/ls-scene-design/SKILL.md` |
 | 界面、触屏、小地图、卡片 | `.claude/skills/ls-ui-design/SKILL.md` |
+| 门户页（地球、城市卡、训练入口、档案）的样子、文案、检查 | `.claude/skills/ls-portal/SKILL.md` |
 | 弹道、爆炸、音效 | `.claude/skills/ls-fx-audio/SKILL.md` |
 | 素材怎么登记、调、烘焙、验收 | `.claude/skills/ls-assets/SKILL.md` |
 | 做过什么、改过什么 | `docs/CHANGELOG.md` |
