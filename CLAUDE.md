@@ -8,7 +8,7 @@
 
 | 要知道什么 | 读哪里 |
 |---|---|
-| 世界观（2035 六城）、名词、文风、背景故事的文案、能取和不能取 EVA / 战锤 40k 的什么 | `docs/design/WORLD.md` |
+| 世界观（2050 六城）、名词、文风、背景故事的文案、能取和不能取 EVA / 战锤 40k 的什么 | `docs/design/WORLD.md` |
 | 门户（地球）、战局、守城 / 战区 / 工厂、军械体系和六类兵种、分期 | `docs/design/EXPANSION.md`（设计图 `docs/design/portal/sheet.html`） |
 | 玩法、数值、单位、关卡 | `docs/design/GDD.md`（附录 B、C 覆盖正文里冲突的内容） |
 | 程序结构、同步协议、接口 | `docs/design/TECH.md` |
