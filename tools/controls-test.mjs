@@ -22,7 +22,8 @@ async function open(query, { w = 1920, h = 1080, lang = 'zh-CN', ...ctx } = {}) 
 }
 const SPEED = { anvil: 7, rain: 9, wick: 6.5, owl: 17 };
 
-if (on('routes')) for (const [kind, tx, tz] of [['anvil', -62, 136], ['rain', 70, 136], ['wick', 60, 60], ['owl', 150, 100]]) {
+// a click on the number of a gate is another thing (goto.js: rain stops 60 m short of it), so rain is sent to a bare piece of road
+if (on('routes')) for (const [kind, tx, tz] of [['anvil', -62, 136], ['rain', 70, 108], ['wick', 60, 60], ['owl', 150, 100]]) {
   const p = await open('go=1&tier=low&seed=12', { w: 1280, h: 720 }); await p.refit(kind); await wait(600); const a = await p.me();
   await p.keyboard.down('m'); await wait(1600); await p.rightClick(tx, tz); await p.keyboard.up('m'); const t0 = Date.now(), far = hyp(tx - a.x, tz - a.z), limit = far * 1.45 / SPEED[kind] + 8; let m = a, len = 0, still = 0, worst = 0, plaza = 1e9;
   for (;;) { await wait(200); const n = await p.me(), v = hyp(n.x - m.x, n.z - m.z); len += v; m = n; still = v < 0.3 ? still + 0.2 : 0; if (hyp(m.x - tx, m.z - tz) > 3) worst = Math.max(worst, still); plaza = Math.min(plaza, hyp(m.x - 2, m.z)); if (hyp(m.x - tx, m.z - tz) < 1.5 && still > 0.5 || hyp(m.x - tx, m.z - tz) < 9 && still > 3 || Date.now() - t0 > limit * 1000 || m.down) break; }

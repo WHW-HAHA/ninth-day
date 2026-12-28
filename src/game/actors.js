@@ -106,7 +106,7 @@ export function createActors(scene, fx, tier = () => 'high') {
         const o = i * 4, on = !p.down; ringA[o] = u.x; ringA[o + 1] = groundY(u.x, u.z) + 0.1; ringA[o + 2] = u.z; ringA[o + 3] = on ? (own ? 5.4 : (u.kind === 'wick' ? 3.6 : 4.5) * (u.team === 'mate' ? 1 : 0.84)) : 0;
         const c = RINGS[u.team]; ringC[o] = c[0]; ringC[o + 1] = c[1]; ringC[o + 2] = c[2]; ringC[o + 3] = u.aim;
         const vis = Math.abs(u.x - focus.x) < radius * 1.9 && Math.abs(u.z - focus.z) < radius * 1.5; if (u.kind === 'owl') { const roof = roofAt(u.x, u.z, 5), top = roofAt(u.x, u.z, 9), here = roofAt(u.x, u.z); u.floor = here ? topAt(u.x, u.z) : groundY(u.x, u.z); u.flat = roof === here; u.over = ease(u.over ?? 0, here ? 1 : 0, dt, 3); ringA[o + 1] = u.floor + 0.1;
-          if (on) { const low = p.supply === 1 && u.flat && u.speed < 1.5 && t - u.shotT > 1.5; u.y = ease(u.y, low ? u.floor + 2.4 : Math.max(UNITS.owl.y, top + 3.5), dt, low ? 1.1 : 2.2);      // always at the same height, but for the lift housing on the tallest houses: that stands higher than it flies
+          if (on) { const low = p.supply === 1 && u.flat && u.speed < 1.5 && t - u.shotT > 1.5; const out = p.call === 'wick'; u.y = ease(u.y, out ? (roof || u.floor) + 2.4 : low ? u.floor + 2.4 : Math.max(UNITS.owl.y, top + 3.5), dt, low && !out ? 1.1 : 2.2);      // always at the same height, but for the lift housing on the tallest houses: that stands higher than it flies
             if (!fx.whole()) under(u, own); } } else u.y = groundY(u.x, u.z);
         anim.notice(u, p, vis); show(u, vis); if (vis) anim.pose(u, p, dt, armed);
       }

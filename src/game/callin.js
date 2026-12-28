@@ -9,7 +9,7 @@ import { DAY } from './day.js';
 import { T } from './text.js';
 
 export const HEAVY = Object.keys(MERIT.price), price = k => MERIT.price[k] * CROWD_X, fmt = n => Math.round(n).toLocaleString('en-US');      // cheapest first: keys 1, 2, 3
-const PI = Math.PI, HOLD = 0.4, AMBER = [1, 0.55, 0.16], PALE = [0.5, 0.66, 0.74], DIM = DAY ? 0.55 : 0.3;      // HOLD: seconds inside a depot before calling, so that the squad does not stop on its very edge
+const PI = Math.PI, HOLD = 0.4, AMBER = [1, 0.55, 0.16], PALE = [0.3, 0.4, 0.45], DIM = DAY ? 0.55 : 0.3;      // HOLD: seconds inside a depot before calling, so that the squad does not stop on its very edge
 // The arcs are open at one side and faint, and nothing here blinks: the user has complained about glare twice and about jumping marks once.
 const CSS = `#merit{margin:.5em 0 .35em}#merit .t{display:flex;align-items:baseline;gap:.4em;font-size:.88em;color:var(--dim);white-space:nowrap}#merit b{color:var(--ink);font:600 1.1em/1 var(--num);font-variant-numeric:tabular-nums}#merit em{font-style:normal}#merit .g{margin-left:auto}
 #merit .ln{height:2px;background:#fff2;margin-top:.3em;position:relative}#merit .ln i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:var(--amber)}body.daylight #merit .ln{background:#0007}
@@ -82,7 +82,7 @@ export function createCallIn({ faces, input, going, say, click, chime }) {
         guides.show(ARC, u.x, u.z, p.kind === 'wick' ? 4.2 : 5, 0.1, AMBER, { k: DIM, dir: PI, half: Math.max(0.05, (off ? 1 - shown : shown) * PI * 0.92), y: (u.kind === 'owl' ? u.floor ?? 0 : u.y) + 0.25 });
         const c = cards.find(c => c.k === p.call); if (c) put(c.ring, 'strokeDasharray', `${(shown * 63).toFixed(0)} 63`);
       } else if (leftWas >= 0) { leftWas = -1; shown = 0; for (const c of cards) put(c.ring, 'strokeDasharray', '0 63'); }
-      const q = t - guard; if (q >= 0 && q < MERIT.guard && !p.down) { const k = DIM * Math.min(1, q * 5, (MERIT.guard - q) * 3); for (const d of [-1, 1]) guides.show(ARC, u.x, u.z, 3.4, 0.1, PALE, { k, dir: d * PI / 2, half: 0.95, y: u.y + 0.25 }); }
+      const q = t - guard; if (q >= 0 && q < MERIT.guard && !p.down) { const k = DIM * 0.5 * Math.min(1, q * 5, (MERIT.guard - q) * 3); for (const d of [-1, 1]) guides.show(ARC, u.x, u.z, 3.4, 0.1, PALE, { k, dir: d * PI / 2, half: 0.95, y: u.y + 0.25 }); }
     },
   };
 }

@@ -340,6 +340,8 @@ sim.drainEvents()                      // 本步产生的事件数组
 
 ### 8.13 客户端还要改的（逻辑这边不改 `src/game`）
 
+> 1–5 已在 C-065 做完（`src/game/callin.js`、`session.js`、`ammo.js`、`text.js`、`input.js`）。还差：没有提前下车的按钮；游隼打光后不画降落，直接换成三个人。
+
 1. **不再给白拿的重装备**：开始页选单位、开局集结、灯塔换单位、阵亡换单位（`hud.js` 的 `#swap`、`session.js` 里 `seat(kind)` 和用 `KIT` 选座位的地方）都改成「呼叫」。`hello.kind`、`join` 的 `kind` 已被忽略。
 2. 呼叫按钮：价格 `MERIT.price` × 3、战功 `merit` × 3、`callable()` 的原因、`state.slots`；发 `cmd.kind`。提前下车发 `kind:'wick'`。
 3. 事件 `call / callOff / kind / bail / refused / climb`；`moveUnit` 预测对象抄 `call`；游隼 `call === 'wick'` 时画它降下来、放下三个人。

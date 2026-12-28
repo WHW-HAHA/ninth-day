@@ -39,7 +39,7 @@
 
 1. `node build.mjs` 只更新 `docs/play/`（开发版和测试空间 `lab.html`），**不会**动正式游戏。
 2. 每个看得见、摸得着的新功能，交付时在 `src/lab/items.js` 加一行：标题、看什么、怎么摆场景。做完并经主会话验收后才把 `ready` 改成 `true`；返工后把 `v` 加一，用户以前的判断就作废重测。
-3. 用户在测试空间点「通过 / 不行」，点「复制结果」发回来。
+3. 用户用的是**固定的测试空间 `docs/test/lab.html`**：主会话验收后运行 `node tools/release.mjs <提交> --lab` 更新它，agent 做到一半的东西不会出现在里面。`docs/play/lab.html` 是开发用的。用户点「通过 / 不行」，点「复制结果」发回来。**通过的从 `src/lab/items.js` 删掉**（用户 12-28），结论记在 CHANGELOG。
 4. 用户通过的，由主会话提交并运行 `node tools/release.mjs <提交编号>` 放进 `docs/game/`。它只从提交打包，不拿工作目录里的半成品；夜战、白昼有一个打不开就不发布。**agent 不运行它，也不手改 `docs/game/`。**
 5. 测试空间用的就是游戏本身的代码，只从外面控制（`src/lab/ground.js`）。它依赖 `sim.debug` 上的 `refit`、`hurt`、`hitGate`、`field.step`、`field.take`、`field.haste`、`field.shut`，改名要同时改它，并跑 `node tools/lab-check.mjs`。
 
@@ -55,6 +55,7 @@
 ```
 node build.mjs                      # 打包全部页面
 node tools/lab-check.mjs            # 测试空间的操作测试
+node tools/call-check.mjs           # 战功呼叫、下车、开始页（--shots 出图，VER=v3 换文件名）
 node tools/release.mjs <提交> --try  # 试打正式版；去掉 --try 就是发布（只由主会话做）
 node tools/sim-test.mjs             # 游戏逻辑测试
 node tools/net-test.mjs             # 联网测试
