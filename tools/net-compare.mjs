@@ -6,7 +6,7 @@ const turn = d => Math.abs(((d + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math
 export function compare(s, f) {
   const wrong = [], near = (what, a, b, tol) => { if (!(Math.abs(a - b) <= tol)) wrong.push(`${what} ${a} != ${b}`); }, same = (what, a, b) => { if (a !== b) wrong.push(`${what} ${a} != ${b}`); };
   same('tick', s.tick, f.tick); same('phase', s.phase, f.phase); same('wave', s.wave, f.wave); near('time', s.time, f.time, 1e-6); near('phaseT', s.phaseT, f.phaseT, TICK); near('phaseLen', s.phaseLen, f.phaseLen, TICK);
-  near('tower', s.tower.hp, f.tower.hp, 1); near('beam', turn(s.tower.beam - f.tower.beam), 0, ANG); near('towerMax', s.tower.maxHp, f.tower.maxHp, 0.5);
+  near('tower', s.tower.hp, f.tower.hp, 1); s.tower.beams.forEach((b, i) => { const o = f.tower.beams[i]; near('beam ' + i, turn(b.a - o.a), 0, ANG); near('lamp ' + i, b.k, o.k, 0.011); same('lamp on ' + i, b.on, o.on); }); near('haste', s.field.haste, f.field.haste, 0.006); near('towerMax', s.tower.maxHp, f.tower.maxHp, 0.5);
   s.zones.forEach((z, i) => { same(`zone ${i} dark`, z.dark, f.zones[i].dark); near(`zone ${i} light`, z.light, f.zones[i].light, 1 / Q.light); near(`zone ${i} relay`, z.relayProgress, f.zones[i].relayProgress, 0.51 / Q.relay); near(`zone ${i} crowd`, z.crowd, f.zones[i].crowd, 0.51 / Q.crowd); });
   s.gates.forEach((g, i) => { same(`gate ${i} broken`, g.broken, f.gates[i].broken); same(`gate ${i} hot`, g.hot, f.gates[i].hot); near(`gate ${i} hp`, g.hp, f.gates[i].hp, 1); near(`gate ${i} maxHp`, g.maxHp, f.gates[i].maxHp, 0.5); });
   s.players.forEach((p, i) => {

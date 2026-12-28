@@ -2,6 +2,7 @@
 // node tools/balance.mjs [matches=60] [skill=0.5] [difficulty=1] [firstSeed=1] [expertMatches=matches/2]
 //   --into file.json            add these matches to the file and report on everything in it: large samples in runs of under a minute
 //   --set WAVES.flow=1.1        try another value of a constant without editing it (repeatable)
+//   --foot                      nobody ever calls a heavy unit: what infantry can do alone (GDD C.25)
 //   --brief                     three lines instead of the full report
 //   --sens                      ordinary win rate with the horde 10 % thinner, as is, and 10 % thicker
 //   --upgrades [anvil rain ..]  every upgrade pick: all units of a kind take option A, then option B
@@ -18,6 +19,7 @@ for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--set') se
 const [n = 60, skill = 0.5, difficulty = 1, seed0 = 1, nx = Math.round(n / 2)] = nums;
 const setConst = (path, v) => { const ks = path.split('.'), last = ks.pop(); let o = K; for (const k of ks) o = o[k]; if (o?.[last] === undefined) throw new Error('no constant ' + path); o[last] = v; };
 for (const s of sets) { const [p, v] = s.split('='); setConst(p, JSON.parse(v)); }
+if (flags.has('foot')) for (const k in K.MERIT.price) K.MERIT.price[k] = 1e6;
 const mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1), pct = v => (v * 100).toFixed(0) + '%', f1 = v => v.toFixed(1);
 const inner = (x, z) => Math.abs(x) < 110 && z > -110 && z < 100;       // the middle ring and inwards
 
@@ -28,10 +30,11 @@ function play({ seed, sk = skill, flow, force }) {
   const sim = createSim({ seed, botSkill: sk, difficulty }), s = sim.state, faced = new Float64Array(10), kills = new Float64Array(10), t0 = performance.now(), ends = [], lulls = [];
   let peak = 0, steps = 0, early = 0, fell = 0, back = 0, events = 0, worst = 0, bossT = 0, entry = null, bossAt = null, relitLull = 0, darkHalf = null, depotLost = 0, depotBack = 0;
   const kindly = () => Object.fromEntries(KINDS.map(k => [k, 0])), use = { up: kindly(), dry: kindly(), swap: kindly(), run: kindly(), trips: kindly(), far: kindly(), all: kindly(), wait: 0, served: 0, sight: 0, blocked: 0 }, was = s.players.map(p => ({ supply: 0, load: 0, got: false })), crates = new Set(L.depots.filter(d => !d.always).map(d => d.zone));
+  const seat = { score: kindly(), foe: kindly(), calls: kindly(), first: [] }, had = s.players.map(() => ({ score: 0, foe: 0, calls: 0 }));
   /** Every step: who is out of ammunition, who has just been resupplied. Once a second: what stands before the tanks' guns. */
   function watch() {
     for (const p of s.players) {
-      const w = was[p.slot], k = p.kind, l = loadOf(p); if (p.supply === 1 && w.supply !== 1) { w.load = l; w.got = true; } if (p.supply === 0 && w.got) { w.got = false; if (l - w.load > 0.1) use.trips[k]++; } w.supply = p.supply; if (p.supply === 2) use.wait++; if (p.supply === 1) use.served++;
+      const w = was[p.slot], k = p.kind, l = loadOf(p), h = had[p.slot]; seat.score[k] += p.score - h.score; seat.foe[k] += p.foeDmg - h.foe; h.score = p.score; h.foe = p.foeDmg; if (p.supply === 1 && w.supply !== 1) { w.load = l; w.got = true; } if (p.supply === 0 && w.got) { w.got = false; if (l - w.load > 0.1) use.trips[k]++; } w.supply = p.supply; if (p.supply === 2) use.wait++; if (p.supply === 1) use.served++;
       if (p.down) continue; use.up[k]++; if (k === 'wick' || k === 'rain' ? l <= 0 : p.ammo < 1) use.dry[k]++; if (k === 'rain' && p.reload > 0) use.swap[k]++; if (p.run) use.run[k]++;
       if (k === 'anvil' && s.tick % 10 === 0 && p.ammo > 0) { const R = K.UNITS.anvil.main.range, o = sight(sim.debug, p, p.aim, R); if (o.at > 0) use.sight++; else if (o.wall < R) for (let d = o.wall; d <= R; d += 4) { const c = L.cellOf(p.x + Math.sin(p.aim) * d, p.z + Math.cos(p.aim) * d); if (c >= 0 && s.field.walkers[c] + s.field.runners[c] > 0.6) { use.blocked++; break; } } }
     }
@@ -40,6 +43,7 @@ function play({ seed, sk = skill, flow, force }) {
   while (s.phase !== 'dawn' && s.phase !== 'lost' && s.tick < 14000) {
     const t = performance.now(); sim.step(); worst = Math.max(worst, performance.now() - t); steps++; watch(); const ev = sim.drainEvents(); events += ev.length;
     for (const e of ev) {
+      if (e.t === 'kind' && e.kind !== 'wick') { seat.calls[e.kind]++; if (!had[e.slot].calls++) seat.first.push(s.time); }
       if (e.t === 'gateBreak') { if (s.phase !== 'boss') early++; } else if (e.t === 'zoneLit') { if (s.phase === 'lull') relitLull++; if (crates.has(e.zone)) depotBack++; } else if (e.t === 'zoneDark') { if (crates.has(e.zone)) depotLost++; }
       else if (e.t === 'waveEnd') ends.push([dark(), open()]); else if (e.t === 'waveStart') { if (e.boss) bossAt = s.tower.hp / s.tower.maxHp; else lulls.push([dark(), open()]); }
       else if (e.t === 'kills') { let g = 0, m = 1e9; GATES.forEach((o, i) => { const d = Math.hypot(o.x - e.x, o.z - e.z); if (d < m) { m = d; g = i; } }); if (m < 75) kills[g] += e.n; const p = s.players[e.slot]; use.all[p.kind] += e.n; if (Math.hypot(p.x - e.x, p.z - e.z) > 100) use.far[p.kind] += e.n; }
@@ -52,22 +56,27 @@ function play({ seed, sk = skill, flow, force }) {
     if (s.phase === 'boss') bossT = s.phaseT;
   }
   for (const [o, k, v] of undo.reverse()) o[k] = v;
-  const by = Object.fromEntries(KINDS.map(k => { const l = s.players.filter(p => p.kind === k); return [k, { score: mean(l.map(p => p.score)), kills: mean(l.map(p => p.kills)), foe: mean(l.map(p => p.foeDmg)), deaths: mean(l.map(p => p.deaths)) }]; }));
-  const ground = mean(s.players.filter(p => p.kind !== 'owl').map(p => p.deaths));
-  const heads = kindly(); for (const p of s.players) heads[p.kind]++;
-  return { use, heads, depotLost, depotBack, won: s.phase === 'dawn', wave: s.wave, time: s.time, bossT, ...s.stats, early, fell, peak, by, ground, kills: [...kills], ends, lulls, entry, bossAt, relitLull, darkHalf, darkEnd: dark(), tower: s.tower.hp / s.tower.maxHp, ms: (performance.now() - t0) / steps, worst, events: events / s.time };
+  const sc = s.players.map(p => p.score).sort((a, b) => a - b), heads = kindly(); heads.wick = 30; seat.p10 = sc[2]; seat.mid = sc[15]; seat.p90 = sc[27]; seat.deaths = mean(s.players.map(p => p.deaths)); seat.unspent = mean(s.players.map(p => p.merit));
+  return { use, heads, depotLost, depotBack, won: s.phase === 'dawn', wave: s.wave, time: s.time, bossT, ...s.stats, early, fell, peak, seat, kills: [...kills], ends, lulls, entry, bossAt, relitLull, darkHalf, darkEnd: dark(), tower: s.tower.hp / s.tower.maxHp, ms: (performance.now() - t0) / steps, worst, events: events / s.time };
 }
 /** One line per run of the script, for trying many values. */
 function brief(runs) {
-  const sh = (f, l = runs) => pct(l.filter(f).length / (l.length || 1)), a = (k, l = runs) => mean(l.map(r => r[k])), w = runs.filter(r => r.won), lo = runs.filter(r => !r.won), p = runs.filter(r => r.bossInPlaza), t = (k, i) => [...Array(8).keys()].map(q => f1(mean(runs.map(r => r[k][q]?.[i]).filter(v => v !== undefined)))).join(' '), sc = KINDS.map(k => mean(runs.map(r => r.by[k].score)));
+  const sh = (f, l = runs) => pct(l.filter(f).length / (l.length || 1)), a = (k, l = runs) => mean(l.map(r => r[k])), w = runs.filter(r => r.won), lo = runs.filter(r => !r.won), p = runs.filter(r => r.bossInPlaza), t = (k, i) => [...Array(8).keys()].map(q => f1(mean(runs.map(r => r[k][q]?.[i]).filter(v => v !== undefined)))).join(' ');
   const u = usage(runs);
-  console.log(`win ${sh(r => r.won)} | break ${sh(r => r.early)} n${f1(a('early'))} rebuilt ${f1(a('gatesRebuilt'))} fell ${sh(r => r.fell)} | lost ${f1(a("zonesLost"))} relit ${f1(a("zonesLit"))} (lull ${f1(a("relitLull"))}) | lit at dawn ${pct(1 - a('darkEnd', w) / 27)} dark when lost ${pct(a('darkEnd', lo) / 27)} | plaza ${sh(r => r.bossInPlaza)} survives ${sh(r => r.won, p)} bossHp ${pct(mean(p.map(r => r.entry.hp)))} tower ${pct(mean(p.map(r => r.entry.tower)))} limit ${sh(r => r.bossT >= MATCH.bossMax)} early loss ${sh(r => r.bossGate < 0)}\n   deaths ${KINDS.map(k => mean(runs.map(r => r.by[k].deaths)).toFixed(2)).join(' ')} | score ${sc.map(v => v.toFixed(0)).join(' ')} spread ${pct(Math.max(...sc) / Math.min(...sc) - 1)} | kills ${(a('killed') / 1000).toFixed(1)}k | ${f1(a('time') / 60)} min boss ${a('bossT').toFixed(0)} s\n   dark ${t('ends', 0)} -> ${t('lulls', 0)}   open ${t('ends', 1)} -> ${t('lulls', 1)}
+  console.log(`win ${sh(r => r.won)} | break ${sh(r => r.early)} n${f1(a('early'))} rebuilt ${f1(a('gatesRebuilt'))} fell ${sh(r => r.fell)} | lost ${f1(a("zonesLost"))} relit ${f1(a("zonesLit"))} (lull ${f1(a("relitLull"))}) | lit at dawn ${pct(1 - a('darkEnd', w) / 27)} dark when lost ${pct(a('darkEnd', lo) / 27)} | plaza ${sh(r => r.bossInPlaza)} survives ${sh(r => r.won, p)} bossHp ${pct(mean(p.map(r => r.entry.hp)))} tower ${pct(mean(p.map(r => r.entry.tower)))} limit ${sh(r => r.bossT >= MATCH.bossMax)} early loss ${sh(r => r.bossGate < 0)}\n   ${seats(runs).join(' | ')}\n   peak ${a('peak').toFixed(0)} | kills ${(a('killed') / 1000).toFixed(1)}k | ${f1(a('time') / 60)} min boss ${a('bossT').toFixed(0)} s\n   dark ${t('ends', 0)} -> ${t('lulls', 0)}   open ${t('ends', 1)} -> ${t('lulls', 1)}
    trips ${u('trips', f1)} | dry ${u('dry')} | beyond 100 m ${u('far')} | depots ${f1(a('depotLost'))}/${f1(a('depotBack'))}`);
+}
+/** Heavy units and what they bring; the scores of the 30 people of a match. */
+function seats(runs) {
+  const sum = f => runs.reduce((n, r) => n + f(r), 0), H = ['owl', 'anvil', 'rain'], calls = k => sum(r => r.seat.calls[k]) || 1, per = f => H.map(k => (sum(r => f(r, k)) / calls(k)).toFixed(0)).join('/'), all = sum(r => r.killed) || 1, first = runs.flatMap(r => r.seat.first).sort((a, b) => a - b), late = r => r.seat.first.length;
+  return [`calls a head ${(sum(r => H.reduce((n, k) => n + r.seat.calls[k], 0)) / 30 / runs.length).toFixed(2)} (owl/anvil/rain a match ${H.map(k => (sum(r => r.seat.calls[k]) / runs.length).toFixed(0)).join('/')}), first at ${(first[Math.floor(first.length * 0.1)] ?? 0).toFixed(0)}/${(first[first.length >> 1] ?? 0).toFixed(0)}/${(first[Math.floor(first.length * 0.9)] ?? 0).toFixed(0)} s (10/50/90 %), ${f1(30 - sum(late) / runs.length)} never`,
+    `bodies a call ${per((r, k) => r.use.all[k])}, elite damage a call ${per((r, k) => r.seat.foe[k])}, seconds a call ${per((r, k) => r.use.up[k] / 10)}`, `kills by heavies ${pct(sum(r => H.reduce((n, k) => n + r.use.all[k], 0)) / all)} (${H.map(k => pct(sum(r => r.use.all[k]) / all)).join('/')})`,
+    `score a minute wick/owl/anvil/rain ${['wick', ...H].map(k => (sum(r => r.seat.score[k]) / (sum(r => r.use.up[k]) || 1) * 600).toFixed(0)).join('/')}`, `person's score p10/median/p90 ${['p10', 'mid', 'p90'].map(k => (sum(r => r.seat[k]) / runs.length).toFixed(0)).join('/')}, deaths ${(sum(r => r.seat.deaths) / runs.length).toFixed(2)}, merit left ${(sum(r => r.seat.unspent) / runs.length).toFixed(0)}`];
 }
 /** Per kind: trips per unit, or shares of the time on its wheels / of its kills. */
 function usage(runs) {
   const sum = (k, key) => runs.reduce((n, r) => n + r.use[key][k], 0), heads = k => runs.reduce((n, r) => n + r.heads[k], 0) || 1;
-  return (key, f = pct) => KINDS.map(k => (key === 'trips' ? f(sum(k, key) / heads(k)) : f(sum(k, key) / (sum(k, key === 'far' ? 'all' : 'up') || 1)))).join(' ');
+  return (key, f = pct) => KINDS.map(k => (key === 'trips' ? (k === 'wick' ? f(sum(k, key) / heads(k)) : '-') : f(sum(k, key) / (sum(k, key === 'far' ? 'all' : 'up') || 1)))).join(' ');
 }
 function report(name, runs) {
   const share = (f, l = runs) => pct(l.filter(f).length / (l.length || 1)), avg = (k, l = runs) => mean(l.map(r => r[k])), boss = runs.filter(r => r.bossGate >= 0), inP = runs.filter(r => r.bossInPlaza), won = runs.filter(r => r.won), lost = runs.filter(r => !r.won);
@@ -86,14 +95,11 @@ function report(name, runs) {
   console.log(`boss walks into the plaza       ${share(r => r.bossInPlaza)}   (boss phase reached ${share(r => r.bossGate >= 0)}, mean length ${f1(mean(boss.map(r => r.bossT)))} s; killed on the way in ${share(r => r.won && !r.bossInPlaza)})`);
   console.log(`  lighthouse survives that      ${share(r => r.won, inP)}   (on entry: boss hp ${pct(mean(inP.map(r => r.entry.hp)))}, lighthouse ${pct(mean(inP.map(r => r.entry.tower)))}, ${f1(mean(inP.map(r => r.entry.t)))} s in; at boss call lighthouse ${pct(mean(boss.map(r => r.bossAt)))})`);
   console.log(`  decided by the time limit     ${share(r => r.bossT >= MATCH.bossMax)}`);
-  const sc = KINDS.map(k => mean(runs.map(r => r.by[k].score))), de = k => mean(runs.map(r => r.by[k].deaths)); console.log(`contribution per head           ${KINDS.map((k, i) => k + ' ' + sc[i].toFixed(0)).join('  ')}   spread ${pct(Math.max(...sc) / Math.min(...sc) - 1)}`);
-  console.log(`  bodies                        ${KINDS.map(k => k + ' ' + mean(runs.map(r => r.by[k].kills)).toFixed(0)).join('  ')}`);
-  console.log(`  damage to elites              ${KINDS.map(k => k + ' ' + mean(runs.map(r => r.by[k].foe)).toFixed(0)).join('  ')}`);
-  console.log(`  deaths                        ${KINDS.map(k => k + ' ' + de(k).toFixed(2)).join('  ')}   ground mean ${avg('ground').toFixed(2)}, owl / ground ${(de('owl') / (avg('ground') || 1)).toFixed(2)}`);
+  for (const l of seats(runs)) console.log(l);
   const u = usage(runs), tot = k => runs.reduce((n, r) => n + r.use[k], 0);
   console.log(`                                anvil rain wick owl`);
   console.log(`resupplies per unit             ${u('trips', f1)}   (waiting for a bay: ${pct(tot('wait') / (tot('wait') + tot('served')))} of the time at depots)`);
-  console.log(`time out of ammunition          ${u('dry')}   (rain changing pods: ${u('swap').split(' ')[1]})   sprinting ${u('run')}`);
+  console.log(`time out of ammunition          ${u('dry')}   sprinting ${u('run')}`);
   console.log(`kills beyond 100 m              ${u('far')}   tank's line of sight blocked ${pct(tot('blocked') / (tot('blocked') + tot('sight')))}`);
   console.log(`forward depots lost / regained  ${f1(avg('depotLost'))} / ${f1(avg('depotBack'))}`);
   console.log(`bodies stopped near each gate   ${GATES.map((g, i) => mean(runs.map(r => r.kills[i])).toFixed(0)).join(' ')}   (quietest gate in any match: ${Math.min(...runs.map(r => Math.min(...r.kills))).toFixed(0)})`);
@@ -119,8 +125,8 @@ else if (flags.has('sens')) {
   const F = [0.9, 1, 1.1], all = await run(Object.fromEntries(F.map(flow => ['x' + flow, seeds(n, { flow })]))); console.log(`flow   wins   plaza  kills  dark at wave 8 end   (skill ${skill}, same seeds for each)`);
   F.forEach(f => { const l = all['x' + f]; console.log(`x${f.toFixed(1)}   ${wins(l)}/${l.length} ${pct(wins(l) / l.length)}   ${pct(l.filter(r => r.bossInPlaza).length / l.length)}   ${mean(l.map(r => r.killed)).toFixed(0)}   ${f1(mean(l.map(r => r.ends[7]?.[0] ?? 27)))}`); });
 } else if (flags.has('upgrades')) {
-  const ks = words.length ? words : KINDS, rows = ks.flatMap(k => [0, 1].flatMap(p => [0, 1].map(c => [k, p, c]))), all = await run(Object.fromEntries(rows.map(force => [force.join(' '), seeds(n, { force })]))); console.log(`kind pick option       wins      contribution of the kind   its deaths   (same seeds for each)`);
-  rows.forEach(([k, p, c]) => { const l = all[[k, p, c].join(' ')]; console.log(`${k.padEnd(6)} ${p + 1} ${UPGRADES[k][p][c].id.padEnd(10)} ${wins(l)}/${l.length} ${pct(wins(l) / l.length)}   ${mean(l.map(r => r.by[k].score)).toFixed(0)}   ${mean(l.map(r => r.by[k].deaths)).toFixed(2)}`); });
+  const ks = words.length ? words : KINDS, rows = ks.flatMap(k => [0, 1].flatMap(p => [0, 1].map(c => [k, p, c]))), all = await run(Object.fromEntries(rows.map(force => [force.join(' '), seeds(n, { force })]))); console.log(`kind pick option       wins      score a minute in that kind   (same seeds for each)`);
+  rows.forEach(([k, p, c]) => { const l = all[[k, p, c].join(' ')]; console.log(`${k.padEnd(6)} ${p + 1} ${UPGRADES[k][p][c].id.padEnd(10)} ${wins(l)}/${l.length} ${pct(wins(l) / l.length)}   ${(l.reduce((n, r) => n + r.seat.score[k], 0) / (l.reduce((n, r) => n + r.use.up[k], 0) || 1) * 600).toFixed(0)}`); });
 } else {
   const all = await run({ ordinary: seeds(n, {}), expert: seeds(nx, { sk: 1 }, 1000) }), show = flags.has('brief') ? (_, r) => brief(r) : report;
   if (all.ordinary.length) show(`skill ${skill}, difficulty ${difficulty}`, all.ordinary); if (all.expert.length) show(`skill 1, difficulty ${difficulty}`, all.expert);

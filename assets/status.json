@@ -3,7 +3,7 @@
   "building.low": {"version":1,"status":"accepted","shape":"952451d9b333"},
   "building.mid": {"version":1,"status":"accepted","shape":"a2da6c083748"},
   "building.tower": {"version":1,"status":"accepted","shape":"a966b2122bc8"},
-  "foe.boss": {"version":1,"status":"accepted","shape":"40ddfd376733"},
+  "foe.boss": {"version":2,"status":"review","shape":"7a320adf6369","past":[{"version":1,"status":"accepted","shape":"40ddfd376733"}]},
   "foe.brute": {"version":1,"status":"accepted","shape":"d529a361e791"},
   "foe.spitter": {"version":1,"status":"accepted","shape":"a3fb3d5ba4f1"},
   "landmark.hospital": {"version":1,"status":"accepted","shape":"98da9b6169f7"},
@@ -39,5 +39,5 @@
   "unit.anvil": {"version":1,"status":"accepted","shape":"447a2456cb1e"},
   "unit.owl": {"version":1,"status":"accepted","shape":"91d5713cd703"},
   "unit.rain": {"version":1,"status":"accepted","shape":"44762232a769"},
-  "unit.wick": {"version":1,"status":"accepted","shape":"20f16137a60f"}
+  "unit.wick": {"version":4,"status":"review","shape":"239c3cee1a70","past":[{"version":1,"status":"accepted","shape":"20f16137a60f"},{"version":2,"status":"review","shape":"04ec428ce7be"},{"version":3,"status":"review","shape":"6acd65ef076f"}]}
 }

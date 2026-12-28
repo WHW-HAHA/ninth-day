@@ -1,6 +1,7 @@
 // Elites and the boss: real bodies with hit points. They walk the shortest way to the lighthouse and ignore the lure of the lamps.
 import { FOES, DT, HORDE } from '../shared/constants.js';
 import { wrap } from './units.js';
+import { roadField } from './field.js';
 
 const N = 160;
 export function spawnFoe(S, type, gate, scale = 1) {
@@ -11,9 +12,9 @@ export function spawnFoe(S, type, gate, scale = 1) {
   const f = { id: S.nextId++, type, x, z, ry: Math.atan2(-G.d[0], -G.d[1]), hp: F.hp * scale, maxHp: F.hp * scale, state: 'walk', hitT: 0, gate, t: 0 };
   S.state.foes.push(f); S.ev({ t: 'foeSpawn', id: f.id, type, gate, x, z }); return f;
 }
-/** Next waypoint: centre of the lowest neighbour cell on the way to the lighthouse. */
+/** Next waypoint: centre of the lowest neighbour cell on the way to the lighthouse. The boss is wider than an alley and has its own way along the roads. */
 function ahead(S, f) {
-  const c = S.L.cellOf(f.x, f.z), i = c % N, j = (c / N) | 0; let best = S.T[c], t = -1;
+  const c = S.L.cellOf(f.x, f.z); if (f.type === 'boss') return roadField(S.L).next[c]; const i = c % N, j = (c / N) | 0; let best = S.T[c], t = -1;
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const k = (j + dz) * N + i + dx; if (i + dx < 0 || i + dx >= N || j + dz < 0 || j + dz >= N || S.T[k] === 0xffff) continue; if (dx && dz && (!S.L.grid.walk[c + dx] || !S.L.grid.walk[c + dz * N])) continue; const v = S.T[k] + (dx && dz ? 4 : 0); if (v < best) { best = v; t = k; } }
   return t;
 }

@@ -15,21 +15,33 @@ export const MATCH = {
 export const HORDE = {
   cap: 15.5,                                 // bodies per 4 m cell
   walker: 1.2, runner: 3,
-  dark: 1.25, beam: 0.4,                     // speed factors
-  beamPeriod: 20, beamLinger: 2.5, beamRange: 270,
+  dark: 1.25, beam: 0.7,                     // speed factors: in the dark, in a beam of the lighthouse that has come to rest
+  beamHalf: 0.175, beamRange: 270,           // half the width of a beam in radians, and how far it reaches
+  beamPeriod: Infinity, beamLinger: 0.5,     // of the old turning beam: only here until the page has stopped reading them
   lure: 0.72,                                // a lit relay box pulls the horde if the detour is under (1 - lure) of its distance to the tower
   gnaw: 1,                                   // barricade damage per body in the front row, per second
   tower: 0.38,                               // lighthouse damage per body at its foot, per second
-  bite: 2,                                   // damage per second to a unit, per body in its cell (neighbours count a quarter)
-  biteMax: 70,
-  scent: 3, turn: 1.6,                       // bodies within this many cells of a ground unit turn on it, at this multiple of their speed
+  bite: 9,                                   // damage per second to a unit, per body in its cell (neighbours count a quarter); a unit's `hide` is the share that gets through its plates
+  biteMax: 100,
+  // Over the barricade: where the row in front of a standing one has held `pack` bodies a cell for `after` seconds, `rate` a second climb over the heap, one spot at a time; it stops as soon as the row is under `thin`
+  climb: { pack: 7, thin: 5, after: 6, rate: 6 },
+  // Bodies that have a way to a ground unit of at most so many metres go for it (runners notice it from further off): all of them within `near`, falling to the share `far` at the edge, `pace` times their speed.
+  // At most `bodies` for one unit, the nearest ones: a person draws a crowd, not the whole assault of a gate. Worked out anew every `every` steps
+  hunt: { walker: 28, runner: 40, near: 12, far: 0.4, bodies: 100, pace: 1.3, every: 5 },
   ebb: 0.35,                                 // between waves the tide outside the line slackens: pace and gnawing drop to this
   lullToll: 2,                               // between waves the lighthouse burns at full power and dazzles them: hits take this much more
   glare: 1.5,                                // the power of dead blocks goes to the lighthouse: with all of them dark, hits would take this much more on top
   share: 0.4,                                // a hit takes at most this share of the bodies it covers, so thin crowds leak through and dense ones pay
 };
 
-export const GATE = { hp: 1200, repair: 6, rebuild: 11, repairRange: 17, sealAt: 0.3, clearR: 9, clearN: 16, low: 0.35,
+/**
+ * Where the two beams of the lighthouse point (src/sim/beams.js). Degrees and seconds. apart: least angle between them; hold: a beam stays at least so long once it is there; better, least: a new direction
+ * must be this many times, and this many bodies, worse than the one it has; turn: a second, at most, with ease a second to get going and to stop; settled: closer than this counts as there; rest: so long after that it begins to slow people;
+ * moving, lull: brightness on the way and in a pause; up, down: seconds from dark to bright and back; broken, gate, foe: what a fallen barricade, a worn one and an elite count, in bodies.
+ */
+export const BEAM = { apart: 25, hold: 10, better: 1.3, least: 15, turn: 20, ease: 15, settled: 4, rest: 1.5, moving: 0.4, lull: 0.5, up: 2.5, down: 0.8, broken: 120, gate: 80, foe: 25 };
+
+export const GATE = { hp: 1700, repair: 6, rebuild: 11, repairRange: 17, sealAt: 0.3, clearR: 9, clearN: 16, low: 0.35,
   lull: 3, lullClearN: 60 };                 // between waves barricades go up this much faster and with more stragglers about
 export const ZONE = {
   crowd: 80, crowdCore: 165,                 // bodies in the zone that kill its light in `fall` seconds
@@ -50,72 +62,92 @@ export const REGEN = { after: 6, rate: 0.05 };
  * load: what a full unit carries. ammo rounds for the main gun (rain: rockets in the pod on the rails), spare pods or coax belts in reserve,
  * belt rounds in the coax belt, charges ability uses.
  */
+/** What direct fire is stopped by: a cell with more than `blocks` bodies in it (the page draws three people for each). depth: how far into the crowd it still kills. */
+export const BULLET = { blocks: 0.06, depth: 3, light: ['rifle', 'pistol', 'gatling', 'mg'] };       // light: what a brute's hide stops most of (FOES.brute.hide)
 export const UNITS = {
-  anvil: { hp: 420, speed: 7, run: 1.6, turn: 1.5, aimTurn: 2.4, r: 2.4, y: 0, block: 3.3, repair: 1, relay: 1,
-    load: { ammo: 24, belt: 100, spare: 5, charges: 4 },
+  anvil: { hp: 420, hide: 0.4, speed: 7, run: 1.6, turn: 1.5, aimTurn: 2.4, r: 2.4, y: 0, block: 3.3, repair: 1, relay: 1,
+    load: { ammo: 16, belt: 100, spare: 5, charges: 3 },
     // direct fire: goes through everything for `pierce` metres after the first body, `half` to each side, then bursts
-    main: { w: 'cannon', period: 4, range: 220, pierce: 60, half: 1.5, n: 6.4, r: 6, burst: 4, foe: 380, least: 3 },
+    main: { w: 'cannon', period: 5, range: 220, pierce: 60, half: 1.5, r: 6, foe: 480, least: 3 },
     side: { w: 'mg', period: 0.5, range: 24, r: 3, n: 0.55, foe: 7, use: 4, change: 4 },
-    ability: { w: 'canister', cd: 18, range: 50, half: 0.36, n: 34, foe: 170 },
+    ability: { w: 'canister', cd: 18, range: 50, half: 0.36, rays: 13, rows: 2, foe: 170 },
     crush: { w: 'crush', speed: 2, period: 0.5, r: 2.5, n: 1.2, foe: 6 } },
   rain: { hp: 170, speed: 9, run: 1.6, turn: 2.6, aimTurn: 3, r: 2.2, y: 0, block: 0, repair: 1, relay: 1,
-    load: { ammo: 12, spare: 2 },
-    // indirect: over the roofs; a rocket lands within spread + scatter * distance of the aim, flight + distance / velocity seconds later
-    main: { w: 'rocket', period: 9, range: 350, min: 60, count: 4, every: 0.2, spread: 4, scatter: 0.035, r: 12, n: 5.6, foe: 82, flight: 1.2, velocity: 110, swap: 20, least: 5 },
-    ability: { w: 'rocket', cd: 40, every: 0.1, wide: 1.15 } },
+    load: { ammo: 8, spare: 0 },
+    // indirect: over the roofs, one rocket at a time (the ability is the salvo); a rocket lands within spread + scatter * distance of the aim, flight + distance / velocity seconds later
+    main: { w: 'rocket', period: 8, range: 350, min: 60, count: 1, every: 0.2, spread: 4, scatter: 0.035, r: 12, foe: 300, flight: 1.2, velocity: 110, swap: 20, least: 5 },
+    ability: { w: 'rocket', cd: 40, every: 0.1, wide: 2 } },
   wick: { hp: 200, speed: 6.5, run: 1.6, turn: 9, aimTurn: 9, r: 1.4, y: 0, block: 0, repair: 2.6, relay: 2,
-    load: { ammo: 1920, charges: 3 },
-    // six rifles, magazines of `mag`: 8 s of fire, then `change` seconds; each man starts `stagger` seconds after the one before him
-    main: { w: 'rifle', period: 0.5, range: 70, r: 3, n: 1.35, foe: 31, men: 6, mag: 32, use: 2, change: 2.5, stagger: 1 },
-    sidearm: { w: 'pistol', range: 45, n: 0.14 },                       // n is a share of the rifles
-    ability: { w: 'gatling', cd: 22, time: 6, range: 70, half: 0.21, slow: 0.3, period: 0.2, r: 4, n: 1.9, foe: 14 } },
-  owl: { hp: 150, speed: 17, run: 1.4, turn: 4, aimTurn: 5, r: 2, y: 15, block: 0, repair: 0, relay: 0,
-    load: { ammo: 300, charges: 2 },
-    main: { w: 'gun', period: 0.3, range: 120, r: 4, n: 0.95, foe: 12, heat: 0.05, use: 1.25 }, cool: 0.09, reset: 0.25,
-    ability: { w: 'strike', cd: 20, len: 60, count: 8, r: 5.5, n: 30, foe: 60 } },
+    load: { ammo: 960, charges: 3 },
+    // three rifles (leader, rifleman, gunner), ten magazines of `mag` each: 8 s of fire, then `change` seconds; each man starts `stagger` seconds after the one before him, so never two at once. n is the whole squad
+    main: { w: 'rifle', period: 0.5, range: 70, r: 3, n: 2.05, foe: 31, men: 3, mag: 32, use: 2, change: 2.5, stagger: 3.5 },
+    sidearm: { w: 'pistol', range: 45, n: 0.2 },                       // n is a share of the rifles
+    ability: { w: 'gatling', cd: 22, time: 6, range: 70, half: 0.21, slow: 0.3, period: 0.2, lots: 3, r: 3, n: 2.4, foe: 14 } },
+  // flies above every roof (the tallest house is 28.8 m), and shoots only what the houses do not hide from up there
+  owl: { hp: 150, speed: 17, run: 1.4, turn: 4, aimTurn: 5, r: 2, y: 34, block: 0, repair: 0, relay: 0,
+    load: { ammo: 300, charges: 3 },
+    main: { w: 'gun', period: 0.3, range: 120, r: 4, n: 1.5, foe: 14, heat: 0.05, use: 1.25 }, cool: 0.09, reset: 0.25,
+    ability: { w: 'strike', cd: 20, len: 60, count: 8, r: 5.5, foe: 60 } },
 };
 export const KINDS = ['anvil', 'rain', 'wick', 'owl'];
-export const CAPS = { anvil: 6, rain: 4, wick: PLAYERS, owl: 6 };       // most units of a kind in one match
+export const CAPS = { anvil: 6, rain: 4, wick: PLAYERS, owl: 6 };       // most units of a kind on the field at once
+/**
+ * Everybody starts as wick. Heavy units are called in with merit, one load at a time, and an empty one turns back into wick (src/sim/supply.js).
+ * price: in bodies, like merit itself; the page shows both times three, as it does with kills. board: seconds from the call to the unit; bail: from the last round to the squad on foot;
+ * guard: seconds nothing hurts the squad then. Merit comes from SCORE: kills and damage to elites on foot only, work on barricades and lamps always.
+ */
+export const MERIT = { price: { owl: 350, anvil: 500, rain: 650 }, board: 3, bail: 2, guard: 1.5 };
 const A = ['anvil', 'wick', 'owl'], B = ['wick', 'wick', 'rain'];
-export const KIT = [A, A, A, A, A, A, B, B, B, B];                      // by gate: the wide north and east get the guns, the rockets reach everywhere anyway
+export const KIT = [A, A, A, A, A, A, B, B, B, B];                      // by gate, the heavy unit a computer player in that seat saves up for; the wicks among them take what is free
 
 export const RUN = { last: 5, refill: 12, again: 0.3, turn: 0.65, holster: 0.4 };        // sprint: seconds a full bar lasts, seconds to refill it, share needed after running dry, turning factor, seconds before the guns are up again
-export const SUPPLY = { speed: 1, time: 6, bays: 3, mend: 0.03, rack: 3, leave: 12, again: 0.5 };       // a depot serves whoever stands still: empty to full in `time`, three at once, hull share per second, pod swap this much faster on top;
+export const SUPPLY = { speed: 1, time: 6, bays: 3, mend: 0.03, leave: 12, again: 0.5 };       // a depot serves whoever stands still: empty to full in `time`, three at once, hull share per second;
 // a unit that has been filled up is served again only after leaving or after spending half: standing on the crates is not endless ammunition
 
 /* upgrade picks: UPGRADES[kind][pick][choice]; the numbers multiply the stat of the same name */
 export const UPGRADES = {
   anvil: [[{ id: 'plate', hp: 1.5, side: 1.6, foe: 1.1 }, { id: 'loader', period: 0.79 }], [{ id: 'canister', cd: 0.62 }, { id: 'autogun', side: 2.4 }]],
-  rain: [[{ id: 'cluster', r: 1.25, n: 1.22, foe: 1.22 }, { id: 'feed', period: 0.75 }], [{ id: 'twin', an: 1.6, ar: 1.2 }, { id: 'scout', cd: 0.62, scatter: 0.5 }]],
+  rain: [[{ id: 'cluster', r: 1.2, foe: 1.2 }, { id: 'feed', period: 0.75 }], [{ id: 'twin', an: 1.6, ar: 1.2 }, { id: 'scout', foe: 1.3, scatter: 0.5 }]],
   wick: [[{ id: 'sapper', repair: 2, relay: 2, n: 1.08, foe: 1.35 }, { id: 'marksman', n: 1.4, foe: 1.5 }], [{ id: 'drum', time: 1.4, an: 1.25 }, { id: 'grenade', n: 1.28 }]],
   owl: [[{ id: 'coolant', heat: 0.7 }, { id: 'calibre', n: 1.3, foe: 1.3 }], [{ id: 'racks', cd: 0.62 }, { id: 'armor', hp: 1.45, n: 1.2 }]],
 };
 
 export const FOES = {
-  brute: { hp: 950, speed: 1.7, r: 2, gate: 34, unit: 60, tower: 55, period: 1.6 },
-  spitter: { hp: 380, speed: 1.6, r: 1.4, gate: 16, unit: 60, tower: 30, period: 3.4, range: 46, splash: 4, flight: 1, air: 1, airLure: 0.6 },       // air: damage factor against flyers. It prefers them: their distance counts for less
-  boss: { hp: 66000, speed: 2.35, r: 6, gate: 1e9, unit: 110, tower: 760, period: 2.2, reach: 12, dimTime: 1.5, pack: 14, packN: 45,
+  // chest: metres above the street that a gun from the air aims at
+  // hide: the share of rifle and machine gun fire (BULLET.light) that gets through: brutes are for the cannon and the rockets
+  brute: { hp: 950, hide: 0.3, chest: 2.5, speed: 1.7, r: 2, gate: 34, unit: 90, tower: 55, period: 1.6 },
+  spitter: { hp: 380, chest: 1.5, speed: 1.6, r: 1.4, gate: 16, unit: 100, tower: 30, period: 3.4, range: 46, splash: 5, flight: 1, air: 1, airLure: 0.6 },       // air: damage factor against flyers. It prefers them: their distance counts for less
+  boss: { hp: 84500, chest: 7, speed: 2.35, r: 6, gate: 1e9, unit: 110, tower: 480, period: 2.2, reach: 12, dimTime: 1.5, pack: 14, packN: 45,
     gloom: 0.6, shell: 0.43,                 // it feeds on the dark: with every lamp out it would take 60 % less damage; at the lighthouse it closes its shell and takes less than half
     hurl: { period: 3, range: 58, unit: 75, splash: 5, flight: 1.1 } },        // lumps of slag at whoever is near, flyers first
 };
 
 export const WAVES = {
-  flow: 1.08,                                   // every body count below is multiplied by this
+  flow: 1.5,                                    // every body count below is multiplied by this
   lead: 86, surge: 52,                       // the horde sets out this long before its wave (the walk to the gate takes that long) and keeps coming for so long; so a lull is a lull
-  hot: [2, 3, 3, 3, 3, 3, 4, 4],             // main-assault gates per wave
-  rate: [19, 17.5, 19, 24, 28.5, 27, 21.5, 24],    // bodies per second at a main-assault gate
+  hot: [2, 3, 3, 4, 4, 5, 5, 5],             // main-assault gates per wave
+  rate: [19, 17.5, 18, 26, 30, 25, 25, 24],    // bodies per second at a main-assault gate
   trickle: [3.9, 4.4, 4.9, 5.3, 5.8, 6.3, 6.7, 6.9], // and at every other gate
-  runners: [0, 0.25, 0.08, 0.35, 0.12, 0.45, 0.2, 0.4],
-  brutes: [0, 0, 2, 3, 3, 5, 6, 7],          // per wave, spread over the main-assault gates
-  spitters: [0, 0, 2, 3, 5, 5, 6, 7],
+  runners: [0, 0.15, 0.2, 0.28, 0.3, 0.4, 0.45, 0.5],
+  pace: [1, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3],       // everybody in the street walks and runs this much faster; the last one holds for the boss too
+  brutes: [0, 0, 3, 4, 5, 7, 8, 10],          // per wave, spread over the main-assault gates
+  spitters: [0, 1, 4, 6, 8, 9, 10, 12],
   boss: { rate: 8.5, trickle: 2.1, hot: 3, runners: 0.2, every: 45 },
   swell: [0.8, 0.85],                        // a wave starts and ends at the first figure and peaks at the sum
   spent: 0.6,                                // a gate that is already down draws less of the horde, so its side gets a chance to come back
   mood: [1.1, 0.36, 1.5],                    // flow factor when nothing is lost, its floor, and how fast lost gates and dark zones lower it
+  most: 14000,                               // never more bodies than this in the street at once, whatever goes wrong: that is what the page is built to draw
   pendingMax: 400,                           // bodies that may wait behind a full road before the director stops sending more
 };
 
+// row: bodies in the front row beyond which it is all the same to a rifle squad where it aims
 // go: a bot leaves for ammunition below this load if nobody else of its gate is away; low: it must; top: in a quiet moment it goes below this; eve: and before the boss arrives below this
-export const BOTS = { think: [14, 5], error: [7, 1], nerve: [1.6, 1], rally: [0.47, 0.64], go: 0.28, low: 0.15, top: 0.4, eve: [0.4, 0.8], skillNormal: 0.5, skillExpert: 1 };
+export const BOTS = { think: [14, 5], error: [7, 1], nerve: [1.6, 1], rally: [0.47, 0.85], go: 0.28, low: 0.15, top: 0.4, eve: [0.4, 0.8], row: 5,
+  worth: { anvil: 10, rain: 60 },             // bodies on the line or in the 16 m square below which a shell or a rocket is saved for later (a person's unit: AUTO.worth)
+  hold: 7,                                   // from this wave on merit is kept for the boss
+  pause: [30, 8], away: 4,                   // seconds a bot takes to make up its mind once it can pay, at most; and how many may be on their way to a depot for a heavy unit at once
+  skillNormal: 0.5, skillExpert: 1 };
+/** Targets of human units. cone: an enemy this close (radians) to where the player points is taken before all others, the exact line first; wide: the same for a thumb on glass (cmd.wide); first: a squad's own choice within this many metres is the nearest it can hit, however few; guard: pointed elsewhere, one rifle still takes whoever comes this close; pace: rate of fire when nobody is there and the unit aims for itself. Then for that: think: steps between two looks; error: metres it may be off; near: closer than this counts nearer times as much; keep: so much for the target it has (within same metres); own: for the gate it stands at (rain); reach: rockets go no further by themselves, beyond that the player points on the map; gate: how far off it still belongs to one */
+export const AUTO = { cone: 0.105, wide: 0.21, first: 15, guard: 8, pace: 1 / 1.5, think: 7, error: 1, near: 30, nearer: 1.6, same: 6, keep: 1.25, own: 2.5, reach: 180, gate: 100, worth: { anvil: 3, rain: 25 } };
 /* one score so that kinds with different jobs can be compared: bodies + the work that is not bodies */
 export const SCORE = { foe: 0.09, repair: 0.04, relight: 15 };

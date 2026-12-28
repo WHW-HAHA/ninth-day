@@ -34,6 +34,7 @@ export function createDirector(S) {
     for (let i = 0; i < G; i++) {
       const r = (p.hot.includes(i) ? p.rate : p.trickle) * WAVES.flow * state.difficulty * swell * mood * (state.gates[i].broken ? WAVES.spent : 1); pending[i] = Math.min(WAVES.pendingMax, pending[i] + r * DT);
       const burst = Math.sin(p.t * 0.42 + i) > 0.2 ? 1.65 : 0.12, run = pending[i] * Math.min(1, p.runners * burst);                // runners come in packs, not as an even mix
+      if (state.stats.alive >= WAVES.most) continue;
       pending[i] = add(L.gateCells[i].spawn, run, true) + add(L.gateCells[i].spawn, pending[i] - run, false);
     }
     while (p.foes?.length && p.foes[0].at <= p.t) { const f = p.foes.shift(); spawnFoe(S, f.type, f.gate); }
@@ -60,6 +61,8 @@ export function createDirector(S) {
 
   return {
     hotCount,
+    /** The gates the next wave goes for, once that is settled; null before. */
+    coming: () => (next?.hot.length ? next.hot : null),
     step() {
       state.phaseT += DT; weigh(); const left = state.phaseLen - state.phaseT, last = state.wave >= MATCH.waves;
       if (state.phase === 'boss') { if (plan && plan.t > plan.len) { bossPlan(state.stats.bossGate, WAVES.boss); } feed(plan); return; }

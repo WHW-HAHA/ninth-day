@@ -18,6 +18,10 @@ export function createDirector(mix, bank, rand = Math.random) {
       const n = mine ? b.n : Math.max(1, Math.round(b.n * (mix.pad ? 0.6 : 0.8) * (1 - Math.min(0.75, d / 160)))), gap = mine ? b.gap : b.gap * b.n / n; // squads further off are drawn with fewer shots, spread over the same time
       mix.play(w, { cls, d, pan, n, gap, loose: b.loose, at: mine && RAPID.has(w) ? beat(w, b.gap * b.n) : mine ? 0 : rand() * 0.06 });
     },
+    /** One round and nothing more: for squads, whose men are drawn shot by shot. The same take as in shot(), with the street behind it cut short: at twelve a second the tails would run into one. */
+    round(w, d = 0, mine = false, pan = 0) {
+      const s = bank.get(w); if (!s || s.p.loop) return; const v = mix.play(w, { cls: mine ? 'self' : 'other', d, pan }), t = T() + (mine ? 0 : heard(d, s.p.carry).late); if (mine) mix.dip(0.12); if (v) v.g.gain.setTargetAtTime(0, t + 0.06, 0.028);
+    },
     blast(size = 'm', d = 0, pan = 0) { const id = SIZE[size] ?? 'blast_m'; mix.play(id, { cls: 'blast', d, pan }); if (size === 'l' || size === 'm') mix.dip(heard(d, 45).g * (size === 'l' ? 1 : 0.45) - MIX.duck.from * 0.3); },
     incoming(d = 0, pan = 0) { if (d < 70) mix.play('incoming', { cls: 'blast', d, pan }); },
     /** on: spins up (0.3 s), then one unbroken roar; off: runs down (0.5 s). Call again with on=true to move it. id tells several squads apart. */

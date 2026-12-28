@@ -1,11 +1,13 @@
 // Computer players. They see what a player sees on the minimap (crowds, barricades, lamps) and send the same commands a player sends.
+// The same eyes pick the targets of a human unit that is not aimed by hand (auto).
 // skill 0.5 is an ordinary player, 1 an expert: it changes reaction time, aim, when abilities are used and how well help is spread.
-import { UNITS, BOTS, DT, ZONE, MATCH } from '../shared/constants.js';
+import { UNITS, FOES, BOTS, AUTO, BULLET, DT, ZONE, MATCH, MERIT, KIT } from '../shared/constants.js';
 import { navField, UNIT } from './field.js';
-import { clear, sight } from './weapons.js';
-import { loadOf, isFull, depotWorks } from './supply.js';
+import { clear, sight, stop, reaches, open, below, spot, spies, marks } from './weapons.js';
+import { wrap } from './units.js';
+import { loadOf, isFull, depotWorks, callable } from './supply.js';
 
-const N = 160, POST = { anvil: [6, 0], wick: [9, 5], rain: [58, 2], owl: [22, 5] };   // metres behind the barricade, sideways
+const N = 160, POST = { anvil: [6, 0], wick: [9, 6], rain: [58, 2], owl: [22, 5] };   // metres behind the barricade, sideways
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export function createBots(S, skill) {
@@ -13,16 +15,16 @@ export function createBots(S, skill) {
   const intel = { out: new Float32Array(10), inn: new Float32Array(10), need: new Float32Array(10), hands: new Float32Array(10), away: new Float32Array(10), zhands: new Float32Array(L.zones.length), core: 0 }, coarse = new Float32Array(1600), claim = new Int32Array(L.zones.length).fill(-1), sos = [];
   const midOf = G.map(g => L.MID.reduce((a, m) => (Math.hypot(m[0] - g.x, m[1] - g.z) < Math.hypot(a[0] - g.x, a[1] - g.z) ? m : a)));
   const disc = []; for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) { const d = Math.hypot(i, j) * 4; if (d <= 120) disc.push([i, j, d]); } disc.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
-  const fresh = () => ({ task: { type: 'gate', i: 0 }, nextT: 0, cmd: { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 }, tx: 0, tz: 0, tn: 0, back: false, post: 0 });
+  const fresh = () => ({ task: { type: 'gate', i: 0 }, nextT: 0, cmd: { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 }, tx: 0, tz: 0, rx: 0, rz: 0, tn: 0, hand: null, look: true, back: false, post: 0, want: '', wantT: 0, dryT: 0 });
   const brain = state.players.map(p => { const b = fresh(); b.task.i = b.post = p.gate; b.nextT = Math.floor(rand() * 20); return b; });
   const sector = Int8Array.from({ length: 1600 }, (_, q) => { let g = -1, m = 75; G.forEach((o, i) => { const d = Math.hypot(o.x - (q % 40 * 16 - 312), o.z - ((q / 40 | 0) * 16 - 312)); if (d < m) { m = d; g = i; } }); return g; });       // the gate a patch of ground belongs to
-  const gauss = () => (rand() + rand() + rand() - 1.5) * 1.15;
+  const { walkers: W, runners: R } = field, gauss = () => (rand() + rand() + rand() - 1.5) * 1.15;
 
   function look() {
     coarse.fill(0); const { walkers: W, runners: R } = field;
     for (const c of field.route.order) { const n = W[c] + R[c]; if (n > 0.2) coarse[(((c / N) | 0) >> 2) * 40 + ((c % N) >> 2)] += n; }
     intel.zhands.fill(0); for (const p of state.players) if (!p.down && p.bot && brain[p.slot].task.type === 'hold') intel.zhands[brain[p.slot].task.i]++;
-    intel.away.fill(0); for (const p of state.players) if (!p.down && p.bot && brain[p.slot].task.type === 'supply') intel.away[brain[p.slot].post]++;
+    intel.away.fill(0); for (const p of state.players) if (!p.down && p.bot && ['supply', 'call'].includes(brain[p.slot].task.type)) intel.away[brain[p.slot].post]++;
     intel.hands.fill(0); for (const p of state.players) if (!p.down) { const t = brain[p.slot].task; const i = p.bot ? (t.type === 'gate' ? t.i : -1) : G.findIndex(g => Math.hypot(g.x - p.x, g.z - p.z) < 60); if (i >= 0) intel.hands[i]++; }
     G.forEach((g, i) => {
       const at = f => field.count(g.x + g.d[0] * f, g.z + g.d[1] * f, 14); intel.out[i] = at(14) + at(40) * 0.6; intel.inn[i] = at(-16) + at(-46) + (state.gates[i].broken ? field.count(midOf[i][0], midOf[i][1], 26) * 0.7 : 0);
@@ -38,11 +40,18 @@ export function createBots(S, skill) {
     let ahead = 0; for (const q of state.players) if (q !== p && q.bot && !q.down && brain[q.slot].task.type === 'supply' && brain[q.slot].task.i === i) ahead++; const o = state.depots[i];
     return way / UNITS[p.kind].speed + Math.max(0, Math.max(ahead, o.serving + o.waiting) - 2) * 4 + Math.min(40, field.count(d.x, d.z, 14) * 0.6);
   }
+  /** The heavy unit this bot saves for: the one of its seat (KIT), else any that is free. Once it can pay it waits a little, so that they do not all go at once. */
+  function shop(p, b) {
+    if (p.kind !== 'wick' || p.call) return ''; if (state.wave >= BOTS.hold && state.phase !== 'boss') return ''; const own = KIT[p.gate % KIT.length][p.slot % 3], kinds = Object.keys(MERIT.price), first = own === 'wick' ? kinds[p.slot * 7 % 3] : own;
+    const free = k => { const why = callable(state, L, p, k); return !why || why === 'place'; }, pick = free(first) ? first : kinds.find(k => free(k) && MERIT.price[k] >= MERIT.price[first] * 0.7) ?? '';
+    if (!pick) { b.want = ''; return ''; } if (!b.want) b.wantT = S.tick + rand() * mix(BOTS.pause) / DT; b.want = pick; if (S.tick < b.wantT && state.phase !== 'boss') return '';
+    if (b.task.type !== 'call') { let n = 0, near = 0; for (const q of state.players) if (q !== p && q.bot && !q.down && brain[q.slot].task.type === 'call') { n++; near += brain[q.slot].post === b.post; } if (n >= BOTS.away || near) return ''; } return pick;
+  }
   function depotFor(p) { let best = -1, bt = 1e9; L.depots.forEach((d, i) => { if (d.air !== (p.kind === 'owl') || !depotWorks(state, d)) return; const t = errand(p, i); if (t < bt) { bt = t; best = i; } }); return best; }
   /** Time to fetch ammunition: one unit of a gate at a time, the emptiest first, early enough that nobody runs dry waiting for his turn. */
   function thirsty(p, b) {
-    if (isFull(p)) return false; const l = loadOf(p), g = b.post, go = BOTS.go * (p.kind === 'rain' ? 0.55 : 1), rally = b.task.type === 'boss', quiet = S.calm || state.phase === 'muster' || (!state.gates[g].hot && intel.out[g] < 25 && intel.inn[g] < 10);
-    if (p.kind === 'rain' && p.reload > 0 && l > BOTS.low) return false; if (l >= BOTS.low && rally) return false;
+    if (p.kind !== 'wick' || isFull(p)) return false; const l = loadOf(p), g = b.post, go = BOTS.go, rally = b.task.type === 'boss', quiet = S.calm || state.phase === 'muster' || (!state.gates[g].hot && intel.out[g] < 25 && intel.inn[g] < 10);
+    if (l >= BOTS.low && rally) return false;
     const top = S.boss ? mix(BOTS.eve) : BOTS.top; if (l >= go && !(quiet && (l < top || !p.charges && UNITS[p.kind].load.charges))) return false;
     if (rally || state.gates[g].broken) return true; if (intel.away[g] > 0) return false;
     for (const q of state.players) if (q !== p && q.bot && !q.down && brain[q.slot].post === g && brain[q.slot].task.type !== 'boss' && loadOf(q) < Math.min(l - 0.05, BOTS.go)) return false; return true;
@@ -50,7 +59,9 @@ export function createBots(S, skill) {
 
   /** Every second or so: which job is worth doing now. */
   function decide(p, b) {
-    if (b.task.type === 'gate') b.post = b.task.i; if (b.task.type === 'supply' ? !isFull(p) : thirsty(p, b)) { const i = depotFor(p); if (i >= 0) { if (b.task.type === 'relight') claim[b.task.i] = -1; if (b.task.type !== 'supply') intel.away[b.post]++; b.task = { type: 'supply', i }; return; } }
+    if (b.task.type === 'gate') b.post = b.task.i; if (p.call && p.call !== 'wick' && b.task.type === 'call') return;       // it stands at the depot and waits for its machine
+    if (shop(p, b)) { const i = depotFor(p); if (i >= 0) { if (b.task.type === 'relight') claim[b.task.i] = -1; b.task = { type: 'call', i }; return; } }
+    if (b.task.type === 'supply' ? !isFull(p) : thirsty(p, b)) { const i = depotFor(p); if (i >= 0) { if (b.task.type === 'relight') claim[b.task.i] = -1; if (b.task.type !== 'supply') intel.away[b.post]++; b.task = { type: 'supply', i }; return; } }
     const U = UNITS[p.kind], boss = S.boss, towerD = Math.hypot(p.x - L.TOWER.x, p.z - L.TOWER.z);
     if (b.task.type === 'relight') claim[b.task.i] = -1;
     if (state.phase === 'boss' && boss && (state.phaseT > MATCH.hush * 0.6 || p.kind === 'rain')) {
@@ -83,7 +94,7 @@ export function createBots(S, skill) {
   /** Where the job wants the unit to stand. */
   function station(p, b) {
     const t = b.task, side = p.slot % 2 ? 1 : -1, [f, s] = POST[p.kind];
-    if (t.type === 'supply') { const d = L.depots[t.i]; return [d.x, d.z]; }
+    if (t.type === 'supply' || t.type === 'call') { const d = L.depots[t.i]; return [d.x, d.z]; }
     if (t.type === 'relight') { const o = L.zones[t.i].relay; return [o[0], o[1]]; }
     if (t.type === 'hold') { const o = L.zones[t.i].relay, d = Math.hypot(o[0], o[1]) || 1, k = { anvil: 3, wick: 5, rain: 70, owl: 15 }[p.kind], w = (p.slot % 5 - 2) * 2.5; return [o[0] - o[0] / d * k + o[1] / d * w, o[1] - o[1] / d * k - o[0] / d * w]; }
     if (t.type === 'boss') { const B = S.boss, a = Math.atan2(L.TOWER.x - B.x, L.TOWER.z - B.z) + ((p.slot % 7) - 3) * 0.3, r = { anvil: 60, wick: 46, rain: 105, owl: 72 }[p.kind]; return [B.x + Math.sin(a) * r, B.z + Math.cos(a) * r]; }
@@ -91,11 +102,11 @@ export function createBots(S, skill) {
     const g = G[t.i], lost = state.gates[t.i].broken && intel.inn[t.i] > (S.calm ? 120 : 35) + 22 * intel.hands[t.i];
     if (lost && p.kind !== 'owl') { const m = midOf[t.i]; return [m[0] - g.d[0] * (4 + f * 0.5) - g.d[1] * s * side * 0.8, m[1] - g.d[1] * (4 + f * 0.5) - g.d[0] * s * side * 0.8]; }      // fall back to the crossing
     if (p.kind === 'rain' && p.reload <= 0 && state.gates[t.i].hp < state.gates[t.i].maxHp && intel.out[t.i] < 60) return [g.x - g.d[0] * 13 + g.d[1] * s * side, g.z - g.d[1] * 13 + g.d[0] * s * side];     // quiet: lend a hand at the barricade
-    const k = p.kind === 'anvil' ? (p.slot % 3 ? 5 : 0) * side : s * side; return [g.x - g.d[0] * f + g.d[1] * k, g.z - g.d[1] * f + g.d[0] * k];
+    const k = p.kind === 'anvil' ? (p.slot % 3 ? 5 : 0) * side : p.kind === 'wick' ? s * (p.slot % 3 - 1) : s * side; return [g.x - g.d[0] * f + g.d[1] * k, g.z - g.d[1] * f + g.d[0] * k];
   }
 
   function steer(p, b, cmd) {
-    cmd.mx = cmd.mz = 0; cmd.run = false; const supply = b.task.type === 'supply'; let [x, z] = station(p, b), gap = supply ? 5.5 : 2;
+    cmd.mx = cmd.mz = 0; cmd.run = false; const supply = b.task.type === 'supply' || b.task.type === 'call'; let [x, z] = station(p, b), gap = supply ? 5.5 : 2;
     /** Sprint on errands, on the way to another gate and for dear life, but not away from something worth shooting. */
     const hurry = d => b.back ? d > 15 : supply ? d > 14 : d > (b.tn > 0 ? 75 : 35);
     if (p.kind !== 'owl') {
@@ -117,51 +128,89 @@ export function createBots(S, skill) {
     const q = Math.min(1, d / 5) / d; cmd.mx = dx * q; cmd.mz = dz * q;
   }
 
-  function target(p, b) {
-    const U = UNITS[p.kind], M = U.main, { walkers: W, runners: R } = field, reach = M.range, fly = p.kind === 'owl'; let best = 0, x = 0, z = 0, n = 0;
+  /**
+   * What to shoot at. auto: for a human unit. The same choice with three differences: no post to look out from, so it looks all round;
+   * whatever is close counts for more; and it stays on a target that is still good instead of rolling dice, so the turret does not twitch.
+   */
+  function target(p, b, auto = false) {
+    const U = UNITS[p.kind], M = U.main, { walkers: W, runners: R } = field, reach = auto && p.kind === 'rain' ? AUTO.reach : M.range, fly = p.kind === 'owl', had = auto && b.tn > 0; let best = 0, x = 0, z = 0, n = 0;
+    const luck = (a, w) => (auto ? a + w / 2 : a + w * rand()), like = (X, Z, d) => (auto ? (d < AUTO.near ? AUTO.nearer : 1) * (had && Math.hypot(X - b.rx, Z - b.rz) < AUTO.same ? AUTO.keep : 1) : 1);
+    // Whoever is near enough to bite comes first, the nearest of them, however few they are.
+    if (p.kind === 'wick') { const o = close(p, AUTO.first); if (o) { const e = auto ? 0 : mix(BOTS.error) * Math.min(1, o[2] / 30); b.tn = Math.max(1, field.at(o[0], o[1])); b.rx = o[0]; b.rz = o[1]; b.tx = o[0] + gauss() * e; b.tz = o[1] + gauss() * e; return; } }
+    const home = auto ? nearest(p) : b.task.type === 'gate' ? b.task.i : -1;
     for (const f of state.foes) {                                      // elites first, for the kinds that are good at them
       const d = Math.hypot(f.x - p.x, f.z - p.z), want = { anvil: f.type === 'spitter' ? 6 : 16, wick: 26, rain: f.type === 'brute' ? 12 : 26, owl: f.type === 'spitter' ? 26 : 12 }[p.kind] + (f.type === 'boss' ? 30 : 0);
-      if (d > M.range || (M.min && d < M.min)) continue; const v = want * (1.2 - 0.5 * d / M.range); if (v > best && (p.kind === 'rain' || fly || clear(L, p.x, p.z, f.x, f.z))) { best = v; x = f.x; z = f.z; n = 12; }
+      if (d > reach || (M.min && d < M.min)) continue; const v = want * (1.2 - 0.5 * d / M.range) * like(f.x, f.z, d); if (v > best && (p.kind === 'rain' || (fly ? marks(S, p, f) : p.kind === 'wick' ? open(S, p, f) : clear(L, p.x, p.z, f.x, f.z)))) { best = v; x = f.x; z = f.z; n = 12; }
     }
     if (p.kind === 'anvil') {                                          // look down the streets for the line with the most on it
-      const g = G[b.post], ahead = Math.atan2(g.d[0], g.d[1]), near = b.task.type === 'gate', turn = rand();
-      for (let k = 0; k < 28; k++) {
-        const a = near ? ahead + (k + turn - 14) * 0.085 : (k + turn) / 28 * Math.PI * 2, o = sight(S, p, a, M.range); if (o.at < 0) continue; const dx = Math.sin(a), dz = Math.cos(a), m = field.mass(p.x + dx * o.at, p.z + dz * o.at, dx, dz, Math.min(M.pierce, o.wall - o.at), M.half);
-        const v = Math.min(m, 60) * 0.5 * (1.3 - 0.5 * o.at / M.range); if (v > best) { best = v; x = p.x + dx * (o.at + 4); z = p.z + dz * (o.at + 4); n = Math.max(1, m); }
+      const g = G[auto ? Math.max(0, home) : b.post], ahead = Math.atan2(g.d[0], g.d[1]), near = home >= 0, turn = rand();
+      for (let k = had ? -1 : 0; k < (auto && near ? 48 : 28); k++) {        // a human's tank: out of its gate and all round, and first of all where it points already
+        const a = k < 0 ? Math.atan2(b.rx - p.x, b.rz - p.z) : near && k < 28 ? ahead + (k + turn - 14) * 0.085 : (k + turn) / (auto ? 20 : 28) * Math.PI * 2, o = sight(S, p, a, M.range); if (o.at < 0) continue; const dx = Math.sin(a), dz = Math.cos(a), m = field.mass(p.x + dx * o.at, p.z + dz * o.at, dx, dz, Math.min(M.pierce, o.wall - o.at), M.half);
+        const v = Math.min(m, 120) * 0.3 * (1.3 - 0.5 * o.at / M.range) * like(p.x + dx * (o.at + 4), p.z + dz * (o.at + 4), o.at); if (m < (auto ? AUTO : BOTS).worth.anvil) continue; if (v > best) { best = v; x = p.x + dx * (o.at + 4); z = p.z + dz * (o.at + 4); n = Math.max(1, m); }
       }
     } else if (p.kind === 'rain') {
-      let q = -1, mass = 0; const own = b.task.type === 'gate' ? b.task.i : -1;
-      for (let k = 0; k < 1600; k++) { const m = coarse[k]; if (m < 6) continue; const X = k % 40 * 16 - 312, Z = (k / 40 | 0) * 16 - 312, d = Math.hypot(X - p.x, Z - p.z); if (d < M.min + 6 || d > M.range) continue; const g = sector[k], v = Math.min(m, 110) * 0.4 * (1.15 - d / 600) * (Math.max(Math.abs(X), Math.abs(Z)) < 184 ? 1.5 : 1) * (g < 0 ? 1 : (g === own ? 1.35 : 1) + Math.min(1, intel.need[g] / 200)) * (0.8 + 0.4 * rand()); if (v > best) { best = v; q = k; mass = m; } }       // any gate it can reach, the hard-pressed ones first
+      let q = -1, mass = 0; const own = home, least = (auto ? AUTO : BOTS).worth.rain, due = S.blasts.filter(b => b.w === 'rocket');       // where rockets are about to come down nobody will be left
+      for (let k = 0; k < 1600; k++) { const m = coarse[k]; if (m < least) continue; const X = k % 40 * 16 - 312, Z = (k / 40 | 0) * 16 - 312, d = Math.hypot(X - p.x, Z - p.z); if (d < M.min + 6 || d > reach) continue; const g = sector[k], v = m * 0.2 * (due.some(b => Math.hypot(b.x - X, b.z - Z) < 14) ? 0.2 : 1) * (1.15 - d / 600) * (Math.max(Math.abs(X), Math.abs(Z)) < 184 ? 1.5 : 1) * (g < 0 ? 1 : (g === own ? (auto ? AUTO.own : 1.35) : 1) + Math.min(1, intel.need[g] / 200)) * luck(0.8, 0.4) * (auto && had && Math.hypot(X - b.rx, Z - b.rz) < 14 ? AUTO.keep : 1); if (v > best) { best = v; q = k; mass = m; } }       // any gate it can reach, the hard-pressed ones first
       if (q >= 0) { let m = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const c = ((q / 40 | 0) * 4 + j) * N + (q % 40) * 4 + i, s = W[c] + R[c]; if (s > m) { m = s; x = L.cellX(c); z = L.cellZ(c); } } n = mass; }
     } else {
       const range = p.kind === 'wick' && p.ammo < 1 ? U.sidearm.range : reach, c0 = L.cellOf(p.x, p.z), i0 = c0 % N, j0 = (c0 / N) | 0;
-      for (const [i, j, d] of disc) { if (d > range) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u, s = W[c] + R[c]; if (s < 0.8) continue; const k = s * (1.5 - d / range) * (0.75 + 0.5 * rand());      // spread the fire: ten guns on one cell waste most of it
-        if (k > best && (fly || clear(L, p.x, p.z, L.cellX(c), L.cellZ(c)))) { best = k; x = L.cellX(c); z = L.cellZ(c); n = s; } }
+      for (const [i, j, d] of disc) { if (d > range) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; let s = W[c] + R[c]; if (s <= (fly ? 0.8 : BULLET.blocks)) continue;
+        if (!fly) { const t = Math.abs(i) > Math.abs(j) ? c + Math.sign(i) : c + Math.sign(j) * N; s = Math.min(BOTS.row, s + (W[t] ?? 0) + (R[t] ?? 0)); }       // a volley brings down so many and no more, and the first ones to fall uncover the next
+        const k = s * (1.5 - d / range) * luck(0.75, 0.5) * like(L.cellX(c), L.cellZ(c), d);      // spread the fire: ten guns on one cell waste most of it. On the ground only what a bullet can get to counts, not the thick of it behind the first row
+        if (k > best && (fly ? spies(S, p, L.cellX(c), L.cellZ(c)) : reaches(S, p, c))) { best = k; x = L.cellX(c); z = L.cellZ(c); n = s; } }
     }
-    b.tn = n; if (n > 0) { const e = mix(BOTS.error) * (p.kind === 'rain' ? 1.4 : 0.6); b.tx = x + gauss() * e; b.tz = z + gauss() * e; }
+    b.tn = n; if (n > 0) { const e = (auto ? AUTO.error : mix(BOTS.error)) * (p.kind === 'rain' ? 1.4 : 0.6); b.rx = x; b.rz = z; b.tx = x + gauss() * e; b.tz = z + gauss() * e; }
   }
+  /** The nearest body or elite this unit's rifles can get at within r metres, or null. [x, z, metres] */
+  function close(p, r) {
+    let best = null, bd = r; const c0 = L.cellOf(p.x, p.z), i0 = c0 % N, j0 = (c0 / N) | 0;
+    for (const [i, j, d] of disc) { if (d > r + 3) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; if (W[c] + R[c] <= BULLET.blocks) continue; const x = L.cellX(c), z = L.cellZ(c), e = Math.max(0, Math.hypot(x - p.x, z - p.z) - 1.5); if (e < bd && reaches(S, p, c)) { bd = e; best = [x, z, e]; } }
+    for (const f of state.foes) { const e = Math.hypot(f.x - p.x, f.z - p.z) - FOES[f.type].r; if (e < bd && open(S, p, f)) { bd = e; best = [f.x, f.z, e]; } } return best;
+  }
+  /** What stands within AUTO.cone of the bearing a, the closest to it first; for rain within 15 m of the place itself. */
+  function pointed(p, a, far, cone) {
+    const M = UNITS[p.kind].main; if (p.kind === 'rain') { const r = Math.min(far, M.range), o = spot(S, p, p.x + Math.sin(a) * r, p.z + Math.cos(a) * r); return o && { tx: o[0], tz: o[1] }; }
+    const range = p.kind === 'wick' && p.ammo < 1 ? UNITS.wick.sidearm.range : M.range; let best = 1, t = null;
+    for (const f of state.foes) { const dx = f.x - p.x, dz = f.z - p.z, d = Math.hypot(dx, dz), off = Math.max(0, Math.abs(wrap(Math.atan2(dx, dz) - a)) - 1.5 / Math.max(3, d)); if (d <= range && off <= cone && off < best && (p.kind === 'owl' ? marks(S, p, f) : (p.kind === 'wick' ? open(S, p, f) : clear(L, p.x, p.z, f.x, f.z)))) { best = off; t = { tx: f.x, tz: f.z }; } }
+    if (p.kind === 'owl') { const o = t ? null : below(S, p, range, a, far); return o ? { tx: o[0], tz: o[1] } : t; }
+    let top = 0; for (let k = 0; k < 13; k++) {
+      const off = (k + 1 >> 1) * cone / 6, b = a + (k % 2 ? off : -off); if (off >= best) break;
+      if (p.kind === 'wick') { const h = stop(S, p.x, p.z, b, range); if (h.at >= 0) return { tx: h.x + h.dx, tz: h.z + h.dz }; continue; }
+      const o = sight(S, p, b, range); if (o.at < 0) continue; const dx = Math.sin(b), dz = Math.cos(b), x = p.x + dx * o.at, z = p.z + dz * o.at, m = field.mass(x, z, dx, dz, Math.min(M.pierce, o.wall - o.at), M.half), v = Math.min(m, 30) * (1 - off * 3); if (m >= M.least && v > top) { top = v; t = { tx: x + dx * 4, tz: z + dz * 4 }; }       // fewer are not worth a shell: the unit looks elsewhere
+    } return t;
+  }
+  /** The gate a human unit stands at, -1 when it is nowhere near one. */
+  function nearest(p) { let g = -1, m = AUTO.gate; G.forEach((o, i) => { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < m) { m = d; g = i; } }); return g; }
 
   function wantAbility(p, b) {
-    if (p.cd > 0 || p.gat > 0 || (p.kind === 'rain' ? p.ammo < 6 || p.reload > 0 : p.charges < 1) || !b.tn || rand() > 0.12 + (skill - 0.5) * 0.6) return false; const near = field.count(b.tx, b.tz, 12), d = Math.hypot(b.tx - p.x, b.tz - p.z), eager = 0.9, off = Math.abs(Math.atan2(Math.sin(Math.atan2(b.tx - p.x, b.tz - p.z) - p.aim), Math.cos(Math.atan2(b.tx - p.x, b.tz - p.z) - p.aim)));
+    if (p.cd > 0 || p.gat > 0 || (p.kind === 'rain' ? p.ammo < 1 || p.reload > 0 : p.charges < 1) || !b.tn || rand() > 0.12 + (skill - 0.5) * 0.6) return false; const near = field.count(b.tx, b.tz, 12), d = Math.hypot(b.tx - p.x, b.tz - p.z), eager = p.ammo < 1 ? 0.35 : 0.9, off = Math.abs(Math.atan2(Math.sin(Math.atan2(b.tx - p.x, b.tz - p.z) - p.aim), Math.cos(Math.atan2(b.tx - p.x, b.tz - p.z) - p.aim)));
     if (off > 0.35) return false; const big = state.foes.some(f => f.hp > 300 && Math.hypot(f.x - b.tx, f.z - b.tz) < 10);
     if (p.kind === 'anvil') return (d < 40 && field.count(p.x + Math.sin(p.aim) * 24, p.z + Math.cos(p.aim) * 24, 14) > 70 * eager) || (big && d < 45);
-    if (p.kind === 'rain') return near > 95 * eager || big;
+    if (p.kind === 'rain') return S.boss && Math.hypot(S.boss.x - b.tx, S.boss.z - b.tz) < 10 ? p.ammo > 2 : p.ammo <= 4 && near > 120;       // the salvo is for the boss and for the last few: one at a time a pod does far more
     if (p.kind === 'wick') return d < 60 && field.count(b.tx, b.tz, 14) > 55 * eager;
     return field.count(p.x + Math.sin(p.aim) * 34, p.z + Math.cos(p.aim) * 34, 18) > 52 * eager || (big && d < 55);
   }
 
   return {
-    intel,
+    intel, close, coarse,
     step() { if (S.tick % 5 === 1) look(); },
-    reset(p) { const b = Object.assign(brain[p.slot], fresh()); b.task.i = b.post = p.gate; },
+    reset(p) { claim.forEach((slot, k) => { if (slot === p.slot) claim[k] = -1; }); const b = Object.assign(brain[p.slot], fresh()); b.task.i = b.post = p.gate; },
     /** For tests: what this bot is up to. */
     job: p => brain[p.slot].task,
     /** A human called for help: idle bots weigh that gate higher for a while. */
     heard(p, kind) { if (kind !== 1) return; let g = 0, m = 1e9; G.forEach((o, i) => { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < m) { m = d; g = i; } }); sos.push({ gate: g, t: S.tick + 200 }); },
+    /** Target of a human unit that is not aimed by hand: an object with tx, tz (on the map), or null when nothing is in reach. */
+    auto(p) { const b = brain[p.slot]; if (b.look || (S.tick + p.slot * 3) % (p.kind === 'wick' && b.tn > 0 && Math.hypot(b.rx - p.x, b.rz - p.z) < AUTO.first + 5 ? 3 : AUTO.think) === 0) { b.look = false; target(p, b, true); } return b.tn > 0 ? b : null; },
+    /** The enemy a player points at with ax, az (metres from the unit), the same kind of object, or null when there is none and the unit may look for itself. */
+    pointed(p, ax, az, wide = false) { const b = brain[p.slot]; if ((S.tick + p.slot) % 2 === 0) b.hand = pointed(p, Math.atan2(ax, az), Math.hypot(ax, az), wide ? AUTO.wide : AUTO.cone); if (b.hand) { b.tn = 0; b.look = true; } return b.hand; },
+    /** Nothing in mind any more: another weapon in hand, or the player fires at a spot. */
+    forget(p) { const b = brain[p.slot]; b.tn = 0; b.hand = null; b.look = true; },
     cmd(p) {
       const b = brain[p.slot], c = b.cmd; c.ability = false; c.pick = 0; if (p.down) { b.back = false; if (b.task.type === 'supply') b.task = { type: 'gate', i: b.post }; return c; }
       if (p.offer >= 0 && S.priv[p.slot].offerT < 0.5) c.pick = rand() < 0.5 ? 1 : 2;
       if (b.task.type === 'supply' && (isFull(p) || !depotWorks(state, L.depots[b.task.i]))) b.nextT = S.tick;       // served, or the lamp there went out
+      if (b.task.type === 'call') { if (p.kind !== 'wick') { b.task = { type: 'gate', i: b.post }; b.want = ''; b.nextT = S.tick; } else if (!p.call && b.want && !callable(state, L, p, b.want)) S.kinds.ask(p.slot, b.want); else if (!p.call && !shop(p, b)) { b.task = { type: 'gate', i: b.post }; b.nextT = S.tick; } }
+      b.dryT = p.kind !== 'wick' && p.ammo < 1 && !(p.reload > 0) ? b.dryT + 1 : 0; if (b.dryT > 150) { b.dryT = 0; S.kinds.ask(p.slot, 'wick'); }       // a last canister nobody comes near enough for
       if (S.tick >= b.nextT) { decide(p, b); b.nextT = S.tick + Math.round((1 + (1.2 - skill) * 3) * (0.8 + rand() * 0.4) / DT); }
       if ((S.tick + p.slot) % 3 === 0) steer(p, b, c);
       if ((S.tick + p.slot * 3) % Math.round(mix(BOTS.think)) === 0) target(p, b);

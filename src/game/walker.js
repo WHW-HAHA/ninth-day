@@ -77,6 +77,7 @@ export function walkerGeometry(level) {
 /* One draw holds the living, the freshly dead (instances below uLive, read from the simulation) and the heaps left lying (the rest, read from tHeap). */
 const VERT_PARS = `
 attribute vec4 aL;uniform highp usampler2D s0,s1;uniform highp sampler2D tHeap;uniform sampler2D f0,f2;uniform int uLive;uniform float uT,uGrow;uniform vec3 uSkin[4],uTop[8],uLeg[4];vec3 hP,hN,hC;
+#define BLOODY ${DAY ? 'vec3(.115,.016,.012)' : 'vec3(.10,.010,.009)'}
 ${STATE_GLSL}${GAIT_GLSL}
 void rX(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.yz=vec2(p.y*c-p.z*s,p.y*s+p.z*c);n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);}
 void rZ(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xy=vec2(p.x*c-p.y*s,p.x*s+p.y*c);n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);}
@@ -97,6 +98,7 @@ void horde(){
   float h1=hh(sd),h2=hh(sd+1.),h3=hh(sd+2.),h4=hh(sd+3.),h5=hh(sd+4.),sc=(.96+.22*h2)*uGrow;
   float pt=aL.w;vec3 skin=uSkin[int(h1*3.99)],top=uTop[int(h2*7.99)]*mix(vec3(1.),vec3(1.5,.75,.65),run*.6);
   hC=pt<.5?skin:pt<1.5?top:pt<2.5?uLeg[int(h3*3.99)]:pt<4.5?vec3(1.):pt<5.5?skin*(.25+.5*h4):h5<.5?top:skin;
+  if(dead>0.)hC=mix(hC,BLOODY,smoothstep(0.,.5,dead)*(pt>.5&&pt<1.5?.75:hh(sd+pt)*.65));                      // the dead are bloody, above all the chest
   float limp=smoothstep(0.,.35,dead),k=min(dead/.42,1.);k*=k;k-=step(.42,dead)*.07*abs(sin((dead-.42)*11.))*exp(-(dead-.42)*7.);
   vec3 p=position,n=normal;
   if(aL.x>3.5){                                                                                          // a flat outline, turned to the camera

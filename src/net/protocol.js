@@ -4,7 +4,7 @@
 // once for everybody. WebSocket is reliable and ordered, so a client that got every frame can apply every difference; one that
 // joins late or was skipped because its link is slow gets a full picture instead (also encoded once per frame at most).
 import { layout as L } from '../shared/layout.js';
-import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN } from '../shared/constants.js';
+import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT } from '../shared/constants.js';
 import { derive } from '../sim/supply.js';
 import { PRIORS } from './priors.js';
 
@@ -55,7 +55,7 @@ export class Reader {
 // Server-only balance (waves, damage to gates...) is left out, so tuning it does not lock out pages built before.
 const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
 export const VERSION = (() => {
-  let h = 2166136261; for (const c of 'last-street/2' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, L.depots, FOE_TYPES, HORDE.cap, HORDE.beamPeriod, HORDE.lure])) h = hash(h, c.charCodeAt(0));
+  let h = 2166136261; for (const c of 'last-street/4' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.lure])) h = hash(h, c.charCodeAt(0));
   for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); return h;
 })();
 
@@ -73,13 +73,14 @@ const PLAYER = [
   num('x', Q.pos), num('z', Q.pos), c('ry', p => ang(p.ry), (p, v) => { p.ry = unang(v); }), c('aim', p => ang(p.aim), (p, v) => { p.aim = unang(v); }), hp('hp'), num('aimR', Q.aimR), num('heat', Q.heat),
   c('ammo', p => Math.floor(p.ammo), (p, v) => { p.ammo = v; }), c('reload', (p, t, o) => until(p.reload, t, o), (p, v, t) => { p.reload = left(v, t); }), num('changing', 1), num('stamina', Q.stamina), num('belt', 1),
   c('cd', (p, t, o) => until(p.cd, t, o), (p, v, t) => { p.cd = left(v, t); }),
-  c('flags', p => (p.down ? 1 : 0) | (p.hot ? 2 : 0) | (p.bot ? 0 : 4) | (p.winded ? 8 : 0) | (p.run ? 16 : 0) | p.supply << 5, (p, v) => { p.down = !!(v & 1); p.hot = !!(v & 2); p.bot = !(v & 4); p.winded = !!(v & 8); p.run = !!(v & 16); p.supply = v >> 5; }),
+  c('flags', p => (p.down ? 1 : 0) | (p.hot ? 2 : 0) | (p.bot ? 0 : 4) | (p.winded ? 8 : 0) | (p.run ? 16 : 0) | p.supply << 5 | (p.aimed ? 0 : 128), (p, v) => { p.down = !!(v & 1); p.hot = !!(v & 2); p.bot = !(v & 4); p.winded = !!(v & 8); p.run = !!(v & 16); p.supply = v >> 5 & 3; p.aimed = !(v & 128); }),
   c('gat', (p, t, o) => until(p.gat, t, o), (p, v, t) => { p.gat = left(v, t); }), num('charges', 1), num('spare', 1), c('beltT', (p, t, o) => until(p.beltT, t, o), (p, v, t) => { p.beltT = left(v, t); }),
   c('kind', p => KINDS.indexOf(p.kind), (p, v) => { p.kind = KINDS[v]; p.y = UNITS[p.kind].y; }),
   c('respawnT', (p, t, o) => until(p.respawnT, t, o), (p, v, t) => { p.respawnT = left(v, t); }),
   num('gate', 1), hp('maxHp'),
   c('picks', p => (p.upgrades[0] + 1) | (p.upgrades[1] + 1) << 2 | (p.offer + 1) << 4, (p, v) => { p.upgrades[0] = (v & 3) - 1; p.upgrades[1] = (v >> 2 & 3) - 1; p.offer = (v >> 4) - 1; }),
   slow(num('kills', Q.kills)), slow(num('score', Q.kills)), slow(num('foeDmg', 1)), slow(num('elites', 1)), slow(num('deaths', 1)),
+  c('call', p => KINDS.indexOf(p.call) + 1, (p, v) => { p.call = KINDS[v - 1] ?? ''; }), c('callT', (p, t, o) => until(p.callT, t, o), (p, v, t) => { p.callT = left(v, t); }), slow(c('merit', p => Math.floor(p.merit + 1e-6), (p, v) => { p.merit = v; })),       // 31 columns: the mask has room for no more
 ];
 const FOE = [
   num('x', Q.pos), num('z', Q.pos), c('ry', f => ang(f.ry), (f, v) => { f.ry = unang(v); }), c('hp', f => some(f.hp, 1), (f, v) => { f.hp = v; }), c('hitT', (f, t, o) => until(f.hitT, t, o), (f, v, t) => { f.hitT = left(v, t); }),
@@ -91,13 +92,13 @@ const ZONE = [
   num('crowd', Q.crowd), c('light', z => some(z.light, Q.light), (z, v) => { z.light = v / Q.light; }), num('relayProgress', Q.relay), c('dark', z => (z.dark ? 1 : 0), (z, v) => { z.dark = !!v; }),
 ];
 const GATE = [c('hp', g => some(g.hp, 1), (g, v) => { g.hp = v; }), c('flags', g => (g.broken ? 1 : 0) | (g.hot ? 2 : 0), (g, v) => { g.broken = !!(v & 1); g.hot = !!(v & 2); }), num('maxHp', 1)];
-const beamAt = t => t * TAU * DT / HORDE.beamPeriod;
+const beam = i => [c('beam' + i, s => ang(s.tower.beams[i].a), (s, v) => { s.tower.beams[i].a = unang(v); if (!i) s.tower.beam = s.tower.beams[0].a; }), c('lamp' + i, s => Math.round(s.tower.beams[i].k * 50) * 2 + (s.tower.beams[i].on ? 1 : 0), (s, v) => { s.tower.beams[i].k = (v >> 1) / 50; s.tower.beams[i].on = !!(v & 1); })];
 const HEAD = [
   c('tower', s => some(s.tower.hp, 1), (s, v) => { s.tower.hp = v; }),
   c('phase', s => PHASES.indexOf(s.phase), (s, v) => { s.phase = PHASES[v]; }), c('wave', s => s.wave, (s, v) => { s.wave = v; }),
   c('phaseT', (s, t) => t - Math.round(s.phaseT / DT), (s, v, t) => { s.phaseT = (t - v) * DT; }), c('phaseLen', s => Math.round(s.phaseLen / DT), (s, v) => { s.phaseLen = v * DT; }),
   c('towerMax', s => Math.round(s.tower.maxHp), (s, v) => { s.tower.maxHp = v; }),
-  c('beam', (s, t) => ang(s.tower.beam - beamAt(t)), (s, v, t) => { s.tower.beam = (((unang(v) + beamAt(t)) % TAU) + TAU) % TAU; }),
+  ...beam(0), ...beam(1), c('haste', s => Math.round(s.field.haste * 100), (s, v) => { s.field.haste = v / 100; }),
 ];
 
 /* ---------------- tables: rows of integers, sent as changes ---------------- */
@@ -308,7 +309,7 @@ export class Model {
   }
 }
 /** Field names of a player the wire carries, so a test can notice when the simulation grows a new one. */
-export const PLAYER_KEYS = ['slot', 'kind', 'x', 'z', 'y', 'ry', 'aim', 'aimR', 'hp', 'maxHp', 'down', 'respawnT', 'cd', 'heat', 'hot', 'ammo', 'spare', 'belt', 'charges', 'reload', 'beltT', 'gat', 'changing', 'supply', 'stamina', 'winded', 'run', 'bot', 'name', 'gate', 'kills', 'score', 'foeDmg', 'elites', 'deaths', 'upgrades', 'offer'];
+export const PLAYER_KEYS = ['slot', 'kind', 'x', 'z', 'y', 'ry', 'aim', 'aimR', 'hp', 'maxHp', 'down', 'respawnT', 'cd', 'heat', 'hot', 'ammo', 'spare', 'belt', 'charges', 'reload', 'beltT', 'gat', 'changing', 'supply', 'stamina', 'winded', 'run', 'aimed', 'bot', 'name', 'gate', 'kills', 'score', 'foeDmg', 'elites', 'deaths', 'merit', 'call', 'callT', 'upgrades', 'offer'];
 export const FOE_KEYS = ['id', 'type', 'x', 'z', 'ry', 'hp', 'maxHp', 'state', 'hitT', 'gate', 't'];
 
 /* ---------------- client messages ---------------- */
@@ -320,9 +321,9 @@ const s8 = v => Math.round(Math.max(-1, Math.min(1, +v || 0)) * 127), AIM = 90, 
 /** 11 bytes, 12 with a tap. seq comes back in snapshots; ack is the last frame the client holds. */
 export function input(o, seq, ack, cmd) {
   const extra = (cmd.ping & 7) | (cmd.pick & 3) << 3 | (KINDS.indexOf(cmd.kind) + 1) << 5;
-  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0)); if (extra) o.u8(extra); return o.done();
+  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0) | (cmd.manual ? 8 : 0) | (cmd.wide ? 16 : 0)); if (extra) o.u8(extra); return o.done();
 }
 export function readInput(i) {
-  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, ping: 0, pick: 0, kind: null }, f = i.u8(); cmd.ability = !!(f & 1); cmd.run = !!(f & 4);
+  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, manual: false, wide: false, ping: 0, pick: 0, kind: null }, f = i.u8(); cmd.ability = !!(f & 1); cmd.run = !!(f & 4); cmd.manual = !!(f & 8); cmd.wide = !!(f & 16);
   if (f & 2) { const e = i.u8(); cmd.ping = e & 7; cmd.pick = e >> 3 & 3; cmd.kind = KINDS[(e >> 5) - 1] ?? null; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; } return { seq, ack, cmd };
 }

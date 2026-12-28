@@ -34,8 +34,12 @@ export const DU = {                                              // uniforms eve
 };
 export const GROUND_SIZE = 800;
 
-export const DAY_PARS = `
-uniform sampler2D tDyn,tDynD,tDust;uniform vec4 uDB,uBeam,uDBox;uniform vec2 uTw;uniform float uClk,uShK;uniform mat4 uShM;uniform sampler2DShadow tSh;uniform vec3 uHaze,uPall;
+/** The lighthouse holds two rays, each on its own bearing (uBeam: sin, cos of one, sin, cos of the other) and with its own strength (uBeamK). Soft across, so that nothing on the ground shows an edge. */
+export const BEAM = `uniform vec4 uBeam;uniform vec2 uBeamK,uTw;
+float ray(vec2 d,vec2 q){float al=dot(d,q);if(al<=0.)return 0.;float ac=(q.x*d.y-q.y*d.x)/(4.+al*.155);return exp(-2.2*ac*ac)*smoothstep(8.,46.,al)*(1.-smoothstep(150.,262.,al));}
+float beamAt(vec2 p){vec2 q=p-uTw;return uBeamK.x*ray(uBeam.xy,q)+uBeamK.y*ray(uBeam.zw,q);}`;
+export const DAY_PARS = `${BEAM}
+uniform sampler2D tDyn,tDynD,tDust;uniform vec4 uDB,uDBox;uniform float uClk,uShK;uniform mat4 uShM;uniform sampler2DShadow tSh;uniform vec3 uHaze,uPall;
 float outside(vec2 p){return max(max(abs(p.x)-206.,-206.-p.y),p.y-146.);}`;
 /** Runs first in main(): how deep in dust this spot is. The border is torn by drifting noise so it never looks like a map line. */
 export const DAY_FIRST = `
@@ -55,9 +59,8 @@ export const DAY_LIGHT = fill => `{
     vec4 dd=texture(tDynD,dq);dc*=.26*exp(-max(vWP.y-5.,0.)*.09);vec3 ld=normalize(dd.xyz+vec3(0.,.0005-dd.w*max(vWP.y-2.,0.)*.06,0.));
     reflectedLight.directDiffuse+=diffuseColor.rgb*dc*RECIPROCAL_PI*max(dot(wn,ld)*.85+.15,0.);
   }
-  if(uBeam.z>.001){
-    vec2 bq=vWP.xz-uTw;float al=abs(dot(bq,uBeam.xy)),ac=abs(bq.x*uBeam.y-bq.y*uBeam.x),bw=4.+al*.05,bk=uBeam.z*(1.-smoothstep(bw*.55,bw,ac))*smoothstep(9.,24.,al)*(1.-smoothstep(190.,265.,al));
-    if(bk>.001)reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.93,.74)*bk*mix(.30,.62,dz)*max(dot(wn,normalize(vec3(-bq.x,38.-vWP.y,-bq.y)))*.8+.2,0.);
+  if(uBeamK.x+uBeamK.y>.001){
+    vec2 bq=vWP.xz-uTw;float bk=beamAt(vWP.xz);if(bk>.001)reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.93,.74)*bk*mix(.30,.62,dz)*max(dot(wn,normalize(vec3(-bq.x,38.-vWP.y,-bq.y)))*.8+.2,0.);
   }}`;
 /** Last: the pall itself, thick near the ground and billowing, then the haze over the sprawl. thin: units and bodies stay readable inside it. */
 export const DAY_AIR = thin => `{
@@ -69,7 +72,9 @@ export const DAY_AIR = thin => `{
 /* ---------- surfaces ---------- */
 // The noise texture repeats every 16 units, so flat ground reads it along a tilted plane: the pattern then never lines up with itself.
 const TILT = 'vec3 tl(vec2 p,float s,float o){return vec3(p.x*s,dot(p,vec2(.371,.233))*s+o,p.y*s);}\n';
-const STAIN = `{float s=texture(tStain,vWP.xz/640.+.5).r;if(s>.01){float q=fbm(tl(vWP.xz,.9,3.));s=smoothstep(.30,.85,s*1.15+(q-.5)*1.1)*min(1.,s*4.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.021,.013)*(.6+q),s*.86);}}`;
+// Blood, dried by the sun (the map is made in gore.js): r what has gathered, g fresh, a single stains. Fresh is dark red, old is red-brown; noise keeps bare sand between.
+const STAIN = `{vec4 bl=texture(tStain,(P-uDBox.xy)*uDBox.zw);if(bl.r+bl.a>.012){float q=fbm(tl(P,1.9,3.)),e=fbm(tl(P,.52,9.)),pool=smoothstep(.36,.60,bl.a+(q-.5)*.62),old=smoothstep(.06,.62,bl.r+(e-.5)*.55)*(.42+.58*smoothstep(.36,.60,q))*smoothstep(.02,.10,bl.r);
+  vec3 dry=mix(vec3(.150,.052,.032),vec3(.105,.026,.017),pool),wet=vec3(.135,.012,.010);diffuseColor.rgb=mix(diffuseColor.rgb,mix(dry,wet,bl.g*pool)*(.65+.7*q),max(pool*.90,old*.76));}}`;
 const GROUND = `vec2 P=vWP.xz;float n=fbm(tl(P,.5,0.)),m=fbm(tl(P,.085,7.)),big=vn(tl(P,.021,3.)),fine=vn(tl(P,5.5,1.));vec4 gm=texture(tGround,P/${GROUND_SIZE.toFixed(1)}+.5);float ao=smoothstep(.02,.55,gm.r);
   vec3 sand=mix(vec3(.335,.250,.160),vec3(.52,.415,.285),m*.65+big*.45)*(.78+.42*n);
   if(vWP.y<.1){

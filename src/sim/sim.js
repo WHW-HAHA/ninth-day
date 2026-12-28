@@ -1,31 +1,32 @@
 // One match. Runs the same in Node and in the browser; all randomness comes from the seed.
 import { layout as L } from '../shared/layout.js';
-import { DT, PLAYERS, MATCH, HORDE, GATE, ZONE, TOWER_HP, RESPAWN, MUSTER, REGEN, RUN, UNITS, KINDS, KIT, UPGRADES, FOES, SCORE, BOTS } from '../shared/constants.js';
-import { moveUnit } from './units.js';
+import { DT, PLAYERS, MATCH, HORDE, GATE, ZONE, TOWER_HP, RESPAWN, MUSTER, REGEN, RUN, UNITS, KINDS, UPGRADES, FOES, SCORE, BOTS, AUTO, BULLET, WAVES } from '../shared/constants.js';
+import { moveUnit, landing } from './units.js';
 import { Field, towerField } from './field.js';
 import { createDirector } from './director.js';
 import { stepFoes } from './foes.js';
 import { fire, ability, drop, stepBlasts } from './weapons.js';
-import { stock, loadOf, derive, stepDepots, createKinds } from './supply.js';
+import { stock, derive, stepDepots, createKinds } from './supply.js';
 import { createBots } from './bots.js';
+import { createBeams } from './beams.js';
 
 const NAMES = ['Ash', 'Birch', 'Cedar', 'Dune', 'Ember', 'Flint', 'Gale', 'Heron', 'Iris', 'Jade', 'Kite', 'Lark', 'Moss', 'Nettle', 'Onyx', 'Pike', 'Quill', 'Reed', 'Sable', 'Thorn', 'Umber', 'Vale', 'Wren', 'Yarrow', 'Zinc', 'Brook', 'Clover', 'Drift', 'Fern', 'Slate'];
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const IDLE = () => ({ mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 });
+const IDLE = () => ({ mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, manual: false, wide: false, ping: 0, pick: 0 });
 
 export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkill = BOTS.skillNormal } = {}) {
   const rand = rng(seed), field = new Field(L), T = towerField(L);
   const state = {
     tick: 0, time: 0, phase: 'muster', wave: 0, phaseT: 0, phaseLen: MATCH.muster, seed, difficulty,
-    field: { walkers: field.walkers, runners: field.runners, flow: null, flowVersion: 0 },
+    field: { walkers: field.walkers, runners: field.runners, flow: null, flowVersion: 0, drift: null, driftVersion: 0, hunted: null, haste: 1 },
     zones: L.zones.map(() => ({ light: 1, dark: false, relayProgress: 0, crowd: 0 })),
     gates: L.GATES.map(() => ({ hp: GATE.hp, maxHp: GATE.hp, broken: false, hot: false })),
-    tower: { hp: TOWER_HP, maxHp: TOWER_HP, beam: 0 },
+    tower: { hp: TOWER_HP, maxHp: TOWER_HP, beam: 0, beams: [] },
     players: [], foes: [], depots: [], slots: {},
     flares: [],                                                        // always empty: kept only until the page stops reading it
     stats: { spawned: 0, killed: 0, alive: 0, gatesBroken: 0, gatesRebuilt: 0, zonesLost: 0, zonesLit: 0, foesKilled: 0, deaths: 0, repaired: 0, bossGate: -1, bossInPlaza: false, bossHurt: 0 },
   };
-  const S = { L, T, state, field, rand, tick: 0, events: [], blasts: [], priv: [], lines: L.depots.map(() => []), nextId: 1, hold: new Float32Array(L.zones.length), hurlT: 0, calm: false, done: false };
+  const S = { L, T, state, field, rand, tick: 0, events: [], blasts: [], offers: 0, priv: [], lines: L.depots.map(() => []), nextId: 1, hold: new Float32Array(L.zones.length), hurlT: 0, calm: false, done: false };
   S.ev = e => { S.events.push(e); };
   S.say = (code, data = {}) => { const k = code + (data.gate ?? '') + '/' + (data.zone ?? ''); if ((said.get(k) ?? -1e9) > S.tick - 100) return; said.set(k, S.tick); S.ev({ t: 'callout', code, ...data }); };
   const said = new Map();
@@ -34,25 +35,34 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
   /** Product of the unit's picked upgrades for one stat; 1 when none applies. */
   S.up = (p, stat) => { const u = p.upgrades; let m = 1; if (u[0] >= 0) m *= UPGRADES[p.kind][0][u[0]][stat] ?? 1; if (u[1] >= 0) m *= UPGRADES[p.kind][1][u[1]][stat] ?? 1; return m; };
   const pick = (p, choice) => { const k = p.offer; if (k < 0 || (choice !== 0 && choice !== 1)) return; p.upgrades[k] = choice; p.offer = -1; const m = UNITS[p.kind].hp * S.up(p, 'hp'); p.hp += m - p.maxHp; p.maxHp = m; };
-  S.offer = k => { for (const p of state.players) { p.offer = k; S.priv[p.slot].offerT = p.bot ? 2 + rand() * 6 : MATCH.offerTime; S.ev({ t: 'offer', slot: p.slot, pick: k, options: UPGRADES[p.kind][k].map(o => o.id) }); } };
+  /** Picks belong to the kind of unit they were made for. A unit that has not had one of them yet is asked when somebody first sits in it. */
+  S.offer = k => { S.offers = k + 1; };
+  const askPick = p => { const k = p.upgrades[0] < 0 ? 0 : p.upgrades[1] < 0 ? 1 : 2; if (k >= S.offers) return; p.offer = k; S.priv[p.slot].offerT = p.bot ? 2 + rand() * 6 : MATCH.offerTime; S.ev({ t: 'offer', slot: p.slot, pick: k, options: UPGRADES[p.kind][k].map(o => o.id) }); };
 
   /* ---- damage ---- */
-  /** strip: [x, z, dx, dz, length, half width] instead of the circle; the event still names a circle, for whoever draws the fallen. */
-  S.kill = (x, z, r, n, slot, w, strip = null) => {
-    const dead = strip ? field.strip(...strip, n) : field.cull(x, z, r, n); if (dead <= 0) return 0;
+  /** Up to n bodies in a circle. ok(cell): leave out what the weapon cannot get to. */
+  S.kill = (x, z, r, n, slot, w, ok = null) => tally(field.cull(x, z, r, n, ok), x, z, r, slot, w);
+  /** Bullets: only the row of people that stopped them. h: what stop() in weapons.js returned. */
+  S.front = (h, half, n, slot, w) => { const { x, z, dx, dz } = h, d = BULLET.depth / 2; return tally(field.row(h.c, x, z, dx, dz, BULLET.depth, half, n), x + dx * d, z + dz * d, Math.max(d, half), slot, w); };
+  /** Everybody inside. shapes: see wipe() in field.js. One event for each that hit somebody, as a circle: a strip is named by its middle and half its length. */
+  S.wipe = (shapes, slot, w) => { let sum = 0; field.wipe(shapes).forEach((n, i) => { const o = shapes[i], h = o.len / 2; sum += o.len ? tally(n, o.x + o.dx * h, o.z + o.dz * h, h, slot, w) : tally(n, o.x, o.z, o.r ?? 2.5, slot, w); }); return sum; };
+  /** Score for everything; merit, which buys heavy units, for what a squad does on foot, and for work whoever does it. */
+  S.earn = (p, n, work = false) => { p.score += n; if (work || p.kind === 'wick') p.merit += n; };
+  const tally = (dead, x, z, r, slot, w) => {
+    if (dead <= 0) return 0;
     state.stats.killed += dead; const p = state.players[slot];
-    if (p) { p.kills += dead; p.score += dead; }
+    if (p) { p.kills += dead; S.earn(p, dead); }
     if (dead > 0.05) S.ev({ t: 'kills', x, z, r, n: dead, slot, w }); return dead;
   };
-  S.hitFoe = (f, dmg, slot) => {
-    if (f.hp <= 0) return; if (f.type === 'boss') { let dark = 0; for (const z of state.zones) dark += z.dark; dmg *= (1 - FOES.boss.gloom * dark / state.zones.length) * (state.stats.bossInPlaza ? FOES.boss.shell : 1); }
-    const d = Math.min(f.hp, dmg); f.hp -= d; const p = state.players[slot]; if (p) { p.score += d * SCORE.foe; p.foeDmg += d; } if (f.type === 'boss') state.stats.bossHurt += d;
+  S.hitFoe = (f, dmg, slot, w = '') => {
+    if (f.hp <= 0) return; if (FOES[f.type].hide && BULLET.light.includes(w)) dmg *= FOES[f.type].hide; if (f.type === 'boss') { let dark = 0; for (const z of state.zones) dark += z.dark; dmg *= (1 - FOES.boss.gloom * dark / state.zones.length) * (state.stats.bossInPlaza ? FOES.boss.shell : 1); }
+    const d = Math.min(f.hp, dmg); f.hp -= d; const p = state.players[slot]; if (p) { S.earn(p, d * SCORE.foe); p.foeDmg += d; } if (f.type === 'boss') state.stats.bossHurt += d;
     if (f.hp <= 0) { if (p) p.elites++; state.stats.foesKilled++; S.ev({ t: 'foeDie', id: f.id, type: f.type, x: f.x, z: f.z, slot }); }
   };
-  S.hitFoes = (x, z, r, dmg, slot) => { for (const f of state.foes) if (Math.hypot(f.x - x, f.z - z) < r + FOES[f.type].r) S.hitFoe(f, dmg, slot); };
+  S.hitFoes = (x, z, r, dmg, slot, ok = null, w = '') => { for (const f of state.foes) if (Math.hypot(f.x - x, f.z - z) < r + FOES[f.type].r && (!ok || ok(f))) S.hitFoe(f, dmg, slot, w); };
   S.hurt = (p, dmg) => {
-    if (p.down || dmg <= 0) return; p.hp -= dmg; S.priv[p.slot].hurtT = S.tick;
-    if (p.hp <= 0) { p.hp = 0; p.down = true; p.respawnT = RESPAWN.time; p.heat = 0; p.supply = 0; p.run = false; p.deaths++; drop(S, p); state.stats.deaths++; S.ev({ t: 'playerDown', slot: p.slot, x: p.x, z: p.z }); }
+    if (p.down || dmg <= 0 || S.priv[p.slot].guard > S.tick) return; p.hp -= dmg; S.priv[p.slot].hurtT = S.tick;
+    if (p.hp <= 0) { p.hp = 0; p.down = true; p.respawnT = RESPAWN.time; p.heat = 0; p.supply = 0; p.run = false; p.deaths++; S.kinds.off(p, 'down'); drop(S, p); state.stats.deaths++; S.ev({ t: 'playerDown', slot: p.slot, x: p.x, z: p.z }); }
   };
   S.hitGate = (i, dmg) => {
     const g = state.gates[i]; if (g.broken || dmg <= 0) return; const before = g.hp; dmg = Math.min(dmg, before); g.hp = before - dmg;
@@ -66,50 +76,68 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
 
   /* ---- slots ---- */
   const place = (p, x, z, ry) => { p.x = x; p.z = z; p.y = UNITS[p.kind].y; p.ry = p.aim = ry; };
-  const ready = p => { const q = S.priv[p.slot]; p.heat = 0; p.hot = false; p.stamina = 1; p.winded = p.run = false; q.t1 = q.t2 = q.t3 = q.busy = q.safe = 0; q.clock = UNITS.wick.main.men - 0.99; q.ripple = null; };       // the clock starts just after the last man's change
-  /** Another kind on the spot: the same share of armour and ammunition, and no free ability. */
+  const ready = p => { const q = S.priv[p.slot]; p.heat = 0; p.hot = false; p.stamina = 1; p.winded = p.run = false; q.t1 = q.t2 = q.t3 = q.busy = q.safe = 0; q.clock = (UNITS.wick.main.men - 1) * UNITS.wick.main.stagger + 0.01; q.ripple = null; };       // the clock starts just after the last man's change
+  /** Another kind on the spot, fresh from the factory, with the picks made for that kind. A big one that does not fit stands in the nearest street where it does. */
   S.refit = (p, kind) => {
-    const hp = p.down ? 0 : p.hp / p.maxHp, share = p.down ? 1 : loadOf(p); drop(S, p); p.kind = kind; p.maxHp = UNITS[kind].hp * S.up(p, 'hp'); p.hp = p.maxHp * hp; p.y = UNITS[kind].y; p.cd = UNITS[kind].ability.cd / 2; stock(p, share); ready(p);
-    if (kind !== 'owl' && !L.unitFree(p.x, p.z, UNITS[kind].r)) home(p);
+    drop(S, p); p.call = ''; p.callT = 0; const own = S.priv[p.slot].picks; own[p.kind] = p.upgrades; p.kind = kind; p.upgrades = own[kind] ??= [-1, -1]; p.offer = -1; p.hp = p.maxHp = UNITS[kind].hp * S.up(p, 'hp'); p.y = UNITS[kind].y; p.cd = 0; S.bots?.forget(p); stock(p); ready(p);
+    if (kind !== 'owl') [p.x, p.z] = landing(L, p.x, p.z, UNITS[kind].r);
   };
   const home = p => { const a = p.slot / players * Math.PI * 2; place(p, L.TOWER.x + Math.sin(a) * RESPAWN.ring, L.TOWER.z + Math.cos(a) * RESPAWN.ring, a); };
   for (let s = 0; s < players; s++) {
-    const g = Math.floor(s / 3) % L.GATES.length, kind = KIT[g % KIT.length][s % 3], hp = UNITS[kind].hp;
-    const p = { slot: s, kind, x: 0, z: 0, y: 0, ry: 0, aim: 0, aimR: 30, hp, maxHp: hp, down: false, respawnT: 0, cd: 0, heat: 0, hot: false, ammo: 0, spare: 0, belt: 0, charges: 0, reload: 0, beltT: 0, gat: 0, changing: 0, supply: 0, stamina: 1, winded: false, run: false, bot: true, name: NAMES[s % NAMES.length], gate: g, kills: 0, score: 0, foeDmg: 0, elites: 0, deaths: 0, upgrades: [-1, -1], offer: -1 };
-    S.priv[s] = { cmd: IDLE(), t1: 0, t2: 0, t3: 0, hurtT: -999, offerT: 0, pingT: 0, tap: false, speed: 0, safe: 0, busy: 0, clock: 0, sweep: 0, ripple: null, line: -1, sated: -1, part: new Float32Array(4) }; state.players.push(p); stock(p); ready(p);
+    const g = Math.floor(s / 3) % L.GATES.length, kind = 'wick', hp = UNITS[kind].hp;
+    const p = { slot: s, kind, x: 0, z: 0, y: 0, ry: 0, aim: 0, aimR: 30, hp, maxHp: hp, down: false, respawnT: 0, cd: 0, heat: 0, hot: false, ammo: 0, spare: 0, belt: 0, charges: 0, reload: 0, beltT: 0, gat: 0, changing: 0, supply: 0, stamina: 1, winded: false, run: false, aimed: true, bot: true, name: NAMES[s % NAMES.length], gate: g, kills: 0, score: 0, merit: 0, call: '', callT: 0, foeDmg: 0, elites: 0, deaths: 0, upgrades: [-1, -1], offer: -1 };
+    S.priv[s] = { cmd: IDLE(), drive: IDLE(), t1: 0, t2: 0, t3: 0, hurtT: -999, offerT: 0, pingT: 0, tap: false, speed: 0, safe: 0, busy: 0, clock: 0, sweep: 0, pace: 1, ripple: null, guard: 0, picks: {}, line: -1, sated: -1, part: new Float32Array(4) }; state.players.push(p); stock(p); ready(p);
     const G = L.GATES[g], far = MUSTER.behind + MUSTER.gap * (s % 3), x = G.x - G.d[0] * far, z = G.z - G.d[1] * far; if (L.unitFree(x, z, UNITS[kind].r)) place(p, x, z, Math.atan2(G.d[0], G.d[1])); else home(p);
   }
   for (let i = 0; i < L.GATES.length; i++) shut(i, true);
   const refreshFlow = () => { field.reroute(state.zones.map(z => z.dark)); state.field.flow = field.flow; state.field.flowVersion = field.version; S.stale = false; };
-  refreshFlow();
+  const hunt = () => { field.hunt.update(state.players, state.gates, state.field); state.field.hunted = field.hunt.cells; state.field.drift = field.hunt.drift; state.field.driftVersion = field.hunt.version; };
+  refreshFlow(); hunt();
   S.kinds = createKinds(S); derive(state, L);
-  const director = createDirector(S), bots = S.bots = createBots(S, botSkill);
+  const director = createDirector(S), bots = S.bots = createBots(S, botSkill), beams = S.beams = createBeams(S); S.coming = director.coming;
 
   function stepPlayer(p) {
-    const q = S.priv[p.slot], U = UNITS[p.kind], cmd = p.bot ? bots.cmd(p) : q.cmd;
+    const q = S.priv[p.slot], cmd = p.bot ? bots.cmd(p) : q.cmd;
     if (p.offer >= 0) { q.offerT -= DT; if (cmd.pick === 1 || cmd.pick === 2) pick(p, cmd.pick - 1); else if (q.offerT <= 0) pick(p, rand() < 0.5 ? 0 : 1); }
+    else if (S.offers && !p.down && !p.call) askPick(p);
     if (cmd.ping >= 1 && cmd.ping <= 4 && S.tick > q.pingT) { q.pingT = S.tick + 15; S.ev({ t: 'ping', slot: p.slot, kind: cmd.ping | 0, x: p.x, z: p.z }); bots.heard(p, cmd.ping | 0); }
     if (!p.bot) { cmd.ping = 0; cmd.pick = 0; }
-    if (p.down) { p.respawnT -= DT; if (p.respawnT <= 0) { p.down = false; p.respawnT = 0; if (p.bot) S.kinds.reclaim(p); p.hp = p.maxHp; stock(p); ready(p); home(p); S.ev({ t: 'playerUp', slot: p.slot, x: p.x, z: p.z }); } q.tap = false; return; }
-    const { x, z } = p; Object.assign(p, moveUnit(p, cmd, DT, L)); q.speed = Math.hypot(p.x - x, p.z - z) / DT; q.safe = p.run ? RUN.holster : Math.max(0, q.safe - DT);
+    if (p.down) { p.respawnT -= DT; if (p.respawnT <= 0) { p.down = false; p.respawnT = 0; if (p.kind !== 'wick') { const was = p.kind; S.refit(p, 'wick'); S.ev({ t: 'kind', slot: p.slot, kind: 'wick', was, by: p.slot }); } p.hp = p.maxHp; stock(p); ready(p); home(p); S.ev({ t: 'playerUp', slot: p.slot, x: p.x, z: p.z }); } q.tap = false; return; }
+    S.kinds.turn(p); const out = p.call === 'wick';                    // the crew is getting out: nothing fires, nothing drives
+    // A human unit takes the enemy its player points at. If there is none it finds its own, firing slower. cmd.manual: at the spot itself, whoever is there; the Gatling is steered the same way.
+    let drive = cmd; q.pace = 1; p.aimed = true; const far = Math.hypot(cmd.ax, cmd.az), points = far > 0.1 && far < 1e4; if (!p.bot) {
+      let t = null; if (cmd.manual || (points && p.gat > 0)) bots.forget(p); else { t = points ? bots.pointed(p, cmd.ax, cmd.az, cmd.wide) : null; if (!t) { t = bots.auto(p); p.aimed = false; q.pace = AUTO.pace; } }
+      if (t) { drive = q.drive; drive.mx = cmd.mx; drive.mz = cmd.mz; drive.run = cmd.run; drive.ax = t.tx - p.x; drive.az = t.tz - p.z; }
+    }
+    const { x, z } = p; Object.assign(p, moveUnit(p, drive, DT, L)); q.speed = Math.hypot(p.x - x, p.z - z) / DT; q.safe = p.run ? RUN.holster : Math.max(0, q.safe - DT);
     p.cd = Math.max(0, p.cd - DT);
-    if (p.kind === 'owl') { p.heat = Math.max(0, p.heat - U.cool * DT); if (p.hot && p.heat < U.reset) p.hot = false; }
-    if ((cmd.ability || q.tap) && p.cd <= 0 && q.safe <= 1e-6 && p.gat <= 0) ability(S, p);
+    if (p.kind === 'owl') { p.heat = Math.max(0, p.heat - UNITS.owl.cool * DT); if (p.hot && p.heat < UNITS.owl.reset) p.hot = false; }
+    if ((cmd.ability || q.tap) && !out && p.cd <= 0 && q.safe <= 1e-6 && p.gat <= 0) { if (!p.bot && points) { p.aim = Math.atan2(cmd.ax, cmd.az); p.aimR = Math.min(far, 360); } ability(S, p); }       // where the player points, not where the turret happens to be
     if (q.safe <= 1e-6 || p.run) q.tap = false;                        // a tap while the arms come up again still counts
-    fire(S, p, q);
+    if (!out) fire(S, p, q);
     if (p.kind !== 'owl') {                                            // the horde bites whoever stands in it
       let n = 0; field.around(p.x, p.z, 4, (c, d) => { n += (field.walkers[c] + field.runners[c]) * (d < 2.9 ? 1 : 0.25); });
-      if (n > 0.3) S.hurt(p, Math.min(HORDE.biteMax, n * HORDE.bite) * DT);
+      if (n > 0.3) S.hurt(p, Math.min(HORDE.biteMax, n * HORDE.bite) * (UNITS[p.kind].hide ?? 1) * DT);
     }
     if (S.tick - q.hurtT > REGEN.after / DT) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * REGEN.rate * DT);
+  }
+
+  /** Over the heap: a packed row in front of a barricade that holds sends a few over it. heap: seconds it has been packed; event `climb`: n bodies (three times as many on the page) come down at x, z. */
+  const heap = new Float32Array(L.GATES.length);
+  function climb(i, n) {
+    const K = HORDE.climb; if (n < (heap[i] >= K.after ? K.thin : K.pack) || state.gates[i].broken) { heap[i] = 0; return; } heap[i] += DT; if (heap[i] < K.after || (S.tick + i) % 10) return;
+    const wall = L.gateCells[i].wall, { walkers: W, runners: R, route } = field, over = wall.filter(c => { const t = route.nb[c * 3]; return t >= 0 && !field.shut[t]; }); if (!over.length) return;
+    const to = route.nb[over[Math.floor(rand() * over.length)] * 3]; let want = Math.min(K.rate, HORDE.cap - W[to] - R[to]), got = 0; if (want <= 0) return;
+    const row = L.gateCells[i].front; let all = 0; for (const c of row) all += W[c] + R[c]; const q = want / all; for (const c of row) { const w = W[c] * q, r = R[c] * q; W[c] -= w; R[c] -= r; W[to] += w; R[to] += r; got += w + r; }
+    S.ev({ t: 'climb', gate: i, x: L.cellX(to), z: L.cellZ(to), n: got });
   }
 
   function stepGates() {
     const lull = S.calm;
     for (let i = 0; i < state.gates.length; i++) {
-      const g = state.gates[i], G = L.GATES[i], C = L.gateCells[i]; if (!g.broken) { let n = 0; for (const c of C.front) n += field.walkers[c] + field.runners[c]; if (n > 0.5) S.hitGate(i, n * HORDE.gnaw * field.ebb * DT); }
+      const g = state.gates[i], G = L.GATES[i], C = L.gateCells[i]; if (!g.broken) { let n = 0; for (const c of C.front) n += field.walkers[c] + field.runners[c]; if (n > 0.5) S.hitGate(i, n * HORDE.gnaw * field.ebb * DT); climb(i, n / C.front.length); } else heap[i] = 0;
       if (g.hp >= g.maxHp) continue;
-      let hands = 0; for (const p of state.players) { const U = UNITS[p.kind]; if (p.down || !U.repair || Math.hypot(p.x - G.x, p.z - G.z) > GATE.repairRange) continue; const calm = g.broken || state.phase === 'lull' || state.phase === 'muster' || !g.hot, h = calm || p.kind === 'wick' ? U.repair * S.up(p, 'repair') : 0; hands += h; p.score += h * GATE.repair * DT * SCORE.repair; }
+      let hands = 0; for (const p of state.players) { const U = UNITS[p.kind]; if (p.down || !U.repair || Math.hypot(p.x - G.x, p.z - G.z) > GATE.repairRange) continue; const calm = g.broken || state.phase === 'lull' || state.phase === 'muster' || !g.hot, h = calm || p.kind === 'wick' ? U.repair * S.up(p, 'repair') : 0; hands += h; S.earn(p, h * GATE.repair * DT * SCORE.repair, true); }
       if (!hands) continue;
       if (g.broken && (field.count(G.x - G.d[0] * 5, G.z - G.d[1] * 5, GATE.clearR) > (lull ? GATE.lullClearN : GATE.clearN) || state.foes.some(f => Math.hypot(f.x - G.x, f.z - G.z) < 14))) continue;
       const add = Math.min(g.maxHp - g.hp, hands * (g.broken ? GATE.rebuild : GATE.repair) * (lull ? GATE.lull : 1) * DT); g.hp += add; state.stats.repaired += add;
@@ -133,22 +161,21 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
       let hands = 0; const who = [];
       if (n <= most) for (const p of state.players) { const U = UNITS[p.kind]; if (!p.down && U.relay && Math.hypot(p.x - o.relay[0], p.z - o.relay[1]) < ZONE.relightR) { hands += U.relay * S.up(p, 'relay'); who.push(p); } }
       z.relayProgress = Math.max(0, Math.min(1, z.relayProgress + (hands ? Math.min(3, hands) * (lull ? ZONE.lull : 1) * dt / ZONE.relight : -dt / 6)));
-      if (z.relayProgress >= 1 && S.hold[i] <= 0) { z.dark = false; S.hold[i] = ZONE.hold; z.light = 1; z.relayProgress = 0; state.stats.zonesLit++; S.stale = true; for (const p of who) p.score += SCORE.relight / who.length; S.ev({ t: 'zoneLit', zone: i, slot: who[0].slot }); }
+      if (z.relayProgress >= 1 && S.hold[i] <= 0) { z.dark = false; S.hold[i] = ZONE.hold; z.light = 1; z.relayProgress = 0; state.stats.zonesLit++; S.stale = true; for (const p of who) S.earn(p, SCORE.relight / who.length, true); S.ev({ t: 'zoneLit', zone: i, slot: who[0].slot }); }
     });
   }
 
   function step() {
     const s = state; S.tick = ++s.tick; s.time = s.tick * DT;
-    const a0 = s.tower.beam; s.tower.beam = (a0 + Math.PI * 2 * DT / HORDE.beamPeriod) % (Math.PI * 2);
     if (S.done) { s.phaseT += DT; for (const p of s.players) if (!p.down) Object.assign(p, moveUnit(p, p.bot ? IDLE() : S.priv[p.slot].cmd, DT, L)); return; }       // epilogue: walk around, nothing fights
-    field.sweep(a0, a0 + Math.PI * 2 * DT / HORDE.beamPeriod, s.tick);
-    director.step(); S.calm = s.phase === 'lull' || (s.phase === 'boss' && s.phaseT < MATCH.hush); field.toll = (S.calm ? HORDE.lullToll : 1) * (1 + HORDE.glare * s.zones.reduce((n, z) => n + z.dark, 0) / s.zones.length); field.ebb = S.calm ? HORDE.ebb : 1;
+    director.step(); S.calm = s.phase === 'lull' || (s.phase === 'boss' && s.phaseT < MATCH.hush); field.toll = (S.calm ? HORDE.lullToll : 1) * (1 + HORDE.glare * s.zones.reduce((n, z) => n + z.dark, 0) / s.zones.length); field.ebb = S.calm ? HORDE.ebb : 1; s.field.haste = field.haste = WAVES.pace[Math.max(0, Math.min(MATCH.waves, s.wave) - 1)];
     clearVehicles(); S.kinds.step();
-    bots.step();
+    bots.step(); beams.step();
     for (const p of s.players) stepPlayer(p);
     stepDepots(S); stepBlasts(S); stepFoes(S);
     if (S.stale) refreshFlow();
-    field.step(s.tick); for (const p of s.players) if (!p.down && p.kind !== 'owl') field.pull(p.x, p.z);
+    if (s.tick % HORDE.hunt.every === 1) hunt();
+    field.step(s.tick);
     stepGates(); stepZones();
     let n = 0; for (const c of field.foot) n += field.walkers[c] + field.runners[c]; if (n > 0.5) S.hitTower(n * HORDE.tower * DT);
     if (s.phase === 'boss' && s.phaseT > MATCH.bossMax) S.hitTower(TOWER_HP * MATCH.burn * DT);
@@ -160,18 +187,18 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     for (const c of parked) field.shut[c] &= ~2; parked = [];
     for (const p of state.players) if (p.kind === 'anvil' && !p.down) field.around(p.x, p.z, UNITS.anvil.block - 2, c => { field.shut[c] |= 2; parked.push(c); });
   }
-  const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; for (const g of state.gates) g.hot = false; for (const p of state.players) { drop(S, p); p.supply = 0; } derive(state, L); S.ev({ t: phase }); };
+  const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; if (S.stale) refreshFlow(); for (const g of state.gates) g.hot = false; for (const p of state.players) { drop(S, p); p.supply = 0; p.call = ''; p.callT = 0; } derive(state, L); S.ev({ t: phase }); };
 
   return {
     state, step,
     drainEvents() { const e = S.events; S.events = []; return e; },
-    /** A human takes over a slot. The unit keeps its place; choosing another kind swaps it on the spot, if one is to be had (else a `refused` event and the slot's own kind). */
-    join(slot, { name, kind } = {}) { const p = state.players[slot]; if (!p) return false; p.bot = false; if (name) p.name = String(name).slice(0, 16); if (KINDS.includes(kind) && kind !== p.kind) { if (S.kinds.take(p, kind)) { p.cd = 0; if (!p.down) { p.hp = p.maxHp; stock(p); } } else S.kinds.refuse(p, kind, 'full'); } S.priv[slot].cmd = IDLE(); derive(state, L); return true; },
+    /** A human takes over a slot as it stands: place, unit, ammunition and merit. Nobody brings a kind along: heavy units are called in during the match. */
+    join(slot, { name } = {}) { const p = state.players[slot]; if (!p) return false; p.bot = false; bots.reset(p); if (name) p.name = String(name).slice(0, 16); S.priv[slot].cmd = IDLE(); derive(state, L); return true; },
     leave(slot) { const p = state.players[slot]; if (!p) return false; p.bot = true; p.name = NAMES[slot % NAMES.length]; S.priv[slot].cmd = IDLE(); bots.reset(p); derive(state, L); return true; },
     /** Latest command wins; taps (ability, ping, pick, kind) are latched so that a short press between two steps still counts. */
     input(slot, cmd) {
       const q = S.priv[slot], p = state.players[slot]; if (!q || !p || p.bot || !cmd) return; const c = q.cmd;
-      c.mx = +cmd.mx || 0; c.mz = +cmd.mz || 0; c.ax = +cmd.ax || 0; c.az = +cmd.az || 0; c.ability = !!cmd.ability; c.run = !!cmd.run; if (cmd.ability) q.tap = true;
+      c.mx = +cmd.mx || 0; c.mz = +cmd.mz || 0; c.ax = +cmd.ax || 0; c.az = +cmd.az || 0; c.ability = !!cmd.ability; c.run = !!cmd.run; c.manual = !!cmd.manual; c.wide = !!cmd.wide; if (cmd.ability) q.tap = true;
       if (cmd.ping >= 1 && cmd.ping <= 4) c.ping = cmd.ping | 0; if (cmd.pick === 1 || cmd.pick === 2) c.pick = cmd.pick; if (KINDS.includes(cmd.kind)) S.kinds.ask(slot, cmd.kind);
     },
     fieldTotal: () => field.total(),

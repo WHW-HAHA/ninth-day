@@ -1,151 +1,218 @@
-// Fire, smoke, tracers, flashes and rain. Everything is written once into ring buffers and animated in the vertex shader,
-// so an explosion costs the CPU a few dozen numbers and nothing afterwards.
+// Fire, smoke, tracers, trails, flashes and rain. Everything is written once into a handful of buffers and animated in the vertex shader,
+// so an explosion costs the CPU a few dozen numbers and nothing afterwards. Rules and limits: .claude/skills/ls-fx-audio.
+// What is drawn: particles 1 call, tracers 1, smoke trails 1, marks on the ground 1 (marks.js), guides 1 (guides.js); the units' own spray is one more (unit-fx.js).
 import * as THREE from 'three';
 import { rng } from '../builder.js';
-import { G, VOL, look } from './look.js';
-import { DAY, DU } from './day.js';
+import { G, VOL, look, ghosts } from './look.js';
+import { DAY, DU, BEAM } from './day.js';
+import { layout as L } from '../shared/layout.js';
+import { AIR, NIGHT, airUniforms, tickAir } from './airlight.js';
+import { Pool, PREMUL, quad } from './pool.js';
+import { createMarks } from './marks.js';
+import { createGuides } from './guides.js';
 
-const HALF = 256, R = rng(77);
-/** Growing ring of fixed-size records in one interleaved buffer; only what was written this frame goes to the GPU. */
-class Ring {
-  constructor(max, stride) { this.max = max; this.n = stride; this.a = new Float32Array(max * stride); this.a.fill(-1e6); this.b = new THREE.InstancedInterleavedBuffer(this.a, stride); this.b.setUsage(THREE.DynamicDrawUsage); this.at = 0; this.from = 0; this.count = 0; }
-  next() { const o = this.at * this.n; this.at = (this.at + 1) % this.max; this.count = Math.min(this.max, this.count + 1); return o; }
-  attr(g, name, size, off) { g.setAttribute(name, new THREE.InterleavedBufferAttribute(this.b, size, off)); }
-  flush() {
-    if (!this.count) return; const { b, n } = this; b.clearUpdateRanges();
-    if (this.count >= this.max) b.addUpdateRange(0, this.max * n); else if (this.from + this.count <= this.max) b.addUpdateRange(this.from * n, this.count * n); else { b.addUpdateRange(this.from * n, (this.max - this.from) * n); b.addUpdateRange(0, (this.from + this.count - this.max) * n); }
-    b.needsUpdate = true; this.from = this.at; this.count = 0;
-  }
-}
+const HALF = 256, R = rng(77), TAU = Math.PI * 2, { sin, cos, sqrt, max, min, round, hypot } = Math;
 export function puffs() {                                               // four billowing cloud shapes in one texture: warped noise under a soft round falloff
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), im = g.createImageData(256, 256), h = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
   const n = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; }, f = (x, y) => n(x, y) * 0.5 + n(x * 2.1, y * 2.1) * 0.27 + n(x * 4.3, y * 4.3) * 0.15 + n(x * 8.7, y * 8.7) * 0.08;
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const k = (x >> 7) + (y >> 7) * 2, u = ((x & 127) - 63.5) / 63.5, v = ((y & 127) - 63.5) / 63.5, q = f(u * 2 + k * 9, v * 2), w = f(u * 2 + 5, v * 2 + k * 7), r = Math.hypot(u, v) + (q - 0.5) * 0.75, e = Math.min(1, Math.max(0, (0.86 - r) / 0.7)), o = (x + y * 256) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = 255 * e * e * (3 - 2 * e) * Math.min(1, 0.45 + 1.1 * f(u * 3.4 + w * 2.4 + k * 5, v * 3.4 + q * 2.4)) * Math.min(1, Math.max(0, (1 - Math.hypot(u, v)) * 6)); }
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = false; return t;
 }
-export const FIRE = 0, SMOKE = 1, FLASH = 2, SPARK = 3, SCORCH = 4, WAVE = 5, HEAD = 6, MARK = 7, MOTE = 8, DUST = 9;
-// Thin light adds nothing to a sunlit street, so by day rings are painted instead of glowing, and smoke is lit.
-const PAINT = 'float hi=max(max(c.r,c.g),max(c.b,.001)),pa=clamp(hi*2.6,.3,1.);';
-const SMOKE_GL = DAY ? 'vec3 sm=mix(c,vec3(.115,.098,.082),smoothstep(0.,.30,u))*(.62+.62*smoothstep(-.7,.8,q.y-q.x*.4)+.35*(d-.5));gl_FragColor=vec4(sm*a,a*.92);return;' : 'gl_FragColor=vec4(mix(c,vec3(.030,.034,.042),smoothstep(0.,.45,u))*a,a*.85);return;';
-const QUAD = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
-const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(QUAD, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+// SMOKE: r, g, b glow at birth, then lit by the street. DUST: albedo. BALL: fire that turns into smoke; r = share of its life it burns, g = albedo of the smoke, b = heat.
+// JET: earth thrown up, a streak from where it started to where its tip flies; r, g, b albedo. SHOCK: ring of dust or spray running out along the ground. EMPTY: the "out of ammunition" sign.
+// ROCKET: a rocket in flight, drawn along its path: nose, body, fins, a short flame at the tail. size at birth = length of the body, at death = half width over the fins; r, g, b = the band that says whose it is.
+// What others blow up keeps off the player's own unit: the billows thin out round it on the screen (uMe). What is written with rank 3 is exempt; it is marked by a quarter added to the kind.
+export const FIRE = 0, SMOKE = 1, FLASH = 2, SPARK = 3, WAVE = 5, HEAD = 6, MOTE = 8, DUST = 9, SHOCK = 10, JET = 11, EMPTY = 12, BALL = 13, ROCKET = 14;
+// parts, trac, trail, cols: the limits of the skill. k: how much of an explosion is drawn. bits: flying debris at once (unit-fx.js draws it).
+const LIMIT = { high: { parts: 1500, trac: 256, trail: 600, cols: 6, k: 1, seg: 12, bits: 300 }, mid: { parts: 900, trac: 160, trail: 350, cols: 4, k: 0.62, seg: 9, bits: 160 }, low: { parts: 400, trac: 96, trail: 160, cols: 2, k: 0.34, seg: 5, bits: 60 } };
+const WIND = [1.5, -0.7], WGL = 'vec2(1.5,-.7)';
+// Thin light adds nothing to a sunlit street, so by day rings are painted instead of glowing.
+const PAINT = 'float hi=max(max(c.r,c.g),max(c.b,.001)),pa=clamp(hi*2.6,.3,1.);', [DR, DG, DB] = DAY ? [0.46, 0.37, 0.26] : [0.34, 0.33, 0.33];
 
 export function createFx(scene, { dust = 1 } = {}) {
-  const uT = { value: 0 }, uPx = { value: 0.001 };
+  const uT = { value: 0 }, uPx = { value: 0.001 }, uMe = { value: new THREE.Vector3(0, 0, 0) }, marks = createMarks(scene), guides = createGuides(scene, uT, uPx); let Q = LIMIT.high, name = '', now = 0, spent = 0;
   /* ---------- particles ---------- */
-  const P = new Ring(6000, 16), pg = quad(); P.attr(pg, 'a0', 4, 0); P.attr(pg, 'a1', 4, 4); P.attr(pg, 'a2', 4, 8); P.attr(pg, 'a3', 4, 12); pg.instanceCount = P.max;
-  const pm = new THREE.Mesh(pg, new THREE.ShaderMaterial({ ...PREMUL, uniforms: { uT, uPx, map: { value: puffs() } },
-    vertexShader: `attribute vec4 a0,a1,a2,a3;uniform float uT,uPx;varying vec2 q,uv2;varying vec3 c;varying float u,T;
+  const P = new Pool(1500, 16), pg = P.attrs(quad(), 4, 4, 4, 4);       // place, birth | speed, life | size at birth, at death, kind, pull | colour, drag
+  const pm = new THREE.Mesh(pg, new THREE.ShaderMaterial({ ...PREMUL, uniforms: { uT, uPx, uMe, map: { value: puffs() }, ...airUniforms() },
+    vertexShader: `attribute vec4 a0,a1,a2,a3;uniform float uT,uPx;varying vec2 q,uv2;varying vec3 c,L;varying float u,T;${AIR}
       float h(float x){return fract(sin(x*78.233)*43758.5453);}
-      void main(){float t=uT-a0.w,life=a1.w;T=a2.z;if(t<0.||t>life||a0.w<0.){gl_Position=vec4(2.,2.,2.,1.);return;}
-      u=t/life;c=a3.rgb;q=position.xy;float drag=a3.w;vec3 v=a1.xyz,p=a0.xyz+v*(drag>0.?(1.-exp(-drag*t))/drag:t);p.y+=.5*a2.w*t*t;
-      float s=mix(a2.x,a2.y,1.-(1.-u)*(1.-u)),sd=h(a0.x+a0.z*1.7+a0.w);
-      if(T>3.5&&T<5.5||T>6.5&&T<7.5){vec2 k=position.xy*(T<4.5||T>6.5?a2.x:s);gl_Position=projectionMatrix*viewMatrix*vec4(p.x+k.x,p.y,p.z+k.y,1.);return;}
+      void main(){float t=uT-a0.w,life=a1.w;T=a2.z;if(t<0.||t>life){gl_Position=vec4(2.,2.,2.,1.);return;}
+      u=t/life;c=a3.rgb;q=position.xy;L=vec3(0.);float drag=a3.w;vec3 v=a1.xyz,p=a0.xyz+v*(drag>0.?(1.-exp(-drag*t))/drag:t);p.y+=.5*a2.w*t*t;
+      float s=mix(a2.x,a2.y,1.-(1.-u)*(1.-u)),sd=h(a0.x+a0.z*1.7+a0.w);uv2=(position.xy*.5+.5)*.5+vec2(floor(sd*2.),floor(h(sd)*2.))*.5;
+      if(T>.5&&T<1.5||T>8.5&&T<11.5||T>12.5){if(T<11.5||T>12.5&&T<13.5)p.xz+=${WGL}*t*u;p.y=max(p.y,.1);L=air(p)*.3183;L/=1.+.22*max(L.r,max(L.g,L.b));}
+      if(T>4.5&&T<5.5||T>9.5&&T<10.5){s=mix(a2.x,a2.y,1.-pow(1.-u,2.5));vec2 k=position.xy*s;gl_Position=projectionMatrix*viewMatrix*vec4(p.x+k.x,a0.y,p.z+k.y,1.);return;}
       vec4 m=viewMatrix*vec4(p,1.);
-      if(T>2.5&&T<3.5){vec3 w=v*exp(-drag*t);w.y+=a2.w*t;vec2 d=(viewMatrix*vec4(w,0.)).xy;float l=length(d);d=l>.001?d/l:vec2(0.,1.);float W=max(a2.x,-m.z*uPx*.9);m.xy+=d*position.y*(W+l*.022)+vec2(-d.y,d.x)*position.x*W;}
-      else{float a=sd*6.28+(sd-.5)*u*1.5,k=cos(a),n=sin(a);s=max(s,T>5.5?-m.z*uPx*2.:0.);m.xyz+=normalize(-m.xyz)*min(s*.6,3.);m.xy+=mat2(k,n,-n,k)*position.xy*s;}
-      uv2=(position.xy*.5+.5)*.5+vec2(floor(sd*2.),floor(h(sd)*2.))*.5;gl_Position=projectionMatrix*m;}`,
-    fragmentShader: `varying vec2 q,uv2;varying vec3 c;varying float u,T;uniform sampler2D map;
-      void main(){float r=dot(q,q),f=1.-u;
-      if(T<.5){float d=texture2D(map,uv2).a;float ht=clamp(d*1.5+f*.8-.62,0.,1.);vec3 k=mix(vec3(.42,.045,.008),vec3(1.5,.42,.07),smoothstep(0.,.5,ht));k=mix(k,vec3(2.6,1.7,.8),smoothstep(.5,1.,ht));float a=smoothstep(u*.62,u*.62+.34,d)*smoothstep(0.,.3,f)*min(1.,u*14.);gl_FragColor=vec4(k*c*a,a*.35);return;}
-      if(T<1.5){float d=texture2D(map,uv2).a;float a=d*smoothstep(0.,.12,u)*f*sqrt(f);${SMOKE_GL}}
+      if(T>13.5){vec3 w=v;w.y+=a2.w*t;w=normalize(w);float px=-m.z*uPx,B=max(a2.x,px*16.),W=max(a2.y,px*3.2),F=B*(.62+.16*sin(t*71.+sd*6.)),l0=B+F;vec4 a=viewMatrix*vec4(p-w*(B*.5+F),1.),b=viewMatrix*vec4(p+w*B*.5,1.);vec2 d=b.xy-a.xy;float l=length(d);d=l>.01?d/l:vec2(0.,1.);if(l<l0*.5)a.xy=b.xy-d*l0*.5;
+        m=mix(a,b,position.y*.5+.5);m.xy+=vec2(-d.y,d.x)*position.x*W;m.xyz+=normalize(-m.xyz)*3.;u=F/l0;gl_Position=projectionMatrix*m;return;}
+      if(T>10.5&&T<11.5){vec4 b=viewMatrix*vec4(mix(a0.xyz,p,smoothstep(.15,1.,u)*.8),1.);vec2 d=m.xy-b.xy;float l=length(d);d=l>.05?d/l:vec2(0.,1.);float e=position.y*.5+.5,W=a2.x*mix(.45,1.,e)+a2.y*u*e;m=mix(b,m,e);m.xy+=d*position.y*W*.8+vec2(-d.y,d.x)*position.x*W;}
+      else if(T>2.5&&T<3.5){vec3 w=v*exp(-drag*t);w.y+=a2.w*t;vec2 d=(viewMatrix*vec4(w,0.)).xy;float l=length(d);d=l>.001?d/l:vec2(0.,1.);float W=max(a2.x,-m.z*uPx*.9);m.xy+=d*position.y*(W+l*.022)+vec2(-d.y,d.x)*position.x*W;}
+      else if(T>11.5&&T<12.5)m.xy+=position.xy*max(s,-m.z*uPx*11.);
+      else{float a=sd*6.28+(sd-.5)*u*1.5,k=cos(a),n=sin(a);s=max(s,T>5.5&&T<7.5?-m.z*uPx*2.:0.);m.xyz+=normalize(-m.xyz)*min(s*.6,3.);m.xy+=mat2(k,n,-n,k)*position.xy*s;q=T>12.5||T<1.5||T>8.5?mat2(k,n,-n,k)*position.xy:position.xy;}
+      gl_Position=projectionMatrix*m;}`,
+    fragmentShader: `varying vec2 q,uv2;varying vec3 c,L;varying float u,T;uniform sampler2D map;uniform vec3 uMe;
+      vec3 heat(float t){vec3 k=mix(vec3(.11,.008,.0),vec3(1.7,.42,.06),smoothstep(0.,.5,t));return mix(k,vec3(2.1,.92,.2),smoothstep(.55,1.,t));}
+      float lit(float d){return .52+.62*smoothstep(-.9,.9,q.y-q.x*.4)+.8*(d-.42);}
+      void rocket(){float y=q.y*.5+.5,X=abs(q.x),e=fwidth(q.x)*1.1;
+        if(y<u){float s=(u-y)/u,w=mix(.40,.04,s*s),k=smoothstep(w,w*.3,X)*(1.-s);gl_FragColor=vec4(mix(vec3(2.6,.62,.08),vec3(4.6,3.3,1.7),smoothstep(.75,.1,s)*smoothstep(w,0.,X))*k,k*${DAY ? '.6' : '.2'});return;}
+        float s=(y-u)/(1.-u),n=clamp((s-.70)/.30,0.,1.),h=.44*(1.-pow(n,1.7)),fin=mix(1.,.40,smoothstep(.0,.26,s)),H=max(h,s<.26?fin:0.),a=1.-smoothstep(H-e,H+e*.3,X);if(a<=.01){gl_FragColor=vec4(0.);return;}
+        float x=clamp(q.x/max(h,.05),-1.,1.),body=1.-smoothstep(h-e,h+e*.3,X),sh=.45+.75*sqrt(max(1.-x*x,0.))-.35*x,band=step(.52,s)*step(s,.63);vec3 al=mix(vec3(.05),mix(vec3(.062,.066,.062),vec3(.02),step(.70,s)),body);
+        vec3 k=al*(L*1.2+${NIGHT ? '.16' : '.6'})*sh+c*band*body*${NIGHT ? '.26' : '.8'}*sh+vec3(.085,.10,.12)*${NIGHT ? '1.' : '.4'}*body*smoothstep(-.35,-.85,x)*(1.-n*.6)+vec3(.7,.2,.03)*smoothstep(.07,0.,s)*step(X,.6);gl_FragColor=vec4(k*a,a);}
+      void paint(){float r=dot(q,q),f=max(1.-u,0.);
+      if(T<.5){float d=texture2D(map,uv2).a,ht=clamp(d*1.5+f*.8-.62,0.,1.),a=smoothstep(u*.62,u*.62+.34,d)*smoothstep(0.,.3,f)*min(1.,u*14.+.2);gl_FragColor=vec4(heat(ht)*c*a,a*.45);return;}
+      if(T<1.5){float d=texture2D(map,uv2).a,a=d*smoothstep(0.,.10,u)*f*sqrt(f);vec3 s=L*${DAY ? '.17' : '.085'}*lit(d);gl_FragColor=vec4((s+c*(1.-smoothstep(0.,.35,u)))*a,a*.9);return;}
+      if(T>12.5){float d=texture2D(map,uv2).a,h1=clamp(1.-u/max(c.r,.001),0.,1.),ht=clamp(d*1.15+h1*1.5-1.05,0.,1.),k=smoothstep(.0,.22,ht);
+        float a=smoothstep(.02+u*.26,.34+u*.42,d)*min(1.,.35+u*30.)*(1.-smoothstep(.45,1.,u));gl_FragColor=vec4(mix(L*c.g*lit(d),heat(ht)*c.b,k)*a,a*mix(.94,.88,k));return;}
       if(T<2.5){float k=max(1.-r,0.);k*=k;gl_FragColor=vec4(c*k*k*f*f,0.);return;}
       if(T<3.5){gl_FragColor=vec4(c*max(1.-q.x*q.x,0.)*f,0.);return;}
-      if(T<4.5){float k=max(1.-r,0.);float n=texture2D(map,q*.23+.25).a;gl_FragColor=vec4(0.,0.,0.,k*(.35+n*.7)*min(1.,f*4.)*c.r);return;}
       if(T<5.5){float s=sqrt(r);float k=smoothstep(.72,.96,s)*(1.-smoothstep(.96,1.,s));${DAY ? PAINT + 'k*=f*f*pa*.8;gl_FragColor=vec4(c/hi*k,k*.8);return;' : 'gl_FragColor=vec4(c*k*f*f,0.);return;'}}
       if(T<6.5){float s=sqrt(r);if(s>1.)discard;gl_FragColor=vec4(c*(pow(1.-s,2.)+1.6*exp(-r*18.)),0.);return;}
-      if(T<7.5){float s=sqrt(r),w=fwidth(s)*1.6,k=smoothstep(1.-w*2.,1.-w,s)*(1.-smoothstep(1.-w,1.,s)),in2=step(s,1.)*.10*step(s,u);${DAY ? PAINT + 'k=(k+in2*2.)*pa;gl_FragColor=vec4(c/hi*.9*k,k);return;' : 'gl_FragColor=vec4(c*(k+in2),0.);return;'}}${DAY ? 'if(T>8.5){float d=texture2D(map,uv2).a,a=d*smoothstep(0.,.18,u)*f*.62;gl_FragColor=vec4(c*(.66+.5*smoothstep(-.7,.8,q.y-q.x*.4))*a,a);return;}' : ''}
-      float k=max(1.-r,0.);gl_FragColor=vec4(c*k*k*k*sin(min(u*8.,1.)*1.57)*f,0.);}` }));
-  pm.frustumCulled = false; pm.layers.set(1); pm.renderOrder = 6; scene.add(pm);
-  let now = 0;
-  function put(type, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, grav = 0, drag = 0, delay = 0) { const o = P.next(), a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = now + delay; a[o + 4] = vx; a[o + 5] = vy; a[o + 6] = vz; a[o + 7] = life; a[o + 8] = s0; a[o + 9] = s1; a[o + 10] = type; a[o + 11] = grav; a[o + 12] = r; a[o + 13] = g; a[o + 14] = b; a[o + 15] = drag; }
+      if(T<8.5){float k=max(1.-r,0.);gl_FragColor=vec4(c*k*k*k*sin(min(u*8.,1.)*1.57)*f,0.);return;}
+      if(T<9.5){float d=texture2D(map,uv2).a,a=d*smoothstep(0.,.14,u)*f*.5;gl_FragColor=vec4(${NIGHT ? 'c*L*lit(d)*.62' : 'c*(.66+.5*smoothstep(-.7,.8,q.y-q.x*.4))'}*a,a);return;}
+      if(T<10.5){float s=sqrt(r),an=atan(q.y,q.x),n=texture2D(map,vec2(an*.32,s*.5+.1)).a*.6+texture2D(map,q*.42+.5).a*.7;float k=smoothstep(.30,.92,s)*(1.-smoothstep(.88,1.,s+(n-.5)*.16))*smoothstep(.34,.80,n)*f*sqrt(f);k=min(k,.55);gl_FragColor=vec4(c*L*${DAY ? '1.' : '1.3'}*k,k*.9);return;}
+      if(T<11.5){float y=q.y*.5+.5,n=texture2D(map,vec2(q.x*.22+.25,y*.42-u*.25)+floor(uv2*2.)*.5).a,w=1.-smoothstep(.25,1.,abs(q.x)),a=smoothstep(.10+u*.35,.55+u*.3,n*w*(.6+.6*y)*(1.-smoothstep(.55,1.,y)))*(1.-smoothstep(.55,1.,u));
+        vec3 k=c*L*(.7+.7*n)+vec3(1.9,.55,.09)*max(0.,1.-u*4.5)*(1.-y*.6);gl_FragColor=vec4(k*a,a*.92);return;}
+      vec2 p=q*vec2(1.,1.);vec2 b=abs(p-vec2(0.,-.12))-vec2(.17,.40);float o=length(max(b,0.))+min(max(b.x,b.y),0.),tip=length(p-vec2(0.,.30))-.17;o=min(o,tip)-.05;float sl=max(abs(dot(p,vec2(.7071,-.7071)))-.055,abs(dot(p,vec2(.7071)))-.86),gap=abs(dot(p,vec2(.7071,-.7071)))-.13;
+      float w=fwidth(q.y)*1.2,k=max((1.-smoothstep(0.,w,abs(o)-.05))*smoothstep(0.,w,gap),1.-smoothstep(0.,w,sl)),e=1.-smoothstep(0.,w*2.,min(abs(o)-.13,sl-.09));gl_FragColor=vec4(c*k*1.15,max(k,e*.75));}
+      void main(){if(T>13.5){rocket();return;}paint();if(fract(T)<.1&&T<11.5||T>12.5&&T<13.1)gl_FragColor*=mix(.06,1.,smoothstep(.8,1.4,distance(gl_FragCoord.xy,uMe.xy)/max(uMe.z,.001)));}` }));
+  pm.frustumCulled = false; pm.layers.set(1); pm.renderOrder = 6; pm.name = 'fx'; scene.add(pm);
+  let rank = 1;                                                         // how important what is being written now is (pool.js); recipes and callers set it and put it back
+  function put(type, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, grav = 0, drag = 0, delay = 0) { const t = now + delay, o = P.take(now, t + life, rank); if (o < 0) return; const a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = t; a[o + 4] = vx; a[o + 5] = vy; a[o + 6] = vz; a[o + 7] = life; a[o + 8] = s0; a[o + 9] = s1; a[o + 10] = type + (rank === 3 && type !== EMPTY ? 0.25 : 0); a[o + 11] = grav; a[o + 12] = r; a[o + 13] = g; a[o + 14] = b; a[o + 15] = drag; }
 
-  /* ---------- tracers ---------- */
-  const Q = new Ring(700, 12), qg = quad(); Q.attr(qg, 'a0', 4, 0); Q.attr(qg, 'a1', 4, 4); Q.attr(qg, 'a2', 4, 8); qg.instanceCount = Q.max;
-  const qm = new THREE.Mesh(qg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT, uPx },
-    vertexShader: `attribute vec4 a0,a1,a2;uniform float uT,uPx;varying vec2 q;varying vec3 c;
-      void main(){float t=uT-a0.w,D=distance(a0.xyz,a1.xyz),h=t*a1.w,L=min(a1.w*.035,D*.5);if(t<0.||h-L>D||a0.w<0.){gl_Position=vec4(2.,2.,2.,1.);return;}
-      vec3 d=(a1.xyz-a0.xyz)/D;vec4 A=viewMatrix*vec4(a0.xyz+d*max(h-L,0.),1.),B=viewMatrix*vec4(a0.xyz+d*min(h,D),1.);vec2 e=B.xy-A.xy;e=length(e)>1e-4?normalize(e):vec2(0.,1.);vec4 m=mix(A,B,position.y*.5+.5);float w=max(a2.w,-m.z*uPx);m.xy+=vec2(-e.y,e.x)*position.x*w;q=position.xy;c=a2.rgb;gl_Position=projectionMatrix*m;}`,
-    fragmentShader: 'varying vec2 q;varying vec3 c;void main(){gl_FragColor=vec4(c*(1.-q.x*q.x)*(.35+.65*(q.y*.5+.5)),1.);}' }));
-  qm.frustumCulled = false; qm.layers.set(1); qm.renderOrder = 7; scene.add(qm);
-  function tracer(ax, ay, az, bx, by, bz, speed, w, r, g, b, delay = 0) { const o = Q.next(), a = Q.a; a[o] = ax; a[o + 1] = ay; a[o + 2] = az; a[o + 3] = now + delay; a[o + 4] = bx; a[o + 5] = by; a[o + 6] = bz; a[o + 7] = speed; a[o + 8] = r; a[o + 9] = g; a[o + 10] = b; a[o + 11] = w; }
+  /* ---------- tracers: a bright slug of a given length running down a straight line, or (wake > 0) the hot air left along it ---------- */
+  const K = new Pool(256, 16), qm = new THREE.Mesh(K.attrs(quad(), 4, 4, 4, 4), new THREE.ShaderMaterial({ ...PREMUL, uniforms: { uT, uPx },
+    vertexShader: `attribute vec4 a0,a1,a2,a3;uniform float uT,uPx;varying vec2 q;varying vec3 c;varying float w0;
+      void main(){float t=uT-a0.w,D=distance(a0.xyz,a1.xyz),h=(t+.004)*a1.w,L=min(a3.x,D*.7),wk=a3.y;if(t<0.||wk<=0.&&h-L>D||wk>0.&&t>D/a1.w+wk){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec3 d=(a1.xyz-a0.xyz)/D;vec3 a=wk>0.?a0.xyz:a0.xyz+d*max(h-L,0.),b=a0.xyz+d*min(h,D);w0=wk;vec4 A=viewMatrix*vec4(a,1.),B=viewMatrix*vec4(b,1.);vec2 e=B.xy-A.xy;e=length(e)>1e-4?normalize(e):vec2(0.,1.);vec4 m=mix(A,B,position.y*.5+.5);
+      float f=wk>0.?max(0.,1.-(t-distance(a0.xyz,mix(a,b,position.y*.5+.5))/a1.w)/wk):1.;float w=max(a2.w*(wk>0.?1.6-.6*f:1.),-m.z*uPx*.85);m.xy+=vec2(-e.y,e.x)*position.x*w+e*position.y*w*.5;q=position.xy;c=a2.rgb*f*f;gl_Position=projectionMatrix*m;}`,
+    fragmentShader: `varying vec2 q;varying vec3 c;varying float w0;void main(){float k=max(1.-q.x*q.x,0.),y=clamp(q.y*.5+.5,0.,1.);if(w0>0.){k*=k;gl_FragColor=vec4(c*k,0.);return;}k*=(.18+.82*y*y);gl_FragColor=vec4(c*(k+k*k*k*y*.8),${DAY ? 'k*.55' : '0.'});}` }));
+  qm.frustumCulled = false; qm.layers.set(1); qm.renderOrder = 7; qm.name = 'fx'; scene.add(qm);
+  function tracer(ax, ay, az, bx, by, bz, speed, w, r, g, b, delay = 0, len = 0, wake = 0) { const t = now + delay, o = K.take(now, t + hypot(bx - ax, by - ay, bz - az) / speed + 0.02 + (len || 6) / speed + wake, rank); if (o < 0) return; const a = K.a; a[o] = ax; a[o + 1] = ay; a[o + 2] = az; a[o + 3] = t; a[o + 4] = bx; a[o + 5] = by; a[o + 6] = bz; a[o + 7] = speed; a[o + 8] = r; a[o + 9] = g; a[o + 10] = b; a[o + 11] = w; a[o + 12] = len || speed * 0.035; a[o + 13] = wake; }
+
+  /* ---------- smoke trails: ribbons cut out of the exact flight path; each piece knows when the rocket passed each of its ends ---------- */
+  const S = new Pool(600, 16), sm = new THREE.Mesh(S.attrs(quad(), 4, 4, 4, 4), new THREE.ShaderMaterial({ ...PREMUL, uniforms: { uT, uPx, map: pm.material.uniforms.map, ...airUniforms() },
+    // a0 start, launch. a1 speed, pull. a2 from, to (seconds into the flight), width, life of the smoke. a3 albedo, strength.
+    vertexShader: `attribute vec4 a0,a1,a2,a3;uniform float uT,uPx;varying vec2 q;varying vec3 c;varying vec4 k;${AIR}
+      vec3 at(float s){return a0.xyz+a1.xyz*s+vec3(0.,.5*a1.w*s*s,0.);}
+      void main(){float t=uT-a0.w;if(t<a2.x||t>a2.y+a2.w){gl_Position=vec4(2.,2.,2.,1.);return;}
+      float e=min(mix(a2.x,a2.y,position.y*.5+.5),t),age=t-e,u=clamp(age/a2.w,0.,1.);vec3 p=at(e),v=a1.xyz+vec3(0.,a1.w*e,0.);
+      float sp=length(v),n=e*sp*.05+a0.w*3.;p.xz+=${WGL}*age*.9+vec2(sin(n*2.3),cos(n*1.9))*u*1.3;p.y+=age*.5;c=a3.rgb*air(p)*.3183;
+      vec4 m=viewMatrix*vec4(p,1.);vec2 d=(viewMatrix*vec4(v,0.)).xy;float l=length(d);d=l>.01?d/l:vec2(0.,1.);float w=max(a2.z*(.6+3.4*sqrt(u)),-m.z*uPx);m.xy+=vec2(-d.y,d.x)*position.x*w;q=vec2(position.x,e*sp/9.);k=vec4(age,u,a3.w,0.);gl_Position=projectionMatrix*m;}`,
+    fragmentShader: `varying vec2 q;varying vec3 c;varying vec4 k;uniform sampler2D map;void main(){float n=texture2D(map,vec2(q.x*.24+.25,fract(q.y*.13)*.44+.03)).a+.35*texture2D(map,vec2(q.x*.2+.75,fract(q.y*.31)*.44+.03)).a,r=max(1.-q.x*q.x,0.);
+      float a=smoothstep(.10+k.y*.42,.75+k.y*.35,n*r*sqrt(r))*abs(k.z)*pow(max(1.-k.y,0.),.8)*smoothstep(0.,.03,k.x);float g=k.z>0.?exp(-k.x*20.):0.;vec3 fl=mix(vec3(2.1,.62,.10),vec3(3.6,2.5,1.3),g*g)*g*r*r;gl_FragColor=vec4(c*(.75+.5*n)*a*(1.-g)+fl,a*(1.-g));}` }));
+  sm.frustumCulled = false; sm.layers.set(1); sm.renderOrder = 5; sm.name = 'fx'; scene.add(sm);
+  /** Smoke and flame of something that flies ft seconds on a parabola (g = 0: straight). k: strength; negative: no flame. */
+  function trail(ax, ay, az, vx, vy, vz, g, ft, width, life, n, k = 0.75, al = DAY ? 0.62 : 0.52, delay = 0) {
+    for (let i = 0; i < n; i++) { const t0 = i / n * ft, t1 = (i + 1) / n * ft, o = S.take(now, now + delay + t1 + life, rank); if (o < 0) return; const a = S.a; a[o] = ax; a[o + 1] = ay; a[o + 2] = az; a[o + 3] = now + delay; a[o + 4] = vx; a[o + 5] = vy; a[o + 6] = vz; a[o + 7] = g; a[o + 8] = t0; a[o + 9] = t1; a[o + 10] = width; a[o + 11] = life; a[o + 12] = al; a[o + 13] = al * 0.98; a[o + 14] = al * 0.95; a[o + 15] = k; }
+  }
 
   /* ---------- moving light: every flash is one additive splat in a small map of the ground, so surfaces pay the same for 1 or 60 ---------- */
+  const FIX = 16, LN = 112, la = new Float32Array(LN * 12), lb = new THREE.InstancedInterleavedBuffer(la, 12), lg = quad(); lb.setUsage(THREE.DynamicDrawUsage); ['a0', 'a1', 'a2'].forEach((n, i) => lg.setAttribute(n, new THREE.InterleavedBufferAttribute(lb, 4, i * 4))); lg.instanceCount = LN; let lat = FIX;       // the first FIX places are held lights
   const dynScene = new THREE.Scene(), dynCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), rt = new THREE.WebGLRenderTarget(HALF, HALF, { count: 2, type: THREE.HalfFloatType, depthBuffer: false }); for (const t of rt.textures) t.generateMipmaps = false;
-  const FIX = 16, B = new Ring(96, 12), HOLD = new Ring(FIX, 12), lg = [B, HOLD].map(ring => { const g = quad(); ring.attr(g, 'a0', 4, 0); ring.attr(g, 'a1', 4, 4); ring.attr(g, 'a2', 4, 8); g.instanceCount = ring.max; const m = new THREE.Mesh(g, dynMat()); m.frustumCulled = false; dynScene.add(m); return g; });
-  function dynMat() {
-    return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uT, box: G.uDB },
-      vertexShader: 'in vec4 a0,a1,a2;uniform float uT;uniform vec4 box;out vec2 q;out vec3 c;out float h,r;void main(){float t=uT-a2.x,u=t/a2.y;if(a2.x<0.||u<0.||u>1.||a0.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}r=a0.w;h=a0.y;float k=(1.-u);c=a1.rgb*mix(k*k*k,1.,a2.z)*min(1.,t*60.+.3);q=position.xy*r;gl_Position=vec4(((a0.xz+q-box.xy)*box.zw)*2.-1.,0.,1.);}',
-      fragmentShader: 'in vec2 q;in vec3 c;in float h,r;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;void main(){float d2=dot(q,q)+h*h,s=sqrt(d2)/length(vec2(r,h));float e=max(1.-dot(q,q)/(r*r),0.);float k=e*e/max(d2,3.);vec3 l=c*k;float w=dot(l,vec3(.4,.5,.1));o0=vec4(l,1.);o1=vec4(vec3(-q.x,h,-q.y)/sqrt(d2)*w,w);}' });
-  }
+  { const m = new THREE.Mesh(lg, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uT, box: G.uDB },
+    vertexShader: 'in vec4 a0,a1,a2;uniform float uT;uniform vec4 box;out vec2 q;out vec3 c;out float h,r;void main(){float t=uT-a2.x,u=t/a2.y;if(a2.x<0.||u<0.||u>1.||a0.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}r=a0.w;h=a0.y;float k=(1.-u);c=a1.rgb*mix(k*k*k,1.,a2.z)*min(1.,t*60.+.3);q=position.xy*r;gl_Position=vec4(((a0.xz+q-box.xy)*box.zw)*2.-1.,0.,1.);}',
+    fragmentShader: 'in vec2 q;in vec3 c;in float h,r;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;void main(){float d2=dot(q,q)+h*h,s=sqrt(d2)/length(vec2(r,h));float e=max(1.-dot(q,q)/(r*r),0.);float k=e*e/max(d2,3.);vec3 l=c*k;float w=dot(l,vec3(.4,.5,.1));o0=vec4(l,1.);o1=vec4(vec3(-q.x,h,-q.y)/sqrt(d2)*w,w);}' })); m.frustumCulled = false; dynScene.add(m); }
   G.tDyn.value = rt.textures[0]; G.tDynD.value = rt.textures[1]; G.uDB.value.set(VOL.min[0], VOL.min[2], 1 / VOL.size[0], 1 / VOL.size[2]);
-  let lit = 1;
-  function light(x, y, z, r, k, cr, cg, cb, life) { const o = B.next(), a = B.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = r; a[o + 4] = cr * k; a[o + 5] = cg * k; a[o + 6] = cb * k; a[o + 7] = 0; a[o + 8] = now; a[o + 9] = life; a[o + 10] = 0; a[o + 11] = 0; lit = Math.max(lit, now + life + 0.1); }
-  let held = 0;                                                   // lights that stay as long as somebody asks for them every frame
-  function hold(x, y, z, r, k, cr, cg, cb) { if (held >= FIX) return; const o = held++ * 12, a = HOLD.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = r; a[o + 4] = cr * k; a[o + 5] = cg * k; a[o + 6] = cb * k; a[o + 8] = now - 1; a[o + 9] = 1e9; a[o + 10] = 1; }
+  let lit = 1, held = 0;                                                // held: lights that stay as long as somebody asks for them every frame
+  function light(x, y, z, r, k, cr, cg, cb, life, delay = 0) { const o = lat * 12, a = la; if (++lat === LN) lat = FIX; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = r; a[o + 4] = cr * k; a[o + 5] = cg * k; a[o + 6] = cb * k; a[o + 7] = 0; a[o + 8] = now + delay; a[o + 9] = life; a[o + 10] = 0; a[o + 11] = 0; lit = max(lit, now + delay + life + 0.1); }
+  function hold(x, y, z, r, k, cr, cg, cb) { if (held >= FIX) return; const o = held++ * 12, a = la; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = r; a[o + 4] = cr * k; a[o + 5] = cg * k; a[o + 6] = cb * k; a[o + 8] = max(0, now - 1); a[o + 9] = 1e9; a[o + 10] = 1; }
 
-  /* ---------- rain follows the camera; drops fall in the shader and land in little rings ---------- */
-  const rainU = { uT, c: { value: new THREE.Vector3() }, box: { value: new THREE.Vector3(120, 60, 90) }, k: { value: 0.2 }, len: { value: 1.6 }, uPx };
+  /* ---------- rain follows the camera; drops fall in the shader and land in little rings. Seen only where light falls on it: under lamps, by fires, in the two rays, never over a dark street or roof ---------- */
+  const rainU = { uT, c: { value: new THREE.Vector3() }, box: { value: new THREE.Vector3(120, 60, 90) }, k: { value: 0.2 }, len: { value: 1.6 }, uPx, tVC: airUniforms().tVC ?? { value: null }, tLamp: G.tLamp, tDyn: G.tDyn, uLB: G.uLB, uDB: G.uDB, uBeam: G.uBeam, uBeamK: G.uBeamK, uTw: G.uTw };
+  const LIT = `uniform sampler3D tVC;uniform sampler2D tLamp,tDyn;uniform vec4 uLB,uDB;${BEAM}
+    float lit(vec3 p){vec3 q=(p-vec3(${VOL.min.map(v => v.toFixed(1)).join()}))/vec3(${VOL.size.map(v => v.toFixed(1)).join()}),L=vec3(0.);if(q.x>0.&&q.z>0.&&q.x<1.&&q.z<1.)L=texture(tVC,vec3(q.x,max(q.y,.03),q.z)).rgb*texture(tLamp,(p.xz-uLB.xy)*uLB.zw).r*2.*(1.-smoothstep(.8,1.05,q.y));
+    L+=texture(tDyn,(p.xz-uDB.xy)*uDB.zw).rgb*.5*exp(-max(p.y,0.)*.09);return clamp((dot(L,vec3(.4,.5,.1))-.10)*.62,0.,1.)+.3*beamAt(p.xz)*(1.-smoothstep(16.,38.,p.y));}
+    `;
   const NR = Math.round(7000 * dust), ra = new Float32Array(NR * 8); for (let i = 0; i < NR; i++) { const x = R(), y = R(), z = R(), s = R(); ra.set([x, y, z, s, x, y, z, s + 2], i * 8); }
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NR * 6), 3)); rg.setAttribute('a', new THREE.BufferAttribute(ra, 4));
   const rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: rainU,
-    vertexShader: 'attribute vec4 a;uniform vec3 c,box;uniform float uT,len;varying float o;void main(){float e=step(1.5,a.w),s=a.w-2.*e;float y=fract(a.y-uT*(.75+.35*s)*26./box.y);vec3 p=vec3(fract(a.x-c.x/(2.*box.x)-uT*.02)-.5,y,fract(a.z-c.z/(2.*box.z))-.5);p=vec3(c.x+p.x*2.*box.x,p.y*box.y,c.z+p.z*2.*box.z);p+=vec3(.16,1.,0.)*e*len*(.5+.8*s);o=mix(.35,1.,e)*(.5+.5*s);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+    vertexShader: LIT + 'attribute vec4 a;uniform vec3 c,box;uniform float uT,len;varying float o;void main(){float e=step(1.5,a.w),s=a.w-2.*e;float y=fract(a.y-uT*(.75+.35*s)*26./box.y);vec3 p=vec3(fract(a.x-c.x/(2.*box.x)-uT*.02)-.5,y,fract(a.z-c.z/(2.*box.z))-.5);p=vec3(c.x+p.x*2.*box.x,p.y*box.y,c.z+p.z*2.*box.z);float l=lit(p);if(l<.03){gl_Position=vec4(2.,2.,2.,1.);return;}p+=vec3(.16,1.,0.)*e*len*(.5+.8*s);o=mix(.35,1.,e)*(.5+.5*s)*l;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
     fragmentShader: 'uniform float k;varying float o;void main(){gl_FragColor=vec4(vec3(.50,.62,.78)*k*o,1.);}' }));
-  rain.frustumCulled = false; rain.layers.set(1); rain.renderOrder = 8; if (!DAY) scene.add(rain);
+  rain.frustumCulled = false; rain.layers.set(1); rain.renderOrder = 8; rain.name = 'weather'; if (!DAY) scene.add(rain);
   const NS = Math.round(1600 * dust), sg = quad(), sa = new Float32Array(NS * 4); for (let i = 0; i < NS * 4; i++) sa[i] = R(); sg.setAttribute('a', new THREE.InstancedBufferAttribute(sa, 4)); sg.instanceCount = NS;
   const splash = new THREE.Mesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: rainU,
-    vertexShader: 'attribute vec4 a;uniform vec3 c,box;uniform float uT;varying vec2 q;varying float u;void main(){float t=uT*2.6+a.w,n=floor(t);u=fract(t);vec2 r=fract(a.xy+n*vec2(.754,.569));vec3 p=vec3(c.x+(fract(r.x-c.x/(2.*box.x))-.5)*2.*box.x,.06,c.z+(fract(r.y-c.z/(2.*box.z))-.5)*2.*box.z);q=position.xy;p.xz+=q*(.08+.34*u);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-    fragmentShader: 'varying vec2 q;varying float u;uniform float k;void main(){float s=length(q);gl_FragColor=vec4(vec3(.5,.62,.78)*k*2.2*(1.-u)*smoothstep(.45,.8,s)*(1.-smoothstep(.8,1.,s)),1.);}' }));
-  splash.frustumCulled = false; splash.layers.set(1); splash.renderOrder = 1; if (!DAY) scene.add(splash);
+    vertexShader: LIT + 'attribute vec4 a;uniform vec3 c,box;uniform float uT;varying vec2 q;varying float u,l;void main(){float t=uT*2.6+a.w,n=floor(t);u=fract(t);vec2 r=fract(a.xy+n*vec2(.754,.569));vec3 p=vec3(c.x+(fract(r.x-c.x/(2.*box.x))-.5)*2.*box.x,.06,c.z+(fract(r.y-c.z/(2.*box.z))-.5)*2.*box.z);l=lit(p);if(l<.03){gl_Position=vec4(2.,2.,2.,1.);return;}q=position.xy;p.xz+=q*(.08+.34*u);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+    fragmentShader: 'varying vec2 q;varying float u,l;uniform float k;void main(){float s=length(q);gl_FragColor=vec4(vec3(.5,.62,.78)*k*l*2.2*(1.-u)*smoothstep(.45,.8,s)*(1.-smoothstep(.8,1.,s)),1.);}' }));
+  splash.frustumCulled = false; splash.layers.set(1); splash.renderOrder = 1; splash.name = 'weather'; if (!DAY) scene.add(splash);
 
-  /* ---------- lighthouse beams ---------- */
-  const beams = new THREE.Group(), LEN = 250, bg = new THREE.CylinderGeometry(0.5, 13, LEN, 48, 1, true).translate(0, -LEN / 2, 0), bu = { k: { value: 1 }, c: { value: new THREE.Color('#ffeec4').multiplyScalar(0.3) } };
-  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: bu, vertexShader: `varying float t;varying vec3 n,v;void main(){t=-position.y/${LEN}.;vec4 q=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-q.xyz;gl_Position=projectionMatrix*q;}`, fragmentShader: 'varying float t;varying vec3 n,v;uniform vec3 c;uniform float k;void main(){float e=abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(c*k*pow(clamp(e,0.,1.),2.2)*pow(clamp(1.-t,0.,1.),1.5)*smoothstep(0.,.03,t),1.);}' });
-  if (DAY) { // hardly there in clear air, solid where it cuts through dust
-    bu.tDust = DU.tDust; bu.uDBox = DU.uDBox; bu.c.value.set('#ffe9bd').multiplyScalar(0.62);
-    bm.vertexShader = `varying float t;varying vec3 n,v,w;void main(){t=-position.y/${LEN}.;vec4 o=modelMatrix*vec4(position,1.),q=viewMatrix*o;w=o.xyz;n=normalMatrix*normal;v=-q.xyz;gl_Position=projectionMatrix*q;}`;
-    bm.fragmentShader = 'varying float t;varying vec3 n,v,w;uniform vec3 c;uniform float k;uniform sampler2D tDust;uniform vec4 uDBox;void main(){float e=abs(dot(normalize(n),normalize(v))),d=texture2D(tDust,(w.xz-uDBox.xy)*uDBox.zw).r;gl_FragColor=vec4(c*k*mix(.34,1.,d)*pow(clamp(e,0.,1.),2.)*pow(clamp(1.-t,0.,1.),1.2)*smoothstep(0.,.03,t),1.);}';
+  /* ---------- the two rays of the lighthouse: held on two bearings of their own, one draw ---------- */
+  const LEN = 250, bg = new THREE.InstancedBufferGeometry(); { const c = new THREE.CylinderGeometry(0.5, 20, LEN, 40, 1, true).translate(0, -LEN / 2, 0); bg.index = c.index; bg.setAttribute('position', c.attributes.position); bg.setAttribute('normal', c.attributes.normal); bg.setAttribute('which', new THREE.InstancedBufferAttribute(new Float32Array([0, 1]), 1)); bg.instanceCount = 2; }
+  // Thin in the air: densest in the middle, gone at the rim, gone near the camera and round the player's own unit, so it never lies across the picture like a board.
+  const bu = { uBeam: G.uBeam, uBeamK: G.uBeamK, uMe, k: { value: 1 }, c: { value: DAY ? new THREE.Color('#ffe9bd').multiplyScalar(0.36) : new THREE.Color('#ffeec4').multiplyScalar(0.17) }, tDust: DU.tDust, uDBox: DU.uDBox };
+  const beams = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: bu,
+    vertexShader: `attribute float which;uniform vec4 uBeam;uniform vec2 uBeamK;varying float t,s;varying vec3 n,v,w;void main(){vec2 d=which<.5?uBeam.xy:uBeam.zw;s=which<.5?uBeamK.x:uBeamK.y;if(s<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec3 D=normalize(vec3(d.x,-.13,d.y)),X=vec3(d.y,0.,-d.x),Y=cross(D,X);t=-position.y/${LEN}.;w=(modelMatrix*vec4(D*-position.y+X*position.x+Y*position.z,1.)).xyz;n=(viewMatrix*vec4(D*-normal.y+X*normal.x+Y*normal.z,0.)).xyz;vec4 q=viewMatrix*vec4(w,1.);v=-q.xyz;gl_Position=projectionMatrix*q;}`,
+    fragmentShader: `varying float t,s;varying vec3 n,v,w;uniform vec3 c,uMe;uniform float k;uniform sampler2D tDust;uniform vec4 uDBox;void main(){float e=abs(dot(normalize(n),normalize(v)));float a=k*s*pow(clamp(e,0.,1.),${DAY ? '2.4' : '2.8'})*pow(clamp(1.-t,0.,1.),1.4)*smoothstep(0.,.03,t);
+      a*=smoothstep(70.,175.,length(v))*mix(.12,1.,smoothstep(1.4,4.2,distance(gl_FragCoord.xy,uMe.xy)/max(uMe.z,.001)));${DAY ? 'a*=mix(.34,1.,texture2D(tDust,(w.xz-uDBox.xy)*uDBox.zw).r);' : ''}gl_FragColor=vec4(c*a,1.);}` }));
+  beams.layers.set(1); beams.frustumCulled = false; beams.renderOrder = 5; beams.name = 'beams'; scene.add(beams, ghosts(L.buildings));
+  const ray = [{ a: 0, k: 0, on: false }, { a: 0, k: 0, on: false }], GROUND = DAY ? 3.4 : 2.1;
+  /** The rays as the match has them now: two of { a: bearing, k: 0..1 }. The match speaks ten times a second; here they glide. strength: how much of the lamp is left. air: how much of that hangs in the air. */
+  function aimBeams(list, strength, dt, air = 1) {
+    const u = G.uBeam.value, f = 1 - Math.exp(-dt * 7); list.forEach((b, i) => { const r = ray[i], w = b.a - r.a, d = Math.atan2(Math.sin(w), Math.cos(w)); if (!r.on) { r.on = true; r.a = b.a; r.k = b.k; } else { r.a += d * f; r.k += (b.k - r.k) * f; } });
+    u.set(Math.sin(ray[0].a), Math.cos(ray[0].a), Math.sin(ray[1].a), Math.cos(ray[1].a)); G.uBeamK.value.set(ray[0].k, ray[1].k).multiplyScalar(GROUND * strength); bu.k.value = air / GROUND; beams.visible = strength > 0.01;
   }
-  for (const s of [1, -1]) { const m = new THREE.Mesh(bg, bm); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, -0.13, s).normalize()); m.layers.set(1); m.frustumCulled = false; m.renderOrder = 5; beams.add(m); } scene.add(beams);
 
-  /* ---------- recipes ---------- */
-  const far = { d: 200 };                                         // set by the camera: in the whole-map view an explosion is a spark, not forty puffs
+  /* ---------- explosions, layer by layer ---------- */
+  const far = { d: 200 }, cols = new Float64Array(6);                   // far.d is set by the camera: in the whole-map view an explosion is a spark, not forty puffs. cols: when each smoke column is over
+  const whole = () => far.d > 420, some = n => { const v = n * Q.k; return Math.floor(v) + (R() < v % 1 ? 1 : 0); };
+  /** k = radius of the fireball in metres; its smoke reaches about twice that. y: height of the middle. */
+  function fireball(x, y, z, k, n, life, heat = 1) { for (let i = 0; i < n; i++) { const a = i / n * TAU + R(), r = sqrt((i + 0.5) / n), v = k * (1.9 - r * 0.7); put(BALL, x + cos(a) * r * k * 0.3, y + R() * k * 0.25, z + sin(a) * r * k * 0.3, cos(a) * r * v * 1.7, k * (0.7 + (1 - r) * 2.2 + R() * 0.7), sin(a) * r * v * 1.7, life * (0.75 + R() * 0.5), k * (0.42 + R() * 0.16), k * (0.86 + R() * 0.36), (0.3 + R() * 0.14) * (0.4 + 0.6 * heat), DAY ? 0.1 : 0.055, heat, k * 0.12, 2.7, i ? R() * 0.05 : 0); } }
+  function jets(x, z, n, v, w, spread, life = 1) { for (let i = 0; i < n; i++) { const a = i / n * TAU + R() * 1.4, s = spread * (0.35 + R() * 0.75), u = v * (0.6 + R() * 0.55); put(JET, x + cos(a) * w, 0.2, z + sin(a) * w, cos(a) * u * s, u, sin(a) * u * s, life * (0.8 + R() * 0.4), w * (0.55 + R() * 0.5), w * 1.1, DAY ? 0.24 : 0.1, DAY ? 0.18 : 0.08, DAY ? 0.12 : 0.065, -20, 0.5); } }
+  function skirt(x, z, n, v, s, life, k = 1) { for (let i = 0; i < n; i++) { const a = i / n * TAU + R() * 0.5, u = v * (0.75 + R() * 0.4); put(DUST, x + cos(a) * s, s * 0.5, z + sin(a) * s, cos(a) * u, 0.6 + R(), sin(a) * u, life * (0.7 + R() * 0.6), s * 0.75, s * (2.4 + R() * 0.9), DR * k, DG * k, DB * k, 0, 2.6); } }
+  function sparks(x, y, z, n, v, up, life) { for (let i = 0; i < n; i++) { const a = R() * TAU, u = v * (0.35 + R() * 0.8); put(SPARK, x, y, z, cos(a) * u, up * (0.4 + R() * 0.8), sin(a) * u, life * (0.5 + R() * 0.6), 0.055, 0.05, 3, 1.35, 0.35, -20, 0.5); } }
+  /** The pillar of dark smoke a big hit leaves. No more than a few at once: the player's own takes the place of the one nearest its end. */
+  function column(x, z, k) {
+    let i = 0; for (let j = 0; j < Q.cols; j++) if (cols[j] < cols[i]) i = j; if (cols[i] > now && rank < 3) return; if (cols[i] > now + 3) return; cols[i] = now + 6.5;
+    const n = round(5 + 13 * Q.k); for (let j = 0; j < n; j++) { const q = j / n, a = R() * TAU; put(SMOKE, x + cos(a) * k * 0.3, 1 + R() * 2, z + sin(a) * k * 0.3, WIND[0] * 0.4 + cos(a) * 0.5, 5.6 - q * 1.6 + R(), WIND[1] * 0.4 + sin(a) * 0.5, 3.2 + R() * 1.8 - q, k * 0.3, k * (0.62 + R() * 0.35), q < 0.35 ? 0.1 : 0.02, q < 0.35 ? 0.018 : 0.003, 0, -0.35, 0.12, 0.25 + q * 2.6); }
+  }
+  /** Explosions near each other in place and time share one budget of light: the first gets it all, the next ones less and less, so four rockets on one street are brighter than one, not four times as bright. */
+  const recent = []; function budget(x, z, r) { while (recent.length && recent[0].t < now - 1) recent.shift(); let load = 0; for (const b of recent) load += max(0, 1 - hypot(b.x - x, b.z - z) / (r + b.r + 12)) * (1 - (now - b.t)); recent.push({ x, z, r, t: now }); return (1 + load) ** -1.4; }
+  /** size: 's' grenade, autocannon · 'm' tank shell, aircraft rocket · 'l' heavy rocket. r: radius the rules use, metres. */
+  function explode(size, x, z, r, y = 0) {
+    if (whole()) { const k = r * 0.55; put(FLASH, x, k, z, 0, 0, 0, 0.3, k * 1.6, k * 2.6, 3, 1.7, 0.6); put(BALL, x, k * 0.6, z, 0, k * 0.4, 0, 1.3, k * 0.8, k * 1.5, 0.45, 0.12, 1, 0, 2); light(x, 8, z, 60, 2600, 1, 0.5, 0.16, 0.5); marks.scorch(x, z, r * 0.8); return; }
+    if (size === 's') { put(FLASH, x, y + 0.6, z, 0, 0, 0, 0.1, 1.6, 2.4, 3, 1.9, 0.8); fireball(x, y + 0.4, z, 1.1, some(3), 0.6); jets(x, z, some(3), 9, 0.4, 0.5, 0.6); skirt(x, z, some(4), 7, 0.6, 0.8); light(x, 2, z, 16, 200, 1, 0.55, 0.2, 0.2); marks.scorch(x, z, r); return; }
+    const big = size === 'l', k = big ? r * 0.7 : r * 0.75, h = budget(x, z, r);
+    put(FLASH, x, k * 0.7, z, 0, 0, 0, 0.034, k * 1.5, k * 1.7, 2.4 * h, 1.35 * h, 0.45 * h); put(FLASH, x, k * 0.5, z, 0, 0, 0, big ? 0.34 : 0.24, k * 2, k * 2.3, 0.4 * h, 0.12 * h, 0.02 * h);      // the white core: two frames, no more
+    if (big) { put(SHOCK, x, 0.35, z, 0, 0, 0, 0.62, 2, r * 1.1, DR, DG, DB); put(WAVE, x, 0.45, z, 0, 0, 0, 0.26, 1.5, r * 1.06, 1.2 * h, 0.7 * h, 0.32 * h); } else put(SHOCK, x, 0.35, z, 0, 0, 0, 0.42, 1, r * 1.1, DR, DG, DB);
+    skirt(x, z, some(big ? 12 : 8), big ? 25 : 15, k * 0.32, big ? 2 : 1.4); jets(x, z, some(big ? 13 : 8), big ? 23 : 15, big ? 1.15 : 0.7, 0.62, big ? 1.35 : 0.95);
+    fireball(x, k * 0.42, z, k, max(3, some(big ? 13 : 8)), big ? 2.3 : 1.5, 0.4 + 0.6 * h); sparks(x, 1, z, some(big ? 16 : 10), big ? 24 : 16, big ? 20 : 13, big ? 1.1 : 0.8);
+    light(x, big ? 7 : 4, z, big ? 72 : 44, (big ? 3600 : 1800) * h, 1, 0.52, 0.17, big ? 0.42 : 0.32); if (big) light(x, 3, z, 26, 380 * h, 1, 0.36, 0.08, 1.6);
+    if (big) column(x, z, r * 0.62); marks.scorch(x, z, r * (big ? 0.95 : 0.85)); if (big || size === 'm') marks.crater(x, z, r * (big ? 0.36 : 0.32));
+  }
+  /** The old small-change explosion: wrecks, barricades, elites. k scales it, n counts puffs. */
   const boom = (x, y, z, k, n, hot = 1) => {
-    const big = far.d > 420, m = Math.max(3, Math.round(n * dust * (big ? 0.35 : 1))), S = big ? 1.9 : 1;
-    put(FLASH, x, y + k, z, 0, 0, 0, 0.16, 3.2 * k * S, 5.5 * k * S, 3 * hot, 2 * hot, 1 * hot);
-    for (let i = 0; i < m; i++) { const a = R() * 6.283, r = Math.sqrt(R()), v = (3 + R() * 5) * k; put(FIRE, x + Math.cos(a) * r * k, y + 0.5 + R() * k, z + Math.sin(a) * r * k, Math.cos(a) * v * r, (2 + R() * 6) * k, Math.sin(a) * v * r, 0.35 + R() * 0.4, 0.9 * k * S, (1.9 + R() * 1.3) * k * S, 1, 1, 1, 0, 3.5); }
-    for (let i = 0; i < m * 0.7; i++) { const a = R() * 6.283, r = R() * k * 1.4; put(SMOKE, x + Math.cos(a) * r, y + 1 + R() * k * 1.5, z + Math.sin(a) * r, Math.cos(a) * 1.4 + 0.8, (2 + R() * 3.4) * k, Math.sin(a) * 1.4, 1.1 + R() * 1.4, 1.5 * k * S, (3 + R() * 2) * k * S, 0.30, 0.11, 0.035, 0, 1.3, 0.05 + R() * 0.1); }
-    if (!big) for (let i = 0; i < m * 0.8; i++) { const a = R() * 6.283, v = (6 + R() * 16) * Math.sqrt(k); put(SPARK, x, y + 0.6, z, Math.cos(a) * v, 5 + R() * 12, Math.sin(a) * v, 0.4 + R() * 0.5, 0.05, 0.05, 2.6, 1.2, 0.35, -22, 0.6); }
-    light(x, y + 3 * k, z, 30 + 14 * k, 1900 * k * hot, 1, 0.50, 0.16, 0.42);
-    if (DAY && y < 3) { const [r, g, b] = look.dustColor; for (let i = 0; i < m * 0.8; i++) { const a = R() * 6.283, v = (5 + R() * 9) * k; put(DUST, x + Math.cos(a) * k, 0.4 + R(), z + Math.sin(a) * k, Math.cos(a) * v, 0.6 + R() * 1.6, Math.sin(a) * v, 1.3 + R() * 1.5, 1.1 * k * S, (3 + R() * 2.4) * k * S, r, g, b, 0, 2.4); } }
+    const big = whole(), m = max(3, round(n * 0.5 * (big ? 0.35 : max(0.4, Q.k)))), s = big ? 1.9 : 1; hot *= budget(x, z, 3 * k); put(FLASH, x, y + k, z, 0, 0, 0, 0.05, 3 * k * s, 4 * k * s, 2.4 * hot, 1.5 * hot, 0.7 * hot); fireball(x, y + 0.6 * k, z, 2.3 * k * s, m, 1.3, hot);
+    if (!big) { sparks(x, y + 0.6, z, some(n * 0.6), 18 * sqrt(k), 13, 0.7); if (y < 2) skirt(x, z, some(n * 0.4), 11 * k, k * 0.8, 1.4); } light(x, y + 3 * k, z, 30 + 14 * k, 1900 * k * hot, 1, 0.50, 0.16, 0.42);
   };
-  const scorch = (x, z, s) => put(SCORCH, x, 0.05 + R() * 0.02, z, 0, 0, 0, 26, s, s, 0.75, 0, 0);
   const fx = {
-    uT, put, tracer, light, hold, far, beams, beamK: bu.k, rain: rainU, boom,
-    blast(x, z, r, w) {
-      if (w === 'acid') { put(FLASH, x, 1, z, 0, 0, 0, 0.25, 3, 4, 0.7, 1.7, 0.1); for (let i = 0; i < 14 * dust; i++) { const a = R() * 6.283, v = 2 + R() * 7; put(SPARK, x, 0.6, z, Math.cos(a) * v, 3 + R() * 6, Math.sin(a) * v, 0.6, 0.09, 0.09, 0.6, 1.5, 0.08, -18); } for (let i = 0; i < 6 * dust; i++) { const a = R() * 6.283; put(SMOKE, x + Math.cos(a) * 2, 0.6, z + Math.sin(a) * 2, 0, 1 + R(), 0, 1.6, 1.4, 3, 0.10, 0.20, 0.02, 0, 1); } light(x, 2, z, 18, 260, 0.45, 1, 0.08, 0.6); return; }
-      if (w === 'stomp') { put(WAVE, x, 0.3, z, 0, 0, 0, 0.7, 2, r * 1.5, 1.4, 0.6, 0.2); for (let i = 0; i < 18 * dust; i++) { const a = i / 18 * 6.283; put(SMOKE, x + Math.cos(a) * 4, 0.6, z + Math.sin(a) * 4, Math.cos(a) * 12, 1.5, Math.sin(a) * 12, 1.4, 2, 5, 0.09, 0.075, 0.06, 0, 2.2); } light(x, 4, z, 34, 1300, 1, 0.45, 0.14, 0.5); return; }
-      if (w === 'salvo') { for (let i = 0; i < 9; i++) { const a = i * 2.4, q = Math.sqrt(i / 9) * r * 0.8, X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; setLater(i * 0.055, () => { boom(X, 0, Z, 1.15, 13); scorch(X, Z, 4); }); } return; }
-      const k = w === 'cannon' ? 0.8 : w === 'strike' ? 0.95 : 0.85; boom(x, 0, z, k, w === 'cannon' ? 15 : 16); scorch(x, z, r * 0.7);
-    },
-    muzzle(x, y, z, dx, dz, k) { put(FLASH, x + dx * k, y, z + dz * k, 0, 0, 0, 0.07, 1.5 * k, 1.9 * k, 3.4, 2.3, 1.1); put(FIRE, x + dx * k * 0.7, y, z + dz * k * 0.7, dx * 9 * k, 0.5, dz * 9 * k, 0.13, 0.7 * k, 1.2 * k, 1.3, 1.3, 1.3); if (k > 1) for (let i = 0; i < 3; i++) put(SMOKE, x + dx * k, y, z + dz * k, dx * (3 + i * 2), 0.8, dz * (3 + i * 2), 0.8, 0.8, 2 * k, 0.16, 0.13, 0.10, 0, 2.4); light(x + dx * 2, y + 1.5, z + dz * 2, 16 + k * 7, 210 * k * k, 1, 0.62, 0.26, 0.11); },
-    /** A rocket on a high arc: glowing head plus puffs that appear along the path as it passes. */
-    rocket(ax, ay, az, bx, bz, ft, k = 1) {
-      const d = Math.hypot(bx - ax, bz - az), h = 7 + d * 0.2, g = -8 * h / (ft * ft), vx = (bx - ax) / ft, vz = (bz - az) / ft, vy = -ay / ft - 0.5 * g * ft, n = Math.round((far.d > 420 ? 7 : 20) * dust);
-      put(HEAD, ax, ay, az, vx, vy, vz, ft, 0.9 * k, 0.9 * k, 2.6, 1.7, 0.8, g);
-      for (let i = 0; i < n; i++) { const t = (i + R() * 0.6) / n * ft; put(SMOKE, ax + vx * t, ay + vy * t + 0.5 * g * t * t, az + vz * t, R() - 0.5, 0.4, R() - 0.5, 0.8 + R() * 0.5, 0.4 * k, 1.25 * k, 0.75, 0.33, 0.12, 0, 1, t); }
-    },
-    ring: (x, z, r, life, cr, cg, cb) => put(MARK, x, 0.28, z, 0, 0, 0, life, r, r, cr, cg, cb),
+    uT, uPx, put, fireball, tracer, trail, light, hold, far, beams, aimBeams, rain: rainU, boom, explode, column, marks, guides, whole, some, skirt, jets, sparks,
+    /** Set by main.js: throws everyone standing or lying within r of a point (horde.js). */
+    fling: null,
+    /** Where the player's own unit is: what others blow up leaves r metres round it in sight. r 0: nowhere. */
+    guard(x, y, z, r) { me.set(x, y, z); meR = r; },
+    /** Runs f with everything it writes ranked: 0 dressing … 3 must be seen. */
+    ranked(k, f) { const old = rank; rank = k; try { f(); } finally { rank = old; } }, get rank() { return rank; }, set rank(k) { rank = k; },
+    /** quality: high | mid | low; anything unknown counts as low. */
+    quality(n) { if (n === name) return; name = n; Q = LIMIT[n] ?? LIMIT.low; P.cap = Q.parts; K.cap = Q.trac; S.cap = Q.trail; marks.quality(n); }, get limit() { return Q; },
+    /** Kept for main.js, which draws every shader once before the match. */
+    blast(x, z, r) { explode('m', x, z, r); marks.casings(x, z, 1); guides.ring(x, z, 3, 0.1, [1, 0.5, 0.1], { life: 0.2 }); trail(x, 1, z, 1, 1, 0, 0, 0.1, 0.3, 0.2, 1); },
+    muzzle(x, y, z, dx, dz, k) { put(FLASH, x + dx * k, y, z + dz * k, 0, 0, 0, 0.07, 1.5 * k, 1.9 * k, 3.4, 2.3, 1.1); put(FIRE, x + dx * k * 0.7, y, z + dz * k * 0.7, dx * 9 * k, 0.5, dz * 9 * k, 0.13, 0.7 * k, 1.2 * k, 1.3, 1.3, 1.3); light(x + dx * 2, y + 1.5, z + dz * 2, 16 + k * 7, 210 * k * k, 1, 0.62, 0.26, 0.11); },
     wave: (x, z, r, life, cr, cg, cb) => put(WAVE, x, 0.3, z, 0, 0, 0, life, 1, r, cr, cg, cb),
-    scorch,
+    ring: (x, z, r, life, cr, cg, cb) => guides.ring(x, z, r, 0.16, [cr, cg, cb], { life }),
+    scorch: (x, z, s) => marks.scorch(x, z, s),
     update(t, camera, height) {
-      now = t; uT.value = t; uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height; while (later.length && later[0].t <= t) later.shift().f();
-      P.flush(); Q.flush(); B.flush(); if (held < FIX) for (let i = held; i < FIX; i++) HOLD.a[i * 12 + 3] = 0; HOLD.b.clearUpdateRanges(); HOLD.b.needsUpdate = true; const any = held > 0 || lit > t || wasLit; wasLit = held > 0 || lit > t; held = 0; return any;
+      const t0 = performance.now(); now = t; uT.value = t; uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height; { pv.copy(me).applyMatrix4(camera.matrixWorldInverse); const d = -pv.z, w = height * camera.aspect; pv.copy(me).project(camera); uMe.value.set((pv.x * 0.5 + 0.5) * w, (pv.y * 0.5 + 0.5) * height, d > 0 ? meR / (d * uPx.value) : 0); } while (later.length && later[0].t <= t) later.shift().f(); tickAir(scene);
+      P.flush(t); K.flush(t); S.flush(t); pm.visible = P.live > 0; qm.visible = K.live > 0; sm.visible = S.live > 0; marks.update(t); guides.update(t); rank = 1;
+      for (let i = held; i < FIX; i++) la[i * 12 + 3] = 0; const on = held > 0 || lit > t, any = on || wasLit; if (any) lb.needsUpdate = true; wasLit = on; held = 0; spent = performance.now() - t0; return any;
     },
     /** Draws the moving lights into their map; call right before the frame. */
     paint(renderer) { const old = renderer.getRenderTarget(), a = renderer.getClearAlpha(); renderer.getClearColor(cc); renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(dynScene, dynCam); renderer.setRenderTarget(old); renderer.setClearColor(cc, a); },
+    /** For tools: what is alive, the most there has been, what had to be left out, and how many draw calls it takes. */
+    stats: () => ({ particles: P.live, tracers: K.live, trails: S.live, marks: marks.count(), peak: { particles: P.peak, tracers: K.peak, trails: S.peak }, dropped: { particles: P.dropped, tracers: K.dropped, trails: S.dropped }, columns: cols.reduce((n, v) => n + (v > now), 0), calls: [pm, qm, sm, marks.mesh, guides.mesh].filter(m => m.visible).length, ms: spent }),
+    resetStats() { for (const q of [P, K, S]) q.peak = q.dropped = 0; },
+    clear() { marks.clear(); guides.clear(); later.length = 0; recent.length = 0; cols.fill(0); },
   };
+  const me = new THREE.Vector3(), pv = new THREE.Vector3(); let meR = 0;
   const later = [], cc = new THREE.Color(); let wasLit = true;
-  function setLater(dt, f) { later.push({ t: now + dt, f }); later.sort((a, b) => a.t - b.t); }
-  fx.later = setLater; return fx;
+  /** f runs in dt seconds, with the rank that is in force now. */
+  fx.later = (dt, f) => { const k = rank; later.push({ t: now + dt, f: () => { rank = k; f(); rank = 1; } }); later.sort((a, b) => a.t - b.t); }; fx.quality('high'); window.__fx = fx; return fx;
 }

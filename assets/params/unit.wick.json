@@ -24,8 +24,8 @@
     "teamBand": {"name": "肩上队伍色的高度", "v": 1, "min": 0.4, "max": 1.9, "step": 0.01},
     "lanternHalo": {"name": "提灯光晕亮度", "v": 0.8, "min": 0, "max": 3, "step": 0.01},
     "lanternSize": {"name": "提灯光晕大小（米）", "v": 0.3, "min": 0.1, "max": 1, "step": 0.01},
-    "lanternPool": {"name": "提灯照地亮度", "v": 0.1, "min": 0, "max": 0.6, "step": 0.01},
-    "ring": {"name": "脚下队伍色圆环的浓淡", "v": 0.18, "min": 0, "max": 1, "step": 0.01},
+    "lanternPool": {"name": "提灯照地亮度", "v": 0.05, "min": 0, "max": 0.6, "step": 0.01},
+    "ring": {"name": "脚下队伍色圆环的浓淡", "v": 0.08, "min": 0, "max": 1, "step": 0.01},
     "field": {"name": "三人之间队伍色三角的浓淡", "v": 0.05, "min": 0, "max": 0.3, "step": 0.005}
   }
 }

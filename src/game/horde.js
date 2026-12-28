@@ -3,7 +3,8 @@
 // Nothing here affects the match: two clients show different individuals but the same crowd.
 import * as THREE from 'three';
 import { walkerGeometry, walkerMaterial, walkerShadowMaterial } from './walker.js';
-import { createCrowdSim, TABLE, EVENTS } from './crowd-sim.js';
+import { createCrowdSim, TABLE, EVENTS, HOLES, FOLK } from './crowd-sim.js';
+import { UNITS, HORDE, BULLET } from '../shared/constants.js';
 import { createCarpet } from './swarm.js';
 import { DAY } from './day.js';
 
@@ -38,19 +39,20 @@ function wallTexture(walk, blocked, houses, groundY) {
  *   walk        Uint8Array(160*160), 1 = zombies may stand here (layout.grid.walk)
  *   blocked     (x, z) => bool, finer than cells: wrecks. Read once.  houses: [{ x0, x1, z0, z1 }]
  *   groundY     (x, z) => height, e.g. pavements
+ *   gore        blood (gore.js); outlives the crowd, which is built again when the quality changes
  *   speed       { walker, runner } metres per second, must match the simulation
  */
-export function createHorde({ renderer, scene, materials, tier = 'high', walk, blocked = null, houses = [], groundY = null, speed = { walker: 1.2, runner: 3 }, cap = 10, seed = 1 }) {
+export function createHorde({ renderer, scene, materials, tier = 'high', walk, blocked = null, houses = [], groundY = null, speed = { walker: 1.2, runner: 3 }, cap = 10, seed = 1, gore = null }) {
   const T = TIERS[tier] ?? TIERS.low, MAX = T.max, X = T.x; let rs = seed >>> 0;
   const rnd = () => { rs = (rs + 0x6D2B79F5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
   /* ---------- textures the graphics card reads ---------- */
   const tex = (a, w, h, format, filter, type = THREE.UnsignedByteType) => { const t = new THREE.DataTexture(a, w, h, format, type); t.minFilter = t.magFilter = filter; t.needsUpdate = true; return t; };
-  const a0 = new Uint8Array(C * 4), a1 = new Uint8Array(C * 4).fill(128), a2 = new Uint8Array(C * 4), table = new Uint16Array(TABLE).fill(65535), HW = 128, heapTex = new Float32Array(HW * Math.ceil(T.heap * 2 / HW) * 4);
+  const a0 = new Uint8Array(C * 4), a1 = new Uint8Array(C * 4), a2 = new Uint8Array(C * 4), table = new Uint16Array(TABLE).fill(65535), HW = 128, heapTex = new Float32Array(HW * Math.ceil(T.heap * 2 / HW) * 4);
   const f0 = tex(a0, N, N, THREE.RGBAFormat, THREE.LinearFilter), f1 = tex(a1, N, N, THREE.RGBAFormat, THREE.LinearFilter), f2 = tex(a2, N, N, THREE.RGBAFormat, THREE.LinearFilter), tTable = tex(table, 64, 64, THREE.RedIntegerFormat, THREE.NearestFilter, THREE.UnsignedShortType), tHeap = tex(heapTex, HW, heapTex.length / HW / 4, THREE.RGBAFormat, THREE.NearestFilter, THREE.FloatType);
   f0.minFilter = THREE.LinearMipmapNearestFilter; f0.generateMipmaps = true;                                                                                     // f0: wanted bodies / 64, share of runners, jam, pace / 3 (level 1 is the 8 m average)
   const wallTex = wallTexture(walk, blocked, houses, groundY), signed = wallOf.signed, U = { f0: { value: f0 }, f1: { value: f1 }, f2: { value: f2 }, tWall: { value: wallTex }, tTable: { value: tTable } };   // f1: way to go. f2: height of the fallen, density in the rules, closed (.5 barricade or vehicle, 1 wall), front row
-  const sim = createCrowdSim(renderer, { size: MAX, den: T.den, fields: U, speed }), S = sim.uniforms;
+  const sim = createCrowdSim(renderer, { size: MAX, den: T.den, fields: U, speed }), S = sim.uniforms; gore?.attach(S, tHeap, MAX + heapTex.length / 8, tier);
 
   /* ---------- drawing ---------- */
   const own = { ...S, f0: U.f0, f2: U.f2, tHeap: { value: tHeap }, uLive: { value: 0 }, uT: { value: 0 }, uGrow: { value: 1 }, uSky: { value: 0.85 } }, uMap = { value: 0 }, group = new THREE.Group(), mat = walkerMaterial(materials.horde, own), geo = [0, 1, 2, 3].map(walkerGeometry), cost = geo.map(g => g.userData.tris), body = new THREE.Mesh(geo[1], mat);
@@ -70,27 +72,45 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   const inside = (x, y, z, r) => { for (let k = 0; k < 24; k += 4) if (PL[k] * x + PL[k + 1] * y + PL[k + 2] * z + PL[k + 3] < -r) return false; return true; };
 
   /* ---------- how far a cell can share its bodies to both sides: the walkable run through it, east-west and north-south ---------- */
-  const REACH = 5, runX = new Uint8Array(C * 2), runZ = new Uint8Array(C * 2), grain = new Float32Array(C); for (let c = 0; c < C; c++) grain[c] = 0.65 + 0.7 * hash(c * 0.37 + 1);
+  const REACH = 5, runX = new Uint8Array(C * 2), runZ = new Uint8Array(C * 2), grain = new Float32Array(C), even = new Float32Array(C); for (let c = 0; c < C; c++) grain[c] = even[c] = 0.65 + 0.7 * hash(c * 0.37 + 1);
   for (let c = 0; c < C; c++) if (walk[c]) { const x = c % N, z = (c / N) | 0; let k = 0; while (k < REACH && x - k > 0 && walk[c - k - 1]) k++; runX[c * 2] = k; k = 0; while (k < REACH && x + k < N - 1 && walk[c + k + 1]) k++; runX[c * 2 + 1] = k; k = 0; while (k < REACH && z - k > 0 && walk[c - (k + 1) * N]) k++; runZ[c * 2] = k; k = 0; while (k < REACH && z + k < N - 1 && walk[c + (k + 1) * N]) k++; runZ[c * 2 + 1] = k; }
   // The rules send everyone down the shortest line. Seen from above that is a thread, so directions are evened out across the street.
   let flowSum = NaN; function layFlow(flow) {
-    let q = 0; for (let c = 7; c < C * 2; c += 61) q = (q * 31 + flow[c] + 128) % 1000003; if (q === flowSum) return; flowSum = q;
+    let q = 0; for (let c = 7; c < C * 2; c += 61) q = (q * 31 + flow[c] + 128) % 1000003; if (q === flowSum) return; flowSum = q; bent.length = 0;
     for (let c = 0; c < C; c++) { if (!walk[c]) continue; const fx = flow[c * 2], fz = flow[c * 2 + 1], along = Math.abs(fx) > Math.abs(fz), run = along ? runZ : runX, st = along ? N : 1; let x = 0, z = 0, n = 0; for (let k = -run[c * 2]; k <= run[c * 2 + 1]; k++) { const t = c + k * st; x += flow[t * 2]; z += flow[t * 2 + 1]; n++; } x = fx + x / n * 2; z = fz + z / n * 2; const l = Math.hypot(x, z) || 1; a1[c * 4] = 127.5 + 127.5 * x / l; a1[c * 4 + 1] = 127.5 + 127.5 * z / l; }
     f1.needsUpdate = true;
   }
+
+  /* ---------- around people on foot and on tracks ----------
+     Up close the picture has to be the truth: a body stands where the rules have one, or bullets go through it. So within NEAR metres of a living ground unit nobody is moved across the street, and cells that the rules
+     treat as empty (BULLET.blocks) are empty; from there to NEAR + FADE metres the evening out comes back, so there is no edge to be seen. Whoever goes for a unit (field.hunted, drift) walks and looks towards it. */
+  const NEAR = 28, FADE = 16, close = new Float32Array(C), closeCells = [], bent = [], folk = []; let team = null, feed = null;
+  function layNear(F) {
+    for (const c of bent) { a1[c * 4] = bend[c * 2]; a1[c * 4 + 1] = bend[c * 2 + 1]; a1[c * 4 + 3] = 0; } bent.length = 0; for (const c of closeCells) { close[c] = 0; a1[c * 4 + 2] = 0; } closeCells.length = folk.length = 0;
+    for (const p of team ?? []) if (!p.down && p.kind !== 'owl' && p.x > box[0] - NEAR && p.x < box[2] + NEAR && p.z > box[1] - NEAR && p.z < box[3] + NEAR) folk.push(p);
+    for (const p of folk) disc(p.x, p.z, NEAR + FADE, (c, d) => { const k = clamp((NEAR + FADE - d) / FADE, 0, 1), q = k * k * (3 - 2 * k); if (q <= close[c]) return; if (!close[c]) closeCells.push(c); close[c] = q; a1[c * 4 + 2] = q * 255; });
+    if (F.drift) for (const c of F.hunted) { if (a1[c * 4 + 3]) continue; bent.push(c); bend[c * 2] = a1[c * 4]; bend[c * 2 + 1] = a1[c * 4 + 1]; a1[c * 4 + 3] = 255; a1[c * 4] = 127.5 + F.drift[c * 2]; a1[c * 4 + 1] = 127.5 + F.drift[c * 2 + 1]; }
+    folk.sort((p, q) => Math.hypot(p.x - (box[0] + box[2]) / 2, p.z - (box[1] + box[3]) / 2) - Math.hypot(q.x - (box[0] + box[2]) / 2, q.z - (box[1] + box[3]) / 2)); f1.needsUpdate = true;
+  }
+  const bend = new Uint8Array(C * 2), disc = (x, z, r, fn) => { const i0 = Math.max(0, Math.floor((x - r - ORG) / 4)), i1 = Math.min(N - 1, Math.floor((x + r - ORG) / 4)), j0 = Math.max(0, Math.floor((z - r - ORG) / 4)), j1 = Math.min(N - 1, Math.floor((z + r - ORG) / 4)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * N + i, d = Math.hypot(ORG + i * 4 + 2 - x, ORG + j * 4 + 2 - z); if (d < r && walk[c]) fn(c, d); } };
 
   /* ---------- the field, ten times a second ---------- */
   const sp = new Float32Array(C), sr = new Float32Array(C), jam = new Float32Array(C), front = new Uint8Array(C), want = new Float32Array(C), stamp = new Int32Array(C), base2 = new Uint8Array(C); for (let c = 0; c < C; c++) base2[c] = walk[c] ? 0 : 255;
   const live = [], shown = [], mound = new Float32Array(C), SPREAD = 0.86; let turn = 0, share = 1, total = 0, inView = 0, dying = 0;
   function encode(F) {
-    const { walkers: W, runners: R, flow, shut } = F; layFlow(flow); turn++;
+    const { walkers: W, runners: R, flow, shut } = F; layFlow(flow); layNear(F); turn++;
     for (const c of live) { sp[c] = sr[c] = want[c] = front[c] = 0; a0[c * 4] = a2[c * 4 + 1] = a2[c * 4 + 3] = 0; } live.length = shown.length = 0;
     const i0 = Math.max(0, Math.floor((box[0] - ORG) / 4) - REACH), i1 = Math.min(N - 1, Math.floor((box[2] - ORG) / 4) + REACH), j0 = Math.max(0, Math.floor((box[1] - ORG) / 4) - REACH), j1 = Math.min(N - 1, Math.floor((box[3] - ORG) / 4) + REACH);
     const add = (c, n, r) => { if (stamp[c] !== turn) { stamp[c] = turn; live.push(c); } sp[c] += n; sr[c] += r; };
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const c = j * N + i, n = W[c] + R[c]; if (n < 0.03) continue; const r = R[c], along = Math.abs(flow[c * 2]) > Math.abs(flow[c * 2 + 1]), run = along ? runZ : runX, st = along ? N : 1; let a = c, b = c, sum = grain[c];
-      for (let k = run[c * 2]; k > 0 && !shut?.[a - st]; k--) { a -= st; sum += grain[a]; } for (let k = run[c * 2 + 1]; k > 0 && !shut?.[b + st]; k--) { b += st; sum += grain[b]; }
-      const s = SPREAD / sum; add(c, n * (1 - SPREAD), r * (1 - SPREAD)); for (let t = a; t <= b; t += st) add(t, n * s * grain[t], r * s * grain[t]);
+      const c = j * N + i, n = W[c] + R[c]; if (n < 0.03) continue; const r = R[c], along = Math.abs(flow[c * 2]) > Math.abs(flow[c * 2 + 1]), run = along ? runZ : runX, st = along ? N : 1; let a = c, b = c, own = 1 - close[c], sum = grain[c] * own;
+      for (let k = run[c * 2]; k > 0 && !shut?.[a - st]; k--) { a -= st; sum += grain[a] * (1 - close[a]); } for (let k = run[c * 2 + 1]; k > 0 && !shut?.[b + st]; k--) { b += st; sum += grain[b] * (1 - close[b]); }
+      if (own <= 0) { add(c, n, r); continue; }
+      const q = SPREAD * own, s = q / sum; add(c, n * (1 - q), r * (1 - q)); for (let t = a; t <= b; t += st) if (close[t] < 1) { const g = s * grain[t] * (1 - close[t]); add(t, n * g, r * g); }
+    }
+    for (const c of closeCells) {                                         // what the rules look through is not drawn: it joins the fullest neighbour
+      const n = sp[c]; if (close[c] < 0.6 || !(n > 0) || W[c] + R[c] > BULLET.blocks) continue; let to = -1, m = BULLET.blocks; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const t = c + p + q * N; if (t >= 0 && t < C && W[t] + R[t] > m) { m = W[t] + R[t]; to = t; } }
+      if (to >= 0) add(to, n, sr[c]); sp[c] = sr[c] = 0;
     }
     // Jammed if the way ahead is shut, or full and itself jammed; walks back one cell per turn, so a breach releases the crowd in a wave.
     total = 0; for (let k = 0, m = live.length; k < m; k++) {
@@ -103,7 +123,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
     const room = MAX * 0.96 - heapN - Math.min(dying, MAX * 0.2); share = Math.min(1, room / Math.max(1, total * X)); inView = 0;
     const step = TABLE / Math.max(0.5, total); let acc = rnd(), o = 0, cells = 0; const cl = carpet.cells, room4 = carpet.max;
     for (const c of shown) {
-      const n = sp[c], w = want[c] = Math.min(62, n * X * share), x = c % N, z = (c / N) | 0; inView += n; a0[c * 4] = Math.round(w / FULL * 255); a0[c * 4 + 1] = clamp(sr[c] / n, 0, 1) * 255; a0[c * 4 + 2] = jam[c] * 255; a0[c * 4 + 3] = clamp((F.zoneDark?.[c] ? 1.25 : 1) * (F.pace ? F.pace[c] : 1) / 3, 0, 1) * 255; a2[c * 4 + 1] = clamp(n / cap, 0, 1) * 255;
+      const n = sp[c], w = want[c] = Math.min(62, n * X * share), x = c % N, z = (c / N) | 0; inView += n; a0[c * 4] = Math.max(1, Math.round(w / FULL * 255)); a0[c * 4 + 1] = clamp(sr[c] / n, 0, 1) * 255; a0[c * 4 + 2] = jam[c] * 255; a0[c * 4 + 3] = clamp((a1[c * 4 + 3] ? HORDE.hunt.pace : 1) * (F.zoneDark?.[c] ? 1.25 : 1) * (F.pace ? F.pace[c] : 1) / 3, 0, 1) * 255; a2[c * 4 + 1] = clamp(n / cap, 0, 1) * 255;
       for (acc += n * step; acc >= 1 && o < TABLE; acc--) table[o++] = c;
       for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const t = c + p + q * N; if (stamp[t] === -turn || t < 0 || t >= C || cells >= room4) continue; stamp[t] = -turn; cl[cells * 4] = x + p; cl[cells * 4 + 1] = z + q; cells++; }
     }
@@ -114,18 +134,52 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   const E0 = sim.move.uE0.value, E1 = sim.move.uE1.value, dead = new Float32Array(24); let ev = 0, deadT = 0;
   /** Bodies shown inside a circle, by the field as it was before the hit. */
   function around(x, z, r) { let s = 0; const i0 = Math.max(0, Math.floor((x - r - ORG) / 4)), i1 = Math.min(N - 1, Math.floor((x + r - ORG) / 4)), j0 = Math.max(0, Math.floor((z - r - ORG) / 4)), j1 = Math.min(N - 1, Math.floor((z + r - ORG) / 4)), area = Math.min(1, Math.PI * r * r / 16); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i * 4 - 318 - x, j * 4 - 318 - z); if (d < r + 2) s += want[j * N + i] * Math.min(area, (r + 2 - d) / 4); } return s; }
+  /** Returns how many fall, or 0 when nobody sees it. */
   function hit(x, z, r, n, how, power = 0, dx = 0, dz = 0, real = 1) {
-    if (ev >= EVENTS || !inside(x, 1, z, r + 14)) return; const have = around(x, z, r); if (have < 0.2) return; let p = n * X * share / have; if (p > 1) { if (n < 1e5) r *= Math.min(1.6, Math.sqrt(p)); p = 1; }
-    E0[ev].set(x, z, r, p); E1[ev].set(power, dx, dz, how); ev++; const m = p * have * real; dying += m; dead[deadT | 0] += m; if (real === 1) bury(x, z, r, m);         // real: below 1 for effects, whose dead are counted by the kills that come with them
+    if (ev >= EVENTS || !inside(x, 1, z, r + 14)) return 0; const have = around(x, z, r); if (have < 0.2) return 0; let p = n * X * share / have; if (p > 1) { if (n < 1e5) r *= Math.min(1.6, Math.sqrt(p)); p = 1; }
+    E0[ev].set(x, z, r, p); E1[ev].set(power, dx, dz, how); ev++; const m = p * have * real; dying += m; dead[deadT | 0] += m; if (real === 1) bury(x, z, r, m); return m;         // real: below 1 for effects, whose dead are counted by the kills that come with them
   }
   // How people die goes by the weapon, never by the size of the circle: only explosions throw bodies. Anything not listed is a bullet or has no cause: they drop where they stand.
-  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1 }, shells = [];
-  const strike = e => { const how = e.w === 'crush' ? CRUSH : e.w === 'cannon' && !e.burst ? LINE : FORCE[e.w] ? BLAST : DROP, push = how === BLAST && e.w !== 'canister' ? 0 : 1; hit(e.x, e.z, Math.max(1.5, e.r ?? 1.5), e.n, how, how === BLAST ? FORCE[e.w] : 0, (e.dx ?? 0) * push, (e.dz ?? 0) * push); };
+  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1 }, shells = [], ways = [];
+  /* Whoever is inside when a rocket, a shell or a strike goes off is dead, however many they are; `n` of the event is not asked. The hole stays: evening the crowd out across the street must not pour it full again,
+     and nobody rises in it (crowd-sim.js). It closes from its edge as fast as people walk. */
+  const ALL = new Set(['rocket', 'strike', 'cannon', 'canister']), WIDE = UNITS.anvil.main.half + 0.3, holes = [], dents = []; let dented = 0;
+  function wipe(e, how) {
+    const line = how === LINE, r = e.r ?? 1.5; if (ev >= EVENTS || !inside(e.x, 1, e.z, r + 14)) return 0; const push = line || how === DROP ? 1 : 0, dx = (e.dx ?? 0), dz = (e.dz ?? 0);
+    const m = line ? along(e.x, e.z, dx, dz, r, WIDE) : around(e.x, e.z, r); E0[ev].set(e.x, e.z, line ? r + 0.2 : r, line ? WIDE : 1); E1[ev].set(line ? 1 : FORCE[e.w], dx * push, dz * push, line ? 5 : BLAST); ev++;
+    dying += m; dead[deadT | 0] += m; bury(e.x, e.z, line ? Math.min(r, 3) : r, Math.min(m, T.heap * 0.2)); if (holes.length >= HOLES) holes.shift(); holes.push({ x: e.x, z: e.z, r, w: line ? WIDE : 0, dx, dz, t: now }); dented = -1; return m;
+  }
+  /** Bodies shown in the strip of a shell. */
+  function along(x, z, dx, dz, r, w) { let s = 0; for (let d = -r + 0.5; d < r; d++) for (const q of [-w / 2, w / 2]) { const c = cellAt(x + dx * d - dz * q, z + dz * d + dx * q); if (c >= 0) s += want[c] / 16 * w; } return s; }
+  function layHoles() {
+    let n = 0; for (let k = holes.length - 1; k >= 0; k--) { const h = holes[k], t = now - h.t, r = h.w ? h.r : h.r - t * 1.6; if (r < h.r * 0.35 || t < 0 || h.w && t > 1.5) { holes.splice(k, 1); dented = -1; continue; } sim.move.uH0.value[n].set(h.x, h.z, r, h.w); sim.move.uH1.value[n++].set(h.dx, h.dz, 0, 0); }
+    sim.move.uHn.value = n; if (dented === n) return; dented = n; for (const c of dents.splice(0)) grain[c] = even[c];
+    for (const h of holes) if (!h.w) for (let q = h.z - h.r; q <= h.z + h.r; q += 4) for (let p = h.x - h.r; p <= h.x + h.r; p += 4) { const c = cellAt(p, q); if (c >= 0 && Math.hypot(ORG + (c % N) * 4 + 2 - h.x, ORG + ((c / N) | 0) * 4 + 2 - h.z) < h.r - 1) { grain[c] = 0.04 * even[c]; dents.push(c); } }
+  }
+  /* Bullets take the front row (front() in crowd-sim.js). What a shooter's rounds still owe is carried over from frame to frame, so the number is right even where few stand in front at once. */
+  const ROUNDS = new Set(['rifle', 'pistol', 'mg', 'gatling']), guns = [], ROW = 2, BACK = 14;
+  function shoot(e) { if (!inside(e.x, 1, e.z, 14)) return 0; let g = guns.find(q => q.slot === e.slot && (q.w === e.w || q.owed < 1)); if (!g) guns.push(g = { slot: e.slot, owed: 0 }); const m = e.n * X * share; Object.assign(g, { w: e.w, x: e.x, z: e.z, dx: e.dx, dz: e.dz, t: now, d: e.d ?? 10 }); g.owed += m; g.owed -= clear(e, g.owed); dying += m; dead[deadT | 0] += m; bury(e.x, e.z, Math.max(1.5, e.r ?? 1.5), m); return m; }
+  /** Up close, a cell that has just been shot empty in the rules is empty in the picture too: whoever was left in it falls now, and counts. */
+  function clear(e, owed) {
+    let n = 0; if (feed) disc(e.x, e.z, 5.5, c => { if (ev >= EVENTS - 6 || feed.shut?.[c] || front[c] || close[c] < 0.6 || !(want[c] > 0) || want[c] > owed - n + 1.5 || feed.walkers[c] + feed.runners[c] > BULLET.blocks) return; n += want[c]; want[c] = 0; E0[ev].set(ORG + (c % N) * 4 + 2, ORG + ((c / N) | 0) * 4 + 2, 2, 1); E1[ev].set(0, e.dx, e.dz, 6); ev++; }); return Math.min(n, owed);
+  }
+  function serve() {
+    const from = ev; for (let i = guns.length - 1; i >= 0; i--) if (now - guns[i].t > 2) { stats.late += guns[i].owed; guns.splice(i, 1); }
+    guns.sort((p, q) => (p.turn ?? 0) - (q.turn ?? 0)); for (const g of guns) {
+      if (ev >= EVENTS || ev - from >= 6) break; if (g.owed < 1 || around(g.x + g.dx * 3, g.z + g.dz * 3, 6) < 0.5) continue;
+      let near = false; for (let k = from; k < ev; k++) if (Math.hypot(E0[k].x - g.x, E0[k].y - g.z) < 9) near = true; if (near) continue;        // two shooters at one spot take turns, or both would claim the same body
+      const n = Math.min(ROW, Math.floor(g.owed)); g.owed -= n; g.turn = now; E0[ev].set(g.x, g.z, BACK, Math.min(10, Math.max(1, g.d - 2))); E1[ev].set(n, g.dx, g.dz, 4); ev++;
+    }
+  }
+  const strike = e => { const how = e.w === 'crush' ? CRUSH : e.w === 'cannon' && !e.burst ? LINE : FORCE[e.w] ? BLAST : DROP, push = how === BLAST && e.w !== 'canister' ? 0 : 1, m = ALL.has(e.w) && (how === BLAST || e.dx !== undefined) ? wipe(e, how) : ROUNDS.has(e.w) && e.dx !== undefined ? shoot(e) : hit(e.x, e.z, Math.max(1.5, e.r ?? 1.5), e.n, how, how === BLAST ? FORCE[e.w] : 0, (e.dx ?? 0) * push, (e.dz ?? 0) * push); gore?.kill(e.x, e.z, Math.max(1.5, e.r ?? 1.5), m || e.n * CROWD_X, how === BLAST, FORCE[e.w] ?? 0, (e.dx ?? 0) * push, (e.dz ?? 0) * push, m > 0); };
   /** Before a tick's events are acted out: notes on each kill where the shot came from, and for the cannon whether it is the burst at the end of the shell's path (it sits exactly on the end of the shot; the event itself does not say). */
   function brief(list, players) {
+    team = players;
+    for (const p of players ?? []) { const w = ways[p.slot] ??= { x: p.x, z: p.z, dx: 0, dz: 0 }, x = p.x - w.x, z = p.z - w.z, l = Math.hypot(x, z); if (l > 0.4) { w.x = p.x; w.z = p.z; w.dx = x / l; w.dz = z / l; } }      // which way everyone is going: the run over are smeared along it
     for (const e of list) if (e.t === 'shot' && e.w === 'cannon' && e.slot !== undefined) { const l = Math.hypot(e.tx - e.x, e.tz - e.z) || 1; shells[e.slot] = { tx: e.tx, tz: e.tz, dx: (e.tx - e.x) / l, dz: (e.tz - e.z) / l }; }
     for (const e of list) if (e.t === 'kills' && e.slot !== undefined) {
-      const p = players?.[e.slot], x = p ? e.x - p.x : 0, z = p ? e.z - p.z : 0, l = Math.hypot(x, z); if (l > 0.5) { e.dx = x / l; e.dz = z / l; }
+      const p = players?.[e.slot], x = p ? e.x - p.x : 0, z = p ? e.z - p.z : 0, l = Math.hypot(x, z); if (l > 0.5) { e.dx = x / l; e.dz = z / l; e.d = l; }
+      if (e.w === 'crush' && ways[e.slot]) { e.dx = ways[e.slot].dx; e.dz = ways[e.slot].dz; }
       if (e.w === 'cannon') { const s = shells[e.slot]; if (s) { e.dx = s.dx; e.dz = s.dz; e.burst = Math.hypot(e.x - s.tx, e.z - s.tz) < 0.3; } }
     }
   }
@@ -150,21 +204,23 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   function layHeaps() { heapDirty = false; heapAt.copy(cam); heapN = 0; for (const o of H) { if (!inside(o.x, 0.5, o.z, 9)) continue; const q = heapN++ * 8; heapTex[q] = o.x; heapTex[q + 1] = o.y; heapTex[q + 2] = o.z; heapTex[q + 3] = o.a; heapTex[q + 4] = o.s; heapTex[q + 5] = o.f; heapTex[q + 6] = o.born % 3600; heapTex[q + 7] = o.gone < 1e5 ? o.gone % 3600 : 1e6; } tHeap.needsUpdate = true; }
 
   /* ---------- every frame ---------- */
-  const stats = { alive: 0, corpses: 0, particles: 0, drawn: [0, 0, 0, 0], tris: 0, inView: 0, share: 1, passes: 2, ms: 0 }; let wait = 1, A = 0, B = 0, peak = 0, calm = 0;
+  /* late: bullet dead that never found anybody to fall */ const stats = { alive: 0, corpses: 0, particles: 0, drawn: [0, 0, 0, 0], tris: 0, inView: 0, share: 1, passes: 2, ms: 0, late: 0 }; let wait = 1, A = 0, B = 0, peak = 0, calm = 0;
   function update(dt, input) {
-    const t0 = performance.now(), height = input.height ?? 1080; dt = Math.min(dt, 0.1); now = input.time ?? now + dt; look(input.camera, height); own.uT.value = now % 3600; uMap.value = input.map ?? 0;
-    const cut = cam.distanceTo(last) > 25; last.copy(cam); ev = 0; if (input.events) for (const e of input.events) if (e.type === 'kills' && e.n > 0) strike(e); for (const f of flung.splice(0)) Array.isArray(f) ? fling(...f) : strike(f);
-    if ((deadT += dt * 3) >= 24) deadT = 0; { const k = (deadT + 1) % 24 | 0; dying -= dead[k]; dead[k] = 0; }                                                       // a fallen body leaves the list after about eight seconds
-    if ((wait += dt) >= 0.095 || cut || ev) { wait = 0; if (cut) { jam.fill(1); for (let k = 0; k < 5; k++) encode(input); } encode(input); }
+    feed = input; const t0 = performance.now(), height = input.height ?? 1080; dt = Math.min(dt, 0.1); now = input.time ?? now + dt; look(input.camera, height); own.uT.value = now % 3600; uMap.value = input.map ?? 0;
+    const cut = cam.distanceTo(last) > 25; last.copy(cam); ev = 0; if (input.events) for (const e of input.events) if (e.type === 'kills' && e.n > 0) strike(e); for (const f of flung.splice(0)) Array.isArray(f) ? fling(...f) : strike(f); const struck = ev; serve(); layHoles();
+    if ((deadT += dt * (dying > MAX * 0.15 ? 5 : 3)) >= 24) deadT = 0; { const k = (deadT + 1) % 24 | 0; dying -= dead[k]; dead[k] = 0; }                                                       // a fallen body leaves the list after about eight seconds
+    if ((wait += dt) >= 0.095 || cut || struck) { wait = 0; if (cut) { jam.fill(1); for (let k = 0; k < 5; k++) encode(input); } encode(input); }
     // A places are in use. When the crowd thins out, B stays up for a moment until everyone past A has found a lower place.
     A = Math.min(MAX - heapN, Math.ceil(total * X * share * 1.05 + Math.max(0, dying) * 1.1 + 96)); if (A >= B) { B = A; calm = peak = 0; } else { calm += dt; peak = Math.max(peak, A); if (calm > 0.7) { B = Math.max(A, Math.min(B, peak)); calm = peak = 0; } if (B > A * 2) B = A * 2; }
-    sim.move.uLife.value = dying > MAX * 0.15 ? 0.45 : 1; for (let k = cut ? 5 : 1; k > 0; k--) { sim.step(cut ? 1 / 60 : dt, now % 3600, win, A, B, ev, cut); if (cut) ev = 0; }
-    if (heapDirty || heapAt.distanceTo(cam) > 5) layHeaps();
+    sim.move.uLife.value = dying > MAX * 0.3 ? 0.25 : dying > MAX * 0.15 ? 0.45 : 1;                      // many dead at once: they sink sooner, and make room for the living
+    for (let k = cut ? 5 : 1; k > 0; k--) { sim.move.uHaste.value = input.haste ?? 1; sim.move.uUn.value = Math.min(FOLK, folk.length); for (let i = 0; i < FOLK && i < folk.length; i++) sim.move.uU.value[i].set(folk[i].x, folk[i].z, UNITS[folk[i].kind].r + 0.45, 0);
+      sim.step(cut ? 1 / 60 : dt, now % 3600, win, A, B, ev, cut); if (cut) ev = 0; }
+    if (heapDirty || heapAt.distanceTo(cam) > 5) layHeaps(); gore?.frame(cut ? 5 / 60 : dt, now, B, heapN, uMap.value > 0.5);
     const L = T.lod, k = lod === 0 ? 0.92 : 1.05, m = lod === 3 ? 1.05 : 0.95, all = B + heapN; lod = pxm > L[0] * k ? 0 : pxm <= L[1] * m ? 3 : all * cost[1] > T.tris * (lod === 2 ? 0.8 : 1) ? 2 : 1; own.uGrow.value = clamp(3.4 / pxm, 1, 1.5) * (X < 2 ? 1.1 : 1) * (DAY ? 1 : clamp(1.6 - uMap.value * 1.6, 0, 1)); body.geometry = geo[lod]; own.uLive.value = B; geo[lod].instanceCount = all; body.visible = all > 0 && (DAY || uMap.value < 0.995);           // at night dark figures would only hide the glow of the district view
     if (cast) { cast.visible = lod < 3; geo[2].instanceCount = all; }
     stats.particles = all; stats.corpses = heapN; stats.alive = Math.round(total * X * share); stats.drawn.fill(0); stats.drawn[lod] = all; stats.tris = all * cost[lod]; stats.inView = inView; stats.share = share; stats.ms = performance.now() - t0;
   }
   const flung = [];
   function dispose() { scene.remove(group); for (const g of geo) g.dispose(); mat.dispose(); cast?.material.dispose(); carpet.dispose(); sim.dispose(); for (const t of [f0, f1, f2, tTable, tHeap]) t.dispose(); }
-  return { update, brief, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { read: () => sim.read(), strike: e => { flung.push(e); }, want, jam, sp, heaps: H, uniforms: own } };
+  return { update, brief, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { sim: sim.move, read: () => sim.read(), strike: e => { flung.push(e); }, want, jam, sp, heaps: H, uniforms: own } };
 }

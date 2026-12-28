@@ -1,5 +1,6 @@
 // Browser session: looks like the local game to the renderer. Bundled to docs/play/net.js as window.LastStreetNet.
-import { createSim, buildFlow } from '../sim/index.js';
+import { createSim, buildFlow, Hunt } from '../sim/index.js';
+import { HORDE } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
 import { Model, Reader, Writer, readEvents, hello, input, CLIENT, SERVER, BYE, TOKEN, STEP_MS } from './protocol.js';
 
@@ -12,7 +13,7 @@ class Session {
     Object.assign(this, { url, name, kind, room, token }); this.me = -1; this.stepMs = STEP_MS; this.stateTime = 0; this.status = 'joining'; this.rtt = 0; this.lag = 0;
     this.state = createSim({}).state; this.model = new Model(this.state); this.dark = this.state.zones.map(z => z.dark).join(); this.route = null;
     this.out = new Writer(64); this.list = []; this.queue = []; this.timer = 0; this.frame = 0; this.seq = 0; this.sentAt = new Float64Array(256); this.acked = -1;
-    this.held = { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false }; this.taps = { ability: false, ping: 0, pick: 0, kind: null }; this.last = ''; this.lastSend = 0; this.sendTimer = 0;
+    this.held = { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, manual: false, wide: false }; this.taps = { ability: false, ping: 0, pick: 0, kind: null }; this.last = ''; this.lastSend = 0; this.sendTimer = 0;
     this.early = [Infinity, Infinity]; this.earlyAt = 0; this.wait = 0; this.ready = null; this.tries = 0; this.lostAt = 0;
     this.watch = setInterval(() => { if (this.ws && now() - this.heard > DEAD_MS) this.#lost(this.ws); }, 1000);
     this.leaving = () => { if (this.token && this.status === 'live') store.set({ room: this.room, token: this.token }); }; globalThis.addEventListener?.('pagehide', this.leaving);
@@ -21,7 +22,7 @@ class Session {
   /* ---- what the renderer uses ---- */
   events() { const e = this.list; this.list = []; return e; }
   input(cmd) {
-    if (!cmd) return; const { held, taps } = this; held.mx = +cmd.mx || 0; held.mz = +cmd.mz || 0; held.ax = +cmd.ax || 0; held.az = +cmd.az || 0; held.ability = !!cmd.ability; held.run = !!cmd.run;
+    if (!cmd) return; const { held, taps } = this; held.mx = +cmd.mx || 0; held.mz = +cmd.mz || 0; held.ax = +cmd.ax || 0; held.az = +cmd.az || 0; held.ability = !!cmd.ability; held.run = !!cmd.run; held.manual = !!cmd.manual; held.wide = !!cmd.wide;
     if (cmd.ability) taps.ability = true; if (cmd.ping) taps.ping = cmd.ping; if (cmd.pick) taps.pick = cmd.pick; if (cmd.kind) taps.kind = cmd.kind;      // a tap between two messages must not get lost
     if (this.sendTimer) return; const wait = this.lastSend + SEND_MS - now(); if (wait <= 0) this.#flush(); else this.sendTimer = setTimeout(() => { this.sendTimer = 0; this.#flush(); }, wait);
   }
@@ -31,7 +32,7 @@ class Session {
   #send(b) { const { ws } = this; if (ws?.readyState === 1) { ws.send(b); return true; } return false; }
   #flush(force = false) {
     if (this.status !== 'live') return; const { held, taps } = this, cmd = { ...held, ability: held.ability || taps.ability, ping: taps.ping, pick: taps.pick, kind: taps.kind };
-    const same = [cmd.mx.toFixed(2), cmd.mz.toFixed(2), cmd.ax.toFixed(1), cmd.az.toFixed(1), cmd.ability, cmd.run, cmd.ping, cmd.pick, cmd.kind].join(); if (same === this.last && !force) return;
+    const same = [cmd.mx.toFixed(2), cmd.mz.toFixed(2), cmd.ax.toFixed(1), cmd.az.toFixed(1), cmd.ability, cmd.run, cmd.manual, cmd.wide, cmd.ping, cmd.pick, cmd.kind].join(); if (same === this.last && !force) return;
     const seq = (this.seq + 1) & 255; if (!this.#send(input(this.out, seq, this.frame, cmd))) return;
     this.seq = seq; this.sentAt[seq] = this.lastSend = now(); this.last = same; taps.ability = false; taps.ping = taps.pick = 0; taps.kind = null;
   }
@@ -83,6 +84,7 @@ class Session {
     const sum = f & 2 ? i.u32() : null, ev = i.raw(i.vu()); this.model.read(i, full); this.whole = true; if (sum !== null && sum !== this.model.checksum()) throw new Error('out of step with the server');
     this.model.apply(s); Object.assign(s.players[this.me], own); readEvents(new Reader(ev), s.players, this.list); if (this.list.length > 3000) this.list.splice(0, 1500);
     const dark = s.zones.map(z => z.dark), key = dark.join(); if (key !== this.dark) { this.dark = key; this.route = buildFlow(L, dark, this.route); s.field.flow = this.route.flow; s.field.flowVersion++; }
+    { const h = this.hunt ??= new Hunt(L); if (full || Math.abs(s.tick - (this.huntAt ?? -99)) >= HORDE.hunt.every) { this.huntAt = s.tick; h.update(s.players, s.gates, s.field); s.field.drift = h.drift; s.field.hunted = h.cells; s.field.driftVersion = h.version; } }       // who goes for whom: worked out here like on the server
     const t = now(); this.stateTime = t - due > STEP_MS ? t : due; if (this.sentAt[seq]) { const l = t - this.sentAt[seq]; if (seq !== this.shown && l < 1e4) this.lag = this.lag ? this.lag * 0.8 + l * 0.2 : l; this.shown = seq; }
     if (this.ready) { this.ready(this); this.ready = null; }
   }

@@ -1,10 +1,10 @@
 // How the players' own units move: suspension, tracks and wheels, soldiers as single people, banking, damage, wrecks and the way back.
 // Everything is worked out from the smoothed state the client already has. Poses are absolute every frame, so a unit that was off screen needs no catching up.
-import { RESPAWN } from '../shared/constants.js';
+import { RESPAWN, UNITS } from '../shared/constants.js';
 import { SQUAD } from './models.js';
 import { look } from './look.js';
 import { groundY, roofAt } from './world.js';
-import { FLASH, SPARK, SMOKE } from './fx.js';
+import { FLASH, SPARK, SMOKE, DUST, EMPTY } from './fx.js';
 import { PUFF, FLAME, CHUNK, RING, DROP } from './unit-fx.js';
 
 const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, hypot, random, floor } = Math;
@@ -14,12 +14,12 @@ const DAY = look.time === 'day', [AR, AG, AB] = DAY ? [0.62, 0.5, 0.35] : [0.50,
 
 /** One damped spring in S[i] (value) and S[i + 1] (speed); small sub-steps keep it stable at 10 frames a second. */
 function spring(S, i, goal, w, z, dt) { const n = Math.ceil(dt * w / 0.35) || 1, h = dt / n; for (let k = 0; k < n; k++) { S[i + 1] += ((goal - S[i]) * w * w - 2 * z * w * S[i + 1]) * h; S[i] += S[i + 1] * h; } return S[i]; }
-const LAG = [0, 0.05, 0.3, 0.45, 0.8, 1], SOOT = DAY ? 0.05 : 0.15;   // SOOT: on a black street really black smoke is no smoke at all
+const MEN = UNITS.wick.main.men ?? 6, SOOT = DAY ? 0.05 : 0.15;   // SOOT: on a black street really black smoke is no smoke at all
 const PITCH = 0, ROLL = 2, HEAVE = 4, RACK = 6;
 
 export function makeRig() {
-  return { S: new Float32Array(8), known: false, ry: 0, yaw: 0, fwd: 0, acc: 0, trk: 0, trkL: 0, trkR: 0, steer: 0, spin: random() * 6, power: 1, downT: -1, upT: -99, landed: true, code: -1, pulseT: -9, salvoT: -9, y0: 0, crashed: false, form: 0, turning: false, flip: false, next: 0, aimed: 0, wash: 0, seed: random() * 99, twist: 0,
-    men: SQUAD.map((s, i) => ({ x: 0, z: 0, vx: 0, vz: 0, ry: 0, ph: i * 1.9, kn: 0, fireT: -9, shots: i * 2, loadT: -9, arm: 0.5, side: i % 3 ? 1 : -1, wait: 0.05 + (i * 0.37 % 1) * 0.5 })) };
+  return { S: new Float32Array(8), known: false, ry: 0, yaw: 0, fwd: 0, acc: 0, trk: 0, trkL: 0, trkR: 0, steer: 0, spin: random() * 6, power: 1, downT: -1, upT: -99, landed: true, code: -1, pulseT: -9, salvoT: -9, y0: 0, crashed: false, form: 0, turning: false, flip: false, next: 0, aimed: 0, wash: 0, seed: random() * 99, twist: 0, dip: 0, empty: -9, still: 0, sign: -9, deploy: 0,
+    men: SQUAD.map((s, i) => ({ x: 0, z: 0, vx: 0, vz: 0, ry: 0, ph: i * 1.9, kn: 0, prone: 0, nth: 0, off: 0, fireT: -9, load: 0, arm: 0.5, side: i % 3 ? 1 : -1, wait: 0.05 + (i * 0.37 % 1) * 0.5 })) };
 }
 
 export function createUnitAnim(fx, ufx, tier) {
@@ -77,10 +77,10 @@ export function createUnitAnim(fx, ufx, tier) {
   function lands(u, r) { const q = t - r.upT, h = 1.3 - 9 * q * q; if (h > 0) return h; if (!r.landed) { r.landed = true; r.S[HEAVE + 1] = -2.4; r.S[PITCH + 1] = 0.5; burst(u.x, u.y, u.z, 9, 5, 1.7); } return 0; }
   const sink = q => max(0, q - RESPAWN.time + 0.8) * 2.4;
   function spray(u, r, x, z, rate, s) {                          // from under the tracks or the rear wheels, thrown backwards
-    if (low || far || DAY) return; const v = abs(r.fwd), k = clamp(v / 6, 0, 1.2); if (v < 1.2) return;
+    if (low && !run_ || far || DAY && !run_) return; const v = abs(r.fwd), run = run_ ? 1.9 : 1, k = clamp(v / 6, 0, 1.2) * run; if (v < 1.2) return; s *= run_ ? 1.35 : 1;
     for (const q of [-1, 1]) if (often(rate * k, dt_)) { at(u, u.ry, x * q + rnd(0.5), z + rnd(0.6)); const S = sin(u.ry), C = cos(u.ry), b = -1.4 - random() * 1.2; ufx.put(PUFF, wx, u.y + 0.3, wz, S * b + rnd(1), 1 + random() * 0.8, C * b + rnd(1), 0.5 + random() * 0.3, 0.22 * s, (0.7 + random() * 0.5) * s, AR, AG, AB, 0.42); if (random() < 0.6) ufx.put(DROP, wx, u.y + 0.25, wz, S * b * 2 + rnd(2), 2.2 + random() * 1.6, C * b * 2 + rnd(2), 0.42, 0.035, 0, AR, AG, AB, 0.9, -14); }
   }
-  let dt_ = 0;
+  let dt_ = 0, run_ = false;                                    // run_: the unit being posed is sprinting
 
   function anvil(u, r, d, P, dt) {
     const S = r.S, H = P.hull, q = t - r.downT, down = r.downT >= 0;
@@ -92,7 +92,7 @@ export function createUnitAnim(fx, ufx, tier) {
     drive(u, r, dt); const fast = clamp(abs(r.fwd) / 7, 0, 1), L = u.model.userData.links; L[0].rotation.x = L[1].rotation.x = (r.trkR / 0.66) % TAU; L[2].rotation.x = L[3].rotation.x = (r.trkL / 0.66) % TAU;
     spring(S, PITCH, -r.acc * 0.0042, 12, 0.33, dt); spring(S, ROLL, r.yaw * r.fwd * 0.0055, 11, 0.4, dt); spring(S, HEAVE, 0, 15, 0.35, dt);
     H.rotation.set(clamp(S[PITCH], -0.12, 0.12) + fast * (0.0055 * sin(r.trk * 0.8) + 0.003 * sin(r.trk * 1.9 + 1)), 0, clamp(S[ROLL], -0.11, 0.11) + fast * 0.004 * sin(r.trk * 0.55)); H.position.y = H.userData.p0.y + clamp(S[HEAVE], -0.14, 0.14);
-    r.aimed = P.turret.rotation.y = wrap(u.aim - u.ry); P.turret.rotation.x = P.turret.rotation.z = P.gun.rotation.x = 0; P.turret.position.copy(P.turret.userData.p0); d.fire(0, t - u.fire[0]); const z = P.turret.position.z; d.fire(1, t - u.fire[1]); P.turret.position.z = min(z, P.turret.position.z);
+    r.aimed = P.turret.rotation.y = wrap(u.aim - u.ry); P.turret.rotation.x = P.turret.rotation.z = 0; r.dip = ease(r.dip, clamp((u.reload ?? 0) - 0.55, 0, 1) * (t - u.fire[u.side] > 0.35 ? 1 : 0), dt, 5); P.gun.rotation.x = 0.16 * r.dip; P.turret.position.copy(P.turret.userData.p0); d.fire(0, t - u.fire[0]); const z = P.turret.position.z; d.fire(1, t - u.fire[1]); P.turret.position.z = min(z, P.turret.position.z);
     u.model.position.y = u.y + lands(u, r); spray(u, r, 1.7, -3.1, 17, 1);
   }
   /** Recoil of a gun or a rocket pushes the body away from where it points. */
@@ -108,7 +108,7 @@ export function createUnitAnim(fx, ufx, tier) {
     spring(S, PITCH, -r.acc * 0.0036, 10, 0.32, dt); spring(S, ROLL, r.yaw * r.fwd * 0.0062, 8.5, 0.36, dt); spring(S, HEAVE, 0, 13, 0.33, dt);
     H.rotation.set(clamp(S[PITCH], -0.1, 0.1) + fast * 0.005 * sin(r.trk * 0.9), 0, clamp(S[ROLL], -0.15, 0.15) + fast * 0.006 * sin(r.trk * 0.6)); H.position.y = H.userData.p0.y + clamp(S[HEAVE], -0.16, 0.16);
     r.aimed = P.launcher.rotation.y = wrap(u.aim - u.ry); P.launcher.rotation.x = P.launcher.rotation.z = 0;
-    const sal = t - r.salvoT, up = sal < 1.3 ? 0.80 : armed || t - u.shotT < 5 ? 0.52 : 0.2; if (S[RACK] === 0) S[RACK] = up; B.rotation.x = -clamp(spring(S, RACK, up, sal < 1.3 ? 19 : 9, 0.55, dt), 0.05, 0.98); B.position.copy(B.userData.p0);
+    const sal = t - r.salvoT, up = u.reload > 0 || u.supply === 1 ? 0.05 : sal < 1.3 ? 0.80 : armed || t - u.shotT < 5 ? 0.52 : 0.2; if (S[RACK] === 0) S[RACK] = up; B.rotation.x = -clamp(spring(S, RACK, up, sal < 1.3 ? 19 : 9, 0.55, dt), 0.05, 0.98); B.position.copy(B.userData.p0);
     u.model.position.y = u.y + lands(u, r); spray(u, r, 1.05, -3.7, 11, 0.8);
   }
   /** One rocket leaves: the rack rocks, the truck squats a little, hot exhaust comes out behind and hits the road. */
@@ -118,40 +118,64 @@ export function createUnitAnim(fx, ufx, tier) {
     fx.put(SMOKE, x - dx * 0.6, y - 0.4, z - dz * 0.6, -dx * v + rnd(2), -2.5, -dz * v + rnd(2), 0.6 + random() * 0.3, 0.45, 1.5, 0.62, 0.30, 0.12, 0, 2.6); if (!low) { const a = rnd(2.4), c = cos(a), q = sin(a), X = -dx * c - dz * q, Z = -dz * c + dx * q; ufx.put(PUFF, x - dx * 2.2, g, z - dz * 2.2, X * v * 0.6, 0.5, Z * v * 0.6, 0.8 + random() * 0.4, 0.5, 1.7, AR, AG, AB, 0.42, 0, 0.09, true); }
   }
 
-  /* ---------- six people ---------- */
+  /* ---------- the squad: however many people the model has ---------- */
+  /** The rules count MEN magazines; every model soldier answers for his share of them. */
+  const changing = (u, i, n) => { for (let k = floor(i * MEN / n); k < floor((i + 1) * MEN / n); k++) if (u.changing >> k & 1) return true; return false; };
+  /** The hurt ones are taken from the back; the first man carries the gatling and keeps going. They lie down and fire now and then from there; on the march they limp behind. Healed, they get up again. */
+  const hurtMen = (hp, n) => (hp < 0.3 ? Math.ceil(n / 2) : hp < 0.6 ? max(1, floor(n / 6)) : 0);
   function wick(u, r, d, dt, hp) {
-    const M = d.soldiers, down = r.downT >= 0, q = t - r.downT, up = t - r.upT, moving = u.speed > 0.8, busy = t - u.shotT < 2.5; u.model.rotation.y = 0; u.model.position.set(u.x, u.y, u.z);
+    const M = d.soldiers, N = M.length, gat = u.gat > 0, bad = hurtMen(hp, N), down = r.downT >= 0, q = t - r.downT, up = t - r.upT, moving = u.speed > 0.8, busy = t - u.shotT < 2.5, fight = !down && !run_ && (gat || t - u.shotT < 3.2);      // fight: eyes and rifles stay on the enemy, the feet go where they must: backwards or sideways. Only a sprint turns the back
+    u.model.rotation.y = 0; u.model.position.set(u.x, u.y, u.z);
     // the group only turns round when it has a reason to; each man turns on his own
-    const want = moving ? Math.atan2(u.vx, u.vz) : u.aim; let off = wrap(want - r.form); if (abs(off) > 1.75) { r.form = wrap(r.form + PI); r.flip = !r.flip; off = wrap(want - r.form); } // about turn: the last man leads, nobody runs through the others
-     if (moving || abs(off) > 0.9 || r.turning) { r.form += off * min(1, dt * (moving ? 5 : 4)); r.turning = !moving && abs(off) > 0.08; }
-    const go = smooth(u.speed / 5), sf = sin(r.form), cf = cos(r.form), snap = r.men[0].x > 1e8 || abs(r.men[0].x - u.x) + abs(r.men[0].z - u.z) > 16; u.head = r.form; if (snap) r.form = u.aim;
-    for (let i = 0; i < 6; i++) {
-      const j6 = r.flip ? 5 - i : i, b = M[i], m = r.men[i], K = SQUAD[j6], lag = LAG[j6], weak = (hp < 0.6 && i === 3) || (hp < 0.3 && (i === 2 || i === 5)), age = t - m.fireT, load = t - m.loadT;
+    const go_ = moving && !fight, want = go_ ? Math.atan2(u.vx, u.vz) : u.aim; let off = wrap(want - r.form); if (abs(off) > 1.75 && !fight) { r.form = wrap(r.form + PI); r.flip = !r.flip; off = wrap(want - r.form); } // about turn: the last man leads, nobody runs through the others
+     if (go_ || abs(off) > 0.9 || r.turning) { r.form += off * min(1, dt * (go_ ? 5 : 4)); r.turning = !go_ && abs(off) > 0.08; }
+    const go = fight ? 0 : smooth(u.speed / 5), sf = sin(r.form), cf = cos(r.form), snap = r.men[0].x > 1e8 || abs(r.men[0].x - u.x) + abs(r.men[0].z - u.z) > 16; u.head = r.form; if (snap) r.form = u.aim;
+    for (let i = 0; i < N; i++) {
+      const j6 = r.flip ? N - 1 - i : i, b = M[i], m = r.men[i], K = SQUAD[j6], lag = j6 / max(1, N - 1), weak = i >= N - bad, age = t - m.fireT, gunner = gat && i === 0;
       if (!down) {
-        const ox = K[0] * (1 + 0.12 * go) + go * 0.3 * sin(t * 0.7 + i * 2.1), oz = K[1] * (1 + 0.3 * go) - go * (lag + (weak ? 1.1 : 0)), tx = u.x + ox * cf + oz * sf, tz = u.z - ox * sf + oz * cf;
+        const ox = K[0] * (1 + 0.12 * go) + go * 0.3 * sin(t * 0.7 + i * 2.1), oz = K[1] * (1 + 0.3 * go) - go * (lag + (weak ? 1.1 : 0)) - m.prone * 1.1, tx = u.x + ox * cf + oz * sf, tz = u.z - ox * sf + oz * cf;
         if (snap) { m.x = tx; m.z = tz; m.vx = m.vz = 0; m.ry = u.aim; }
         const ex = tx - m.x, ez = tz - m.z, e = hypot(ex, ez), k = moving ? 3.4 - lag : 2.6, hold = !moving && e < (hypot(m.vx, m.vz) > 0.3 ? 0.06 : 0.4); let gx = hold ? 0 : u.vx * 0.9 + ex * k, gz = hold ? 0 : u.vz * 0.9 + ez * k; const g = hypot(gx, gz), cap = 9; if (g > cap) { gx *= cap / g; gz *= cap / g; }
         const o = up < 1.1 ? 0 : 1; m.vx = ease(m.vx, gx * o, dt, 9); m.vz = ease(m.vz, gz * o, dt, 9); m.x += m.vx * dt; m.z += m.vz * dt;
       }
-      const v = down ? 0 : hypot(m.vx, m.vz), walk = smooth((v - 0.25) / 1.6), stride = 1.5 + 0.33 * v; m.ph += v * dt / stride * TAU;
-      const face = walk > 0.3 ? Math.atan2(m.vx, m.vz) : u.aim; if (!down) m.ry += wrap(face - m.ry) * min(1, dt * (walk > 0.3 ? 9 : 6 + i * 0.5));
-      const engaged = busy && !weak, s = sin(m.ph), cc = cos(m.ph), amp = min(0.82, 0.26 + 0.09 * v) * walk; m.kn = ease(m.kn, K[2] && engaged && walk < 0.2 && !down || weak && walk < 0.1 && !down ? 1 : 0, dt, 9); const kn = m.kn;
+      const v = down ? 0 : hypot(m.vx, m.vz), walk = smooth((v - 0.25) / 1.6), stride = 1.5 + 0.33 * v;
+      const mine = u.aim + (t - m.fireT < 0.8 ? m.off : 0), way = Math.atan2(m.vx, m.vz), rel = wrap(way - mine);      // mine: he may be on somebody of his own
+      if (!fight || walk < 0.3) m.back = false; else if (abs(rel) > 1.75) m.back = true; else if (abs(rel) < 1.4) m.back = false; const hip = m.back ? wrap(rel + PI) : rel, face = walk > 0.3 ? (fight ? mine + clamp(hip * 0.65, -0.95, 0.95) : way) : mine; m.ph += (m.back ? -1 : 1) * v * dt / stride * TAU;      // the hips turn part of the way towards the step, the chest turns back
+      if (!down) m.ry += wrap(face - m.ry) * min(1, dt * (walk > 0.3 ? 9 : 6 + i * 0.5));
+      const engaged = busy && !weak, s = sin(m.ph), cc = cos(m.ph), amp = min(0.82, 0.26 + 0.09 * v) * walk; m.kn = ease(m.kn, gat && !down && walk < 0.2 ? 1 : K[2] && engaged && walk < 0.2 && !down ? 1 : 0, dt, 9); if (!down) m.prone = ease(m.prone, weak && walk < 0.2 && !moving ? 1 : 0, dt, 3.2); const kn = m.kn;
       b.root.position.set(m.x - u.x, 0, m.z - u.z); b.root.rotation.y = m.ry;
       // lying: falls like a cut tree, gets up through a crouch
-      let lie = 0, side = m.side; if (down) { const f = q - m.wait; lie = f < 0 ? 0 : f < 0.42 ? (f / 0.42) ** 2.2 : 1 - 0.05 * Math.exp(-(f - 0.42) * 9) * abs(sin((f - 0.42) * 16)); } else if (up < 2) { const f = up - 0.15 - m.wait * 1.1; lie = 1 - smooth(f / 0.6); side = 1; }
-      const crouch = down ? min(0.6, lie) * 0.6 : up < 2 ? sin(min(1, lie) * PI) * 0.75 : 0, kk = max(kn, crouch);
-      b.body.rotation.set(side * lie * 1.5, lie * (m.side * 0.5), 0); b.body.position.y = -0.51 * kk * (1 - lie) + 0.05 * abs(cc) * walk * (0.4 + v * 0.1) + (side > 0 ? 0.2 : 0.42) * lie; if (down) b.body.position.y -= sink(q) * 0.5;
+      let lie = 0, side = m.side; if (down) { const f = q - m.wait; lie = f < 0 ? 0 : f < 0.42 ? (f / 0.42) ** 2.2 : 1 - 0.05 * Math.exp(-(f - 0.42) * 9) * abs(sin((f - 0.42) * 16)); if (m.prone > 0.5) { side = 1; lie = max(lie, smooth(m.prone)); } } else if (up < 2) { const f = up - 0.15 - m.wait * 1.1; lie = 1 - smooth(f / 0.6); side = 1; } const pr = m.prone > 0.01 && !lie ? smooth(m.prone) : 0; if (pr) { lie = pr; side = 1; }
+      const crouch = down ? min(0.6, lie) * 0.6 : up < 2 || pr ? sin(min(1, lie) * PI) * 0.75 : 0, kk = max(kn, crouch);
+      b.body.rotation.set(side * lie * 1.5, pr ? 0 : lie * (m.side * 0.5), 0); b.body.position.y = -0.51 * kk * (1 - lie) + 0.05 * abs(cc) * walk * (0.4 + v * 0.1) + (side > 0 ? 0.2 : 0.42) * lie; if (down) b.body.position.y -= sink(q) * 0.5;
       for (let j = 0; j < 2; j++) { const [th, sh] = b.legs[j], g = j ? -1 : 1, ths = j ? 0.15 : -1.45, shs = j ? 1.35 : 1.45, sth = j ? 0.2 : -0.22, w = 1 - max(walk, kk), a = max(0, kk - walk); th.rotation.x = sth * w + ths * a - amp * s * g - 0.12 * walk + lie * (j ? 0.25 : -0.3) * (1 - kk); sh.rotation.x = 0.1 * w + shs * a + (0.25 + 1.25 * max(0, cc * g)) * amp * 1.1 + lie * 0.35; }
-      const reload = load > 0 && load < 1.5 && !walk ? sin(load / 1.5 * PI) ** 0.5 : 0, rec = kick(age, 0.13), shooting = age < 0.7 && !down, twist = shooting && walk > 0.2 ? clamp(wrap(u.aim - m.ry), -1.2, 1.2) : 0;
-      b.torso.rotation.set(0.13 * (1 - walk) + (0.14 + 0.02 * v) * walk + 0.32 * reload - 0.09 * rec + (weak ? 0.38 : 0), 0.13 * s * walk + twist, 0);
-      const raise = shooting || engaged && walk < 0.3 ? -0.02 : 0.5; m.arm = ease(m.arm, reload ? 0.72 : weak ? 0.75 : down ? 0.9 : raise, dt, 13); b.arms.rotation.x = m.arm - 0.05 * rec; b.arms.rotation.y = 0.5 * reload; b.arms.position.z = b.arms.userData.p0.z - 0.10 * rec;
+      m.load = ease(m.load, !down && !gat && (changing(u, i, N) || u.supply === 1) ? 1 : 0, dt, 8); const reload = m.load * (1 - 0.6 * walk), rec = gunner ? 0.35 + 0.3 * sin(t * 90) : kick(age, 0.13), shooting = (age < 0.7 || gunner) && !down, twist = (shooting || fight && !weak) && walk > 0.2 ? clamp(wrap(mine - m.ry), -1.2, 1.2) : 0;
+      b.torso.rotation.set(0.13 * (1 - walk) + (m.back ? 0.05 : 0.14 + 0.02 * v + (run_ ? 0.22 : 0)) * walk + (0.34 + 0.05 * sin(t * 9 + i * 2)) * reload + (gat && !gunner ? 0.12 : 0) - 0.09 * rec + (weak ? 0.38 * (1 - pr) - 0.12 * pr : 0), 0.13 * s * walk + twist, 0);
+      const raise = gat && !gunner ? 0.42 : shooting || engaged && (fight || walk < 0.3) ? -0.02 : 0.5; m.arm = ease(m.arm, reload ? 0.72 : weak ? 0.75 : down ? 0.9 : raise, dt, 13); b.arms.rotation.x = m.arm * (1 - pr) - 1.36 * pr - 0.05 * rec; b.arms.rotation.y = 0.5 * reload; b.arms.position.z = b.arms.userData.p0.z - 0.10 * rec;
     }
+    // the gunner always has the gatling in his hands; for the ability its tripod comes down and the barrels turn
+    const g = d.gatling; if (g) { r.deploy = ease(r.deploy, gat && !down ? 1 : 0, dt, 10); g.deploy(r.deploy); if (gat && !down) r.spin += dt; g.spin(r.spin); }
+    if (moving) { if (r.still > 1.5) r.sign = t; r.still = 0; } else r.still += dt; d.gesture?.(down ? 0 : smooth((t - r.sign) / 0.18) * (1 - smooth((t - r.sign - 0.7) / 0.3)));      // setting off: the leader waves them on
   }
-  /** Picks who shoots next, skips whoever is reloading or hurt; returns the index and leaves the muzzle in out. */
-  function rifle(u, delay, hp, out) {
-    const r = u.rig; for (let n = 0; n < 6; n++) { const i = r.next = (r.next + 1) % 6, m = r.men[i]; if (t - m.loadT < 1.5 || (hp < 0.6 && i === 3) || (hp < 0.3 && (i === 2 || i === 5))) continue;
-      m.fireT = t + delay; if (++m.shots >= 13) { m.shots = 0; m.loadT = t + delay + 0.25; } const x = m.x > 1e8 ? u.x : m.x, z = m.x > 1e8 ? u.z : m.z; out.set(x + sin(u.aim) * 1.45 + cos(u.aim) * 0.12, u.y + 1.5 - 0.5 * m.kn, z + cos(u.aim) * 1.45 - sin(u.aim) * 0.12); return i; }
-    return -1;
+  /** Man i fires: false if he cannot (changing his magazine, or badly hurt); leaves the muzzle in out. */
+  function rifle(u, i, delay, hp, out, to = u.aim) {
+    const r = u.rig, S = u.model.userData.soldiers, N = S.length; if (i >= N || i >= max(1, N - hurtMen(hp, N)) && ++r.men[i].nth % 3 || changing(u, i, N)) return false; r.men[i].fireT = t + delay; r.men[i].off = wrap(to - u.aim); tip(u, i, S[i].muzzle, 1.45, out); return true;
+  }
+  /** Where the muzzle of man i really is; for a squad nobody sees, about where it would be. */
+  function tip(u, i, o, reach, out) { const m = u.rig.men[i]; if (o && u.shown && m.x < 1e8) { o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements; return out.set(e[12], e[13], e[14]); } const x = m.x > 1e8 ? u.x : m.x, z = m.x > 1e8 ? u.z : m.z; return out.set(x + sin(u.aim) * reach, u.y + 1.5 - 0.5 * m.kn, z + cos(u.aim) * reach); }
+  /** Muzzle of the gatling, and where its cases leave. */
+  const gunner = (u, out) => tip(u, 0, u.kind === 'wick' ? u.model.userData.gatling?.muzzle : null, 1.9, out), ejector = (u, out) => tip(u, 0, u.kind === 'wick' ? u.model.userData.gatling?.eject : null, 0.3, out);
+
+  /** Running: more dirt behind the vehicles, puffs under the boots, a longer streak of spray under the gunship. */
+  function sprint(u, r, dt) {
+    if (!run_ || far) return; const v = u.speed, S = u.vx / v, C = u.vz / v, base = u.kind === 'owl' ? u.floor ?? 0 : u.y, wide = u.kind === 'wick' ? 1.1 : u.kind === 'owl' ? 2.6 : 1.8, rate = (u.kind === 'wick' ? 9 : 13) * (low ? 0.5 : 1);
+    if (often(rate, dt)) { const q = rnd(2) * wide, b = u.kind === 'wick' ? 1.4 : 3.4; ufx.put(PUFF, u.x - S * b + C * q, base + 0.35, u.z - C * b - S * q, -S * 1.5 + rnd(1), 0.9 + random() * 0.6, -C * 1.5 + rnd(1), (DAY ? 1.5 : 0.8) + random() * 0.4, 0.4, u.kind === 'wick' ? 1.1 : 2.3, AR, AG, AB, DAY ? 0.4 : 0.34); }
+    if (!DAY && !low && u.kind !== 'owl' && often(rate, dt)) ufx.put(DROP, u.x - S * 1.5 + rnd(2) * wide, base + 0.2, u.z - C * 1.5 + rnd(2) * wide, -S * 2 + rnd(3), 2.6 + random() * 2, -C * 2 + rnd(3), 0.45, 0.04, 0, AR, AG, AB, 0.9, -14);
+  }
+  /** No rounds left for the main gun: a red blinking sign over the unit, for everybody to see. */
+  function emptyMark(u, r, p) {
+    const dry = u.kind === 'rain' ? p.ammo < 1 && p.spare < 1 : p.ammo < 1 && !(p.gat > 0); if (!dry || far || t - r.empty < 0.8) return; r.empty = t; const y = u.y + { anvil: 5.6, rain: 5.8, wick: 4.2, owl: 4 }[u.kind];
+    fx.ranked(3, () => fx.put(EMPTY, u.x + u.vx * 0.2, y, u.z + u.vz * 0.2, u.vx * 0.8, 0, u.vz * 0.8, 0.52, 1.05, 1.05, 1.5, 0.2, 0.12));
   }
 
   /* ---------- gunship ---------- */
@@ -167,19 +191,19 @@ export function createUnitAnim(fx, ufx, tier) {
     spring(S, PITCH, clamp(f * 0.021, -0.32, 0.36), 6, 0.6, dt); spring(S, ROLL, clamp(-l * 0.026 - r.yaw * f * 0.011, -0.5, 0.5), 6, 0.55, dt); d.lean(S[PITCH] + sick * sin(t * 2.3), S[ROLL] + sick * 1.5 * sin(t * 1.7 + 1));
     P.ductL.rotation.x = clamp(f * 0.013 + r.yaw * 0.07, -0.28, 0.32); P.ductR.rotation.x = clamp(f * 0.013 - r.yaw * 0.07, -0.28, 0.32); r.spin += dt * 24 * (0.35 + 0.65 * r.power); P.rotorL.rotation.y = r.spin; P.rotorR.rotation.y = -r.spin;
     const a = t - u.shotT, rec = a < 0.3 ? 1 - (a % 0.09) / 0.09 : 0; P.gun.position.z = P.gun.userData.p0.z - 0.16 * rec * rec; P.gun.rotation.x = -0.02 * rec; d.setAltitude(max(1.2, u.y - base));
-    if (low || far || u.flat === false) return; const h = clamp(1.5 - (u.y - base) / 26, 0.25, 1); r.wash += dt * (1 + hypot(u.vx, u.vz) * 0.05); // the air it stands on, seen on the street under it
+    if (low || far || u.flat === false) return; const h = clamp(1.25 - (u.y - base) / 20, 0, 1); if (h <= 0) return; r.wash += dt * (1 + hypot(u.vx, u.vz) * 0.05); // the air it stands on, seen on the street under it
     if (r.wash > 0.42) { r.wash = rnd(0.06); ufx.put(RING, u.x, base + 0.16, u.z, u.vx * 0.3, 0, u.vz * 0.3, 0.95, 2.4, 7.2, AR, AG, AB, (DAY ? 0.3 : 0.17) * h / (1 + hypot(u.vx, u.vz) * 0.07)); }
     if (!DAY && often(9 * h, dt)) { const b = random() * TAU, R = 3 + random() * 1.4; ufx.put(PUFF, u.x + cos(b) * R, base + 0.25, u.z + sin(b) * R, cos(b) * 7 + u.vx * 0.2, 0.35, sin(b) * 7 + u.vz * 0.2, 0.7, 0.45, 1.5, AR, AG, AB, 0.28 * h); }
   }
 
   return {
-    shove, rocketOff, rifle, notice,
+    shove, rocketOff, rifle, gunner, ejector, notice,
     begin(now, quality, whole) { t = now; low = quality === 'low'; far = whole; fires = 0; ufx.begin(now); },
     end() { ufx.end(); },
     pose(u, p, dt, armed) {
-      const m = u.model, d = m.userData, P = d.parts, r = u.rig, hp = p.hp / p.maxHp, down = r.downT >= 0; dt_ = dt;
+      const m = u.model, d = m.userData, P = d.parts, r = u.rig, hp = p.hp / p.maxHp, down = r.downT >= 0; dt_ = dt; run_ = !!p.run && u.speed > 1.5; u.reload = p.reload; u.gat = p.gat; u.changing = p.changing; u.supply = p.supply;
       if (u.kind === 'owl') owl(u, r, d, P, dt, hp); else if (u.kind === 'wick') wick(u, r, d, dt, hp); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'anvil' ? anvil(u, r, d, P, dt) : rain(u, r, d, P, dt, armed); }
-      wear(u, r, hp, dt); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, t - r.downT, (u.kind === 'owl' ? u.floor ?? 0 : u.y) - sink(t - r.downT), dt);
+      if (!down) { sprint(u, r, dt); emptyMark(u, r, p); } wear(u, r, hp, dt); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, t - r.downT, (u.kind === 'owl' ? u.floor ?? 0 : u.y) - sink(t - r.downT), dt);
     },
     clear() { ufx.clear(); },
   };

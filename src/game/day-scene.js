@@ -17,12 +17,13 @@ if (look.time === 'day') FX.fragmentShader = FX.fragmentShader.replace('gl_FragC
   .replace('gl_FragColor=vec4(vC*(pow(1.-r,3.)+.9*exp(-r*r*60.)),0.);return;', 'gl_FragColor=vec4(vC*(.10*pow(1.-r,3.)+.8*exp(-r*r*70.)),0.);return;').replace('gl_FragColor=vec4(vC*wetN,0.);}', 'gl_FragColor=vec4(vec3(.95,.62,.22)*.8,.75*clamp(vC.r*2.2,0.,1.));}');
 
 /** Identity rings are additive at night; on sand they need body and a dark edge. Finds the ring mesh by its shape instead of changing actors.js. */
+const RING_DAY = 0.24;                                                    // how strongly they are painted (user, 12-28: dim)
 export function repaintRings(scene) {
   const o = scene.children.find(q => q.isMesh && q.geometry.isInstancedBufferGeometry && q.renderOrder === 3 && q.geometry.attributes.b && q.geometry.attributes.a); if (!o) { console.warn('daylight: identity rings not found'); return; }
   const m = o.material; m.blending = THREE.NormalBlending; m.needsUpdate = true;
   m.vertexShader = m.vertexShader.replace('q=position.xz*(1.+w)', 'q=position.xz*(1.+w*2.4)').replace('(b.r<.1?.72:b.r<.2?.55:1.)', '(b.r<.1?.95:b.r<.2?.7:1.15)');
   m.fragmentShader = `varying vec2 q;varying vec4 c;varying float w;void main(){float r=length(q),e=abs(r-1.),k=1.-smoothstep(w*.55,w*.95,e),d=dot(q/max(r,.01),vec2(sin(c.w),cos(c.w)));k=max(k,step(.2,max(c.g,c.r))*smoothstep(.93,.95,d)*(1.-smoothstep(w*.8,w*1.5,abs(r-1.-w*.8))));
-    float edge=1.-smoothstep(w*1.1,w*2.3,e);vec3 h=c.r>1.?vec3(1.,.30,.02):c.r<.1?vec3(.02,.60,.80):vec3(.86,.85,.80);float a=max(k,edge*.52);gl_FragColor=vec4(h*k/max(a,.001),a);}`;
+    float edge=1.-smoothstep(w*1.1,w*2.3,e);vec3 h=c.r>1.?vec3(1.,.30,.02):c.r<.1?vec3(.02,.60,.80):vec3(.86,.85,.80);float a=max(k,edge*.35);gl_FragColor=vec4(h*k/max(a,.001),a*${RING_DAY});}`;
 }
 
 export function createDay({ scene, stage, fx, world, sun, hemi }) {
@@ -73,9 +74,7 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
     renderer.setRenderTarget(old); renderer.shadowMap.needsUpdate = need; renderer.shadowMap.autoUpdate = auto;
   }
 
-  /* ---------- what the fight leaves behind: blood in the sand everywhere, bodies heaped against the gates ---------- */
-  const SN = 320, stain = new Uint8Array(SN * SN), stainT = new THREE.DataTexture(stain, SN, SN, THREE.RedFormat); stainT.minFilter = stainT.magFilter = THREE.LinearFilter; stainT.needsUpdate = true; DU.tStain.value = stainT; let stained = 0;
-  function bleed(x, z, r, n) { const q = Math.max(1.6, Math.min(4, r)) / 2, ci = (x + 320) / 2, cj = (z + 320) / 2; for (let j = Math.max(0, Math.floor(cj - q)); j <= Math.min(SN - 1, cj + q); j++) for (let i = Math.max(0, Math.floor(ci - q)); i <= Math.min(SN - 1, ci + q); i++) { const d = Math.hypot(i + 0.5 - ci, j + 0.5 - cj) / q; if (d < 1) { const o = j * SN + i; stain[o] = Math.min(235, stain[o] + n * 3.2 * (1 - d)); } } stained = 1; }
+  /* ---------- what the fight leaves behind: bodies heaped against the gates (blood in the sand: gore.js) ---------- */
   const HEAP = 84, heap = body(), heaps = L.GATES.map(() => new THREE.InstancedMesh(heap, M.soft, HEAP)), spots = [], o3 = new THREE.Object3D(), tint = new THREE.Color(), shown = new Uint16Array(10), dead = new Float32Array(10); for (const [k, h] of heaps.entries()) { h.receiveShadow = true; h.count = 0; h.visible = false; h.boundingSphere = new THREE.Sphere(new THREE.Vector3(L.GATES[k].x + L.GATES[k].d[0] * 9, 0, L.GATES[k].z + L.GATES[k].d[1] * 9), L.GATES[k].half + 14); scene.add(h); }   // one a gate: only those in sight are drawn, and only as many bodies as lie there
   L.GATES.forEach((q, k) => { const w = q.half + 2.5, l = []; for (let i = 0; i < HEAP; i++) { const u = R.range(-1, 1) * w, v = 2.6 + Math.pow(R(), 1.7) * 13; l.push([q.x + q.d[0] * v + Math.abs(q.d[1]) * u, clamp(0.42 - v * 0.05, 0, 0.4) * R(), q.z + q.d[1] * v + Math.abs(q.d[0]) * u, R() * TAU, R.range(-.25, .25), R.range(0.9, 1.12), v + R() * 5]); } l.sort((a, b) => a[6] - b[6]); spots.push(l); for (let i = 0; i < HEAP; i++) { heaps[k].setColorAt(i, tint.set(['#6d4a3c', '#4d4238', '#5b3228', '#6a5b48', '#43413c', '#74604c'][Math.floor(R() * 6)])); } });
   function pile() { for (let k = 0; k < 10; k++) { const n = Math.floor(HEAP * (1 - Math.exp(-dead[k] / 650))); if (n === shown[k]) continue; heaps[k].count = shown[k] = n; heaps[k].visible = n > 0; } }
@@ -107,14 +106,14 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
       const [r, g, b] = look.dustColor; for (const u of units) if (u.shown && u.kind !== 'wick' && (u.kind === 'owl' ? u.y - (u.floor ?? 0) < 17 : u.speed > 2) && Math.random() < dt * (u.kind === 'owl' ? 7 : 5 + u.speed)) { if (u.kind === 'owl') { const a = Math.random() * TAU; fx.put(DUST, u.x + Math.cos(a) * 3.5, (u.floor ?? 0) + 0.4, u.z + Math.sin(a) * 3.5, Math.cos(a) * 6, 0.5, Math.sin(a) * 6, 1.1, 1, 3.2, r, g, b, 0, 2); } else { const s = Math.random() < 0.5 ? -1.4 : 1.4; fx.put(DUST, u.x - Math.sin(u.ry) * 3 + Math.cos(u.ry) * s, 0.5, u.z - Math.cos(u.ry) * 3 - Math.sin(u.ry) * s, Math.random() - 0.5, 0.9, Math.random() - 0.5, 1.5, 0.9, 3.1, r, g, b, 0, 1); } }
       if ((puffT += dt) < 0.05 || rig.map > 0.4) return; puffT = 0; for (let k = 0; k < 9; k++) { const x = rig.focus.x + (Math.random() * 2 - 1) * rig.radius * 1.7, z = rig.focus.z + (Math.random() * 2 - 1) * rig.radius * 1.3, c = L.cellOf(x, z); if (c < 0) continue; const n = field.walkers[c] + field.runners[c]; if (n > 4 && Math.random() < n / 13) fx.put(DUST, x, 0.6, z, 0.9, 0.7, -0.5, 2.2, 1.4, 4.4, r * 0.9, g * 0.88, b * 0.84, 0, 0.4); }
     },
-    kill(e) { bleed(e.x, e.z, e.r ?? 2, e.n); for (let k = 0; k < 10; k++) { const q = L.GATES[k], v = (e.x - q.x) * q.d[0] + (e.z - q.z) * q.d[1]; if (v > 0 && v < 26 && Math.abs((e.x - q.x) * q.d[1]) + Math.abs((e.z - q.z) * q.d[0]) < q.half + 6) { dead[k] += e.n; break; } } },
+    kill(e) { for (let k = 0; k < 10; k++) { const q = L.GATES[k], v = (e.x - q.x) * q.d[0] + (e.z - q.z) * q.d[1]; if (v > 0 && v < 26 && Math.abs((e.x - q.x) * q.d[1]) + Math.abs((e.z - q.z) * q.d[0]) < q.half + 6) { dead[k] += e.n; break; } } },
     /** Someone who arrives in the middle of a match finds the ground as it must be by now. */
-    past(killed) { stain.fill(0); dead.fill(killed / 14); for (const q of L.GATES) for (let i = 0; i < 70 * clamp(killed / 9000, 0, 1); i++) { const v = 2 + Math.pow(Math.random(), 1.6) * 22, u = (Math.random() * 2 - 1) * (q.half + 2); bleed(q.x + q.d[0] * v + Math.abs(q.d[1]) * u, q.z + q.d[1] * v + Math.abs(q.d[0]) * u, 3 + Math.random() * 2, 14); } pile(); },
+    past(killed) { dead.fill(killed / 14); pile(); },
     /** A block taken back: the dust is thrown outwards from the relay box. */
     cleared(x, z) { const [r, g, b] = look.dustColor; for (let ring = 0; ring < 3; ring++) for (let i = 0, n = 26; i < n; i++) { const a = (i + Math.random()) / n * TAU, v = 16 + ring * 9 + Math.random() * 6; fx.put(DUST, x + Math.cos(a) * 3, 0.8 + Math.random() * 2, z + Math.sin(a) * 3, Math.cos(a) * v, 0.8 + Math.random() * 1.4, Math.sin(a) * v, 1.5 + Math.random() * 0.9, 1.6, 6.5, r, g, b, 0, 1.0, ring * 0.12); } },
     crushed(c) { const [r, g, b] = look.dustColor; for (let i = 0; i < 9; i++) { const a = Math.random() * TAU; fx.put(DUST, c.x + Math.cos(a), 0.6, c.z + Math.sin(a), Math.cos(a) * 4, 1.2, Math.sin(a) * 4, 1, 0.8, 2.4, r, g, b, 0, 2); } sunDirty = true; },
     moved() { sunDirty = true; },
-    frame(dt) { slow += dt; sunAge += dt; if (slow > 0.4) { slow = 0; pile(); if (stained) { stained = 0; stainT.needsUpdate = true; } } if (sunDirty && sunAge > stage.tier.sunGap) { sunDirty = false; sunAge = 0; renderer.shadowMap.needsUpdate = true; } airU.uK.value = mix(1, 0.8, rig.map); },
+    frame(dt) { slow += dt; sunAge += dt; if (slow > 0.4) { slow = 0; pile(); } if (sunDirty && sunAge > stage.tier.sunGap) { sunDirty = false; sunAge = 0; renderer.shadowMap.needsUpdate = true; } airU.uK.value = mix(1, 0.8, rig.map); },
     castShadows, placeSun,
   };
   return D;

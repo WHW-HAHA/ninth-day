@@ -32,10 +32,9 @@ export class Room {
     this.begin(seed);
   }
   begin(seed = newSeed()) {
-    this.seats.forEach((s, slot) => { if (s?.client) s.kind = this.sim.state.players[slot].kind; });      // people keep the unit they ended with
     this.seed = seed >>> 0; this.sim = createSim({ seed: this.seed, players: PLAYERS, difficulty: this.difficulty, ...(this.botSkill === undefined ? {} : { botSkill: this.botSkill }) });
     this.model = new Model(this.sim.state); this.model.capture(this.sim.state, true); this.ended = 0; this.matches++;
-    this.seats.forEach((s, slot) => { if (s?.client) this.sim.join(slot, { name: s.name, kind: s.kind }); });
+    this.seats.forEach((s, slot) => { if (s?.client) this.sim.join(slot, { name: s.name }); });       // a new match: everybody on foot again, nobody keeps a unit or merit
     for (const c of this.clients) { c.full = true; c.vital = []; c.conn.send(new Writer(16).u8(SERVER.match).u32(this.seed).f32(this.difficulty).done()); }
   }
 
@@ -55,22 +54,22 @@ export class Room {
     this.#wake();
   }
   #bye(conn, why) { conn.onmessage = conn.onclose = () => {}; try { conn.send(new Uint8Array([SERVER.bye, why])); } catch { /* gone already */ } conn.close(why); }
-  #seat(conn, { name, kind, token }) {
+  #seat(conn, { name, token }) {
     const key = token && hex(token); let slot = key ? this.seats.findIndex(s => s?.key === key) : -1, resumed = slot >= 0, seat = this.seats[slot];
     if (resumed) { if (seat.client) { this.#bye(seat.client.conn, BYE.replaced); this.clients.delete(seat.client); } if (name) seat.name = name; }
-    else { slot = this.#pickSlot(kind); if (slot < 0) { this.#bye(conn, BYE.full); return; } seat = this.seats[slot] = { key: hex(random(TOKEN)), name, kind, client: null, until: 0 }; }
+    else { slot = this.#pickSlot(); if (slot < 0) { this.#bye(conn, BYE.full); return; } seat = this.seats[slot] = { key: hex(random(TOKEN)), name, client: null, until: 0 }; }
     const c = { conn, slot, seat, full: true, ack: 0, seq: 0, heard: this.now, allow: BURST, strikes: 0, flight: [], bytes: 0, vital: [], skipped: 0 };
-    seat.client = c; seat.until = 0; this.clients.add(c); if (this.sim.state.players[slot].bot) this.sim.join(slot, { name: seat.name, kind: resumed ? undefined : kind });
+    seat.client = c; seat.until = 0; this.clients.add(c); if (this.sim.state.players[slot].bot) this.sim.join(slot, { name: seat.name });       // the unit and the merit are the seat's, whoever sits in it
     conn.onmessage = b => this.#message(c, b); conn.onclose = () => this.#drop(c, this.grace);
     conn.send(new Writer(96).u8(SERVER.welcome).u8(slot).u8(resumed ? 1 : 0).u32(this.seed).f32(this.difficulty).raw(Uint8Array.from(seat.key.match(/../g), x => parseInt(x, 16))).str(this.id).done());
   }
-  /** A bot's seat at the gate with the fewest humans; there, one that already drives the wanted unit and is on its wheels. */
-  #pickSlot(kind) {
+  /** A bot's seat at the gate with the fewest humans; there, one that is on its feet, and on foot rather than in a heavy unit. What the page asks for in its hello does not count: heavy units are earned. */
+  #pickSlot() {
     const P = this.sim.state.players, crowd = new Array(L.GATES.length).fill(0); this.seats.forEach((s, i) => { if (s) crowd[P[i].gate]++; });
-    let best = -1, at = Infinity; for (let i = 0; i < P.length; i++) { if (this.seats[i]) continue; const v = crowd[P[i].gate] * 10 + (kind && P[i].kind !== kind ? 2 : 0) + (P[i].down ? 3 : 0) + Math.random(); if (v < at) { at = v; best = i; } } return best;
+    let best = -1, at = Infinity; for (let i = 0; i < P.length; i++) { if (this.seats[i]) continue; const v = crowd[P[i].gate] * 10 + (P[i].kind !== 'wick' || P[i].call ? 20 : 0) + (P[i].down ? 3 : 0) + Math.random(); if (v < at) { at = v; best = i; } } return best;
   }
   #drop(c, grace) {
-    if (!this.clients.delete(c)) return; c.conn.onmessage = c.conn.onclose = () => {}; c.seat.client = null; c.seat.kind = this.sim.state.players[c.slot].kind; this.sim.leave(c.slot);
+    if (!this.clients.delete(c)) return; c.conn.onmessage = c.conn.onclose = () => {}; c.seat.client = null; this.sim.leave(c.slot);
     if (grace > 0) c.seat.until = this.now + grace; else this.seats[c.slot] = null; this.#changed();
   }
   #changed() { this.onchange?.(this); }

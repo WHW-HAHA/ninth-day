@@ -32,6 +32,20 @@ export function towerField(layout) {
   return towerDist;
 }
 export const footCells = layout => (towerField(layout), towerSeeds.map(s => s[0]));
+let roads = null;
+/**
+ * The way to the lighthouse for something wider than an alley: `next[c]` is the cell after c, -1 at the end. Ground closer than `room` metres
+ * to a building costs `cost` times as much, so it keeps to the middle of the roads, but nothing is shut to it and it cannot get stuck.
+ * The map never changes, so this is worked out once per process.
+ */
+export function roadField(layout, room = 7, cost = 10) {
+  if (roads) return roads; const { walk } = layout.grid, { cellX, cellZ } = layout, dear = new Uint8Array(C).fill(1), dist = new Uint32Array(C).fill(0xffffffff), next = new Int32Array(C).fill(-1), buckets = []; towerField(layout);
+  for (let c = 0; c < C; c++) if (walk[c]) for (const b of layout.buildings) if (Math.hypot(Math.max(b.x0 - cellX(c), 0, cellX(c) - b.x1), Math.max(b.z0 - cellZ(c), 0, cellZ(c) - b.z1)) < room) { dear[c] = cost; break; }
+  const put = (d, c) => (buckets[d] ??= []).push(c); for (const [c] of towerSeeds) { dist[c] = 0; put(0, c); }
+  for (let d = 0; d < buckets.length; d++) { const b = buckets[d]; if (b) for (const c of b) { if (dist[c] !== d) continue; const i = c % N, j = (c / N) | 0;
+    for (const [dx, dz, w] of STEP) { const x = i + dx, z = j + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue; const t = z * N + x, e = d + w * (dear[c] + dear[t]) / 2; if (!walk[t] || e >= dist[t] || (w === 14 && (!walk[c + dx] || !walk[c + dz * N]))) continue; dist[t] = e; next[t] = c; put(e, t); }
+  } } return roads = { dist, next };
+}
 const navCache = new Map();
 /** Distance to a point for vehicles; cached for the life of the process since the map never changes. */
 export function navField(layout, x, z) {
@@ -75,13 +89,42 @@ export function buildFlow(layout, dark, out = null) {
   return out;
 }
 
+/**
+ * Who goes for whom. One search outwards from all ground units at once, over ground the horde can walk and never through a standing barricade: a cell belongs to the unit it is nearest to.
+ * Uses nothing but positions, gates and the crowd itself, so a page in a networked match works it out like the server does; nothing is sent.
+ * cells: those that are drawn to somebody, nearest first; next[c]: the cell they go to (-1: they are there); walkers[c], runners[c]: the share that goes.
+ * drift: for whoever draws the crowd. The same form as flow (two signed bytes a cell), and the same values except in cells[], where it is the way the people there really move, taken together.
+ */
+export class Hunt {
+  constructor(layout) { this.L = layout; this.cells = []; this.next = new Int32Array(C).fill(-1); this.walkers = new Float32Array(C); this.runners = new Float32Array(C); this.drift = new Int8Array(C * 2); this.version = 0; this.seen = []; this.far = new Uint8Array(C).fill(255); this.src = new Uint8Array(C); this.shut = new Uint8Array(C); this.key = ''; this.flow = null; this.flowAt = -1; this.line = Array.from({ length: Math.ceil(HORDE.hunt.runner * 2.5) + 1 }, () => []); }
+  /** field: { walkers, runners, flow, flowVersion }, as in state.field. */
+  update(players, gates, field) {
+    const H = HORDE.hunt, { L, cells, next, far, src, line, drift, walkers: hw, runners: hr, shut } = this, { walkers: W, runners: R, flow } = field, walk = L.grid.walk, top = line.length - 1, near = H.near * 2.5, wr = H.walker * 2.5, rr = H.runner * 2.5;
+    if (this.flow !== flow || this.flowAt !== field.flowVersion) { drift.set(flow); this.flow = flow; this.flowAt = field.flowVersion; } else for (const c of cells) { drift[c * 2] = flow[c * 2]; drift[c * 2 + 1] = flow[c * 2 + 1]; }
+    for (const c of cells) hw[c] = hr[c] = 0; cells.length = 0; for (const c of this.seen) { far[c] = 255; next[c] = -1; } this.seen.length = 0;
+    const key = gates.map(g => +g.broken).join(''); if (key !== this.key) { this.key = key; shut.fill(0); gates.forEach((g, i) => { if (!g.broken) for (const c of L.gateCells[i].wall) shut[c] = 1; }); }
+    const left = HUNTED; players.forEach((p, i) => { left[i] = H.bodies; if (p.down || p.kind === 'owl') return; let c = L.cellOf(p.x, p.z); if (c >= 0 && !walk[c]) c = beside(L, p.x, p.z); if (c >= 0 && far[c]) { if (far[c] === 255) this.seen.push(c); far[c] = 0; src[c] = i; line[0].push(c); } });
+    for (let d = 0; d <= top; d++) {
+      const b = line[d]; for (let k = 0; k < b.length; k++) {
+        const c = b[k], s = src[c]; if (far[c] !== d || left[s] <= 0) continue; const w = W[c], r = R[c], f = d <= near ? 0 : d - near, a = d > wr ? 0 : 1 - f / (wr - near) * (1 - H.far), e = 1 - f / (rr - near) * (1 - H.far), i = c % N, j = (c / N) | 0;
+        if (w + r > 0.01) { const n = w * a + r * e; hw[c] = a; hr[c] = e; cells.push(c); left[s] -= n; if (next[c] >= 0) { const o = next[c], q = n / (w + r), x = (o % N - i), z = ((o / N) | 0) - j, l = Math.hypot(x, z), X = x / l * q * 127 + flow[c * 2] * (1 - q), Z = z / l * q * 127 + flow[c * 2 + 1] * (1 - q), m = Math.hypot(X, Z) || 1; drift[c * 2] = Math.round(X / m * 127); drift[c * 2 + 1] = Math.round(Z / m * 127); } else drift[c * 2] = drift[c * 2 + 1] = 0; }
+        for (const [dx, dz, q] of STEP) { const x = i + dx, z = j + dz, g = d + q; if (g > top || x < 0 || z < 0 || x >= N || z >= N) continue; const t = z * N + x; if (!walk[t] || shut[t] || g >= far[t] || (q === 14 && (!walk[c + dx] || !walk[c + dz * N] || shut[c + dx] || shut[c + dz * N]))) continue; if (far[t] === 255) this.seen.push(t); far[t] = g; src[t] = s; next[t] = c; line[g].push(t); }
+      } b.length = 0;
+    }
+    this.version++;
+  }
+}
+const HUNTED = new Float32Array(64);
+/** For somebody who stands close to a wall, in a cell whose middle nobody can walk on: the nearest cell next to it that the horde can stand in, or -1. */
+function beside(L, x, z) { const c = L.cellOf(x, z), i = c % N, j = (c / N) | 0; let best = -1, bd = 1e9; for (const [dx, dz] of STEP) { const u = i + dx, v = j + dz, t = v * N + u; if (u < 0 || v < 0 || u >= N || v >= N || !L.grid.walk[t]) continue; const d = Math.hypot(L.cellX(t) - x, L.cellZ(t) - z); if (d < bd) { bd = d; best = t; } } return best; }
+
 export class Field {
   constructor(layout) {
     this.L = layout; this.walkers = new Float32Array(C); this.runners = new Float32Array(C);
     this.shut = new Uint8Array(C);                                     // 1 barricade, 2 vehicle in the way
     this.slowT = new Int32Array(C); this.cover = new Float32Array(C);
-    this.toll = 1; this.ebb = 1; this.zoneMul = new Float32Array(256).fill(HORDE.dark); this.route = null; this.version = 0; this.foot = footCells(layout);
-    // cells sorted by bearing from the lighthouse, so sweeping the beam touches only the cells it newly covers
+    this.toll = 1; this.ebb = 1; this.haste = 1; this.zoneMul = new Float32Array(256).fill(HORDE.dark); this.route = null; this.version = 0; this.hunt = new Hunt(layout); this.foot = footCells(layout);
+    // cells sorted by bearing from the lighthouse, so a beam of the lighthouse finds its cells at once
     this.ring = Array.from({ length: 360 }, () => []);
     for (let c = 0; c < C; c++) if (layout.grid.walk[c]) { const dx = layout.cellX(c) - layout.TOWER.x, dz = layout.cellZ(c) - layout.TOWER.z; if (Math.hypot(dx, dz) < HORDE.beamRange) this.ring[Math.floor((Math.atan2(dx, dz) + Math.PI) / (Math.PI * 2) * 360) % 360].push(c); }
   }
@@ -89,9 +132,10 @@ export class Field {
     this.route = buildFlow(this.L, dark, this.route); this.flow = this.route.flow; this.version++;
     for (let i = 0; i < dark.length; i++) this.zoneMul[i] = dark[i] ? HORDE.dark : 1;
   }
-  sweep(a0, a1, tick) {                                                // two opposite beams
-    const until = tick + Math.round(HORDE.beamLinger / DT), deg = a => ((Math.floor((a + Math.PI) / (Math.PI * 2) * 360) % 360) + 360) % 360;
-    for (const s of [0, Math.PI]) for (let k = deg(a0 + s), e = deg(a1 + s), g = 0; g < 20; k = (k + 1) % 360, g++) { for (const c of this.ring[k]) this.slowT[c] = until; if (k === e) break; }
+  /** Whoever stands in a beam that has come to rest is slow until that step. */
+  light(beams, until) {
+    const deg = a => Math.floor((a + Math.PI) / (Math.PI * 2) * 360), w = Math.round(HORDE.beamHalf / Math.PI * 180);
+    for (const b of beams) if (b.on) for (let k = deg(b.a) - w; k <= deg(b.a) + w; k++) for (const c of this.ring[(k % 360 + 360) % 360]) this.slowT[c] = until;
   }
   around(x, z, r, fn) {
     const i0 = Math.max(0, Math.floor((x - r + 320) / 4)), i1 = Math.min(N - 1, Math.floor((x + r + 320) / 4)), j0 = Math.max(0, Math.floor((z - r + 320) / 4)), j1 = Math.min(N - 1, Math.floor((z + r + 320) / 4));
@@ -101,11 +145,10 @@ export class Field {
   count(x, z, r) { let s = 0; this.around(x, z, r, (c, d) => { s += (this.walkers[c] + this.runners[c]) * Math.min(1, (r + 2 - d) / 4); }); return s; }
 
   step(tick) {
-    const { walkers: W, runners: R, shut, slowT, zoneMul } = this, { order, nb, wt, side } = this.route, zone = this.L.grid.zone, out = this.L.grid.outside, cap = HORDE.cap;
-    const fw = HORDE.walker * DT / 4, fr = HORDE.runner * DT / 4;
+    const { walkers: W, runners: R, shut, slowT, zoneMul } = this, { order, nb, wt, side } = this.route, zone = this.L.grid.zone, out = this.L.grid.outside, cap = HORDE.cap, { cells, next, walkers: hw, runners: hr } = this.hunt, pace = c => { let m = out[c] ? HORDE.dark * this.ebb : zoneMul[zone[c]]; if (slowT[c] >= tick) m *= HORDE.beam; return m; };
+    const fw = HORDE.walker * this.haste * DT / 4, fr = HORDE.runner * this.haste * DT / 4;
     for (let o = 0; o < order.length; o++) {                           // front first, so a moving column does not jam on itself
-      const c = order[o], w = W[c], r = R[c]; if (w + r < 1e-4) continue;
-      let m = out[c] ? HORDE.dark * this.ebb : zoneMul[zone[c]]; if (slowT[c] >= tick) m *= HORDE.beam;
+      const c = order[o], w = W[c] * (1 - hw[c]), r = R[c] * (1 - hr[c]); if (w + r < 1e-4) continue; const m = pace(c);
       let cw = 0, cr = 0;                                              // what could not move yet
       for (let k = c * 3, e = k + 3; k < e; k++) {
         const t = nb[k]; if (t < 0) break; cw += w * fw * m * wt[k]; cr += r * fr * m * wt[k];
@@ -119,27 +162,41 @@ export class Field {
         const q = Math.min(0.4, a / n), mw = W[c] * q, mr = R[c] * q; W[c] -= mw; R[c] -= mr; W[t] += mw; R[t] += mr;
       }
     }
-  }
-  /** Bodies close to a ground unit turn on it: each cell nearby leans one cell towards the unit. */
-  pull(x, z) {
-    const { walkers: W, runners: R, shut } = this, walk = this.L.grid.walk, out = this.L.grid.outside, home = this.L.cellOf(x, z), i0 = home % N, j0 = (home / N) | 0, cap = HORDE.cap;
-    for (let j = -HORDE.scent; j <= HORDE.scent; j++) for (let i = -HORDE.scent; i <= HORDE.scent; i++) {
-      if (!i && !j) continue; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u, n = W[c] + R[c]; if (n < 0.05 || !walk[c]) continue;
-      const t = (v - Math.sign(j)) * N + u - Math.sign(i); if (!walk[t] || out[c] !== out[t] || shut[t] & 1) continue; const room = cap - W[t] - R[t]; if (room <= 0) continue;
-      const q = Math.min(1, room / n), mw = W[c] * Math.min(q, HORDE.walker * DT / 4 * HORDE.turn), mr = R[c] * Math.min(q, HORDE.runner * DT / 4 * HORDE.turn); W[c] -= mw; R[c] -= mr; W[t] += mw; R[t] += mr;
+    const q = HORDE.hunt.pace; for (const c of cells) {                // and those who are after somebody, the nearest first
+      const t = next[c]; if (t < 0 || shut[t]) continue; const room = cap - W[t] - R[t], m = pace(c) * q * 4 / Math.hypot((c % N - t % N) * 4, (((c / N) | 0) - ((t / N) | 0)) * 4), mw = W[c] * hw[c] * fw * m, mr = R[c] * hr[c] * fr * m; if (room <= 0 || mw + mr <= 0) continue;
+      const k = Math.min(1, room / (mw + mr)); W[c] -= mw * k; R[c] -= mr * k; W[t] += mw * k; R[t] += mr * k;
     }
   }
-  /** Take up to n bodies out of a circle, spread by density. Returns the number killed. */
-  cull(x, z, r, n) {
+  /** Take up to n bodies out of a circle, spread by density. Returns the number killed. ok(cell): leave out what the weapon cannot get to. */
+  cull(x, z, r, n, ok = null) {
     const { walkers: W, runners: R } = this; CELLS.length = 0; let avail = 0;
-    this.around(x, z, r, (c, d) => { const s = W[c] + R[c]; if (s <= 0) return; const a = s * Math.min(1, (r + 2 - d) / 4); avail += a; CELLS.push(c, a); });
+    this.around(x, z, r, (c, d) => { const s = W[c] + R[c]; if (s <= 0 || (ok && !ok(c))) return; const a = s * Math.min(1, (r + 2 - d) / 4); avail += a; CELLS.push(c, a); });
     return this.take(avail, n, HORDE.share);
   }
-  /** The same for a strip: from x, z along the unit vector dx, dz for len metres, half metres to each side. */
-  strip(x, z, dx, dz, len, half, n, share = HORDE.share) {
-    const avail = this.mass(x, z, dx, dz, len, half); return this.take(avail, n, share);
+  /**
+   * Everybody inside is dead: explosions, the path of a shell, the rows a canister reaches. No number, no share, no toll. shapes: { x, z, r } circles, { x, z, dx, dz, len, half } strips,
+   * { c } whole cells. The ground is taken in patches of one square metre, 16 to a cell, and a patch belongs to a shape when its middle does. So a cell that lies inside is empty
+   * afterwards, and at the rim a cell keeps exactly the share of its people that stands outside. Shapes may overlap: the first one that covers a patch has its dead. Returns the dead of each shape.
+   */
+  wipe(shapes) {
+    const { walkers: W, runners: R, cover } = this, dead = [], seen = SEEN; seen.length = 0; gen++;
+    for (const o of shapes) {
+      let n = 0; const i = o.c % N * 4, j = Math.floor(o.c / N) * 4, reach = o.r ?? o.len / 2 + o.half, mx = o.r === undefined ? o.x + o.dx * o.len / 2 : o.x, mz = o.r === undefined ? o.z + o.dz * o.len / 2 : o.z, cell = o.c !== undefined;
+      const u0 = cell ? i : Math.max(0, Math.floor(mx - reach + 320)), u1 = cell ? i + 3 : Math.min(4 * N - 1, Math.floor(mx + reach + 320)), v0 = cell ? j : Math.max(0, Math.floor(mz - reach + 320)), v1 = cell ? j + 3 : Math.min(4 * N - 1, Math.floor(mz + reach + 320));
+      for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
+        if (!cell) { const x = u - 319.5 - o.x, z = v - 319.5 - o.z; if (o.r !== undefined ? x * x + z * z > o.r * o.r : x * o.dx + z * o.dz < 0 || x * o.dx + z * o.dz > o.len || Math.abs(x * o.dz - z * o.dx) > o.half) continue; }
+        const k = v * 4 * N + u; if (PATCH[k] === gen) continue; PATCH[k] = gen; const c = (v >> 2) * N + (u >> 2), s = W[c] + R[c]; if (s <= 0) continue; if (!cover[c]) seen.push(c); cover[c] += 1 / 16; n += s / 16;
+      } dead.push(n);
+    }
+    for (const c of seen) { const s = W[c] + R[c], left = s * (1 - cover[c]), f = left < 0.05 ? 0 : 1 - cover[c]; cover[c] = 0; if (!f) dead[dead.length - 1] += left; W[c] *= f; R[c] *= f; } return dead;
   }
-  /** Bodies in a strip; leaves them in the list that take() works on. Walks it in patches of one square metre. */
+  /** The front row: a band across the way of a bullet that came to x, z along dx, dz and was stopped by cell c. That cell counts in full, so it can always be cleared. */
+  row(c, x, z, dx, dz, depth, half, n) {
+    let avail = this.mass(x + dx * depth / 2 - dz * half, z + dz * depth / 2 + dx * half, dz, -dx, half * 2, depth / 2); const all = this.walkers[c] + this.runners[c];
+    let k = 0; while (k < CELLS.length && CELLS[k] !== c) k += 2; if (k < CELLS.length) { avail += all - CELLS[k + 1]; CELLS[k + 1] = all; } else { CELLS.push(c, all); avail += all; }
+    return this.take(avail, n, HORDE.share);
+  }
+  /** Bodies in a strip from x, z along the unit vector dx, dz for len metres, half metres to each side; leaves them in the list that take() works on. Walks it in patches of one square metre. */
   mass(x, z, dx, dz, len, half) {
     const { walkers: W, runners: R, cover } = this, w = Math.max(1, Math.round(half * 2)), seen = SEEN; seen.length = 0; CELLS.length = 0;
     for (let d = 0.5; d < len; d++) for (let k = 0; k < w; k++) { const s = k - (w - 1) / 2, c = this.L.cellOf(x + dx * d - dz * s, z + dz * d + dx * s); if (c < 0) continue; if (!cover[c]) seen.push(c); cover[c] += 1 / 16; }
@@ -155,4 +212,4 @@ export class Field {
   }
   total() { let s = 0; for (let c = 0; c < C; c++) s += this.walkers[c] + this.runners[c]; return s; }
 }
-const CELLS = [], SEEN = [];
+const CELLS = [], SEEN = [], PATCH = new Uint32Array(16 * C); let gen = 0;
