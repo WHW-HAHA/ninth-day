@@ -63,7 +63,8 @@
 | 谁 | 哪件活 | 占着哪个 skill | 占着哪些文件 | 几点派的 |
 |---|---|---|---|---|
 | 开发 agent（Opus） | S2 联网并进主脚本（C-168） | — | `src/game/session.js`、`src/net/client.js`、`docs/play/index.html`、`tools/serve.mjs`、`build.mjs` 几行 | 23:27 |
-| 开发 agent（Opus） | F7 车和直升机不插进楼里（C-164），在副本里做，交补丁 | — | `.tmp/f7/` | 23:12 |
+| 设计评审（Opus） | 看「车不插进楼里」的结果（C-164，补丁 `.tmp/f7/f7.patch`，GD-174 起） | — | 只读 | 00:03 |
+| 技术评审（Opus） | 看同一份补丁（TECH-089 起） | — | 只读 | 00:03 |
 | 开发 agent（Opus） | 黑处能叫战机和舰炮、修三处呼叫错误（C-176） | ls-combat | `src/sim/support.js`、`src/game/` 的 `support-aim`、`callin`、`cards`、`text`、`GDD.md`、`sim-test`、`call-check` | 23:55 |
 | 开发 agent（Opus） | 第八街区的教学规则（C-177），只做规则层 | — | `constants.js`、`src/sim/` 的 `sim`、`director`、`bots`、新 `teach.js`、新 `tools/teach-test.mjs` | 23:55 |
 
