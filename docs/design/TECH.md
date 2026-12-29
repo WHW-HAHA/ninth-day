@@ -148,7 +148,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 - **日志**：`room broke down`、`command refused`、`slow step`（一步超过 200 毫秒，分规则和发送两个数，每房每分钟最多一行）格式相同，都带房号、城市、种子、步数。
 - **`/stats`**：哪间房报不出数，那一行是 `{ id, error: true }`，其余照常。
 - **Worker 版**：大厅按地址限次数，每个地址 60 秒 20 次，超过回 `BYE.busy`；记数只在内存里，大厅休眠后清零。
-- **协议号** `last-street/14`（C-123）。校验里除了常量和可走的格子，还有尸海能站的方格（TECH-042）。
+- **协议号** `last-street/15`（C-157，关口标志列加了 `next` 一位）。校验里除了常量和可走的格子，还有尸海能站的方格（TECH-042）。
 - **预热**：`server/node.mjs` 启动时三座城各铺一遍（街道、房屋、尸海地图），第一个人进某座城时别的房间不用等。Worker 版不预热：一间房一个对象，进来才知道是哪座城，慢也只慢它自己。
 - **同步表**：每行的改动用 32 位掩码，一张表最多 32 列，超过时构造就报错。玩家表现在 31 列。单位最多 8 种（玩家表里只有 3 位），超过时协议文件一加载就报错。
 
@@ -340,7 +340,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 
 ### 8.8 协议
 
-版本号随数值和地图变，改了 `src/shared` 之后必须 `node build.mjs` 并重启服务器，否则页面会收到版本不符。现在是 `last-street/14`（见 5.1）。`welcome` 和 `match` 两条消息末尾各有 1 个字节的昼夜，页面现在还没读。快照里「自己的单位」多了一个精确的 `stamina`。瞄准分量改成 1/90 米一档，范围 ±364。
+版本号随数值和地图变，改了 `src/shared` 之后必须 `node build.mjs` 并重启服务器，否则页面会收到版本不符。现在是 `last-street/15`（见 5.1）。`welcome` 和 `match` 两条消息末尾各有 1 个字节的昼夜，页面现在还没读。快照里「自己的单位」多了一个精确的 `stamina`。瞄准分量改成 1/90 米一档，范围 ±364。
 
 **一帧多少**：整局平均约 550 字节（含事件，每秒 10 帧）；战功每秒发一次，`call`、`callT` 只在呼叫时发，`haste` 每波变一次，光柱只在转动时发。追人的方向不下发，客户端自己算（8.10），抽查中 99% 以上的丧尸方向和服务器一致。
 
@@ -457,17 +457,15 @@ sim.drainEvents()                      // 本步产生的事件数组
 **`war.state(nowMs)`**：页面只认这一个函数，接真后端时换掉 `war.js`，形状不变。同一时刻的结果必须一样。
 
 ```
-{ demo, now, day, date,                       // 零日后第几天；date 是故事里的时刻（毫秒）
-  fallen, total, lit, contested,              // 1928、1934、还亮几座、没守住的战区数
-  alive, change, fighting, forging,           // 清点数和较昨日；参战、生产
-  battles, delivered,
+{ demo, now, day, date,                       // day 是第几夜（src/shared/night.js）；date 只给地球算太阳在哪，不显示
+  lit, contested, alive,                      // 还亮几座、没守住的战区数、六座城的人口
   cities: [{ id, no, silence, stock: { anvil, owl, rain, herd, mule }, supply, people,
              state: 'held' | 'pressed' | 'fallen', fronts: [{ hold, state: 'held' | 'fought' | 'lost' } × 3],
-             open, low: { kind, gap } | null }],   // 顺序固定：上海、东京、纽约、巴黎、伦敦、圣彼得堡
+             open, low: { kind, gap } | null }],   // 顺序固定：上海、东京、纽约、巴黎、伦敦、莫斯科
   offensive: { city, start, end, next },
   foundry: { city, km },                      // 行进工厂，页面还没用；supply（后勤）也没用
   reports: [{ id, at, city, kind, bad, …数字 } × 6],               // 最新的在前；怎么说由 text.js 的 report[kind] 决定
-  tally: { at, n } }                          // 今天零点那条
+  midnight, relit: { n, today, at, city, front } }                 // 今天零点；夺回的街区
 ```
 
 没有任何在线人数：那只能是真数，等后端有了再加字段。攻势每 8 小时一场，隔一场轮到一座能进的城（`open`），上海、东京合计占一半时间。
@@ -489,7 +487,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 - 写的时候用 `seen.js` 的 `note()`：不认识的内容保留。
 - 试页面：`portal.html?seen=none | 1 | 2 | walker:2,dog.shanghai:1`，不动浏览器里的记录。
 
-**工厂页地址**：`forge.html?city=shanghai|tokyo|newyork|paris|london|petersburg`（门户城市卡拼的；不写或不认识就是上海）。语言和昵称从浏览器里读。
+**工厂页地址**：`forge.html?city=shanghai|tokyo|newyork|paris|london|moscow`（门户城市卡拼的；不写或不认识就是上海）。语言和昵称从浏览器里读。城改名写在 `rules.js` 的 `RENAMED`：旧地址和旧存档里的 `petersburg` 都当 `moscow` 读。
 
 **进游戏的地址**（同一个目录，全部由 `main.js` 的 `play(city)` 拼）：
 
@@ -569,7 +567,7 @@ useCity(new URLSearchParams(location.search).get('city'));      // 不认识的�
 ### 10.4.1 墙外的尸海（C-101，规则见 GDD C.37，`src/sim/sea.js`，数值 `SEA`）
 
 - **放在哪**：人就在 `field.walkers` 里，放在「墙外、不能走」的格子（`seaMap(L).land`）。所以所有武器、瞄准、清点都不用知道有尸海，账还是 `spawned - killed = 全场`。街上的规则（`field.step`、咬人）不碰这些格子。`createSim({ sea: false })` 关掉它。
-- **怎么走**：`SeaFlow.aim(关口)` 算出每一格归哪个关口、朝哪走，只看哪些关口被攻打、已破、以及 `gates[].next`，纯函数，页面自己算同一份。只在这些变的时候重算，写进同一张流场表给画面用。规则里分段算（`SEA_PIECE` 格一段，每步 `SEA_PIECES` 段，约 5 步），没算完先用旧的；`aim()` 仍是一次算完，给页面用。**`gates[].next` 由 `director.step()` 每一步写**（等于 `S.ahead()` 的那几个口，终局清掉），规则的流向已经认它；协议还没带这一位（C-143 加），在那之前联网页面的流向从一波最后 15 秒到间歇结束和服务器不同，只影响画面。`net-test` 里有两处为此开的口子（注释写着 C-143），加上协议位后要删掉。
+- **怎么走**：`SeaFlow.aim(关口)` 算出每一格归哪个关口、朝哪走，只看哪些关口被攻打、已破、以及 `gates[].next`，纯函数，页面自己算同一份。只在这些变的时候重算，写进同一张流场表给画面用。规则里分段算（`SEA_PIECE` 格一段，每步 `SEA_PIECES` 段，约 5 步），没算完先用旧的；`aim()` 仍是一次算完，给页面用。**`gates[].next` 由 `director.step()` 每一步写**（等于 `S.ahead()` 的那几个口，终局清掉），规则的流向已经认它；协议也带这一位（C-157，协议 15），页面和服务器算出的流向一格不差，`net-test` 三城每一步都核对。
 - **一步只走二十分之一的格子**，离关口近的先走，一秒一轮。每格最多往两个邻格挪，再和一个邻格匀一匀；格子有上限（形状 × 这个关口该有多少人）。
 - **该有多少**：`seaLevel({ flow, wave, difficulty, tide, boss })` 是底层，**城市、波次、难度只从这里进**；`director.js` 的 `load(i)` 是这个关口还没放出来的人，刚排好的一波用十几秒慢慢加进来（`EASE`）。不够的从地图边缘 45 米的一圈补，一轮（两秒）补差额的两成。**抵账封顶（GD-085）**：墙外打死的记进 `debt`，`settle()` 每次最多抵派出人数的 `SEA.spare`（0.25）；每一轮把账压到 `spare × load(i)`，多出来的作废，所以间歇里打死的不会抵掉下一波。账到顶的口（`books.dry`）不再从边缘补人，直到排好新的一波（GD-048）。
 - **下一波打哪，墙外就在哪变厚（GD-059）**：`S.ahead()` 给出 `{ gates, k }`，从一波的最后 15 秒起有值，k 从 0 匀速到 1，间歇和集结里是 1，首领前是 null。这些口按 `SEA.main` 倍算，正在打的那些同时退回 1 倍；同一个口既是这一波又是下一波的，保持 `SEA.main` 不动（GD-089）。走路来不及，所以 `lean()` 每轮把别处多出来的人的一半「挪」过去：总数和抵账不变，只在没有灯照到的格子里减和加，底层厚度以内的人不动。首领阶段也这样挪向正在派人的口。**白天局一律不挪**（GD-087，任何一个座位的 `cmd.day` 为真就算白天局）。夜里另有两条限制，写成 `sea.js` 里的 `SLOW`（每格每轮最多增减几成）和 `BACK`（离墙、离关口多少米以外），默认 0 = 不限制，等夜里录像给美术评审看过再定（GD-100）。`S.coming()` 的含义没变。
@@ -610,6 +608,14 @@ useCity(new URLSearchParams(location.search).get('city'));      // 不认识的�
 ### 10.7 画面那边要改的（C-078 没有动 `src/game/`、`src/ruin/` 的画面）
 
 **C-090 已改完**，做法：`src/game/city.js` 是 `main.js` 的第一行引入，读 `?city=` 并 `useCity()`；`L.free` 为真就是城市（路不沿坐标轴、三道线），为假是第八街区，画面逐像素不变。城市的地面、楼、工事线、门楼、连廊、江河都由 `city-world.js` 按 `layout` 建，屋顶设备、街面标线、楼间电缆在 `city-dress.js`，小地图在 `city-map.js`。白昼和月光的影子贴图在城市里只罩镜头附近（`shadow-area.js`，走 26 米挪一次），塌楼时只重画这一块。口子和配电箱合成几个蒙皮网格（`bank.js`）。第八街区的白昼在平板和低档也用 `shadow-area.js`（C-095，`day-scene.js` 里的 `dark.lean`），中、高档仍是整街区一张大图；它的静态网格由 `strips.js` 切条，见 ls-scene-design「静态街区怎么画才便宜」。
+
+**楼不动，挡住小队的部分让开（C-163，验收单 C7；取代 C-114 的 `lower.js`，已删）**：全在 `look.js`，三张图同一套。
+
+- `surface(…, { xray })` 三种：`true` 楼、塔、大字（1.6 米以上）；`'high'` 街上的东西（9 米以上；电缆从 3 米起，它垂得低，靠顶点色 alpha 为 0 认）；`'near'` 树冠（小队头顶 12 米内）。
+- `XK` 沿视线落到街面，查街道图 `tWalk` 和离小队多远：45 米内全让，到 62 米渐隐，切口在 .47。墙和暗色体（`ghosts`）都用它，改一处就都改。外圈是方的（`FAR`），地址加 `?cut=round` 看圆的。
+- 边用 `fwidth` 算覆盖率，交给 `alphaToCoverage`；不许按像素随机丢。不透明材质必须写 `diffuseColor.a=xCov`（城市里顶点 alpha 0 是「发光」），透明的写 `*=`。切口外约 0.3 米往暗色过渡（`xInk`）。
+- `src/ruin/` 认三样，改名要同时改它：着色器里的原文 `if(uXr.w>0.&&`、网格名 `ghosts`、暗色体着色器里的 `void main(){`。
+- 查：`node tools/house-check.mjs [目录]`（两张图、夜和昼）。`webkit-test.mjs` 里也跑同一个函数。楼的顶点着色器不许读小队位置和时间，不许挪顶点。
 
 原来写死了 160 格 / 320 / 640 米的地方：`horde.js`（`N`、`ORG`、墙距图）、`crowd-sim.js`、`walker.js`、`swarm.js`、`sight-view.js`、`look.js`（`SEEN_AT`）、`gore.js`（`far`）、`nav.js`、`main.js`（`N`）、`world.js`（地面图、`BX/BZ` 的地块）。直接用方格名字的：`world.js`、`aim.js`、`arms.js`、`day-town.js`。镜头的边界、小地图、界面里的「10 个关口」和里层口子的提示也要按 `layout` 来。
 
