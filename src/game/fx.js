@@ -11,6 +11,7 @@ import { Pool, PREMUL, quad } from './pool.js';
 import { createMarks } from './marks.js';
 import { createGuides } from './guides.js';
 import { C } from '../art/tokens.js';
+import { FX, COLUMNS } from './fx-level.js';
 
 const HALF = 256, R = rng(77), TAU = Math.PI * 2, { sin, cos, sqrt, max, min, round, floor, hypot } = Math;
 /** Nothing comes down twice alike (ART-051): five numbers out of where and when. turn: all the way round; size 0.7 to 1.4; ratio, breadth to length, 0.75 to 1.3; flip: 1 or -1, seen in a mirror; dx, dz: off its place, a share of its own size, up to 0.2.
@@ -34,7 +35,7 @@ export function puffs() {
 // What others blow up keeps off the player's own unit: the billows thin out round it on the screen (uMe). What is written with rank 3 is exempt; it is marked by a quarter added to the kind.
 export const FIRE = 0, SMOKE = 1, FLASH = 2, SPARK = 3, WAVE = 5, HEAD = 6, HEAL = 7, MOTE = 8, DUST = 9, SHOCK = 10, JET = 11, EMPTY = 12, BALL = 13, ROCKET = 14;
 // parts, trac, trail, cols: the limits of the skill. k: how much of an explosion is drawn. bits: flying debris at once (unit-fx.js draws it).
-const LIMIT = { high: { parts: 1500, trac: 256, trail: 600, cols: 6, k: 1, seg: 12, bits: 300 }, mid: { parts: 900, trac: 160, trail: 350, cols: 4, k: 0.62, seg: 9, bits: 160 }, low: { parts: 400, trac: 96, trail: 160, cols: 2, k: 0.34, seg: 5, bits: 60 } };
+const LIMIT = { high: { parts: 1500, trac: 256, trail: 600, cols: COLUMNS.high, k: 1, seg: 12, bits: 300 }, mid: { parts: 900, trac: 160, trail: 350, cols: COLUMNS.mid, k: 0.62, seg: 9, bits: 160 }, low: { parts: 400, trac: 96, trail: 160, cols: COLUMNS.low, k: 0.34, seg: 5, bits: 60 } };
 const WIND = [1.5, -0.7], WGL = 'vec2(1.5,-.7)';
 // Thin light adds nothing to a sunlit street, so by day rings are painted instead of glowing.
 const PAINT = 'float hi=max(max(c.r,c.g),max(c.b,.001)),pa=clamp(hi*2.6,.3,1.);', [DR, DG, DB] = DAY ? [0.46, 0.37, 0.26] : [0.34, 0.33, 0.33];
@@ -88,6 +89,7 @@ export function createFx(scene, { dust = 1 } = {}) {
       float w=fwidth(q.y)*1.2,k=max((1.-smoothstep(0.,w,abs(o)-.05))*smoothstep(0.,w,gap),1.-smoothstep(0.,w,sl)),e=1.-smoothstep(0.,w*2.,min(abs(o)-.13,sl-.09));gl_FragColor=vec4(c*k*1.15,max(k,e*.75));}
       void main(){if(T>13.5){rocket();return;}paint();if(fract(T)<.1&&T<11.5||T>12.5&&T<13.1)gl_FragColor*=mix(.06,1.,smoothstep(.8,1.4,distance(gl_FragCoord.xy,uMe.xy)/max(uMe.z,.001)));}` }));
   pm.frustumCulled = false; pm.layers.set(1); pm.renderOrder = 6; pm.name = 'fx'; scene.add(pm);
+  let what = '';                                                        // the weapon whose explosion is being written (fx-level.js); none: by its size
   let rank = 1;                                                         // how important what is being written now is (pool.js); recipes and callers set it and put it back
   function put(type, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, grav = 0, drag = 0, delay = 0) { const t = now + delay, o = P.take(now, t + life, rank); if (o < 0) return; const a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = t; a[o + 4] = vx; a[o + 5] = vy; a[o + 6] = vz; a[o + 7] = life; a[o + 8] = s0; a[o + 9] = s1; a[o + 10] = type + (rank === 3 && type !== EMPTY ? 0.25 : 0); a[o + 11] = grav; a[o + 12] = r; a[o + 13] = g; a[o + 14] = b; a[o + 15] = drag; }
 
@@ -184,8 +186,8 @@ export function createFx(scene, { dust = 1 } = {}) {
     D.size = 0.7 + 0.55 * (step + 0.4 + R() * 0.2) / DECK; D.tall = 0.8 + R() * 0.5; for (let i = 0; i < 4 && by && Math.abs(D.size * D.tall / (by.size * by.tall) - 1) < 0.15; i++) D.tall = 0.8 + R() * 0.5;
     const V = vary(x, z, now), o = min(1, (1.05 - 0.7 * D.size) / 0.4); D.ox = V.dx * o; D.oz = V.dz * o; D.x = x; D.z = z; D.t = now; D.step = step; D.life = 0.8 + R() * 0.5; turn = (turn + 1) % 16; return D;
   }
-  /** k = radius of the fireball in metres before the dealing; its smoke reaches about twice that. y: height of the middle. */
-  function fireball(x, y, z, k, n, life, heat = 1) { const D = deal(x, z, k), tall = D.tall; x += D.ox * k; z += D.oz * k; k *= D.size; life *= D.life; for (let i = 0; i < n; i++) { const a = i / n * TAU + R(), r = sqrt((i + 0.5) / n), v = k * (1.9 - r * 0.7) / sqrt(tall); put(BALL, x + cos(a) * r * k * 0.3, y + R() * k * 0.25 * tall, z + sin(a) * r * k * 0.3, cos(a) * r * v * 1.7, k * tall * (0.7 + (1 - r) * 2.2 + R() * 0.7), sin(a) * r * v * 1.7, life * (0.75 + R() * 0.5), k * (0.42 + R() * 0.16), k * (0.86 + R() * 0.36), ((DAY ? 0.22 : 0.3) + R() * 0.14) * (0.4 + 0.6 * heat), DAY ? 0.1 : 0.055, heat, k * 0.12, 2.7, i ? R() * 0.05 : 0); } }
+  /** k = radius of the fireball in metres before the dealing; its smoke reaches about twice that. y: height of the middle. burn, glow: how long of its life it is fire, how bright (fx-level.js). */
+  function fireball(x, y, z, k, n, life, heat = 1, burn = 1, glow = 1) { const D = deal(x, z, k), tall = D.tall; x += D.ox * k; z += D.oz * k; k *= D.size; life *= D.life; for (let i = 0; i < n; i++) { const a = i / n * TAU + R(), r = sqrt((i + 0.5) / n), v = k * (1.9 - r * 0.7) / sqrt(tall); put(BALL, x + cos(a) * r * k * 0.3, y + R() * k * 0.25 * tall, z + sin(a) * r * k * 0.3, cos(a) * r * v * 1.7, k * tall * (0.7 + (1 - r) * 2.2 + R() * 0.7), sin(a) * r * v * 1.7, life * (0.75 + R() * 0.5), k * (0.42 + R() * 0.16), k * (0.86 + R() * 0.36), ((DAY ? 0.22 : 0.3) + R() * 0.14) * (0.4 + 0.6 * heat) * burn, DAY ? 0.1 : 0.055, heat * glow, k * 0.12, 2.7, i ? R() * 0.05 : 0); } }
   function jets(x, z, n, v, w, spread, life = 1) { for (let i = 0; i < n; i++) { const a = i / n * TAU + R() * 1.4, s = spread * (0.35 + R() * 0.75), u = v * (0.6 + R() * 0.55); put(JET, x + cos(a) * w, 0.2, z + sin(a) * w, cos(a) * u * s, u, sin(a) * u * s, life * (0.8 + R() * 0.4), w * (0.55 + R() * 0.5), w * 1.1, DAY ? 0.24 : 0.1, DAY ? 0.18 : 0.08, DAY ? 0.12 : 0.065, -20, 0.5); } }
   function skirt(x, z, n, v, s, life, k = 1) { for (let i = 0; i < n; i++) { const a = i / n * TAU + R() * 0.5, u = v * (0.75 + R() * 0.4); put(DUST, x + cos(a) * s, s * 0.5, z + sin(a) * s, cos(a) * u, 0.6 + R(), sin(a) * u, life * (0.7 + R() * 0.6), s * 0.75, s * (2.4 + R() * 0.9), DR * k, DG * k, DB * k, 0, 2.6); } }
   function sparks(x, y, z, n, v, up, life) { for (let i = 0; i < n; i++) { const a = R() * TAU, u = v * (0.35 + R() * 0.8); put(SPARK, x, y, z, cos(a) * u, up * (0.4 + R() * 0.8), sin(a) * u, life * (0.5 + R() * 0.6), 0.055, 0.05, 3, 1.35, 0.35, -20, 0.5); } }
@@ -196,21 +198,24 @@ export function createFx(scene, { dust = 1 } = {}) {
   }
   /** Explosions near each other in place and time share one budget of light: the first gets it all, the next ones less and less, so four rockets on one street are brighter than one, not four times as bright. */
   const recent = []; function budget(x, z, r) { while (recent.length && recent[0].t < now - 1) recent.shift(); let load = 0; for (const b of recent) load += max(0, 1 - hypot(b.x - x, b.z - z) / (r + b.r + 12)) * (1 - (now - b.t)); recent.push({ x, z, r, t: now }); return (1 + load) ** -1.4; }
+  /** How much of its fire a blast gets: all of it, or a flare if as many as its line allows (most) are burning round it already. */
+  const fires = []; function turnOf(own, x, z, r) { if (!own.most) return 1; let n = 0; for (let i = fires.length; i--;) { const f = fires[i]; if (f.t < now) fires.splice(i, 1); else if (hypot(f.x - x, f.z - z) < r * 4) n++; } if (n >= own.most) return 0.3; fires.push({ x, z, t: now + own.ball.life * own.ball.burn * 0.4 }); return 1; }
   /** size: 's' grenade, autocannon · 'm' tank shell, aircraft rocket · 'l' heavy rocket. r: radius the rules use, metres. dir: which way it was flying: a heavy one throws the earth on ahead. */
   function explode(size, x, z, r, y = 0, dir = R() * TAU) {
+    const own = FX[what]?.ball ? FX[what] : FX[size], { life, glow } = own.ball, burn = own.ball.burn * (whole() ? 1 : turnOf(own, x, z, r));
     if (whole()) { const k = r * 0.55; put(FLASH, x, k, z, 0, 0, 0, 0.3, k * 1.6, k * 2.6, 3, 1.7, 0.6); put(BALL, x, k * 0.6, z, 0, k * 0.4, 0, 1.3, k * 0.8, k * 1.5, 0.45, 0.12, 1, 0, 2); light(x, 8, z, 60, 2600, 1, 0.5, 0.16, 0.5); marks.scorch(x, z, r * 0.8); return; }
-    if (size === 's') { put(FLASH, x, y + 0.6, z, 0, 0, 0, 0.1, 1.6, 2.4, 3, 1.9, 0.8); fireball(x, y + 0.4, z, 1.1, some(3), 0.6); jets(x, z, some(3), 9, 0.4, 0.5, 0.6); skirt(x, z, some(4), 7, 0.6, 0.8); light(x, 2, z, 16, 200, 1, 0.55, 0.2, 0.2); marks.scorch(x, z, r); return; }
+    if (size === 's') { put(FLASH, x, y + 0.6, z, 0, 0, 0, 0.1, 1.6, 2.4, 3, 1.9, 0.8); fireball(x, y + 0.4, z, 1.1, some(3), life, 1, burn, glow); jets(x, z, some(3), 9, 0.4, 0.5, 0.6); skirt(x, z, some(4), 7, 0.6, 0.8); light(x, 2, z, 16, 200, 1, 0.55, 0.2, 0.2); marks.scorch(x, z, r); return; }
     const big = size === 'l', k = big ? r * 0.7 : r * 0.75, h = budget(x, z, r);
     put(FLASH, x, k * 0.7, z, 0, 0, 0, 0.034, k * 1.5, k * 1.7, 2.4 * h, 1.35 * h, 0.45 * h); put(FLASH, x, k * 0.5, z, 0, 0, 0, big ? 0.34 : 0.24, k * 2, k * 2.3, 0.4 * h, 0.12 * h, 0.02 * h);      // the white core: two frames, no more
     if (big) { put(SHOCK, x, 0.35, z, 0, 0, 0, 0.62, 2, r * 1.1, DR, DG, DB); put(WAVE, x, 0.45, z, 0, 0, 0, 0.26, 1.5, r * 1.06, 1.2 * h, 0.7 * h, 0.32 * h); } else put(SHOCK, x, 0.35, z, 0, 0, 0, 0.42, 1, r * 1.1, DR, DG, DB);
     skirt(x, z, some(big ? 12 : 8), big ? 25 : 15, k * 0.32, big ? 2 : 1.4); jets(x, z, some(big ? 13 : 8), big ? 23 : 15, big ? 1.15 : 0.7, 0.62, big ? 1.35 : 0.95);
-    fireball(x, k * 0.42, z, k, max(3, some(big ? 13 : 8)), big ? 2.3 : 1.5, 0.4 + 0.6 * h); sparks(x, 1, z, some(big ? 16 : 10), big ? 24 : 16, big ? 20 : 13, big ? 1.1 : 0.8);
-    light(x, big ? 7 : 4, z, big ? 72 : 44, (big ? 3600 : 1800) * h, 1, 0.52, 0.17, big ? 0.42 : 0.32); if (big) light(x, 3, z, 26, 380 * h, 1, 0.36, 0.08, 1.6);
-    if (big) column(x, z, r * 0.62); marks.scorch(x, z, r * (big ? 0.95 : 0.85)); if (big || size === 'm') marks.crater(x, z, r * (big ? 0.36 : 0.32), big, dir);
+    fireball(x, k * 0.42, z, k, max(3, some(big ? 13 : 8)), life, 0.4 + 0.6 * h, burn, glow); sparks(x, 1, z, some(big ? 16 : 10), big ? 24 : 16, big ? 20 : 13, big ? 1.1 : 0.8);
+    light(x, big ? 7 : 4, z, big ? 72 : 44, (big ? 3600 : 1800) * h, 1, 0.52, 0.17, big ? 0.42 : 0.32); if (big) light(x, 3, z, 26, 380 * h * glow, 1, 0.36, 0.08, 1.6 * burn);
+    if (own.column) column(x, z, r * own.column); marks.scorch(x, z, r * (big ? 0.95 : 0.85)); if (big || size === 'm') marks.crater(x, z, r * (big ? 0.36 : 0.32), big, dir);
   }
   /** The old small-change explosion: wrecks, barricades, elites. k scales it, n counts puffs. */
   const boom = (x, y, z, k, n, hot = 1) => {
-    const big = whole(), m = max(3, round(n * 0.5 * (big ? 0.35 : max(0.4, Q.k)))), s = big ? 1.9 : 1; hot *= budget(x, z, 3 * k); put(FLASH, x, y + k, z, 0, 0, 0, 0.05, 3 * k * s, 4 * k * s, 2.4 * hot, 1.5 * hot, 0.7 * hot); fireball(x, y + 0.6 * k, z, 2.3 * k * s, m, 1.3, hot);
+    const big = whole(), m = max(3, round(n * 0.5 * (big ? 0.35 : max(0.4, Q.k)))), s = big ? 1.9 : 1; hot *= budget(x, z, 3 * k); put(FLASH, x, y + k, z, 0, 0, 0, 0.05, 3 * k * s, 4 * k * s, 2.4 * hot, 1.5 * hot, 0.7 * hot); fireball(x, y + 0.6 * k, z, 2.3 * k * s, m, FX.wreck.ball.life, hot, FX.wreck.ball.burn, FX.wreck.ball.glow);
     if (!big) { sparks(x, y + 0.6, z, some(n * 0.6), 18 * sqrt(k), 13, 0.7); if (y < 2) skirt(x, z, some(n * 0.4), 11 * k, k * 0.8, 1.4); } light(x, y + 3 * k, z, 30 + 14 * k, 1900 * k * hot, 1, 0.50, 0.16, 0.42);
   };
   /** A gate has just been broken open: x, z its middle, dx, dz the way in, w half its width. Fire and smoke burst through it, most in the middle, fastest there; nothing stands in rows (ART-051). */
@@ -228,6 +233,8 @@ export function createFx(scene, { dust = 1 } = {}) {
     widen(r) { wide = max(wide, r); },
     /** Runs f with everything it writes ranked: 0 dressing … 3 must be seen. */
     ranked(k, f) { const old = rank; rank = k; try { f(); } finally { rank = old; } }, get rank() { return rank; }, set rank(k) { rank = k; },
+    /** Runs f; what explodes in it is drawn by the line of weapon w in fx-level.js. */
+    as(w, f) { const old = what; what = w; try { f(); } finally { what = old; } },
     /** quality: high | mid | low; anything unknown counts as low. */
     quality(n) { if (n === name) return; name = n; Q = LIMIT[n] ?? LIMIT.low; P.cap = Q.parts; K.cap = Q.trac; S.cap = Q.trail; marks.quality(n); guides.quality(n); }, get limit() { return Q; },
     /** Kept for main.js, which draws every shader once before the match. */
@@ -247,7 +254,7 @@ export function createFx(scene, { dust = 1 } = {}) {
     /** For tools: what is alive, the most there has been, what had to be left out, and how many draw calls it takes. */
     stats: () => ({ particles: P.live, tracers: K.live, trails: S.live, marks: marks.count(), guides: guides.stats(), peak: { particles: P.peak, tracers: K.peak, trails: S.peak }, dropped: { particles: P.dropped, tracers: K.dropped, trails: S.dropped }, columns: cols.reduce((n, v) => n + (v > now), 0), calls: [pm, qm, sm, marks.mesh, guides.mesh].filter(m => m.visible).length, ms: spent }),
     resetStats() { for (const q of [P, K, S]) q.peak = q.dropped = 0; guides.resetStats(); },
-    clear() { marks.clear(); guides.clear(); later.length = 0; recent.length = 0; cols.fill(0); for (const d of dealt) d.t = -99; left = 0; },
+    clear() { marks.clear(); guides.clear(); later.length = 0; recent.length = fires.length = 0; cols.fill(0); for (const d of dealt) d.t = -99; left = 0; },
   };
   const me = new THREE.Vector3(), pv = new THREE.Vector3(); let meR = 0, wide = 0;
   const later = [], cc = new THREE.Color(); let wasLit = true;

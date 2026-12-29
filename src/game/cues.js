@@ -4,8 +4,9 @@ import { UNITS } from '../shared/constants.js';
 import { loadOf, isFull } from '../sim/index.js';
 import { SHOCK, DUST } from './fx.js';
 import { drawAim } from './aim.js';
+import { lineOf, kick, jolt } from './fx-level.js';
 
-const { random, hypot, max, min, floor, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), SIZE = { rocket: 'l', bazooka: 'm', missile: 'm', stomp: 'l', acid: 'acid', gun: 's' }, SHELL = 900, SOUND = { bazooka: 'rocket', missile: 'rocket' };      // weapons that borrow another one's sound
+const { random, hypot, max, min, floor, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), SHELL = 900, SOUND = { bazooka: 'rocket', missile: 'rocket' };      // weapons that borrow another one's sound
 const stored = (() => { const q = new URLSearchParams(location.search).get('shake'); try { return q ? q !== '0' : localStorage.getItem('ls.shake') !== '0'; } catch { return q !== '0'; } })();
 
 /** late: main.js's list of kills to act out on the next frame. horde: () => the crowd (it is rebuilt when the quality changes). */
@@ -15,21 +16,21 @@ export function createCues({ fx, audio, actors, rig, camera, late, horde, G = L.
   actors.arms.heard = (q, w) => { if (q === u && !ear) audio.round(w, 0, true, 0); else { const d = dist(q.x, q.z); if (d < 220 && random() < (d < 30 ? 0.6 : max(0.12, 0.6 - (d - 30) / 200))) audio.round(w, d, false, pan(q.x, q.z)); } };
   // the drone's little gun has no sound of its own: the pistol's, as if it were some way off, and only half its rounds
   const hum = e => { const q = actors.units[e.slot], own = e.slot === me, d = dist(q.x, q.z) + 38; if (d > 95) return; for (let i = 0; i < 2; i++) fx.later(i * 0.17, () => audio.round('pistol', d, false, own ? 0 : pan(q.x, q.z))); };
-  fx.fling = (...a) => horde()?.fling?.(...a);
+  fx.fling = (...a) => horde()?.fling?.(...a); const blast = actors.blast; actors.blast = e => fx.as(e.w, () => blast(e));       // whoever reports an explosion, it is drawn by the line of its weapon (fx-level.js)
   const dist = (x, z) => hypot(x - (ear ?? u).x, z - (ear ?? u).z), pan = (x, z) => { v.set(x, 0, z).project(camera); return clamp(v.z > 1 ? -v.x : v.x, -1, 1); }, shake = k => { if (shaking && k > 0) rig.shake = max(rig.shake, k); };
   const quiet = () => { for (const s of guns) audio.gatling?.(false, 0, s === me, 0, s); guns.clear(); audio.rotor?.(false); audio.sprint?.(false); audio.hordeBed?.(0); audio.engine?.(null); };
   const C = {
     /** Screen shake: on, off, or ask. Remembered in the browser; ?shake=0 turns it off for one visit. */
-    shake(on) { if (on !== undefined) { shaking = !!on; try { localStorage.setItem('ls.shake', on ? '1' : '0'); } catch { /* private window */ } } return shaking; }, dist: (x, z) => (u ? dist(x, z) : 0), pan, quake: shake,
+    shake(on) { if (on !== undefined) { shaking = !!on; try { localStorage.setItem('ls.shake', on ? '1' : '0'); } catch { /* private window */ } } return shaking; }, dist: (x, z) => (u ? dist(x, z) : 0), pan, quake: shake, /** How hard an event shakes, d metres away (fx-level.js). */ jolt,
     /** Before a list of events. where: the ears are at that place instead of at the unit, and no unit is the player's own (the god view, C-100). */
     begin(mine, now, where = null) { seat = mine; ear = where; me = ear ? -1 : mine; t = now; u = actors.units[seat]; if (!shaking) rig.shake = 0; },
     /** One event. True: taken care of, nothing left for main.js to do. */
     event(e, s) {
       switch (e.t) {
-        case 'shot': { if (e.w === 'gatling') { actors.shot(e); return true; } if (e.w === 'drone') { actors.shot(e); hum(e); return true; } const own = e.slot === me, d = dist(e.x, e.z); actors.shot(e); if (e.w !== 'rifle' && e.w !== 'pistol') audio.shot(e.w === 'mg' && actors.units[e.slot]?.kind === 'mule' ? 'hmg' : SOUND[e.w] ?? e.w, d, own, own ? 0 : pan(e.x, e.z));       /* a squad is heard round by round, below */ if (e.w === 'cannon') shake(own ? 0.46 : 0.3 - d / 130); if (own && e.w === 'missile') shake(0.22); if (e.w === 'canister') shake(own ? 0.8 : 0.4 - d / 100); if (e.w === 'rocket') { if (own) shake(0.2); if (dist(e.tx, e.tz) < 70) fx.later(max(0, e.ft - 0.65), () => audio.incoming?.(dist(e.tx, e.tz), pan(e.tx, e.tz))); } return true; }
+        case 'shot': { if (e.w === 'gatling') { actors.shot(e); return true; } if (e.w === 'drone') { actors.shot(e); hum(e); return true; } const own = e.slot === me, d = dist(e.x, e.z); actors.shot(e); if (e.w !== 'rifle' && e.w !== 'pistol') audio.shot(e.w === 'mg' && actors.units[e.slot]?.kind === 'mule' ? 'hmg' : SOUND[e.w] ?? e.w, d, own, own ? 0 : pan(e.x, e.z));       /* a squad is heard round by round, below */ shake(kick(e.w, d, own)); if (e.w === 'rocket') { if (dist(e.tx, e.tz) < 70) fx.later(max(0, e.ft - 0.65), () => audio.incoming?.(dist(e.tx, e.tz), pan(e.tx, e.tz))); } return true; }
         case 'salvo': actors.arms.salvo(e); return true;
         case 'gatling': { const p = s.players[e.slot]; e.on ? guns.add(e.slot) : guns.delete(e.slot); audio.gatling?.(e.on, dist(p.x, p.z), e.slot === me, e.slot === me ? 0 : pan(p.x, p.z), e.slot); return true; }
-        case 'blast': { const d = dist(e.x, e.z), size = SIZE[e.w] ?? 'm', go = () => { actors.blast(e); audio.blast ? audio.blast(size, d, pan(e.x, e.z)) : audio.shot('blast', d); shake(size === 'l' ? min(0.95, 1.2 - d / 70) : size === 'm' ? min(0.45, 0.62 - d / 70) : 0); };
+        case 'blast': { const d = dist(e.x, e.z), size = lineOf(e.w).size, go = () => { actors.blast(e); audio.blast ? audio.blast(size, d, pan(e.x, e.z)) : audio.shot('blast', d); shake(jolt(e.w, d)); };
           if (e.w === 'cannon') fx.later(min(0.25, d / SHELL), go); else go(); if (e.w === 'stomp') { const b = actors.boss, x = b?.x ?? e.x, z = b?.z ?? e.z; if (hypot(x - G.x, z - G.z) < e.r + 22) audio.towerHit?.(d, pan(G.x, G.z)); } return true; }
         case 'kills': if (e.slot === me && (e.w === 'rifle' || e.w === 'pistol' || e.w === 'gatling' || e.w === 'mg' || e.w === 'drone' || e.w === 'gun')) actors.arms.hit(e); if (e.w !== 'cannon' || e.slot === undefined) return false; { const q = actors.units[e.slot]; e.type = 'kills'; fx.later(min(0.25, hypot(e.x - q.x, e.z - q.z) / SHELL), () => late.push(e)); return true; }       // the shell needs a moment to get there
         case 'kind': { const q = s.players[e.slot]; if (q.kind !== 'owl') { fx.skirt(q.x, q.z, fx.some(9), 10, 1.6, 1.3); fx.put(SHOCK, q.x, 0.3, q.z, 0, 0, 0, 0.5, 1, 8, 0.36, 0.34, 0.31); } return false; }      // a squad has climbed into something heavy, or out of it
@@ -47,7 +48,7 @@ export function createCues({ fx, audio, actors, rig, camera, late, horde, G = L.
       { let near = p.kind === 'owl' && !p.down && !ear ? 1 : 0; if (!near) for (const q of actors.units) if (q.kind === 'owl' && q !== u && q.rig.downT < 0) { const d = dist(q.x, q.z); if (d < 25) near = max(near, 0.35 * (1 - d / 25)); } audio.rotor?.(near > 0, near); }
       const run = !!p.run && !p.down && u.speed > 1 && !ear; audio.sprint?.(run, p.kind); audio.engine?.(ear || p.down ? null : p.kind, u.speed / UNITS[p.kind].speed);
       // the boss: a footfall every time a leg comes down in its walk
-      const b = actors.boss; if (b?.state === 'walk') { const k = floor(((t + b.off) * 1.9 - PI / 2) / PI); if (step !== null && k !== step) { const d = dist(b.x, b.z); audio.bossStep?.(d, pan(b.x, b.z)); shake(0.5 - d / 110); if (d < 150) { const p = b.G.userData.hands[k & 1].getWorldPosition(palm), x = p.x, z = p.z; fx.put(SHOCK, x, 0.3, z, 0, 0, 0, 0.6, 1, 7, 0.36, 0.34, 0.31); for (let i = 0; i < 5; i++) { const w = i * 1.257; fx.put(DUST, x + Math.cos(w), 0.5, z + Math.sin(w), Math.cos(w) * 7, 0.7, Math.sin(w) * 7, 1.1, 0.8, 2.6, 0.36, 0.34, 0.31, 0, 2.4); } } } step = k; } else step = null;
+      const b = actors.boss; if (b?.state === 'walk') { const k = floor(((t + b.off) * 1.9 - PI / 2) / PI); if (step !== null && k !== step) { const d = dist(b.x, b.z); audio.bossStep?.(d, pan(b.x, b.z)); shake(jolt('bossStep', d)); if (d < 150) { const p = b.G.userData.hands[k & 1].getWorldPosition(palm), x = p.x, z = p.z; fx.put(SHOCK, x, 0.3, z, 0, 0, 0, 0.6, 1, 7, 0.36, 0.34, 0.31); for (let i = 0; i < 5; i++) { const w = i * 1.257; fx.put(DUST, x + Math.cos(w), 0.5, z + Math.sin(w), Math.cos(w) * 7, 0.7, Math.sin(w) * 7, 1.1, 0.8, 2.6, 0.36, 0.34, 0.31, 0, 2.4); } } } step = k; } else step = null;
       // the player's own hands
       if (p.down || ear) { reload = p.reload; changing = p.changing; supply = 0; load = 1; hot = false; return; }
       if (p.kind === 'wick') { if (p.changing & ~changing && t - magT > 0.5) { magT = t; audio.reload?.('wick'); } changing = p.changing; }
