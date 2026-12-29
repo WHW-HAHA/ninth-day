@@ -5,6 +5,11 @@ description: 末街（Last Street）的武器弹道、爆炸、破坏痕迹和�
 
 # 末街 · 弹道、爆炸、音效
 
+## 基准和验收（用户 12-29）
+
+特效的颜色含义以 `docs/design/STYLE.md` 0.3 为准（我方暖、天算冷白且从上面来）；神性的声音和画面（低鸣、注视、落光、每波前两秒的安静）在 STYLE 0.4。每件按 `docs/design/REVIEW.md` 审，先答第 0 节均衡：特效不许盖住单位和敌人。
+
+
 先读 `ls-art-style`；子弹停在哪、谁能穿透、丧尸怎么死的规则在 `ls-combat`。武器的数值（射程、间隔、飞行时间）以 `docs/design/TECH.md` 第 8 节和 `src/shared/constants.js` 为准，这里只定**看起来和听起来**是什么样。
 
 ## 弹道
