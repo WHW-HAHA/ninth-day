@@ -1,0 +1,29 @@
+// Queue for heavy commands (owner, 2026-12-29): this computer must stay under 90 % processor load.
+//   node tools/heavy.mjs node tools/net-test.mjs          waits for a slot and for load under 75 %, then runs the command
+//   node tools/heavy.mjs --alone node tools/pad-bench.mjs  waits until nothing else runs and keeps the others out: for timing
+//   node tools/heavy.mjs --status                          load now and who is running
+// Waits at most 8 minutes (WAIT=seconds), then gives up with exit code 75: try again later, it is not a failed test.
+import os from 'node:os'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tmp', 'heavy'), DOOR = path.join(DIR, 'door'), SLOTS = 4, START = 75, MAX = Number(process.env.WAIT ?? 480) * 1000;
+fs.mkdirSync(DIR, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms)), alive = p => { try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const ticks = () => os.cpus().reduce((a, c) => { const t = c.times, all = t.user + t.nice + t.sys + t.idle + t.irq; return [a[0] + all - t.idle, a[1] + all]; }, [0, 0]);
+const load = async (ms = 3000) => { const a = ticks(); await sleep(ms); const b = ticks(); return 100 * (b[0] - a[0]) / Math.max(1, b[1] - a[1]); };
+const running = () => fs.readdirSync(DIR).filter(f => f.endsWith('.json')).flatMap(f => { const p = path.join(DIR, f); try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (alive(j.pid) || j.child && alive(j.child)) return [j]; fs.rmSync(p, { force: true }); } catch { /* being written or just removed */ } return []; });
+let args = process.argv.slice(2); const alone = args[0] === '--alone'; if (alone) args = args.slice(1);
+if (args[0] === '--status' || !args.length) { const l = await load(); console.log(`load ${l.toFixed(0)} %`); for (const j of running()) console.log(`${j.alone ? 'alone ' : ''}${Math.round((Date.now() - j.at) / 1000)} s  ${j.cmd}`); process.exit(0); }
+const mine = path.join(DIR, process.pid + '.json'), note = { pid: process.pid, child: 0, at: Date.now(), alone, cmd: args.join(' ').slice(0, 160) }, t0 = Date.now(); let said = 0;
+const enter = () => { try { fs.mkdirSync(DOOR); return true; } catch { try { if (Date.now() - fs.statSync(DOOR).mtimeMs > 30000) fs.rmdirSync(DOOR); } catch { /* someone else did */ } return false; } }, leave = () => { try { fs.rmdirSync(DOOR); } catch { /* gone */ } };
+for (;;) {
+  if (enter()) {                                                       // one at a time looks at the load, so two never start on the same quiet moment
+    const others = running(), room = alone ? !others.length : others.length < SLOTS && !others.some(j => j.alone), l = room ? await load() : 0;
+    if (room && l < START) { note.at = Date.now(); fs.writeFileSync(mine, JSON.stringify(note)); break; }
+    leave(); if (Date.now() - said > 60000) { said = Date.now(); console.error(`[heavy] waiting: ${others.length} running${room ? `, load ${l.toFixed(0)} %` : ''}`); }
+  }
+  if (Date.now() - t0 > MAX) { console.error('[heavy] gave up waiting, nothing was run'); process.exit(75); }
+  await sleep(1500 + Math.random() * 2500);
+}
+const child = spawn(args[0], args.slice(1), { stdio: 'inherit' }), done = code => { fs.rmSync(mine, { force: true }); process.exit(code); };
+note.child = child.pid ?? 0; fs.writeFileSync(mine, JSON.stringify(note)); setTimeout(leave, 6000).unref();       // the door stays shut while the new one warms up
+child.on('error', e => { leave(); console.error('[heavy]', e.message); done(127); }); child.on('exit', (c, s) => { leave(); done(c ?? (s ? 1 : 0)); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { child.kill(); leave(); });
