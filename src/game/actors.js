@@ -36,18 +36,18 @@ const WHO = { me: 0, mate: 1, other: 2 }, MATE = [0.64, 0.59, 0.49];
 const LOW = 0.3, SAFE = 0.35;
 /** The rings on the ground, one shader for the night and one for the day: at night they add light, on sand they need body and a dark edge. Dim on purpose (user, 12-28): never the brightest thing on the street. dim: how strongly they are painted.
  *  a: x, y, z, radius. b: whose (0 own, 1 mate, 2 other), life left 0..1, 1 = being healed + 2 = alarm, where the unit points.
- *  life(): full while nobody is hurt; else it runs clockwise from the top as far as there is life, and what is missing stays at half strength, in the owner's colour: with life low it must still say whose it is (GD-042). The alarm is as bright as the amber, a mate's .7 of ours, and has a thin line of the owner's colour outside it (rim). Order of brightness: ours, a mate's, a stranger's. The end of it is warm bone while a medic works.
+ *  life(): full while nobody is hurt; else it runs clockwise from the top as far as there is life, and what is missing stays as a line of a third of the width (never under a pixel) at half strength, in the owner's colour: the width tells the life, the closed ring whose it is (ART-163, GD-042). The alarm is as bright as the amber, a mate's .7 of ours, and has a thin line of the owner's colour outside it (rim). The order ours, a mate's, a stranger's is told by the width of the line, 1 : 2/3 : 1/2, not by its brightness (ART-164); wide is the width of the alarm and of the arc beside it, line what is left of it for the rest. The end of it is warm bone while a medic works.
  *  The arc in front is thicker: it shows where the unit is pointing without looking at the model. It keeps the owner's colour whatever happens, and stands outside the ring as soon as the ring has life to tell of. */
-const RING = DAY ? { blending: THREE.NormalBlending, dim: 0.24, wide: '1.15:b.x<1.5?.95:.7', out: '2.4', own: '1.,.30,.02', mate: '.98,.84,.56', other: '.86,.85,.80', red: '1.63,.112,.032', tip: '.871,.680,.381',
-  main: `k=1.-smoothstep(w*.55,w*.95,e);float p=front*(1.-smoothstep(w*.8,w*1.5,abs(r-1.-w*.8)))*(b1.y>.995?1.:smoothstep(w*.5,w*.9,r-1.));p=max(p,rim(r));k*=l.a;l.rgb=mix(l.rgb,who,step(k,p));k=max(k,p);float a=max(k,.35*(1.-smoothstep(w*1.1,w*2.3,e)));gl_FragColor=vec4(l.rgb*k/max(a,.001),a*DIM);` }
-  : { blending: THREE.AdditiveBlending, dim: 0.045, wide: '1.:b.x<1.5?.72:.55', out: '2.8', own: '1.35,.52,.08', mate: MATE.join(), other: '.42,.45,.477', red: '2.53,.173,.049', tip: '1.31,1.02,.57',
-    main: `k=1.-smoothstep(w*.5,w,e);float p=.8*front*(1.-smoothstep(w,w*1.8,abs(r-1.-w)))*(b1.y>.995?1.:smoothstep(w*.7,w*1.1,r-1.));p=max(p,rim(r));gl_FragColor=vec4((l.rgb*l.a*k+who*p)*DIM,1.);` };
-const RING_VERT = `attribute vec4 a,b;uniform float uPx;varying vec2 q;varying vec4 b1;varying float w;
-  void main(){vec4 m=viewMatrix*vec4(a.xyz,1.);w=(b.x<.5?${RING.wide})*max(.2,-m.z*uPx*1.5)/a.w;q=position.xz*(1.+w*${RING.out});b1=b;vec4 g=viewMatrix*vec4(a.x+q.x*a.w,a.y,a.z+q.y*a.w,1.);g.xyz+=normalize(-g.xyz)*.6;gl_Position=a.w<=0.?vec4(2.,2.,2.,1.):projectionMatrix*g;}`;
-const RING_FRAG = `varying vec2 q;varying vec4 b1;varying float w;
-  float alarm=0.;vec4 life(vec3 who){if(b1.x>1.5||b1.y>.995)return vec4(who,1.);float f=fract(atan(q.x,-q.y)*.159155),on=1.-smoothstep(b1.y-w*.12,b1.y,f);alarm=on*step(1.5,b1.z);vec3 c=b1.z>1.5?vec3(${RING.red})*(b1.x>.5?.7:1.):who;return vec4(mix(who,mix(c,vec3(${RING.tip}),step(.5,mod(b1.z+.25,2.)-.25)*step(b1.y-.05,f)),on),mix(.5,1.,on));}
+const RING = DAY ? { blending: THREE.NormalBlending, dim: 0.24, wide: '1.15:b.x<1.5?.95:.7', line: '.667:b1.x<1.5?.538:.547', out: '2.4', own: '1.,.30,.02', mate: '.40,.34,.23', other: '.33,.325,.305', red: '1.63,.112,.032', tip: '.871,.680,.381',
+  main: `k=1.-smoothstep(v*.55,v*.95,e);float p=front*(1.-smoothstep(c*.8,c*1.5,abs(r-1.-c*.8)))*(b1.y>.995?1.:smoothstep(c*.5,c*.9,r-1.));p=max(p,rim(r));k*=l.a;l.rgb=mix(l.rgb,who,step(k,p));k=max(k,p);float a=max(k,.35*(1.-smoothstep(v*1.1,v*2.3,e)));gl_FragColor=vec4(l.rgb*k/max(a,.001),a*DIM);` }
+  : { blending: THREE.AdditiveBlending, dim: 0.045, wide: '1.:b.x<1.5?.72:.55', line: '1.:b1.x<1.5?.926:.909', out: '2.8', own: '1.35,.52,.08', mate: MATE.join(), other: '.42,.45,.477', red: '2.53,.173,.049', tip: '1.31,1.02,.57',
+    main: `k=1.-smoothstep(v*.5,v,e);float p=.8*front*(1.-smoothstep(c,c*1.8,abs(r-1.-c)))*(b1.y>.995?1.:smoothstep(c*.7,c*1.1,r-1.));p=max(p,rim(r));gl_FragColor=vec4((l.rgb*l.a*k+who*p)*DIM,1.);` };
+const RING_VERT = `attribute vec4 a,b;uniform float uPx;varying vec2 q;varying vec4 b1;varying float w;varying float px;
+  void main(){vec4 m=viewMatrix*vec4(a.xyz,1.);px=-m.z*uPx/a.w;w=(b.x<.5?${RING.wide})*max(.2/a.w,px*1.5);q=position.xz*(1.+w*${RING.out});b1=b;vec4 g=viewMatrix*vec4(a.x+q.x*a.w,a.y,a.z+q.y*a.w,1.);g.xyz+=normalize(-g.xyz)*.6;gl_Position=a.w<=0.?vec4(2.,2.,2.,1.):projectionMatrix*g;}`;
+const RING_FRAG = `varying vec2 q;varying vec4 b1;varying float w;varying float px;
+  float alarm=0.,on=1.;vec4 life(vec3 who){if(b1.x>1.5||b1.y>.995)return vec4(who,1.);float f=fract(atan(q.x,-q.y)*.159155);on=1.-smoothstep(b1.y-w*.12,b1.y,f);alarm=on*step(1.5,b1.z);vec3 c=b1.z>1.5?vec3(${RING.red})*(b1.x>.5?.7:1.):who;return vec4(mix(who,mix(c,vec3(${RING.tip}),step(.5,mod(b1.z+.25,2.)-.25)*step(b1.y-.05,f)),on),mix(.5,1.,on));}
   float rim(float r){return alarm*(1.-smoothstep(w*.25,w*.6,abs(r-1.-w*1.5)));}
-  void main(){float r=length(q),e=abs(r-1.),k,front=step(b1.x,1.5)*smoothstep(.93,.95,dot(q/max(r,.01),vec2(sin(b1.w),cos(b1.w))));vec3 who=b1.x<.5?vec3(${RING.own}):b1.x<1.5?vec3(${RING.mate}):vec3(${RING.other});vec4 l=life(who);${RING.main.replace('DIM', RING.dim)}}`;
+  void main(){float r=length(q),e=abs(r-1.),k,front=step(b1.x,1.5)*smoothstep(.93,.95,dot(q/max(r,.01),vec2(sin(b1.w),cos(b1.w))));vec3 who=b1.x<.5?vec3(${RING.own}):b1.x<1.5?vec3(${RING.mate}):vec3(${RING.other});vec4 l=life(who);float c=w*(b1.z>1.5&&b1.x<1.5?1.:b1.x<.5?${RING.line}),v=max(mix(w*(b1.x<.5?${RING.line})*.45,mix(c,w,alarm),on),px*.85);${RING.main.replace('DIM', RING.dim)}}`;
 
 /** tier: returns the quality now in force; the low one goes without spray, rotor wash and damage flames. */
 export function createActors(scene, fx, tier = () => 'high') {
@@ -64,9 +64,10 @@ export function createActors(scene, fx, tier = () => 'high') {
   rings.frustumCulled = false; rings.layers.set(1); rings.renderOrder = 3; scene.add(rings);
 
   /* The small rings under the soldiers are paint in the baked model, and a baked team colour can only be the colour of the side made darker: too dark, orange turns red and cyan stays cyan. So they are painted here, once for each model. */
+  /* What the lamp on his back throws on the ground stays with our own men; under the others the pad is ink at night too, so that the feet alone say which squad is ours (ART-165). */
   const SMALL = { me: new THREE.Color(C.meRing), mate: new THREE.Color(C.mateRing) }, painted = new Set();
   function make(kind, team, sys) {
-    const m = MAKE[kind](X.TEAM[team], sys), g = SMALL[team] && m.userData.fx?.geometry; if (!g || painted.has(g)) return m; painted.add(g); const f = g.attributes.aF, c = g.attributes.color, k = SMALL[team]; let hit = false; for (let i = 0; i < f.count; i++) if (f.getZ(i) > 6.5) { c.setXYZ(i, k.r, k.g, k.b); hit = true; } if (hit) c.needsUpdate = true; return m;
+    const m = MAKE[kind](X.TEAM[team], sys), g = m.userData.fx?.geometry; if (!g || painted.has(g)) return m; painted.add(g); const f = g.attributes.aF, c = g.attributes.color, k = SMALL[team]; let hit = false; for (let i = 0; i < f.count; i++) { const z = f.getZ(i); if (k && z > 6.5) { c.setXYZ(i, k.r, k.g, k.b); hit = true; } else if (kind === 'wick' && team !== 'me' && z > 0.5 && z < 1.5) { c.setXYZ(i, 0, 0, 0); hit = true; } } if (hit) c.needsUpdate = true; return m;
   }
   function dress(u, kind, team, sys) {
     const key = kind + team + sys; if (u.key === key) return; if (u.model) u.model.removeFromParent(); u.shown = false; u.key = key;

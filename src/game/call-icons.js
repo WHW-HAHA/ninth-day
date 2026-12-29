@@ -3,6 +3,10 @@
 // Holes are cut out (evenodd), never painted dark: the same drawing has to work at full strength and at 38 %. Any two of the eight squares, in grey at their own size, stay under a correlation of 0.5 (node tools/call-check.mjs icons).
 const O = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`, P = (...l) => l.map(d => `<path fill-rule="evenodd" d="${d}"/>`).join(''), W = (y, r, hub, ...xs) => xs.map(x => P(O(x, y, r) + (hub ? O(x, y, hub) : ''))).join('');
 
+/** Naval guns, the picture of 5 (ART-146): three solid shells coming down on a thick ring. A shell stands on its nose, 21 high, and is turned the way it flies. */
+const SHELL = (x, y) => `<g transform="translate(${x} ${y}) rotate(38)">${P('M-4 -9.500h8v3h-8z', 'M-4 -5h8v5.500q0 5.500-4 10q-4-4.500-4-10z')}</g>`;
+export const GUNS = P('M2 35.500a19 10.500 0 1 0 38 0a19 10.500 0 1 0 -38 0zM10 35.500a11 4.400 0 1 0 22 0a11 4.400 0 1 0 -22 0z') + SHELL(12, 13) + SHELL(25.200, 12) + SHELL(38.400, 15.500);
+
 export const VEHICLE = {
   owl: P('M1 9h46v3H1z', 'M26 11.5h4V18h-4z') + P('M18 17h15q9 0 12 9v3l-3 2H23l-4-5-13-1.500V27H3L1 16h3.500l3 5L18 22zM34 20v5h7q-2-5-7-5z') + P('M21 35.500h23v2.600H21z', 'M26.500 30.500h2.400V36h-2.400zM37 30.500h2.400V36H37z'),
   anvil: P('M8 10h15l5 4h19v3.800H28V23H4v-7z') + P('M2 25h32l4 5H2z') + P(`M5 32h30l4 4.500-5 5.500H6l-5-5.500z${[8, 16.300, 24.600, 32.500].map(x => O(x, 36.800, 2.400)).join('')}`),

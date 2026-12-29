@@ -224,6 +224,8 @@ export function createFx(scene, { dust = 1 } = {}) {
     fling: null,
     /** Where the player's own unit is: what others blow up leaves r metres round it in sight. r 0: nowhere. */
     guard(x, y, z, r) { me.set(x, y, z); meR = r; },
+    /** For this frame: smoke keeps off this much round the own unit, in metres; less than 35 % of it is left there. */
+    widen(r) { wide = max(wide, r); },
     /** Runs f with everything it writes ranked: 0 dressing … 3 must be seen. */
     ranked(k, f) { const old = rank; rank = k; try { f(); } finally { rank = old; } }, get rank() { return rank; }, set rank(k) { rank = k; },
     /** quality: high | mid | low; anything unknown counts as low. */
@@ -235,7 +237,7 @@ export function createFx(scene, { dust = 1 } = {}) {
     ring: (x, z, r, life, cr, cg, cb) => guides.ring(x, z, r, 0.16, [cr, cg, cb], { life }),
     scorch: (x, z, s) => marks.scorch(x, z, s),
     update(t, camera, height) {
-      const t0 = performance.now(); now = t; uT.value = t; uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height; { pv.copy(me).applyMatrix4(camera.matrixWorldInverse); const d = -pv.z, w = height * camera.aspect; pv.copy(me).project(camera); uMe.value.set((pv.x * 0.5 + 0.5) * w, (pv.y * 0.5 + 0.5) * height, d > 0 ? meR / (d * uPx.value) : 0); } while (later.length && later[0].t <= t) later.shift().f(); tickAir(scene);
+      const t0 = performance.now(); now = t; uT.value = t; uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height; { pv.copy(me).applyMatrix4(camera.matrixWorldInverse); const d = -pv.z, w = height * camera.aspect; pv.copy(me).project(camera); uMe.value.set((pv.x * 0.5 + 0.5) * w, (pv.y * 0.5 + 0.5) * height, d > 0 ? max(meR, wide) / (d * uPx.value) : 0); wide = 0; } while (later.length && later[0].t <= t) later.shift().f(); tickAir(scene);
       P.flush(t); K.flush(t); S.flush(t); pm.visible = P.live > 0; qm.visible = K.live > 0; sm.visible = S.live > 0; marks.update(t); guides.update(t); rank = 1;
       for (let i = held; i < FIX; i++) la[i * 12 + 3] = 0; const on = held > 0 || lit > t, any = on || wasLit; if (any) lb.needsUpdate = true; wasLit = on; held = 0; spent = performance.now() - t0; return any;
     },
@@ -247,7 +249,7 @@ export function createFx(scene, { dust = 1 } = {}) {
     resetStats() { for (const q of [P, K, S]) q.peak = q.dropped = 0; guides.resetStats(); },
     clear() { marks.clear(); guides.clear(); later.length = 0; recent.length = 0; cols.fill(0); for (const d of dealt) d.t = -99; left = 0; },
   };
-  const me = new THREE.Vector3(), pv = new THREE.Vector3(); let meR = 0;
+  const me = new THREE.Vector3(), pv = new THREE.Vector3(); let meR = 0, wide = 0;
   const later = [], cc = new THREE.Color(); let wasLit = true;
   /** f runs in dt seconds, with the rank that is in force now. */
   fx.later = (dt, f) => { const k = rank; later.push({ t: now + dt, f: () => { rank = k; f(); rank = 1; } }); later.sort((a, b) => a.t - b.t); }; fx.quality('high'); window.__fx = fx; return fx;

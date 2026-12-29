@@ -62,14 +62,17 @@ export function leanLitter(g) {
 /** 64 x 64 numbers from 0 to 255: how the drawn surface of the rubble differs from the smooth one, every metre. The page's physics and the shaders read the same ones. */
 export const NOISE = Uint8Array.from({ length: 4096 }, () => R() * 256 | 0), tNoise = new THREE.DataTexture(NOISE, 64, 64, THREE.RedFormat); tNoise.needsUpdate = true;
 
-/** Distance to the middle of a crooked block: every stone is turned and stretched its own way, with straight edges. */
-const hexa = (x, y, t) => { const a = t[0] * 1.6, c = Math.cos(a), s = Math.sin(a), u = Math.abs(x * c + y * s), v = Math.abs(y * c - x * s) * (0.62 + t[2] * 1.5); return Math.max(u, v, (u + v) * 0.60) * (0.7 + t[3] * 0.75); };
-
-/** Broken stone seen from above, tiling: slope in x and z, brightness, and which stone it is. Worked out once at start (about 25 ms). */
+/** Broken concrete seen from above, tiling (12 m, 5 cm a pixel): slope in x and z, light (below 1 only on the side turned from the sun of the picture, so no shard ever has a line all round it), and which shard it is.
+ * Flat plates with three to five straight edges and sharp corners, from a hand to two and a half metres wide, thrown over each other in any order (ART-166: round stones of one size, each with a dark ring, are a cobbled street). Worked out once at start. */
 export function rubbleTexture() {
-  const S = 256, G = 17, a = new Uint8Array(S * S * 4), h = new Float32Array(S * S), sx = [], sy = [], tilt = []; for (let i = 0; i < G * G; i++) { sx.push(R()); sy.push(R()); tilt.push([R.range(-1, 1), R.range(-1, 1), R(), R()]); } const id = new Uint8Array(S * S);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S * G, v = y / S * G, i = Math.floor(u), j = Math.floor(v); let d1 = 9, d2 = 9, b = 0, bx = 0, by = 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const k = ((j + q + G) % G) * G + (i + p + G) % G, dx = i + p + sx[k] - u, dy = j + q + sy[k] - v, d = hexa(dx, dy, tilt[k]); if (d < d1) { d2 = d1; d1 = d; b = k; bx = dx; by = dy; } else if (d < d2) d2 = d; } h[y * S + x] = Math.min(1, (d2 - d1) * 5) * (0.55 + tilt[b][2] * 0.45) + (bx * tilt[b][0] + by * tilt[b][1]) * 0.7; id[y * S + x] = tilt[b][3] * 255; a[(y * S + x) * 4 + 2] = 255 * Math.min(1, Math.max(0, (d2 - d1) * 5.5)); }
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = (y * S + x) * 4, gx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], gy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x]; a[o] = Math.max(0, Math.min(255, 127.5 - gx * 190)); a[o + 1] = Math.max(0, Math.min(255, 127.5 - gy * 190)); a[o + 3] = id[y * S + x]; }
+  for (let i = 0; i < 1734; i++) R();                                  // the loose stones (litterGeometry) come next in the same row of numbers and stay as they are
+  const S = 256, Q = rng(1660), a = new Uint8Array(S * S * 4).fill(255), n = 520;
+  for (let k = 0; k < n; k++) {
+    const r = k < 90 ? 26 : 4 + 22 * Q() ** 2.2, x0 = Q() * S, y0 = Q() * S, m = 3 + Math.floor(Q() * 3), turn = Q() * TAU, long = 0.55 + Q() * 0.45, c = Math.cos(turn), s = Math.sin(turn), e = [], id = Q() * 255, gx = 127.5 + (Q() - 0.5) * 46, gy = 127.5 + (Q() - 0.5) * 46, cast = 1.5 + r * 0.14, B = Math.ceil(r * 1.5 + cast);
+    for (let i = 0; i < m; i++) { const w = (i + (Q() - 0.5) * 0.55) / m * TAU; e.push(Math.cos(w), Math.sin(w), r * (0.55 + Q() * 0.35)); }
+    const out = (x, y) => { const u = x * c + y * s, v = (y * c - x * s) / long; let d = -99; for (let i = 0; i < e.length; i += 3) d = Math.max(d, u * e[i] + v * e[i + 1] - e[i + 2]); return d; };
+    for (let j = -B; j <= B; j++) for (let i = -B; i <= B; i++) { if (i * i + j * j > B * B) continue; const o = ((Math.floor(y0) + j + S * 2) % S * S + (Math.floor(x0) + i + S * 2) % S) * 4; if (out(i, j) <= 0) { a[o] = gx; a[o + 1] = gy; a[o + 2] = 255; a[o + 3] = id; } else if (out(i - cast, j - cast * 0.8) <= 0) a[o + 2] = Math.min(a[o + 2], 70); }
+  }
   const t = new THREE.DataTexture(a, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 

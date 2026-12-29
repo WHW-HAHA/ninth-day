@@ -33,14 +33,16 @@ export function seaTable() {
   for (let c = 0; c < C; c++) if (!open[c] && !M.home[c] && wet[c] > 10) out[c] = 0; sweep(out);       // nobody stands on the last metres of a bank, but that is not the rim
   const cover = new Float32Array(Q * Q), room = new Float32Array(Q * Q), fade = L.free ? 66 : 46; for (const q of where) room[q]++;
   for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { let v = 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const c = (j * 4 + b) * N + i * 4 + a, x = L.cellX(c), z = L.cellZ(c); v += min(soft((out[c] + 0.32 * fade * (0.6 * bumps(x, z, 62) + 0.4 * bumps(x + 900, z, 37)) - 6) / fade), soft((wet[c] - 8) / 32)); } cover[j * Q + i] = v / 16; }
+  // before a gate the sea reaches nearly to the water and to the end of the land: there it may only be thicker than elsewhere, never thinner (ART-168)
+  for (const g of L.GATES.slice(0, M.outer)) for (let q = 0; q < Q * Q; q++) { const x = L.grid.x0 + (q % Q) * 16 + 8, z = L.grid.z0 + floor(q / Q) * 16 + 8, k = 1 - soft((Math.hypot(x - g.x, z - g.z) - 34) / 60); if (k <= 0 || !room[q]) continue; let v = 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) v += soft((wet[(floor(q / Q) * 4 + b) * N + (q % Q) * 4 + a] - 2) / 18); cover[q] = max(cover[q], k * v / 16 * min(1, room[q] / 8)); }
   const level = new Float32Array(Q * Q), sum = new Float32Array(Q * Q), half = new Float32Array(Q * Q), blur = (a, to) => { for (let q = 0; q < Q * Q; q++) { const i = q % Q; half[q] = 4 * a[q] + (i ? a[q - 1] : 0) + (i < Q - 1 ? a[q + 1] : 0); } for (let q = 0; q < Q * Q; q++) to[q] = 4 * half[q] + (q >= Q ? half[q - Q] : 0) + (q < Q * Q - Q ? half[q + Q] : 0); }, per = new Float32Array(Q * Q); blur(room, per); for (let q = 0; q < Q * Q; q++) per[q] = per[q] > 0 ? 1 / per[q] : 0;
   const list = Int32Array.from(cells), to = Int32Array.from(where), up = new Float32Array(Q * Q), pull = new Float32Array(M.outer);
   const by = L.GATES.slice(0, M.outer).map(g => { const l = []; for (let q = 0; q < Q * Q; q++) { const x = L.grid.x0 + (q % Q) * 16 + 8 - g.x - g.d[0] * 14, z = L.grid.z0 + floor(q / Q) * 16 + 8 - g.z - g.d[1] * 14, k = 1 - soft((Math.hypot(x, z) - REACH[0]) / (REACH[1] - REACH[0])); if (k > 0) l.push([q, k]); } return l; });
-  return tables = { Q, level, cover, up, laid: 0,
+  return tables = { Q, outer: M.outer, level, cover, up, laid: 0,
     /** Ordinary walkers and runners only: beasts and the big ones are not in these two arrays and never show here (GD-053). */
     lay({ walkers: W, runners: R, gates = null, next = null }) { sum.fill(0); for (let k = 0; k < list.length; k++) { const c = list[k]; sum[to[k]] += W[c] + R[c]; } blur(sum, level); for (let q = 0; q < level.length; q++) level[q] *= per[q];
       if (gates) for (let i = 0; i < pull.length; i++) pull[i] += ((gates[i].hot || gates[i].next || next?.includes(i) ? 1 : 0) - pull[i]) * 0.15;             // about a second and a half
-      up.fill(0); for (let i = 0; i < pull.length; i++) if (pull[i] > 0.01) for (const [q, k] of by[i]) up[q] = max(up[q], pull[i] * k * (0.55 + 0.45 * soft((level[q] - RISE[0]) / (RISE[1] - RISE[0])))); this.laid++; },
+      up.fill(0); for (let i = 0; i < pull.length; i++) if (pull[i] > 0.01) for (const [q, k] of by[i]) up[q] = max(up[q], pull[i] * k * (0.65 + 0.25 * soft((level[q] - RISE[0]) / (RISE[1] - RISE[0])))); this.laid++; },
   };
 }
 

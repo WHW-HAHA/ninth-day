@@ -6,7 +6,7 @@
 //   One place is held for 10 minutes at most (--alone 20), then the command is stopped with exit code 76: split it. No programs that sit in a place and wait for jobs.
 // Waits at most 8 minutes (WAIT=seconds), then gives up with exit code 75: ask again within 10 minutes and it keeps its place; it is not a failed test.
 import os from 'node:os'; import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tmp', 'heavy'), DOOR = path.join(DIR, 'door'), SLOTS = 6, START = 65, FREE = 4 * 2 ** 30, MAX = Number(process.env.WAIT ?? 480) * 1000;
+const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tmp', 'heavy'), DOOR = path.join(DIR, 'door'), SLOTS = 7, START = 65, FREE = 4 * 2 ** 30, MAX = Number(process.env.WAIT ?? 480) * 1000;
 fs.mkdirSync(DIR, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms)), alive = p => { try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const ticks = () => os.cpus().reduce((a, c) => { const t = c.times, all = t.user + t.nice + t.sys + t.idle + t.irq; return [a[0] + all - t.idle, a[1] + all]; }, [0, 0]);

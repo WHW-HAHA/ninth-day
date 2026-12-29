@@ -7,7 +7,7 @@ import { ARC } from './guides.js';
 import { CROWD_X } from './horde.js';
 import { DAY } from './day.js';
 import { T } from './text.js';
-import { inside, wire, chosen } from './cards.js';
+import { inside, wire, chosen, seat } from './cards.js';
 import { VEHICLE } from './call-icons.js';
 
 /** Which number calls what. The three old ones keep theirs (user: the number keys stay as they are), the jeep and the carrier come after the street works. */
@@ -42,6 +42,7 @@ export function createCallIn({ input, going, say, click, chime }) {
   }
   function read() {
     const foot = p.kind === 'wick' && s.phase !== 'dawn' && s.phase !== 'lost'; put(line, 'display', foot ? '' : 'none'); for (const c of cards) put(c.e, 'display', foot ? '' : 'none'); for (const e of box.children) put(e.querySelector('.m'), 'transform', `scaleX(${Math.min(1, p.merit / COST[e.dataset.k] || 0).toFixed(2)})`);       // the two beside them, jets and guns, are there for everybody (support-aim.js)
+    seat(box);
     if (!foot) {
       const load = loadOf(p), dry = p.ammo < 1 && !(p.kind === 'rain' && p.spare > 0); if (p.kind !== 'wick' && !p.call && !p.down) { if (dry && p.charges > 0 && warned < 2) { warned = 2; say(T.callin.rest(T.ability[p.kind]), 'hot'); } else if (load <= 0.25 && warned < 1) { warned = 1; say(T.callin.last, 'hot'); } } return;
     }

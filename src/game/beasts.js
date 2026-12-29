@@ -23,6 +23,8 @@ const TOKYO = L.id.startsWith('tokyo'), HERD = TOKYO ? 'boar' : 'buffalo', BIG =
 const FALLEN = { dog: 9, charger: 16 }, DIRT = DAY ? [0.62, 0.55, 0.46] : [0.17, 0.145, 0.13], WARN = DAY ? [0.85, 0.05, 0.03] : [1.5, 0.07, 0.04];
 /** The cold light of the machine, on the siege beast and on nothing else that walks (GD-046): how long the frame stays where a foot came down, its long side and the half of its line in metres. INK: what a cold line needs behind it on pale ground. */
 const COLD = new THREE.Color(C.steleCold).toArray(), INK = [0.012, 0.014, 0.017], PRINT = { life: 1.2, size: 2, w: 0.045 };
+/** What the siege beast wears when it is seen from high above (ART-159). Pixels of the page: the bar on its back, whole width and height, never less; the gap round it; the least width of a block on the ground, and the ink that shows on each side of it. Metres: a block, the gap after it (2:1), half its width; how high they lie outside: just over the heads of the horde, for at its feet every head bites a hole that crawls along, and that flickers; how far from the middle of the gate the last one ends; how far they reach once it is inside and heads for the lighthouse. k: their strength: quieter than the bar. */
+const BAR = { w: 5, h: 14, gap: 11 }, LANE = { on: 6, off: 3, half: 0.55, least: 1.6, ink: 1, y: 2.4, stop: 9, reach: 40, k: DAY ? 0.7 : 0.3, end: 0.6, under: 0.7 }, SOFT = 0.775;      // SOFT: guides.js lets a line fade over its outer part; this much of its half width is seen
 /** What throws a body about. Anything else, and that is bullets and dogs under a track, lays it down where it was. */
 const THROWS = new Set(['cannon', 'rocket', 'bazooka', 'strike', 'canister', 'stomp', 'rubble']);
 
@@ -48,12 +50,17 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
   const seenAt = (x, z) => { const { data, width: n } = MAPS.tSeen.value.image, i = floor((x / L.size + 0.5) * n), j = floor((z / L.size + 0.5) * n); return i < 0 || j < 0 || i >= n || j >= n ? 0 : data[j * n + i] / 255; };
   /** A straight line in the air from a to b. */
   function stroke(a, b, w, col, k = 1, over = false) { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = hypot(x, y, z); if (l < 0.01) return; OPT.k = k; OPT.dir = atan2(x, z); OPT.half = Math.acos(clamp(y / l, -1, 1)); OPT.y = a.y; OPT.over = over; fx.guides.show(STROKE, a.x, a.z, l, w, col, OPT); }
-  /** The siege beast in the dark (ART-070): the lit edge of its stele, a frame on the ground where each foot came down; from high above one upright bar, and with the whole city in the picture a still dotted line that says which way the tower is. Six places at the most, and nothing here moves on its own. */
+  /** Cold blocks on the ground, the way the marked ground of our own guns is drawn (support-view.js): each a flat piece of so many metres, so that it shrinks with the distance. They are counted from where they lead to and do not travel with the beast: it walks over them, and the first one gets shorter. Outside the walls houses and smoke hide them like anything else; inside they show through the houses, as the marked ground does. */
+  function lane(o, px) {
+    const g = L.GATES[o.gate], out = g && (o.x - g.x) * g.d[0] + (o.z - g.z) * g.d[1] > 0, to = out ? g : L.TOWER, dx = o.x - to.x, dz = o.z - to.z, l = hypot(dx, dz), near_ = l - BAR.gap * px, far = out ? LANE.stop : max(0, l - LANE.reach), step = LANE.on + LANE.off, w = max(LANE.half, LANE.least / 2 * px) / SOFT, ink = LANE.ink * px;
+    OPT.dir = atan2(dx, dz); OPT.half = 0; OPT.over = !out;
+    for (const cold of [false, true]) for (let i = floor(far / step); i * step < near_; i++) { const a = max(far, i * step), b = min(near_, i * step + LANE.on); if (b - a < px) continue; const e = cold ? 0 : ink, x = to.x + dx / l * (a - e), z = to.z + dz / l * (a - e); OPT.k = cold ? LANE.k * (LANE.end + (1 - LANE.end) * min(1, b / l)) : LANE.under; OPT.y = groundY(to.x + dx / l * (a + b) / 2, to.z + dz / l * (a + b) / 2) + (out ? LANE.y : 0.25); fx.guides.show(LINE, x, z, b - a + 2 * e, w + (cold ? 0 : ink / SOFT), cold ? COLD : INK, OPT); }
+  }
+  /** The siege beast in the dark (ART-070): the lit edge of its stele, a frame on the ground where each foot came down; from high above one upright bar, and cold blocks lying on the ground from it to the gate it is walking to; inside the walls, towards the lighthouse. Some 30 places at the most, all in the one draw of guides.js, and nothing here moves on its own. */
   function tell(o) {
     if (fx.whole()) {
       const cam = actors.camera; if (!cam) return; const e = cam.matrixWorld.elements, y = groundY(o.x, o.z) + 4, deep = (e[12] - o.x) * e[8] + (e[13] - y) * e[9] + (e[14] - o.z) * e[10], px = 2 * deep * Math.tan(cam.fov * PI / 360) / innerHeight;      // metres that make one pixel of the page there
-      P3.set(e[4], e[5], e[6]); P1.set(o.x, y, o.z).addScaledVector(P3, -5 * px); P2.copy(P1).addScaledVector(P3, 10 * px); if (DAY) stroke(P1, P2, 4.4 * px, INK, 0.8, true); stroke(P1, P2, 3.4 * px, COLD, 1, true);
-      const dx = L.TOWER.x - o.x, dz = L.TOWER.z - o.z, l = hypot(dx, dz), gap = 8 * px; if (l > gap + 6) { OPT.k = 0.3; OPT.dir = atan2(dx, dz); OPT.half = 5 * px; OPT.y = y; OPT.over = true; fx.guides.show(LINE, o.x + dx / l * gap, o.z + dz / l * gap, min(40, l - gap), 0, DAY ? INK : COLD, OPT); } return;
+      P3.set(e[4], e[5], e[6]); P1.set(o.x, y, o.z).addScaledVector(P3, -BAR.h / 2 * px); P2.copy(P1).addScaledVector(P3, BAR.h * px); const bar = BAR.w / 2 / SOFT * px; if (DAY) stroke(P1, P2, bar + px, INK, 0.8, true); stroke(P1, P2, bar, COLD, 1, true); lane(o, px); return;
     }
     if (!near(o.x, o.z)) return; const dark = seenAt(o.x, o.z) < 0.5;
     for (const p of prints) if (t >= p.at && t - p.at < PRINT.life) { OPT.half = OPT.dir = 0; OPT.over = false; OPT.y = p.y; if (DAY) { OPT.k = 0.75; fx.guides.show(FRAME, p.x, p.z, PRINT.size, PRINT.w * 2.6, INK, OPT); } OPT.k = 1; fx.guides.show(FRAME, p.x, p.z, PRINT.size, PRINT.w, COLD, OPT); }
@@ -64,7 +71,7 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
   function kick(x, z, n, v, s) { if (!near(x, z)) return; const y = groundY(x, z); for (let i = 0; i < (dust() ? n : n / 2); i++) { const a = random() * TAU, q = v * (0.4 + random() * 0.6); fx.put(DUST, x + cos(a) * 0.4, y + 0.25, z + sin(a) * 0.4, cos(a) * q, 0.5 + random(), sin(a) * q, 0.8 + random() * 0.5, s * 0.5, s * 2, ...DIRT, 0, 2.4); } }
 
   /** One body: where it was shown last, where the rules have it now, and how far it has walked, so that its feet do not slide. */
-  function track(f, first) { return { born: first ? -99 : t, id: f.id, type: f.type, x: f.x, z: f.z, ry: f.ry, ax: f.x, az: f.z, ar: f.ry, bx: f.x, bz: f.z, br: f.ry, t0: t, dur: 0.1, speed: 0, dist: (f.id * 0.37) % 3, state: f.state, since: t, hp: 1, seen: 0, seed: (f.id * 0.6180339) % 1, side: f.id & 1 ? 1 : -1, G: null, off: 0, foot: 0, hurt: -9 }; }
+  function track(f, first) { return { born: first ? -99 : t, id: f.id, type: f.type, gate: f.gate, x: f.x, z: f.z, ry: f.ry, ax: f.x, az: f.z, ar: f.ry, bx: f.x, bz: f.z, br: f.ry, t0: t, dur: 0.1, speed: 0, dist: (f.id * 0.37) % 3, state: f.state, since: t, hp: 1, seen: 0, seed: (f.id * 0.6180339) % 1, side: f.id & 1 ? 1 : -1, G: null, off: 0, foot: 0, hurt: -9 }; }
   function sync(s) {
     if (s.tick === latest) return; if (s.tick < latest) clear(); const first = latest < 0; latest = s.tick;
     for (const f of s.foes) {

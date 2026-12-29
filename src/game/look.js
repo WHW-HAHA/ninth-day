@@ -69,8 +69,13 @@ const XCUT = { near: `float xCov=1.;{vec3 xr=vWP-cameraPosition;vec2 xg=vWP.xz+x
 export const ghosts = () => keeper(G);
 const POW_V = '\nattribute float aZ;uniform sampler2D tCirc;varying float vPow;', POW_VM = '\nvPow=texelFetch(tCirc,ivec2(int(aZ+.5),0),0).r*2.;';
 
+// A tablet reads 16 textures in one material and not one more. three looks up a small table (dfgLUT) for the gloss of every surface; the fit by Karis, which three itself used before, says nearly the same without a texture, so every material here has one to spare.
+const DFG = /texture2D\( dfgLUT, vec2\( (.+?), (dotNV\w*) \) \)\.rg/, noTable = s => { if (!DFG.test(s)) console.warn('look.js: three no longer reads dfgLUT the way it did'); return s.replace(DFG, 'dfgFit( $1, $2 )'); };
+const DFG_PARS = noTable(THREE.ShaderChunk.lights_physical_pars_fragment).replace('uniform sampler2D dfgLUT;', 'vec2 dfgFit(float r,float v){vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);return vec2(-1.04,1.04)*(min(q.x*q.x,exp2(-9.28*v))*q.x+q.y)+q.zw;}'), DFG_BEGIN = noTable(THREE.ShaderChunk.lights_fragment_begin);
+const lean = s => s.replace('#include <lights_physical_pars_fragment>', () => DFG_PARS).replace('#include <lights_fragment_begin>', () => (/lights_physical_pars|dfgFit/.test(s) ? DFG_BEGIN : '#include <lights_fragment_begin>'));
+
 export function surface(mat, { color = '', rough = '', emit = '' }, { xray = false, power = false, dusk = true, thin = false, survey = false, low = xray === true ? 'place' : '' } = {}) {      // low: goes down when it is in the way (lower.js). own: its corners know whose they are, ink: the same for letters, place: looked up on the map
-  if (xray === true) xray = false; const VP = low ? LOW_PARS(low === 'place') : '', VM = low ? LOW_V(low === 'place') : '', FP = low ? LOW_FPARS : '', FM = low ? LOW_F + LOW_N : '', FC = low ? LOW_COLOR + (low === 'ink' ? LOW_INK : '') : '', FE = low ? LOW_EMIT : '', FO = low ? LOW_END : '', sunny = low ? LOW_SUN : '#include <shadowmap_vertex>';
+  if (xray === true) xray = false; const VP = low ? LOW_PARS(low) : '', VM = low ? LOW_V(low) : '', FP = low ? LOW_FPARS : '', FM = low ? LOW_F + LOW_N : '', FC = low ? (low === 'ink' ? LOW_INK : LOW_COLOR) : '', FE = low ? LOW_EMIT : '', FO = low ? LOW_END : '', sunny = low ? LOW_SUN : '#include <shadowmap_vertex>';
   if (xray && !mat.transparent) mat.alphaToCoverage = true;
   if (DAY) return daySurface(mat, { color, rough, emit }, { xray, thin, survey, low, VP, VM, FP, FM, FC, FE, FO, sunny });
   mat.onBeforeCompile = sh => {
@@ -87,7 +92,7 @@ export function surface(mat, { color = '', rough = '', emit = '' }, { xray = fal
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + color + '\n' + FC)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emit + FE)
       .replace('#include <opaque_fragment>', (dusk ? `outgoingLight=mix(outgoingLight,${DUSK},smoothstep(35.,165.,outside(vWP.xz))*.96*(1.-uDay));\n` : '') + (xray ? XR_END : '') + FO + '#include <opaque_fragment>')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHT(mat.isMeshStandardMaterial, !dusk) + CITY_LIGHT);
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHT(mat.isMeshStandardMaterial, !dusk) + CITY_LIGHT); sh.fragmentShader = lean(sh.fragmentShader);
   };
   mat.customProgramCacheKey = () => 'game' + color + rough + emit + xray + power + dusk + low + mat.transparent;
   return mat;
@@ -110,8 +115,8 @@ function daySurface(mat, { color, rough, emit }, { xray, thin, survey, low, VP, 
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + color + '\n' + FC)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DAY_FADE + emit + FE)
-      .replace('#include <opaque_fragment>', DAY_AIR(thin, survey) + '\n' + (xray ? XR_END : '') + FO + '#include <opaque_fragment>')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DAY_LIGHT(thin === 2 ? '1.45' : '1.') + CITY_LIGHT);
+      .replace('#include <opaque_fragment>', FO + DAY_AIR(thin, survey) + '\n' + (xray ? XR_END : '') + '#include <opaque_fragment>')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DAY_LIGHT(thin === 2 ? '1.45' : '1.') + CITY_LIGHT); sh.fragmentShader = lean(sh.fragmentShader);
   };
   mat.customProgramCacheKey = () => 'day' + color + rough + emit + xray + thin + low + survey + mat.transparent; return mat;
 }
@@ -147,8 +152,8 @@ const unit = k => `totalEmissiveRadiance+=diffuseColor.rgb*${k}+vec3(.35,.5,.7)*
 const wet = 'roughnessFactor*=.55+.6*fbm(vWP*1.3);';
 // Lamps, signs, lit glass: bright while their circuit is on, dead glass when it is off.
 const glow = (k, opt) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, G);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + POW_V + LOW_PARS(false)).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;' + LOW_V(false) + POW_VM);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying float vPow;uniform vec2 uTw;' + LOW_FPARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + LOW_F).replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb*=max(vPow*${k.toFixed(2)},.03)*(1.-lowQ);`); };
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + POW_V + LOW_PARS('own')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;' + LOW_V('own') + POW_VM);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying float vPow;uniform vec2 uTw;' + LOW_FPARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + LOW_F).replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb*=max(vPow*${k.toFixed(2)},.03)*(1.-(vLow.a<1.5?min(1.,max(0.,vLow.a)*2.):0.)*step(5.,vWP.y));if(lowQ>.5)discard;`); };
   m.customProgramCacheKey = () => 'gameglow' + k; return m; };
 // Blood on the wet street (the map is made in gore.js): r what has gathered, g how wet, a single stains. Noise breaks the edges and leaves bare patches, so a street that has seen eight waves is still a street.
 // Only albedo and gloss: it is red where a lamp, a fire or the beam falls on it, and black where nothing does.

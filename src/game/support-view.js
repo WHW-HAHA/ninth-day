@@ -18,6 +18,7 @@ import { T } from './text.js';
 const { sin, cos, hypot, max, min, random, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), J = SUPPORT.kinds.jets, N = SUPPORT.kinds.guns, TAU = PI * 2;
 const lit = (name, k) => { const c = new THREE.Color(C[name]).multiplyScalar(k); return [c.r, c.g, c.b]; }, YELLOW = lit('vehWarn', DAY ? 2.3 : 1.35), BLACK = [0.004, 0.004, 0.005];
 const TAPE = { w: 1.0, dash: 17, part: 2 / 3, blocks: 18, fill: DAY ? 0.10 : 0.23 };      // half as wide as the tape is; metres of one yellow and one black piece together, how much of that is yellow at first (2:1), pairs to a ring; strength of the 8 % black inside
+const INK = DAY ? 0.9 : 1.43, UNDER = DAY ? 0.85 : 1.35;                                           // the black round our own feet, and the black that lies 0.35 m wider under the tape of the marked ground: both as dense by night as by day (ART-148); the 8 % inside stays as it is: guides.js takes .6 of it at night, .95 by day
 const LAST = 1.5, SWAP = 0.25;                                          // the clock in the tape itself (GD-028): the black gaps close as the time runs out; in the LAST seconds yellow and black change places every SWAP seconds, twice a second there and back. As much yellow in one as in the other, so nothing gets brighter or darker
 const SMOKE = lit('vehWarn', DAY ? 1.9 : 3.4), GLEAM = [1, 0.62, 0.10];      // the smoke of our own flare, and its light
 const FAR = 330, LEAD = 20, APART = 8.5, BEHIND = 24, LOW = 44, HIGH = 104, CLEAR = 15;      // metres: where the pair comes into being before the strip; how far ahead of its bombs it looks (what flies high seems further up the picture than it is); between the two, sideways and lengthways; how low, how high, how much over a roof
@@ -84,21 +85,21 @@ export function createSupportView({ fx, audio, actors, cues, rig, stage, sight, 
   function marked(kind, o, k, map, [part, push]) {
     const w = map ? TAPE.w * 1.6 : TAPE.w, y = ground(o.x, o.z);
     if (kind === 'jets') { const dx = sin(o.dir), dz = cos(o.dir), n = Math.round(J.len / TAPE.dash / (map ? 2 : 1)), p = J.len / n, at = (m, s) => [o.x + dx * s + dz * m, o.z + dz * s - dx * m]; G.show(LINE, o.x, o.z, J.len, J.half / 0.78, BLACK, { dir: o.dir, y: y - 0.05, k: TAPE.fill * (DAY ? 0.84 : 0.58) * k });
-      for (const m of [J.half, -J.half]) { G.show(LINE, ...at(m, 0), J.len, w * 1.35, BLACK, { dir: o.dir, y, k: 0.85 * k, over: true }); for (let i = 0; i < n; i++) { const s = i + (part === 0.5 ? push : (1 - part) / 2); block(...at(m, s * p), ...at(m, (s + part) * p), y, k, w); } } return; }
-    const R = N.spread + N.r, n = TAPE.blocks / (map ? 2 : 1); G.show(DISC, o.x, o.z, R, 0, BLACK, { y: y - 0.05, k: TAPE.fill * k }); G.show(RING, o.x, o.z, R, w * 1.35, BLACK, { y, k: 0.85 * k, over: true });
+      for (const m of [J.half, -J.half]) { G.show(LINE, ...at(m, 0), J.len, w * 1.35, BLACK, { dir: o.dir, y, k: UNDER * k, over: true }); for (let i = 0; i < n; i++) { const s = i + (part === 0.5 ? push : (1 - part) / 2); block(...at(m, s * p), ...at(m, (s + part) * p), y, k, w); } } return; }
+    const R = N.spread + N.r, n = TAPE.blocks / (map ? 2 : 1); G.show(DISC, o.x, o.z, R, 0, BLACK, { y: y - 0.05, k: TAPE.fill * k }); G.show(RING, o.x, o.z, R, w * 1.35, BLACK, { y, k: UNDER * k, over: true });
     for (let i = 0; i < n; i++) { const a = (i + push - part / 2) / n * TAU, c = (i + push + part / 2) / n * TAU; block(o.x + sin(a) * R, o.z + cos(a) * R, o.x + sin(c) * R, o.z + cos(c) * R, y, k, w); }
   }
   /** My own unit stands on that ground: the same tape on the ground round its feet, outside the four men, who stand in front of it; with the same clock. */
   function feet(u, kind, k, [part, push]) {
-    const r = UNITS[kind].r + 2.5, y = groundY(u.x, u.z) + 0.3, n = 6; G.show(RING, u.x, u.z, r * 0.97, 0.52, BLACK, { y, k: 0.9 * k });
+    const r = UNITS[kind].r + 2.5, y = groundY(u.x, u.z) + 0.3, n = 6; G.show(RING, u.x, u.z, r * 0.97, 0.52, BLACK, { y, k: INK * k }); fx.widen(r + 0.6);
     for (let i = 0; i < n; i++) { const a = (i + push - part / 2) / n * TAU, c = (i + push + part / 2) / n * TAU; block(u.x + sin(a) * r, u.z + cos(a) * r, u.x + sin(c) * r, u.z + cos(c) * r, y + 0.02, k, 0.34, false); }
   }
 
-  /** The clock over the marked ground. Kept inside the picture as long as any of the ground is in it. */
+  /** The clock over the marked ground. Kept inside the picture as long as any of the ground is in it, and above the heads of the own four when they stand in it (ART-149). */
   function clock(r, map) {
     r.el ??= label(); const [x, z] = r.k === 'jets' ? [r.o.x + sin(r.o.dir) * 20, r.o.z + cos(r.o.dir) * 20] : [r.o.x, r.o.z], [mx, mz] = mid(r.k, r.o), left = r.t0 - t; v.set(near(mx, mz, 0.75) && !near(x, z, 0.5) ? mx : x, 3, near(mx, mz, 0.75) && !near(x, z, 0.5) ? mz : z).project(stage.camera);
     const show = live && !map && v.z < 1 && (near(mx, mz, 1.05) || near(x, z, 1.05)) && t < r.t0 + (r.end - r.at) * DT - 1, p = actors.units[me], own = p.kind !== 'owl' && supportGap(r.k, r.o, p.x, p.z) <= 0, said = show && (left > 0 || own); r.el.style.opacity = said ? 1 : 0; if (!said) return; const n = left > 0 ? Math.ceil(left) : 0, key = `${n}|${own}`;
-    if (key !== r.key) { r.key = key; const s = r.el.firstChild; s.innerHTML = `${T.strike.name[r.k]}<b style="color:var(--ink);-webkit-text-fill-color:var(--ink)">${n || ''}</b>${own ? T.strike.leave : ''}`; r.el.classList.toggle('own', own); } const w = panels.wide(T.strike.name[r.k] + n + (own ? T.strike.leave : ''), 14, '600') + 34, X = clamp((v.x + 1) / 2 * stage.W, 90, stage.W - 90); let Y = clamp((1 - v.y) / 2 * stage.H, stage.H * 0.2, stage.H * 0.72); for (let i = 0, o; i < 4 && (o = panels.wall(X - w / 2, Y - 26, X + w / 2, Y, 3)); i++) Y = o[3] + 30; panels.claim(0, X - w / 2, Y - 26, X + w / 2, Y); r.el.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`;
+    if (key !== r.key) { r.key = key; const s = r.el.firstChild; s.innerHTML = `${T.strike.name[r.k]}<b style="color:var(--ink);-webkit-text-fill-color:var(--ink)">${n || ''}</b>${own ? T.strike.leave : ''}`; r.el.classList.toggle('own', own); } const w = panels.wide(T.strike.name[r.k] + n + (own ? T.strike.leave : ''), 14, '600') + 34, X = clamp((v.x + 1) / 2 * stage.W, 90, stage.W - 90); let Y = clamp((1 - v.y) / 2 * stage.H, stage.H * 0.2, stage.H * 0.72); for (let i = 0, o; i < 4 && (o = panels.wall(X - w / 2, Y - 26, X + w / 2, Y, 3)); i++) Y = o[3] + 30; if (own) { v.set(p.x, 3.6, p.z - UNITS[p.kind].r - 0.4).project(stage.camera); if (Math.abs((v.x + 1) / 2 * stage.W - X) < w / 2 + 50) Y = max(min(Y - 30, (1 - v.y) / 2 * stage.H - 6), stage.H * 0.13); } panels.claim(0, X - w / 2, Y - 26, X + w / 2, Y); r.el.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`;
   }
   const drop = k => { run[k]?.el?.remove(); delete run[k]; };
 

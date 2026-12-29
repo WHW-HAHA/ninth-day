@@ -29,7 +29,7 @@ description: 末街（Last Street）的美术素材怎么管理、设计、调�
   budget: { tris: 1500, bytes: 40000 }, size: 8, mid: 1.2, rules: 'ls-unit-design' }
 ```
 
-- `kind`：`unit`（己方单位，`like` 是兵种、`sys` 是军械体系）、`retired`（退役的旧版，配 `pack: false` 就不进下载包，只在素材台留档）、`foe`（敌人）、`building`、`prop`（街道和屋顶物件）、`landmark`、`fx`、`sound`、`ui`。
+- `kind`：`unit`（己方单位，`like` 是兵种、`sys` 是联邦，键名 `cn` / `us` / `ru` = 亚洲 / 美洲 / 欧洲；现有十二件是占位模型）、`retired`（退役的旧版，配 `pack: false` 就不进下载包，只在素材台留档）、`foe`（敌人）、`building`、`prop`（街道和屋顶物件）、`landmark`、`fx`、`sound`、`ui`。
 - `from`：
   - `'live'` 会动的、单独画的模型。生成函数在 `src/art/make/<file>.js`，还要在 `src/art/live.js` 加一行。**会烘焙。**
   - `'parts'` 静态形状，直接写 `make`。开局时并进整座街区，**不单独烘焙**。
@@ -112,7 +112,7 @@ node build.mjs                             # 打包；会先跑烘焙
 **新增素材**：按它所属 skill 里的步骤走（单位看 `ls-unit-design`，建筑和物件看 `ls-scene-design`，特效和声音看 `ls-fx-audio`，界面图看 `ls-ui-design`）。共同的几步是：登记 → 参数文件 → 生成函数 → 烘焙 → 验收图 → 检查 → 记录。
 
 **新增一个会动的模型**的具体步骤：
-1. `src/art/make/<名字>.js`：`export default function make(p, { team }) { const k = new Kit([...]); … return k.done('hard', { at: { muzzle: [x, y, z] } }); }`。照着 `anvil.js` 写。
+1. `src/art/make/<名字>.js`：`export default function make(p, { team }) { const k = new Kit([...]); … return k.done('hard', { at: { muzzle: [x, y, z] } }); }`。照着 `anvil.js` 写。轮式车照 `cars.js`（驮马、牧犬：一个形体三个联邦共用，只换识别色，占位模型；识别色统一设计时去掉）。
 2. `src/art/live.js` 加一行；有参数就建 `assets/params/<编号>.json`。
 3. `src/game/models.js` 写动作和部件（`stamp(proto('编号', { team }))`）。枪口等位置从 `userData.at` 取，不要在这里写死。
 4. `src/art/catalog.js` 加一行。然后出图、检查。

@@ -20,7 +20,7 @@ function room([r, g, b]) {
 }
 /** Behind an outline there are two flat planes with hard edges and no light on them (STYLE.md 0.7, ART-126): the back wall, and the ground inside the frame. A black shape is read against either; brightness as the picture shows it, 0.22 and 0.16. */
 const WALL = '#31383f', GROUND = '#24292e', SHADE = '#14181c';
-/** The floor fades out into the page, so the canvas has no edge. uFoe 0: a ring with ticks, like the plate of a gauge; 1: bare, with the cold light falling in one square. uFlat 1, under an outline: one plain tone up to the frame, nothing beyond it, a shadow of one tone with a hard edge. */
+/** The floor fades out into the page, so the canvas has no edge. uFoe 0: a ring with ticks, like the plate of a gauge; 1: bare, with the cold light falling in one square. uFlat 1, under an outline: one plain tone from the near line of the frame to the far one and right across the stage (stopped at the side lines it left a black corner on either side, C-156), without the grain of the other floors, a shadow of one tone with a hard edge. */
 function floor() {
   const own = { uLine: { value: new THREE.Color() }, uR: { value: 5 }, uFoe: { value: 0 }, uFlat: { value: 0 }, uClip: { value: new THREE.Vector2(0, 1e5) }, uGround: { value: raw(GROUND) }, uShade: { value: raw(SHADE) }, uTint: { value: new THREE.Color() }, uInk: { value: new THREE.Color(C.ink).convertLinearToSRGB() } }, m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, dithering: true });
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, own); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=(modelMatrix*vec4(position,1.)).xz;');
@@ -31,8 +31,9 @@ function floor() {
           mark=clamp(mark,0.,1.)*.5;}
         else{vec2 c=abs(vQ);float s=max(c.x,c.y);mark=ln(s-uR*.86,W)*.42;outgoingLight*=mix(.35,1.,1.-smoothstep(uR*.84,uR*.9,s));}
         float far=1.-smoothstep(uR*.9,uR*2.3,r);outgoingLight+=uLine*mark*(uFoe<.5?.5:.45);
-        #include <opaque_fragment>`).replace('#include <premultiplied_alpha_fragment>', `gl_FragColor=vec4(mix(uInk,gl_FragColor.rgb,far*far),1.);
-        if(uFlat>.5){vec2 c=abs(vQ);float s=max(c.x,c.y),on=step(uClip.x,gl_FragCoord.x)*step(gl_FragCoord.x,uClip.y);gl_FragColor=vec4(mix(mix(uShade,uGround,step(.5,getShadowMask())),uLine,ln(s-uR*.86,uR*.004)*.42),on*(1.-smoothstep(0.,fwidth(s),s-uR*.864)));}`); };
+        #include <opaque_fragment>`).replace('#include <premultiplied_alpha_fragment>', `gl_FragColor=vec4(mix(uInk,gl_FragColor.rgb,far*far),1.);`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        if(uFlat>.5){vec2 c=abs(vQ);float s=max(c.x,c.y),on=step(uClip.x,gl_FragCoord.x)*step(gl_FragCoord.x,uClip.y);gl_FragColor=vec4(mix(mix(uShade,uGround,step(.5,getShadowMask())),uLine,ln(s-uR*.86,uR*.004)*.42),on*(1.-smoothstep(0.,fwidth(vQ.y),c.y-uR*.864)));}`); };
   const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.receiveShadow = true; o.renderOrder = -2; o.userData.own = own; return o;
 }
 /** Behind the enemy stands what sent it: a black slab with one cold edge, and the little that edge lights of the air. Not behind an outline: there it is the wall. */
@@ -86,7 +87,7 @@ export function createStage(canvas, hooks) {
   function light(side, dark) {
     const L = LOOK[side], S = spec, dim = S.dim ?? []; flat = !!dark; hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * (dim[3] ?? 1); const R = S.r; for (const [i, [l, q]] of [[key, L.key], [rim, L.rim], [fill, L.fill]].entries()) { l.color.set(q[0]); l.intensity = q[1] * (dim[i] ?? 1); l.position.set(...q[2]).multiplyScalar(R / 4); l.position.y += S.y; l.target.position.set(0, S.y, 0); }
     const c = key.shadow.camera, e = Math.max(R, S.h, wide) * 1.15; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: .1, far: R * 7 }); c.updateProjectionMatrix();
-    scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; const q = ground.userData.own; q.uLine.value.set(L.line); q.uR.value = plot(S); q.uFoe.value = side === 'foes' ? 1 : 0; q.uFlat.value = dark ? 1 : 0; ground.material.color.set(L.floor[0]); q.uTint.value.set(L.floor[1]); ground.scale.set(R * 5.2, 1, R * 5.2);
+    scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; const q = ground.userData.own; q.uLine.value.set(L.line); q.uR.value = plot(S); q.uFoe.value = side === 'foes' ? 1 : 0; q.uFlat.value = dark ? 1 : 0; ground.material.color.set(L.floor[0]); q.uTint.value.set(L.floor[1]); ground.scale.set(plot(S) * 5.2, 1, plot(S) * 5.2);
     back.visible = side === 'foes' && !dark; rear.visible = flat; back.material.uniforms.uK.value = dim[4] ?? 1;
   }
   /** Where the model may stand on the canvas, in css pixels: w, h of the canvas and the free part of it. */

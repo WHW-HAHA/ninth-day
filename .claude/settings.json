@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo Context was just compacted. Before any further work read CLAUDE.md, docs/HANDOVER.md, docs/design/REVIEW.md and docs/PENDING.md in the project folder.",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "awk \"/^## /{n++} n==1\" \"$CLAUDE_PROJECT_DIR/CLAUDE.md\" 2>/dev/null || echo \"MACRO NOT LOADED: read CLAUDE.md section 1 by hand before acting.\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

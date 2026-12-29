@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Builder, rng } from '../builder.js';
 import { layout as L } from '../shared/layout.js';
 import { M, VOL, G, GATE0, C_TOWER, C_ON, C_OFF, CIRCUITS, bakeLights, lampCones, streaks, surface, onlyNear, QUIET } from './look.js';
-import { unit, numbers, tint, watch, letters, WIRE } from './lower.js';
+import { unit, together, numbers, tint, watch, letters, WIRE } from './lower.js';
 import * as X from './models.js';
 import { createBank, turned } from './bank.js';
 import { shared, farBank } from './world-far.js';
@@ -175,7 +175,7 @@ function gate(b, g, no, say) {
 /** Everything that can stand between the camera and the street, for lower.js: houses, walls, the two piers and the lintel of a gate, what hangs between two houses. */
 function units() {
   for (const h of L.buildings) unit([{ x: h.x, z: h.z, w: h.w, d: h.d, f: h.f, y0: 0, y1: h.h + 2 }], { house: true }); for (const w of L.walls) unit([{ x: w.x, z: w.z, w: w.w, d: w.d, f: w.f, y0: 0, y1: w.h + 1 }]);
-  for (const g of L.GATES) { const big = g.line === 0, h = g.door.h + (big ? 6 : 1), cl = g.line === 2 ? 7.4 : h - 7, half = g.half + 0.7, pw = max(2.4, (g.door.w - half * 2) / 2 + (big ? 2.4 : 0)), D = big ? 15 : g.line === 2 ? 5 : 11, l = hypot(g.d[0], g.d[1]), f = [g.d[0] / l, g.d[1] / l]; unit([...[-1, 1].map(s => ({ x: g.x + s * (half + pw / 2) * f[1], z: g.z - s * (half + pw / 2) * f[0], w: pw, d: D + 1.6, f, y0: 0, y1: h + 4 })), { x: g.x, z: g.z, w: half * 2, d: D, f, y0: cl, y1: h + 1 }]); }
+  for (const g of L.GATES) { const big = g.line === 0, h = g.door.h + (big ? 6 : 1), cl = g.line === 2 ? 7.4 : h - 7, half = g.half + 0.7, pw = max(2.4, (g.door.w - half * 2) / 2 + (big ? 2.4 : 0)), D = big ? 15 : g.line === 2 ? 5 : 11, l = hypot(g.d[0], g.d[1]), f = [g.d[0] / l, g.d[1] / l]; together(...[-1, 1].map(s => unit([{ x: g.x + s * (half + pw / 2) * f[1], z: g.z - s * (half + pw / 2) * f[0], w: pw, d: D + 1.6, f, y0: 0, y1: h + 4 }])), unit([{ x: g.x, z: g.z, w: half * 2, d: D, f, y0: cl, y1: h + 1 }])); }
   for (const s of L.spans) if (s.kind === 'gatehouse' || s.kind === 'skybridge') { const [a, c] = s.pts, l = hypot(c[0] - a[0], c[1] - a[1]) || 1; unit([{ x: (a[0] + c[0]) / 2, z: (a[1] + c[1]) / 2, w: s.w, d: l, f: [(c[0] - a[0]) / l, (c[1] - a[1]) / l], y0: s.y, y1: s.y + s.h + 1 }]); }
   for (const m of L.landmarks) if (m.type === 'torii' || m.type === 'archgate') unit([{ x: m.x, z: m.z, w: m.w + 6, d: 3, f: m.d, y0: 3.6, y1: 14 }]); else if (m.type === 'pillars') unit([{ x: m.x, z: m.z, w: m.w, d: m.len, f: [0, 1], y0: m.h - 2, y1: m.h + 1 }]);
   unit([{ x: T.x, z: T.z, w: 26, d: 26, f: [0, 1], y0: 0.9, y1: 110 }], { shy: true });

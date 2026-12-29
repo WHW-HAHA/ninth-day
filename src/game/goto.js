@@ -1,5 +1,5 @@
 // Click a notice, go there: whatever on the screen carries data-go="..." sends the player's own unit to that event by the same route as a right click.
-// Keys: gate:<index>, depot:<index>, crate:<id>, call:<kind> (the nearest depot, to call in a heavy unit there: callin.js), zone:<index> (its relay box), tower:0, at:<x>,<z> (a teammate's call), self (only brings the picture back).
+// Keys: gate:<index>, depot:<index>, crate:<id>, call:<kind> (the nearest depot, to call in a heavy unit there: callin.js), zone:<index> (its relay box), tower:0, chief:0 (within reach of the beast or boss the match ends with, and after it as it walks), at:<x>,<z> (a teammate's call), self (only brings the picture back).
 // The stick, WASD or a right click take over at any time; clicking the same notice again stops.
 import { UNITS } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
@@ -26,6 +26,7 @@ export function createGoto({ nav, cam, say, shut }) {
     }
     if (t === 'zone') return L.zones[i]?.relay ?? null;
     if (t === 'tower') { const l = Math.hypot(u.x - L.TOWER.x, u.z - L.TOWER.z) || 1, r = L.TOWER.r + 9; return [L.TOWER.x + (u.x - L.TOWER.x) / l * r, L.TOWER.z + (u.z - L.TOWER.z) / l * r]; }
+    if (t === 'chief') { const f = s.foes.find(f => f.type === 'boss' || f.type === 'siege'); if (!f) return null; const m = UNITS[p.kind].main, l = Math.hypot(u.x - f.x, u.z - f.z) || 1, r = Math.min(l, Math.max((m.min ?? 0) + 20, Math.min(60, m.range * 0.6))); return [f.x + (u.x - f.x) / l * r, f.z + (u.z - f.z) / l * r]; }
     if (t === 'at') { const q = v.split(',').map(Number); return q.every(Number.isFinite) ? q : null; }
     return null;
   }

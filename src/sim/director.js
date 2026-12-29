@@ -83,11 +83,29 @@ export function createDirector(S) {
   }
   function startBoss() {
     const i = weakest(), side = L.GATES[i].side, B = WAVES.boss; enter('boss', MATCH.bossMax); const type = here.beasts?.siege ? 'siege' : 'boss'; S.boss = spawnFoe(S, type, i, Math.sqrt(state.difficulty) * (here.boss ?? 1)); state.stats.bossGate = i;
-    state.gates.forEach((g, k) => { g.hot = L.GATES[k].side === side; }); plan = null; next = null; S.ev({ t: 'waveStart', wave: state.wave + 1, hot: [i], boss: true }); S.say(type, { gate: i, side }); bossPlan(i, B);
+    plan = null; next = null; S.ev({ t: 'waveStart', wave: state.wave + 1, hot: [i], boss: true }); S.say(type, { gate: i, side }); bossPlan(i, B);
   }
   function bossPlan(i, B) {
     const others = [...Array(G).keys()].filter(k => k !== i).sort((a, b) => hotCount[a] - hotCount[b] || a - b), hot = [i, ...others.slice(0, B.hot - 1)]; for (const k of hot) hotCount[k]++;
+    state.gates.forEach((g, k) => { g.hot = hot.includes(k); });       // hot means the same in every phase: the director is sending people there now (GD-079). The side the boss comes from: L.GATES[stats.bossGate].side
     plan = { wave: 9, hot, rate: B.rate, trickle: B.trickle, runners: B.runners, foes: [], t: 0, len: B.every };
+  }
+
+  /** gates[].next, for the way they lean outside and for pages: the gates of S.ahead(). Written in every step, whatever the phase. */
+  function show() { const a = ahead(); state.gates.forEach((g, i) => { g.next = !!a?.gates.includes(i); }); }
+  function ahead() { const { phase, phaseT, phaseLen } = state, k = phase === 'lull' || phase === 'muster' ? 1 : phase === 'wave' ? Math.min(1, 1 - (phaseLen - phaseT) / AHEAD) : 0; return k > 0 && next?.hot.length ? { gates: next.hot, k } : null; }
+
+  function turn() {
+    state.phaseT += DT; weigh(); const left = state.phaseLen - state.phaseT, last = state.wave >= MATCH.waves;
+    if (state.phase === 'boss') { gather(left); if (plan && plan.t > plan.len) { bossPlan(state.stats.bossGate, WAVES.boss); } feed(plan); return; }
+    // set out early enough to be at the gates when the wave is called
+    const until = state.phase === 'wave' && !last ? left + LULL : left; if (!next && !last && until <= WAVES.lead) next = planWave(state.wave + 1);
+    if (state.phase === 'wave' && last && until <= WAVES.lead && !next) next = { wave: 9, hot: [], rate: 0, trickle: 3, runners: 0, foes: [], t: 0, len: WAVES.lead };                       // a thin stream until the boss
+    gather(left); feed(plan); feed(next);
+    if (left > 0) return;
+    if (state.phase === 'muster') startWave();
+    else if (state.phase === 'wave') { S.ev({ t: 'waveEnd', wave: state.wave }); if (last) { startBoss(); return; } enter('lull', LULL); state.gates.forEach(g => { g.hot = false; }); if (MATCH.offerAfter.includes(state.wave)) S.offer(MATCH.offerAfter.indexOf(state.wave)); }
+    else startWave();
   }
 
   return {
@@ -95,18 +113,7 @@ export function createDirector(S) {
     /** The gates the next wave goes for, once that is settled; null before. */
     coming: () => (next?.hot.length ? next.hot : null),
     /** The same as soon as it may show, that is from the last AHEAD seconds of a wave on: { gates, k }, k: 0 to 1 how far, 1 from the first step of the pause; else null. The crowd outside gathers by it (sea.js), and a page that wants to point at those gates lights up by it (GD-060), so that both speak of the same gates from the same moment. */
-    ahead() { const { phase, phaseT, phaseLen } = state, k = phase === 'lull' || phase === 'muster' ? 1 : phase === 'wave' ? Math.min(1, 1 - (phaseLen - phaseT) / AHEAD) : 0; return k > 0 && next?.hot.length ? { gates: next.hot, k } : null; },
-    step() {
-      state.phaseT += DT; weigh(); const left = state.phaseLen - state.phaseT, last = state.wave >= MATCH.waves;
-      if (state.phase === 'boss') { gather(left); if (plan && plan.t > plan.len) { bossPlan(state.stats.bossGate, WAVES.boss); } feed(plan); return; }
-      // set out early enough to be at the gates when the wave is called
-      const until = state.phase === 'wave' && !last ? left + LULL : left; if (!next && !last && until <= WAVES.lead) next = planWave(state.wave + 1);
-      if (state.phase === 'wave' && last && until <= WAVES.lead && !next) next = { wave: 9, hot: [], rate: 0, trickle: 3, runners: 0, foes: [], t: 0, len: WAVES.lead };                       // a thin stream until the boss
-      gather(left); feed(plan); feed(next);
-      if (left > 0) return;
-      if (state.phase === 'muster') startWave();
-      else if (state.phase === 'wave') { S.ev({ t: 'waveEnd', wave: state.wave }); if (last) { startBoss(); return; } enter('lull', LULL); state.gates.forEach(g => { g.hot = false; }); if (MATCH.offerAfter.includes(state.wave)) S.offer(MATCH.offerAfter.indexOf(state.wave)); }
-      else startWave();
-    },
+    ahead,
+    step() { turn(); show(); },
   };
 }

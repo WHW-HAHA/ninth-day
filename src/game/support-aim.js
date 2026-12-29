@@ -10,13 +10,14 @@ import { groundY } from './world.js';
 import { DAY } from './day.js';
 import { T, zoneName } from './text.js';
 import { inside, wire } from './cards.js';
+import { GUNS } from './call-icons.js';
 
 const { hypot, atan2, ceil, max, min } = Math, K = SUPPORT.kinds, fmt = n => Math.round(n).toLocaleString('en-US'), price = k => K[k].price * CROWD_X, PULL = 7;      // PULL: metres before a drag says a direction
 const OURS = DAY ? [0.95, 0.42, 0.05] : [1.1, 0.55, 0.14], NOT = DAY ? [0.22, 0.24, 0.26] : [0.42, 0.45, 0.48];
 /** 48 x 48. Jets: two darts over a row of falling dots. Guns: three lines coming down into a circle. */
 const PICTURE = {
   jets: '<path d="M15 6l2.4 9 6.6 5v2.4l-6.6-1.6-.6 5.2 2.2 1.8v1.4L15 28l-4 1.2v-1.4l2.2-1.8-.6-5.2L6 22.4V20l6.6-5z"/><path d="M33 14l2.4 9 6.6 5v2.4l-6.6-1.6-.6 5.2 2.2 1.8v1.4L33 36l-4 1.2v-1.4l2.2-1.8-.6-5.2-6.6 1.6V28l6.6-5z"/><path d="M15 33v3M15 39v3M33 41v3" fill="none" stroke="currentColor" stroke-width="2.4"/>',
-  guns: '<path d="M40 5L28 21M29 3L21 17M44 16L33 27" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M24 31l-2.6-6.6 1.4-4.4 4 1.4 2.2 6z"/><ellipse cx="22" cy="34" rx="17" ry="9" fill="none" stroke="currentColor" stroke-width="2.2"/><ellipse cx="22" cy="34" rx="7" ry="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  guns: GUNS,
 };
 
 export function createSupportAim({ stage, input, sight, say, click }) {

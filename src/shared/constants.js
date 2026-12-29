@@ -207,7 +207,7 @@ export const WAVES = {
  * slide: closer than this to the wall they go along it. pace: of a walker's speed, close to the wall, along it, close to a gate, far out; push: how much closer together they come on where many are missing. wall, camp, lip: how much thicker on the wall, before a gate under attack (falling off over `wide` metres), beside an approach road. slack: room to move; most: bodies a cell at most.
  * steps: a round of the whole land takes so many steps; fill: share of what is missing that comes in from the edge in a round; head: share of those who set out that leave from the far end of the road, twice a round, the rest from all over.
  */
-export const SEA = { layer: 0.65, rise: 0.06, ebb: 0.45, boss: 1.8, main: 2.2, soon: 50, deep: 172, rim: 45, gather: [80, 125], quiet: 30, slide: 8, pace: [0.5, 0.2, 1.1, 1.6], push: 3, wall: 5, camp: 9, wide: 42, lip: 1.5, slack: 1.25, most: 11, steps: 20, fill: 0.2, head: 0.24 };
+export const SEA = { layer: 0.65, rise: 0.06, ebb: 0.45, boss: 1.8, main: 2.2, soon: 50, deep: 172, rim: 45, gather: [80, 125], quiet: 30, slide: 8, pace: [0.5, 0.2, 1.1, 1.6], push: 3, wall: 5, camp: 9, wide: 42, lip: 1.5, slack: 1.25, most: 11, steps: 20, fill: 0.2, head: 0.24, spare: 0.25 };       // spare: of those the director sends to a gate, no more than this share stays away because as many were shot outside the wall before (GD-085)
 
 /**
  * What differs from map to map, and nothing else does: units, weapons and rules are the same everywhere. flow: on top of WAVES.flow. gates: how much of a wave each barricade gets, in the order of layout.GATES (1: as much as any).

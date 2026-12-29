@@ -217,7 +217,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     for (const c of parked) field.shut[c] &= ~2; parked = [];
     for (const p of state.players) if (p.kind === 'anvil' && !p.down) field.around(p.x, p.z, UNITS.anvil.block - 2, c => { field.shut[c] |= 2; parked.push(c); });
   }
-  const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; S.support.clear(); S.fort.clear(); S.crates.clear(); if (S.stale) refreshFlow(); for (const g of state.gates) g.hot = false; for (const p of state.players) { drop(S, p); p.supply = p.tend = 0; p.call = ''; p.callT = 0; } derive(state, L); S.ev({ t: phase }); };
+  const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; S.support.clear(); S.fort.clear(); S.crates.clear(); for (const g of state.gates) g.hot = g.next = false; if (S.stale) refreshFlow(); field.finish(); S.sea.finish(); field.version++; tide(); /* nobody steps from here on: what was still being worked out is finished now (TECH-048) */ for (const p of state.players) { drop(S, p); p.supply = p.tend = 0; p.call = ''; p.callT = 0; } derive(state, L); S.ev({ t: phase }); };
 
   return {
     state, step, city: L.id, layout: L,

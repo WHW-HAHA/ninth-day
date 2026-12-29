@@ -7,7 +7,7 @@ const zh = {
   count: (n, u) => `${n} ${u}`, store: u => `${u} · 这一仓`, also: '仓里还有', each: (n, u) => `${n} ${u}`,
   times: { next: '下一件', full: '仓满' }, now2: '现在', full: '满', any: '什么时候交付都行，不扣东西。',
   rule: '关掉页面照样造。最多攒七天，满了就停。晚来不扣东西。', block: (s, n, u) => `${s}一格 ${n} ${u}。`,
-  go: '开工', deliver: '交付', nothing: '还没有成品', gave: '已送出',
+  go: '开工', deliver: '交付', whole: '交付全部', nothing: '还没有成品', gave: '已送出',
   line: { assembly: ['总装线', 'Assembly'], crates: ['装箱线', 'Crates'] }, dest: ['送哪座城', 'Destination'], stock: '库存 · 演示', supply: '后勤 · 演示', per: '一仓能造', shelf: '架上有半件',
   build: ['工段', 'Stations'], station: ['备料', '成形', '装配', '调试', '检验'], gain: '每建一段，产量加一成，一直有效。', bay: s => `${s}工段`, stands: (n, have) => `满 ${n} 工时建成 · 现有 ${have}`, all: '五段都建好了。', pace: p => `产量 ${p}%`, hour: '线开一小时记一工时，工时到了自己建，人不用在场。',
   count2: ['', '一', '两', '三', '四', '五'], built: n => `建成${n}段`, seen: '看过了', raised: (s, n, p) => (s.length > 1 ? [`连建${n}段：${s.join('、')}。`, `产量 ${p}%。`] : [`${s[0]}工段建成。`, `产量 ${p}%。`]),
@@ -24,7 +24,7 @@ const en = {
   count: n => `${n}`, store: () => 'in this store', also: 'Also in store', each: n => `× ${n}`,
   times: { next: 'Next one', full: 'Store full' }, now2: 'now', full: 'FULL', any: 'Deliver whenever you like. Nothing is lost.',
   rule: 'It keeps working with the page closed. It holds seven days of output, then stops. Coming late costs nothing.', block: (s, n) => `${s}: ${n} to a block.`,
-  go: 'START', deliver: 'DELIVER', nothing: 'NOTHING FINISHED YET', gave: 'Sent',
+  go: 'START', deliver: 'DELIVER', whole: 'DELIVER ALL', nothing: 'NOTHING FINISHED YET', gave: 'Sent',
   line: { assembly: ['ASSEMBLY LINE', ''], crates: ['CRATE LINE', ''] }, dest: ['DESTINATION', ''], stock: 'Stock · demo', supply: 'Supply · demo', per: 'a store holds', shelf: 'one begun',
   build: ['STATIONS', ''], station: ['Cutting', 'Forming', 'Fitting', 'Tuning', 'Checks'], gain: 'Each station adds a tenth to output, for good.', bay: s => `${s.toUpperCase()} STATION`, stands: (n, have) => `Stands at ${n} hours · now ${have}`, all: 'All five are built.', pace: p => `Output ${p}%`, hour: 'The line counts its own hours; when they are full the station stands, with or without you.',
   count2: ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'], built: n => `${n} BUILT`, seen: 'Noted', raised: (s, n, p) => (s.length > 1 ? [`${n[0]}${n.slice(1).toLowerCase()} stations built: ${s.join(', ')}.`, ` Output ${p}%.`] : [`${s[0]} station built.`, ` Output ${p}%.`]),
@@ -38,6 +38,6 @@ const en = {
 export const TEXT = { zh, en };
 /** Everything set in the serif. tools/forge-check.mjs fails if a character is missing from the font. */
 export function serif() {
-  const all = [zh, en].flatMap(t => [t.head, Object.values(t.now).slice(0, 3).map(a => a[0]), t.full, t.go, t.deliver, t.nothing, Object.values(t.line).map(a => a[0]), t.dest[0], t.build[0], t.station, t.station.map(t.bay), t.count2.map(t.built), t.log[0], t.oath, Object.values(t.city).map(a => a[0]), Object.values(t.item).map(a => a[0])]).flat(9).join('');
+  const all = [zh, en].flatMap(t => [t.head, Object.values(t.now).slice(0, 3).map(a => a[0]), t.full, t.go, t.deliver, t.whole, t.nothing, Object.values(t.line).map(a => a[0]), t.dest[0], t.build[0], t.station, t.station.map(t.bay), t.count2.map(t.built), t.log[0], t.oath, Object.values(t.city).map(a => a[0]), Object.values(t.item).map(a => a[0])]).flat(9).join('');
   let ascii = ''; for (let c = 32; c < 127; c++) ascii += String.fromCharCode(c); return [...new Set(all + ascii)].sort().join('');
 }

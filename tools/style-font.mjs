@@ -1,6 +1,6 @@
 // node tools/style-font.mjs : 把标记图集用的两种字体做成子集，写进 src/art/make/style-font.js（base64，游戏页是 file://，不能 fetch）。
 // 字表在 src/art/make/style-glyphs.js，改了字表就重跑。字体和门户一样：思源宋体 900（汉字）、Barlow Condensed Bold（数字和拉丁字母），都是 SIL OFL 1.1，来源见 src/portal/FONTS.md。
-// 需要 .tmp/py 里的 fontTools 和 brotli：pip install --target E:\last-street\.tmp\merge1\.tmp\py fonttools brotli
+// 需要 .tmp/py 里的 fontTools 和 brotli：pip install --target E:\last-street\.tmp\py fonttools brotli
 import { spawnSync } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import { gzipSync } from 'node:zlib';
 import { HANZI, LATIN } from '../src/art/make/style-glyphs.js';
 const py = `
