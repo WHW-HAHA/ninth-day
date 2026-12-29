@@ -5,7 +5,7 @@
 1. 原文「只有主会话可以改项目文件」按实际做法执行为：reviewer 只读；项目文件由主会话和它派出的开发 agent 改；提交和发布只由主会话做。
 2. 世界观分两半：设定的内在逻辑、和玩法是否自洽，归游戏设计 reviewer；文案、命名、气质、画面上怎么呈现，归美术 reviewer。
 3. 「几轮收敛不了」定为：同一个问题复审两轮没过，第三轮不再改，列给用户定。
-4. 技术 reviewer 还没有。性能和架构问题先由主会话按 `optimization.md` 自己把关。
+4. 技术 reviewer 12-29 开设（用户同意），角色在 `roles/technical-reviewer.md`，由主会话起草、用户可改；编号用 `TECH-001` 起。性能、联网、代码结构、设备适配的改动都要请他看。
 
 记录放在哪（用现有结构，不另起）：设计标准在 `docs/design/GDD.md`、`CITIES.md`、`EXPANSION.md`；美术标准（Art Bible）在 `docs/design/STYLE.md`；验收标准在 `docs/design/REVIEW.md`；评审原文在 `findings/`；逐条处理、不采纳的理由、用户的裁决在 `TRIAGE.md`；状态在 `STATUS.md`；通过的图在 `gallery/`。
 
