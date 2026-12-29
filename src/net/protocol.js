@@ -59,7 +59,7 @@ export class Reader {
 const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
 // One for every city: whoever holds another map is turned away as if he had another version.
 const versions = new Map(), versionFor = L => {
-  let h = 2166136261; for (const c of 'last-street/14' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES, SUPPORT.kinds, SUPPORT.keep, CRATE, FLEET, [SEA.deep, SEA.gather, SEA.quiet, SEA.slide, SEA.most, SEA.steps]])) h = hash(h, c.charCodeAt(0));
+  let h = 2166136261; for (const c of 'last-street/15' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES, SUPPORT.kinds, SUPPORT.keep, CRATE, FLEET, [SEA.deep, SEA.gather, SEA.quiet, SEA.slide, SEA.most, SEA.steps]])) h = hash(h, c.charCodeAt(0));
   for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); for (const b of seaMap(L).blocks) h = hash(h, b.q); return h;       // and where the sea outside can stand: it goes over the wire by the place of a square in that list
 };
 export const versionOf = city => { const L = layoutOf(city); if (!versions.has(L.id)) versions.set(L.id, versionFor(L)); return versions.get(L.id); };
@@ -96,7 +96,7 @@ const FOE = [
 const ZONE = [
   num('crowd', Q.crowd), c('light', z => some(z.light, Q.light), (z, v) => { z.light = v / Q.light; }), num('relayProgress', Q.relay), c('dark', z => (z.dark ? 1 : 0), (z, v) => { z.dark = !!v; }),
 ];
-const GATE = [c('hp', g => some(g.hp, 1), (g, v) => { g.hp = v; }), c('flags', g => (g.broken ? 1 : 0) | (g.hot ? 2 : 0) | (g.firm ? 4 : 0) | (g.seal ?? 0) << 3, (g, v) => { g.broken = !!(v & 1); g.hot = !!(v & 2); if (g.firm !== undefined || v & 4) g.firm = !!(v & 4); g.seal = v >> 3; }), num('maxHp', 1), c('sealT', (g, t, o) => until(g.sealT, t, o), (g, v, t) => { g.sealT = g.seal ? left(v, t) : 0; })];       // who is putting it up again, slot + 1, and until when
+const GATE = [c('hp', g => some(g.hp, 1), (g, v) => { g.hp = v; }), c('flags', g => (g.broken ? 1 : 0) | (g.hot ? 2 : 0) | (g.firm ? 4 : 0) | (g.next ? 8 : 0) | (g.seal ?? 0) << 4, (g, v) => { g.broken = !!(v & 1); g.hot = !!(v & 2); if (g.firm !== undefined || v & 4) g.firm = !!(v & 4); g.next = !!(v & 8); g.seal = v >> 4; }), num('maxHp', 1), c('sealT', (g, t, o) => until(g.sealT, t, o), (g, v, t) => { g.sealT = g.seal ? left(v, t) : 0; })];       // next: the next wave goes for it, which is what the sea outside leans by (SeaFlow.news): a page without it works out another way than the server. seal: who is putting it up again, slot + 1, and until when
 // Heaps across streets (C-097). Which cells they lie on follows from the middle and the way they face.
 const POST = [num('id', 1), num('slot', 1), num('x', Q.pos), num('z', Q.pos), c('dir', o => ang(o.dir), (o, v) => { o.dir = unang(v); }), hp('hp')];
 // Crates set down by jeeps (C.36): how much is left in half portions, and the tick they are gone at, which stands still

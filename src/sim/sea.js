@@ -46,7 +46,7 @@ const DOWN = [0, 0];
 export class SeaFlow {
   constructor(layout) { const M = this.M = seaMap(layout); Object.assign(this, SeaFlow.table(M.cells.length)); this.key = ''; this.pull = []; }
   static table(n) { return { goal: new Uint8Array(n), reach: new Float32Array(n), x: new Float32Array(n), z: new Float32Array(n) }; }
-  /** Which gates pull now, if that is not what this has been worked out for; else null: those under attack, those that are down, and gates[].next, those the next wave goes for. Nobody writes gates[].next yet: it has to go over the wire first, or a page and the server would lean different ways (TECH.md 10.4.1). gates: as in the state. */
+  /** Which gates pull now, if that is not what this has been worked out for; else null: those under attack, those that are down, and gates[].next, those the next wave goes for. All three go over the wire (GATE in src/net/protocol.js): whatever else is to count here has to go there too, or a page and the server lean different ways (TECH.md 10.4.1). gates: as in the state. */
   news(gates) { const { outer } = this.M, { pull } = this, on = i => +!!(gates[i].hot || gates[i].broken || gates[i].next); let same = pull.length === outer; for (let i = 0; i < outer && same; i++) same = pull[i] === on(i); return same ? null : Array.from({ length: outer }, (_, i) => on(i)); }
   /** All of it at once. Returns whether anything has changed. */
   aim(gates) { const pull = this.news(gates), n = this.goal.length; if (!pull) return false; this.goals(this, pull, 0, n); this.ways(this, 0, n); this.pull = pull; this.key = pull.join(''); return true; }
