@@ -109,6 +109,18 @@ sim.drainEvents()                      // 本步产生的事件数组
 - 音效用 WebAudio 合成（炮、枪、爆炸、雨声、警报），可静音。没人能替你听，写明「未经人耳验证」。
 - `window.__ready`、`window.__bench(n)` 保留，方便截图和测耗时。URL 参数：`?tier=high|mid|pad|low`、`?perf=1`（性能读数和复制按钮）、`?touch=1`、`?bots=1`（自己的位子也交给电脑，用于截图和演示）、`?seed=`、`?t=秒`（快进到某个时刻）。
 
+### 4.1 显卡上下文丢了怎么办（C-122，`src/game/gl-lost.js`）
+
+浏览器会收走页面的显卡：iPad 切到别的程序、内存紧张、驱动重启、显卡进程崩溃。**默认原地接回，不重新载入，这一局不丢**；只有显卡一直不还才重新载入。
+
+- **为什么能原地接回**：three.js 自己会重建着色器、贴图、渲染目标和内存里还有原件的缓冲。回不来的只有两类：
+  1. 上传后就丢掉原件的城市网格（`strips.js`、`city-world.js` 的 `onUpload`）。以前恢复后每帧报错就是因为它。现在 `createGlLost()` 接管 `BufferAttribute.onUpload`：原件交给一个后台线程压缩保存，接回时解开。新写的「上传后释放」照样用 `onUpload(function () { this.array = null; })`，不用另外登记。主线程不留原件；压缩包第八街区 0.4 MB、上海 1.1 MB、东京 1.0 MB（原来 2.2、8.8、7.7 MB）。倒下的路灯、树是直接写进缓冲的，用 `addUpdateRange` 记下的区间合并回去。
+  2. 只存在显卡上的状态：尸潮的位置（`newHorde()` 按规则里的密度重撒）、地上的血（按击杀数在关口前重画，和中途进场的人看到的一样，不是原来那几滩，街里的血不重画）、活动光的小图、投影贴图。都在 `main.js` 的 `back()` 里。**以后加了新的「只在显卡上累积」的东西，要在 `back()` 里补一句。**
+- **丢失期间**：循环停住（`lost.hold()`），单机的规则和声音都停；联机战斗照走，先发一条空指令，免得单位一直朝原方向走；回来后离开期间的枪声、爆炸不补放。
+- **说明页** `#gl`：正在接回（一句话加进度条）→ 自动消失。一分钟内第二次：降一档画质，停在页上等玩家按「再战」。8 秒没还（只算页面在前台的时间）：说明加按钮，按了才重新载入，绝不自动载入；这时才还回来，也照样原地接回。浏览器一开始就不给显卡，也是这一页。文字在 `text.js` 的 `gl`。
+- **联机重新载入**：`pagehide` 时 `net/client.js` 把座位存下来，页面带 `go=1` 直接回座；载入时间算在座位保留的 120 秒里（见 5.1）。
+- 检查：`node tools/heavy.mjs node tools/gl-lost-check.mjs [night|day|pad|menu|net]`，`WEBKIT=1` 换 Safari 内核。调试看 `__gl.info()`。
+
 ## 5. `src/net/` 和 `server/`
 
 - WebSocket，二进制。服务器 10 次/秒跑 sim，给每个客户端发：
@@ -117,10 +129,28 @@ sim.drainEvents()                      // 本步产生的事件数组
   - 街坊、关口、灯塔状态；事件。
 - 客户端上行：输入，20 次/秒以内。
 - 目标：每人下行 < 20 KB/秒。写一个脚本量出来。
-- 一个房间 = 一局 = 30 个位子。进房即接管一个电脑位；满了开新房。断线 10 秒内可回到原位。
+- 一个房间 = 一局 = 30 个位子。进房即接管一个电脑位；满了开新房。房间按城市分（C-106，分房顺序见 5.1）；一间房出异常只重开这一间，一分钟内连着第 4 次才关房。昼夜按局定，全房相同（`Room` 的 `day`，改下一局用 `nextDay`）。断线当时电脑代打，120 秒内可回到原位（见 5.1）。
 - 传输层做成适配器：`server/node.mjs`（`ws`，本机和自建主机用）和 `server/worker.js`（Cloudflare Durable Object，一房一个对象）。两者共用 `src/net/room.js`。
 - 基本防作弊：输入限速、移动速度校验。杀伤全部由服务器算，客户端说了不算。
 - `tools/netbench.mjs`：起本机服务器，连 30 个模拟客户端，加 200 毫秒延迟，报告流量和服务器每步耗时。
+
+### 5.1 人在不在、切后台、出错（C-106、C-123，以 `src/net/room.js`、`client.js` 为准）
+
+- **怎样算有人**（GD-029）：由页面上报。`session.touch()` 在页面上任何指针、触摸、按键、滚轮事件时调（结算页、地图、拖镜头都算；`event.repeat` 不调），里面限成每秒一次，发 `CLIENT.touch`（1 字节）。电脑正在代打时只有按下、点、推才算，鼠标移过不算；这时页面不发指令，接回那一下只接回、保留走路的意思，不开火、不放技能（C-124，`src/game/takeover.js`）。命令本身有变化（按键、点按、摇杆）也算；鼠标指的地方变了不算。移动键一直按着，从最后一次别的动作起最多算 90 秒（`HOLD`）。
+- **45 秒没人**（`IDLE`）：座位交给电脑开，名字、单位、战功留着；这时只认新的动作，一直按着的旧键不算。
+- **页面看不见时**（`document.hidden`）：客户端当场发一次空命令，以后重发的也是空命令（重发不能停，它兼做收到快照的回执，停了 10 秒会被当成断线）。这段时间 `session.input()` 不起作用。电脑已经在开时什么都不改，免得被当成人回来了。上一条能把「一直按着」算有人，靠的就是这一条，两条不能只留一条。
+- **切回来时的事件**：看不见的时候、以及断档 1 秒以上之后的第一张整图，事件只留 `client.js` 的 `lasting()` 列的那些，每种只留最后一个：新一局、胜负、断线重连、每个关口和防线、谁还在扫射、自己的呼叫和修筑、一条警报。画面要靠某种新事件记住状态时，把它加进那张表。
+- **断线事件**：`{ t: 'net', status, why }`，`why` 是 `BYE` 里的数。`7`（`idle`）= 离开太久，座位已经让出，页面不会自动重连。
+- **断线**：当时就由电脑代打，座位和战功留 120 秒（`GRACE`）。页面这边 120 秒内一直重连，重新载入页面 115 秒内也回原座位。
+- **让座**（TECH-017、GD-029）：30 个座位都有人时，120 秒（`YIELD`）没动静的座位里，最久的那个让给新来的人，断线的和挂机的一样算。挂机满 10 分钟（`EVICT`）直接请出去；没人了房间就停。
+- **被请出去的人**：留存的战功按令牌记在房间里（`room.kept`），这一局内回到这个房间任何座位就还给他；载具和电脑挣的战功归下一个坐这里的人。页面收到 `BYE.idle` 会记住房间和令牌，下次 `connect()` 自己用上。
+- **分房顺序**（`pickRoom`）：原来的房间 → 有空位的（有人的优先，再看人多）→ 能让座的满房 → 开新房。朋友所在的房间等有了组队再加。
+- **日志**：`room broke down`、`command refused`、`slow step`（一步超过 200 毫秒，分规则和发送两个数，每房每分钟最多一行）格式相同，都带房号、城市、种子、步数。
+- **`/stats`**：哪间房报不出数，那一行是 `{ id, error: true }`，其余照常。
+- **Worker 版**：大厅按地址限次数，每个地址 60 秒 20 次，超过回 `BYE.busy`；记数只在内存里，大厅休眠后清零。
+- **协议号** `last-street/14`（C-123）。校验里除了常量和可走的格子，还有尸海能站的方格（TECH-042）。
+- **预热**：`server/node.mjs` 启动时三座城各铺一遍（街道、房屋、尸海地图），第一个人进某座城时别的房间不用等。Worker 版不预热：一间房一个对象，进来才知道是哪座城，慢也只慢它自己。
+- **同步表**：每行的改动用 32 位掩码，一张表最多 32 列，超过时构造就报错。玩家表现在 31 列。单位最多 8 种（玩家表里只有 3 位），超过时协议文件一加载就报错。
 
 ## 6. 验收
 
@@ -310,7 +340,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 
 ### 8.8 协议
 
-版本号随数值和地图变，改了 `src/shared` 之后必须 `node build.mjs` 并重启服务器，否则页面会收到版本不符。快照里「自己的单位」多了一个精确的 `stamina`。瞄准分量改成 1/90 米一档，范围 ±364。
+版本号随数值和地图变，改了 `src/shared` 之后必须 `node build.mjs` 并重启服务器，否则页面会收到版本不符。现在是 `last-street/14`（见 5.1）。`welcome` 和 `match` 两条消息末尾各有 1 个字节的昼夜，页面现在还没读。快照里「自己的单位」多了一个精确的 `stamina`。瞄准分量改成 1/90 米一档，范围 ±364。
 
 **一帧多少**：整局平均约 550 字节（含事件，每秒 10 帧）；战功每秒发一次，`call`、`callT` 只在呼叫时发，`haste` 每波变一次，光柱只在转动时发。追人的方向不下发，客户端自己算（8.10），抽查中 99% 以上的丧尸方向和服务器一致。
 
@@ -367,17 +397,21 @@ sim.drainEvents()                      // 本步产生的事件数组
 - **服务器每帧发一小段字节**（`ruin.takeNews()`，夹在事件和正文之间）：哪个开间在哪一步要塌到第几层、朝哪边、谁打的；哪几格瓦砾被踩低了多少；墙上新开的洞。两端用同一份 `step()` 各自算出落点和高度，**不发碎块，也不发每一格落了多少**。平均每帧 2 字节，最多 33 字节；没有事发生时 1 个字节（长度 0）。
 - **中途加入、丢帧、切回页面**：完整状态里带一份 `ruin.snapshot()`（塌过的开间、耐久、瓦砾高度、还在空中的），画面直接摆成现状，不重放。
 - **核对**：每隔几秒的校验值里异或了 `ruinSum()`，对不上就重新要一份完整状态。
+- **页面怎么画才不卡（C-111，`src/game/ruin.js`）**：规则走步的那一帧，页面只收消息；画面和页面地图的活按每帧约 2.5 毫秒分到后面几帧做（积压超过 0.3 秒就加倍），先做看得见、听得见的。每帧跑的代码里不读 `innerWidth` 之类会触发排版的值。大贴图只传变了的块。
 - **确定性**：只用整数和加减乘除开方，方向用写死的 16 个（各家浏览器的 sin、cos 末位不同）；一步之内的顺序固定（先换地图，再算塌，再砸人，再踩低）；尸群换路只在 20 的倍数步，页面在同一步换。
 - **地图多大都行**：格数从 `L.grid.n` 取（第八街区 160，上海、东京 240），不写死坐标。
 - **开关**：`createSim({ ruins: false })` 时楼不受伤，其余照旧；没有楼被打中时，开和关的结果逐位一致。
 - 协议号升到 `last-street/7`；击杀事件的武器多了 `rubble`。
+- **落在街上的爆炸（C-100）**：`Ruin.hit()` 多一个参数 `blast`（米）。大于武器自己的 `r` 时走 `burst()`：每栋楼找离爆心最近、还立着的开间，在 `blast` 以内、中间没隔着别的楼，就在那段墙上按距离打折算一次伤害。不传时和原来逐位一致。`S.ruin.shell(…, r)`、`S.ruin.blast({ …, r })` 把爆炸半径带进来。
+- **谁能弄塌多少**在 `src/sim/ruin.js` 的 `ruin.may`，数字在 `RULES`（`bots`、`bossShare`、`houses`、`corner`、`open`、`big`）。`books.corners` 是只掉了角的楼，`books.houses` 是按整栋记的楼；「动过几栋」要两个合起来数。`RULES.boss` 是 Boss 踩瓦砾的速度，别和 `bossShare` 混。
+- `S.ruin.shoulder(f, r)`：Boss、攻城兽走过时靠一下楼，`foes.js` 和 `beasts.js` 各调一行。
 
-### 8.15 军械体系（C-091）
+### 8.15 联邦装备（C-091）
 
-- **`players[].arsenal`**：`'cn'`、`'us'`、`'ru'`，画哪一套模型。只管外观，规则里没有一处读它。编号和缺省在 `src/shared/constants.js`（`ARSENALS`、`arsenalOf`，不认识的一律当 `cn`）。
+- **`players[].arsenal`**：`'cn'`、`'us'`、`'ru'`，画哪一套模型。键名是旧的：`cn` = 亚洲联邦，`us` = 美洲联邦，`ru` = 欧洲联邦（`WORLD.md` 第 0 节）。现在只管外观，规则层还没有一处读它；联邦的规则差别（`EXPANSION.md` 5.3）还没做。编号和缺省在 `src/shared/constants.js`（`ARSENALS`、`arsenalOf`，不认识的一律当 `cn`）。
 - **谁是哪一套**：网址带 `arsenal=`（门户给的），`sim.join(slot, { name, arsenal })` 记到座位上；电脑玩家是 `slot % 3`，所以每个关口三队正好各一套。真人离开后座位变回电脑的那一套；换一局跟着人走。
 - **网络**：协议号 `last-street/8`。不加字节：状态里和 `kind` 挤同一列（`kind | arsenal << 2`，很少变，平时不发）；进房间的 `hello` 里放在标志字节的第 1、2 位（第 0 位仍是「带了令牌」）。最多放得下四套。
-- **画面**：`models.js` 的四个函数多一个参数 `sys`；同一个兵种、队伍色、体系、远近只做一次，之后复制。
+- **画面**：`models.js` 的四个函数多一个参数 `sys`；同一个兵种、队伍色、联邦、远近只做一次，之后复制。
 
 ### 8.16 三种兽（C-092，规则见 GDD C.32）
 
@@ -391,12 +425,14 @@ sim.drainEvents()                      // 本步产生的事件数组
 ### 8.17 战机和舰炮（C-094，规则见 GDD C.30）
 
 - **叫法**：代码里这一类叫 `support`（`strike` 已经是游隼的火箭巢）。种类 `jets`、`guns`；打出来的武器名 `bomb`、`shell`。数值全在 `SUPPORT`，规则在 `src/sim/support.js`（`S.support`）。
-- **状态** `state.support[种类] = { ready, at, end, x, z, dir, slot, arsenal }`：`ready` 能再叫的那一步，`at` 第一颗落地的那一步（0 = 没有在路上），`end` 最后一颗。画面的红线和倒计时只看它，中途进来的人也看得到。
-- **指令** `cmd.support = { kind, x, z, dir }`，按一下。一人一步只算最后一个。被拒时发 `refused { slot, kind, why }`。能不能叫问 `supportReady(state, p, kind)`，这里行不行问 `supportPlace(L, sight, kind, x, z, dir, day)`，离红线多远问 `supportGap`；页面和服务器用同一份。
+- **状态** `state.support[种类] = { ready, at, end, x, z, dir, slot, arsenal }`：`ready` 能再叫的那一步，`at` 第一颗落地的那一步（0 = 没有在路上），`end` 最后一颗。画面的黑黄警示条和倒计时只看它，中途进来的人也看得到。
+- **指令** `cmd.support = { kind, x, z, dir }`，按一下。一人一步只算最后一个。被拒时发 `refused { slot, kind, why }`。能不能叫问 `supportReady(state, p, kind)`，这里行不行问 `supportPlace(L, sight, kind, x, z, dir, day)`，离落弹范围多远问 `supportGap`；页面和服务器用同一份。
 - **事件**：`support { kind, slot, arsenal, x, z, dir }`（叫成了）；每颗炮弹落地前 1.3 秒一个 `shot { w: 'shell', tx, tz, ft }`；每颗落地一个 `blast { w: 'bomb' | 'shell' }`；人和兽照旧走 `wipe`、`hitFoe`，楼照旧走 `S.ruin.blast`（战机当 `strike` 算，舰炮当两枚火箭算）。
 - **没人叫时**：不取随机数、不动任何别的状态。第八街区、上海、东京四个种子整局 9000 步和 C-094 之前逐位一致；`sim-test` 里钉了一个参照值。
 - **网络**：协议号当时是 `last-street/10`。`cmd` 的标志位 128 = 带一次呼叫，多 7 字节；快照头多 14 个整数列，两次呼叫之间不变，不占字节。
-- **画面**：`src/game/support-view.js`（红线、倒计时、信号弹、弹道、大爆炸、小地图）、`jets.js`（三个体系的战机，两架一次画完，影子是一整片，跟着下面的屋顶和街面平滑地升降，两架也是一次；贴着每个屋檐铺会碎成认不出的几块）、`support-aim.js`（两张卡、选地点）。红线用 `guides.js` 的 `BAND`、`ZONE`，和别的瞄准线同一次绘制。
+- **画面**：`src/game/support-view.js`（黑黄警示条、倒计时、信号弹、弹道、大爆炸、小地图）、`jets.js`（三个联邦的战机，两架一次画完，影子是一整片，跟着下面的屋顶和街面平滑地升降，两架也是一次；贴着每个屋檐铺会碎成认不出的几块）、`support-aim.js`（两张卡、选地点）。黑黄警示条用 `guides.js` 的 `LINE`、`RING`、`DISC`，和别的瞄准线同一次绘制。
+- **上帝视角（C-100）**：`src/game/director.js` 是纯计算（不碰页面和 three），`createWatch(L)` 吃对局事件和状态，吐出镜头该在哪；`src/game/watch-ui.js` 管镜头交接、座位、暗场、文字和入口。`main.js` 只在镜头那一行问 `god.frame()`，返回真就不再跟单位；听音位置、透视中心改用 `rig.focus`。`cam.watching` 为真时左键单击不停火、单指拖动画面。检查：`node tools/director-check.mjs`（`--quick` 每城一局）。
+- **双指缩放**在 `src/game/pinch.js`，范围和滚轮同用 `rig.zmin / zmax`。
 - **选地点时的指针**归 `input.grab`：有人设了它，左键和手指就不再开火、不再拖镜头；右键、Esc 调 `grab.stop()`。
 - **平衡工具**：`tools/balance.mjs … --quiet` 关掉电脑队友的支援，`--foot` 一样都不许叫。
 
@@ -414,7 +450,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 | `fonts.css`、`fonts.json` | 由 `tools/portal-font.py` 生成，不手改 |
 | `land.js` | 陆地数据 |
 
-**命令**：`node tools/portal-build.mjs` 只打包门户；`portal-check.mjs` 走一遍操作，查缺字、出界、重叠、对比度（约 17 秒）；`portal-shots.mjs`（`VER=v2`）出图；`portal-bench.mjs` 量体积、帧、内存；`portal-webkit.mjs` 用 Safari 内核打开。
+**命令**：`node tools/portal-build.mjs` 只打包门户；`portal-check.mjs` 走一遍操作，查缺字、出界、重叠、对比度（全跑约四分钟；可以分段：`node tools/portal-check.mjs words,desk`，段名 `words desk hand record works hd pad phone safari side window cars rest`，不写就全跑，图在 `.tmp/portal-check/<时间>/`）；`portal-shots.mjs`（`VER=v2`）出图；`portal-bench.mjs` 量体积、帧、内存；`portal-webkit.mjs` 用 Safari 内核打开。
 
 **改了文案**：先 `python tools/portal-font.py`（重做字体子集，要 `.tmp/py` 里的 fontTools 和 `.tmp/fonts` 里的 Barlow，见 `src/portal/FONTS.md`），再打包。漏跑时 `portal-check` 会报缺哪个字。新加的宋体文字要加进 `serif()`。
 
@@ -438,7 +474,22 @@ sim.drainEvents()                      // 本步产生的事件数组
 
 城市的坐标、战区方位、主厂、能不能进（`open`）在 `war.js` 的 `CITIES`；战区的名字在 `text.js` 的 `fronts`，关卡的名字和说明在 `level`。
 
-**存在浏览器里的**：`ls.name`（和游戏共用）、`ls.arsenal`（`cn` / `us` / `ru`）、`ls.intro`（看过开场）、`ls.lang`、`ls.trained`（点过训练入口）。`?lang=en` 可以指定语言。
+**存在浏览器里的**：`ls.name`（和游戏共用）、`ls.arsenal`（选的联邦：`cn` 亚洲 / `us` 美洲 / `ru` 欧洲）、`ls.intro`（不再放开场：点过「去第八街区」或「看六城战局」任一个就写上，GD-026）、`ls.lang`、`ls.trained`（点过训练入口）、`ls.seen`（见过的敌人，见下）、`ls.forge`（工厂的进度，`src/forge/desk.js`）。浏览器不让存时（隐私窗口、有的浏览器直接打开文件），`main.js` 的 `keep()` 记在页面里，同时放进这个窗口的 `history.state.ls`：刷新、从对局返回都还在，关掉窗口就没了，登记页会写明。`?lang=en` 可以指定语言。
+
+**`ls.seen`**（`src/portal/dossier/seen.js`，档案收录用；门户只读，对局还没写它）：
+
+```
+{"v":1,"foes":{"walker":2,"dog.shanghai":1}}
+```
+
+- `v`：格式版本。意思变了才换号，加新敌人不换。
+- `foes`：每种见过的敌人一个数。`1` = 被自己小队的灯照到过（给轮廓、名字、一句话）；`2` = 自己参与打死过（全给）。没有这一项 = 没见过。数字只升不降。
+- id：`walker brute spitter boss`，兽按城分：`dog.shanghai dog.tokyo charger.shanghai charger.tokyo siege.shanghai siege.tokyo`。
+- 整条记录没有或读不出来：全部打开。
+- 写的时候用 `seen.js` 的 `note()`：不认识的内容保留。
+- 试页面：`portal.html?seen=none | 1 | 2 | walker:2,dog.shanghai:1`，不动浏览器里的记录。
+
+**工厂页地址**：`forge.html?city=shanghai|tokyo|newyork|paris|london|petersburg`（门户城市卡拼的；不写或不认识就是上海）。语言和昵称从浏览器里读。
 
 **进游戏的地址**（同一个目录，全部由 `main.js` 的 `play(city)` 拼）：
 
@@ -466,7 +517,7 @@ useCity(new URLSearchParams(location.search).get('city'));      // 不认识的�
 
 联网时把同一个 id 交给会话：`connect({ …, city: layout.id })`（联网部分是单独打的包，自己不知道页面选了什么）。换城市要重新加载页面。旧的具名导入（`GATES`、`zones`、`grid`、`walkable`……）是活绑定，指向选中的图。
 
-**规则、服务器、工具**：`layoutOf('tokyo')` 拿布局；`createSim({ city: 'tokyo.1' })`；`new Room({ city })`；`node server/node.mjs` 按 `?city=` 分房间，城市对不上的页面会被拒（协议版本里含地图）。同一个进程可以同时有几张图。`server/worker.js`（Cloudflare 那份）还只开第八街区。
+**规则、服务器、工具**：`layoutOf('tokyo')` 拿布局；`createSim({ city: 'tokyo.1' })`；`new Room({ city })`；`node server/node.mjs` 按 `?city=` 分房间，城市对不上的页面会被拒（协议版本里含地图）。同一个进程可以同时有几张图。`server/worker.js`（Cloudflare 那份）同样按 `?city=` 分房间（C-106；没在真的 Cloudflare 上试过）。
 
 **加一张图**：写 `tools/city-<名>.mjs`（设计：路、水、关口、地标、每块地盖什么），`node tools/city-make.mjs <名>` 生成 `src/shared/city/<名>.js`（不要手改），在 `layout.js` 的 `CITIES` 和 `constants.js` 的 `CITY` 各加一行，然后 `city-check`、`city-table`、`city-plan --v vN`、`balance --city <名>`。
 
@@ -514,6 +565,25 @@ useCity(new URLSearchParams(location.search).get('city'));      // 不认识的�
 - **网络**：协议号 `last-street/11`。关口多一列 `sealT`，标志位里多谁在封；`posts` 是一张新表，格子不传，两边用 `across()` 从中间一格和朝向算出同一批。指令放在 `kind` 那个字节里（5、6），包没有变长。
 - **没人用时**：不取随机数、不动别的状态，第八街区和 C-097 之前逐位一致。电脑队友只在有里层的地图重封，不放路障。
 - **画面**：`src/game/works.js`（卡、公报、火花、复灯那一圈光）、`heaps.js`（全部路障两次绘制，没有时 0 次）、模型 `prop.roadblock`。
+
+### 10.4.1 墙外的尸海（C-101，规则见 GDD C.37，`src/sim/sea.js`，数值 `SEA`）
+
+- **放在哪**：人就在 `field.walkers` 里，放在「墙外、不能走」的格子（`seaMap(L).land`）。所以所有武器、瞄准、清点都不用知道有尸海，账还是 `spawned - killed = 全场`。街上的规则（`field.step`、咬人）不碰这些格子。`createSim({ sea: false })` 关掉它。
+- **怎么走**：`SeaFlow.aim(关口)` 算出每一格归哪个关口、朝哪走，只看哪些关口被攻打、已破、以及 `gates[].next`，纯函数，页面自己算同一份。只在这些变的时候重算，写进同一张流场表给画面用。规则里分段算（`SEA_PIECE` 格一段，每步 `SEA_PIECES` 段，约 5 步），没算完先用旧的；`aim()` 仍是一次算完，给页面用。**`gates[].next` 现在没人写**：要先进协议，不然页面和服务器朝向不一样。进协议时在 `director.js` 的 `step()` 末尾每步写 `const a = S.ahead(); state.gates.forEach((g, i) => { g.next = !!a?.gates.includes(i); });`，两边的流向就会一起认，`sea.js` 不用再改。
+- **一步只走二十分之一的格子**，离关口近的先走，一秒一轮。每格最多往两个邻格挪，再和一个邻格匀一匀；格子有上限（形状 × 这个关口该有多少人）。
+- **该有多少**：`seaLevel({ flow, wave, difficulty, tide, boss })` 是底层，**城市、波次、难度只从这里进**；`director.js` 的 `load(i)` 是这个关口还没放出来的人，刚排好的一波用十几秒慢慢加进来（`EASE`）。不够的从地图边缘 45 米的一圈补，一轮（两秒）补差额的两成。**欠账比还没来的人多的关口不再补人**（GD-048）。
+- **下一波打哪，墙外就在哪变厚（GD-059）**：`S.ahead()` 给出 `{ gates, k }`，从一波的最后 15 秒起有值，k 从 0 匀速到 1，间歇和集结里是 1，首领前是 null。这些口按 `SEA.main` 倍算，正在打的那些同时退回 1 倍。走路来不及，所以 `lean()` 每轮把别处多出来的人的一半「挪」过去：总数和欠账不变，只在没有灯照到的格子里减和加。`S.coming()` 的含义没变。
+- **间歇里墙外打死的不翻倍（GD-047）**：`field.lull` 是间歇的倍数，只乘在墙内的格子（`field.home`）上；`field.toll` 只剩灭灯的那一项。`field.take()` 把用掉的弹数记在 `field.spent`，`weapons.js` 用它扣，不再除以 `toll`。
+- **开销**：格子按「轮到的先后」排成一条连续的表（`job`、`how`），一步顺着读；`field.js` 的 `go`、`share` 同理，找路 `spread()` 用固定的桶，不再每次新建数组。改之前之后逐位相同，改这几处循环要用同一个种子比一次。量法和数字见 CHANGELOG C-101。
+- **记账**：导演要放 n 个人时先问 `sea.settle(i, n)`（扣掉在墙外死的），放出来后 `sea.left(i, n)`，同样多的人从引道远端附近离开尸海。不取随机数。
+- **网络**：协议号当时是 `last-street/13`（C-123 起是 14）。尸海按 16 米一块、每块 6 位、每步发二十分之一，平均每步约 20–35 字节；流向不发。页面用 `SeaWire` 摊回每一格。
+- **电脑队友**：`bots.js` 的粗格（16 米）加上 `S.sea.coarse`，连枷和远程支援会挑墙外厚的地方。
+- **画面**：`horde.js` 的 `walk` 是街道加尸海；一帧画多少人不变，街上的先画，尸海分剩下的、至少四成。画不下的由贴地的密度片表现（`swarm.js`，会动的头点），拉远时一片盖 2 格或 4 格，绘制次数不变。全图时墙外的红先做一次模糊，看不出引道的边线。
+- **引道**：上海、东京的引道在 `bake.js` 里张成喇叭口（`FLARE`），能走的墙外格子上海 1,982 → 4,967、东京 2,294 → 5,799。第八街区不变。
+
+- **寻路分几步算（C-132）**：`field.reroute()` 只记下请求，之后每步 `field.step()` 做 `PIECE` 格，第八街区约 3 步、上海 5 步、东京 6 步；算好的那一步 `flow`、`route`、`version` 一起换，`field.laid` 为真一次。没算好之前用旧的。中间又来新请求，只留最新的一个。按格数分段，不看时钟，所以同种子同结果。第一次、以及 `field.finish()`（给测试和工具）是一次算完。改了路立刻要读 `field.route` 的测试，先调 `finish()`。
+- **寻路缓存（C-132）**：`Ways(most)` 是有上限的表，满了丢最久没用的那份，数组接着用。`navField` 64 份、`airField` 48 份、`ruin.js` 的 `ways` 96 份（`RULES.ways`）。
+- **墙外引道**每个关口隔一步走一次、一次走两步的路（`field.turn`），省一半。
 
 ### 10.5 每张图自己的数（`constants.js` 的 `CITY`）
 

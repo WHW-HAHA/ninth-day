@@ -305,7 +305,7 @@
 | 四个大数 | 沦陷 · 幸存 · 参战 · 生产 | FALLEN · ALIVE · FIGHTING · FORGING |
 | 沦陷的说明 | 1,934 座城，还亮着 6 座 | 6 of 1,934 cities still lit |
 | 幸存的说明 | 天算清点 · 今日零点截获 | PROVIDENCE tally · intercepted 00:00 UTC |
-| 参战、生产的说明 | 进行中的战斗 56 场 / 今日交付 N 辆（N 从零点起累计，全天约 226–259 辆；参战约 21 万，生产约 63 万，都是演示数字。不写在线人数：在线数永远不许造假，等有后端再加真实的） | 56 battles under way / N delivered today |
+| 参战、生产的说明 | 进行中的战斗 56 场 / 今日交付 N 辆 · 不计你的工厂（N 从零点起累计，是六座城军工厂的演示数，全天约 226–259 辆；参战约 21 万，生产约 63 万，都是演示数字，幸存、参战、生产旁边各有一个「演示」小框。不写在线人数：在线数永远不许造假，等有后端再加真实的） | 56 battles under way / N delivered today · your works not counted |
 | 天数 | 零日后第 812 天 | DAY 812 |
 | 攻势横条 | 天算攻势 · 伦敦 · 剩余 36:12:07 | PROVIDENCE OFFENSIVE · LONDON · 36:12:07 |
 | 城市卡 | 静默强度 · 库存 · 缺口 · 三个战区 | SILENCE · STOCK · SHORTFALL · FRONTS |
