@@ -64,7 +64,7 @@
 |---|---|---|---|---|
 | 技术评审（Opus） | 看「联网并进主脚本」（C-168，固定补丁 `.tmp/s2/c168.patch`，TECH-100 起） | — | 只读 | 00:08 |
 | 开发 agent（Opus） | 城市数据分开下载（S3，C-178） | — | `build.mjs`、`docs/play/index.html`、`tools/release.mjs`、`tools/alone-check.mjs`、新 `tools/city-pack.mjs`、`TECH.md` 两节 | 00:08 |
-| 技术评审（Opus） | 看同一份补丁（TECH-089 起） | — | 只读 | 00:03 |
+| 开发 agent（Opus） | 车不插进楼里，返工一版（C-164，在副本 `.tmp/f7/tree/`，出 `f7-v2.patch`） | — | 副本 | 00:16 |
 | 开发 agent（Opus） | 黑处能叫战机和舰炮、修三处呼叫错误（C-176） | ls-combat | `src/sim/support.js`、`src/game/` 的 `support-aim`、`callin`、`cards`、`text`、`GDD.md`、`sim-test`、`call-check` | 23:55 |
 | 设计评审（Opus） | 看教学规则的结果（C-177，补丁 `.tmp/teach/c177.patch`，GD-190 起） | — | 只读 | 00:16 |
 | 美术（Fable） | 第八街区小样（C-169），只剩写报告 | nd-city、nd-env-light | `src/game/b8-dusk.js`、`look.js`、`block-world.js` 等 | 00:15 恢复 |
