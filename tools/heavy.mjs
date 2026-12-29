@@ -25,7 +25,8 @@ for (;;) {
   if (Date.now() - t0 > MAX) { console.error('[heavy] gave up waiting, nothing was run'); process.exit(75); }
   await sleep(1500 + Math.random() * 2500);
 }
-const child = spawn(args[0], args.slice(1), { stdio: 'inherit' }), done = code => { fs.rmSync(mine, { force: true }); process.exit(code); };
+const env = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=4096`.trim() };      // one runaway test must not take the whole machine's memory
+const child = spawn(args[0], args.slice(1), { stdio: 'inherit', env }), done = code => { fs.rmSync(mine, { force: true }); process.exit(code); };
 note.child = child.pid ?? 0; fs.writeFileSync(mine, JSON.stringify(note)); setTimeout(leave, 6000).unref();       // the door stays shut while the new one warms up
 child.on('error', e => { leave(); console.error('[heavy]', e.message); done(127); }); child.on('exit', (c, s) => { leave(); done(c ?? (s ? 1 : 0)); });
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { child.kill(); leave(); });
