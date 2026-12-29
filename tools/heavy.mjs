@@ -1,11 +1,11 @@
 // Queue for heavy commands (owner, 2026-12-29): this computer must stay under 90 % processor load.
-//   node tools/heavy.mjs node tools/net-test.mjs          waits for a slot and for load under 75 %, then runs the command
+//   node tools/heavy.mjs node tools/net-test.mjs          waits for a slot and for load under 65 %, then runs the command
 //   node tools/heavy.mjs --alone node tools/pad-bench.mjs  waits until nothing else runs and keeps the others out: for timing
-//   At most 6 at once, and only while load is under 75 % and 4 GB of memory are free.
+//   At most 5 at once, and only while load is under 65 % (6 and 75 % let it peak over 90 %) and 4 GB of memory are free.
 //   node tools/heavy.mjs --status                          load now and who is running
 // Waits at most 8 minutes (WAIT=seconds), then gives up with exit code 75: try again later, it is not a failed test.
 import os from 'node:os'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tmp', 'heavy'), DOOR = path.join(DIR, 'door'), SLOTS = 6, START = 75, FREE = 4 * 2 ** 30, MAX = Number(process.env.WAIT ?? 480) * 1000;
+const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tmp', 'heavy'), DOOR = path.join(DIR, 'door'), SLOTS = 5, START = 65, FREE = 4 * 2 ** 30, MAX = Number(process.env.WAIT ?? 480) * 1000;
 fs.mkdirSync(DIR, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms)), alive = p => { try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const ticks = () => os.cpus().reduce((a, c) => { const t = c.times, all = t.user + t.nice + t.sys + t.idle + t.irq; return [a[0] + all - t.idle, a[1] + all]; }, [0, 0]);
