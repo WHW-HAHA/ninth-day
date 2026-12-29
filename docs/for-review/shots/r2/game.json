@@ -1,0 +1,942 @@
+{
+ "tokyo_night_near_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=near"
+ ],
+ "tokyo_night_near_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=near; all DOM but #view hidden"
+ ],
+ "tokyo_night_tactical_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=tactical"
+ ],
+ "tokyo_night_tactical_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=tactical; all DOM but #view hidden"
+ ],
+ "tokyo_night_battle_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=battle"
+ ],
+ "tokyo_night_battle_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=battle; all DOM but #view hidden"
+ ],
+ "tokyo_night_map_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=map"
+ ],
+ "tokyo_night_map_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=map; all DOM but #view hidden"
+ ],
+ "shanghai_night_near_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=near"
+ ],
+ "shanghai_night_near_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=near; all DOM but #view hidden"
+ ],
+ "shanghai_night_tactical_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=tactical"
+ ],
+ "shanghai_night_tactical_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=tactical; all DOM but #view hidden"
+ ],
+ "shanghai_day_near_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=near"
+ ],
+ "shanghai_night_battle_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=battle"
+ ],
+ "shanghai_night_battle_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=battle; all DOM but #view hidden"
+ ],
+ "shanghai_day_near_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=near; all DOM but #view hidden"
+ ],
+ "shanghai_day_tactical_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=tactical"
+ ],
+ "shanghai_night_map_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=map"
+ ],
+ "shanghai_day_tactical_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=tactical; all DOM but #view hidden"
+ ],
+ "shanghai_night_map_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=map; all DOM but #view hidden"
+ ],
+ "shanghai_day_battle_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=battle"
+ ],
+ "shanghai_day_battle_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=battle; all DOM but #view hidden"
+ ],
+ "shanghai_day_map_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=map"
+ ],
+ "shanghai_day_map_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=413.7&slot=24 1920x1080; ran 6 s, war frozen, camera zoom=map; all DOM but #view hidden"
+ ],
+ "tokyo_night_start_zh_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&seed=12 1920x1080; start page"
+ ],
+ "tokyo_night_start_zh_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&seed=12 1920x1080; start page; all DOM but #view hidden"
+ ],
+ "shanghai_night_start_zh_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&seed=12 1920x1080; start page"
+ ],
+ "shanghai_night_start_zh_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&seed=12 1920x1080; start page; all DOM but #view hidden"
+ ],
+ "shanghai_day_start_zh_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&seed=12 1920x1080; start page"
+ ],
+ "shanghai_day_start_zh_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&seed=12 1920x1080; start page; all DOM but #view hidden"
+ ],
+ "tokyo_night_end_lost_zh_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=901.4&slot=3 1920x1080; played to the end (lost)"
+ ],
+ "tokyo_night_end_lost_zh_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=901.4&slot=3 1920x1080; played to the end (lost); all DOM but #view hidden"
+ ],
+ "shanghai_day_end_won_zh_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=879.8&slot=3 1920x1080; played to the end (dawn)"
+ ],
+ "shanghai_day_end_won_zh_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=879.8&slot=3 1920x1080; played to the end (dawn); all DOM but #view hidden"
+ ],
+ "tokyo_day_near_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=near"
+ ],
+ "tokyo_day_near_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=near; all DOM but #view hidden"
+ ],
+ "shanghai_night_end_won_zh_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=879.8&slot=3 1920x1080; played to the end (dawn)"
+ ],
+ "tokyo_day_tactical_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=tactical"
+ ],
+ "tokyo_day_tactical_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=tactical; all DOM but #view hidden"
+ ],
+ "shanghai_night_end_won_zh_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=879.8&slot=3 1920x1080; played to the end (dawn); all DOM but #view hidden"
+ ],
+ "tokyo_day_battle_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=battle"
+ ],
+ "tokyo_day_battle_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=battle; all DOM but #view hidden"
+ ],
+ "tokyo_day_map_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=map"
+ ],
+ "tokyo_day_map_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=224.6&slot=19 1920x1080; ran 6 s, war frozen, camera zoom=map; all DOM but #view hidden"
+ ],
+ "block8_night_near_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=near"
+ ],
+ "block8_night_near_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=near; all DOM but #view hidden"
+ ],
+ "block8_night_tactical_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=tactical"
+ ],
+ "block8_night_tactical_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=tactical; all DOM but #view hidden"
+ ],
+ "block8_night_battle_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=battle"
+ ],
+ "block8_night_battle_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=battle; all DOM but #view hidden"
+ ],
+ "block8_night_map_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=map"
+ ],
+ "block8_night_map_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=map; all DOM but #view hidden"
+ ],
+ "block8_day_near_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=near"
+ ],
+ "block8_day_near_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=near; all DOM but #view hidden"
+ ],
+ "block8_day_tactical_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=tactical"
+ ],
+ "block8_day_tactical_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=tactical; all DOM but #view hidden"
+ ],
+ "block8_day_battle_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=battle"
+ ],
+ "block8_day_battle_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=battle; all DOM but #view hidden"
+ ],
+ "block8_day_map_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=map"
+ ],
+ "block8_day_map_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=169.1&slot=0 1920x1080; ran 6 s, war frozen, camera zoom=map; all DOM but #view hidden"
+ ],
+ "tokyo_day_start_zh_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&seed=12 1920x1080; start page"
+ ],
+ "tokyo_day_start_zh_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&seed=12 1920x1080; start page; all DOM but #view hidden"
+ ],
+ "block8_night_start_zh_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&seed=12 1920x1080; start page"
+ ],
+ "block8_night_start_zh_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&seed=12 1920x1080; start page; all DOM but #view hidden"
+ ],
+ "block8_day_start_zh_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&seed=12 1920x1080; start page"
+ ],
+ "block8_day_start_zh_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&seed=12 1920x1080; start page; all DOM but #view hidden"
+ ],
+ "block8_night_end_lost_zh_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=871.3&slot=3 1920x1080; played to the end (lost)"
+ ],
+ "block8_night_end_lost_zh_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=night&tier=high&bots=1&seed=12&t=871.3&slot=3 1920x1080; played to the end (lost); all DOM but #view hidden"
+ ],
+ "block8_day_end_lost_zh_1920x1080.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=871.3&slot=3 1920x1080; played to the end (lost)"
+ ],
+ "block8_day_end_lost_zh_1920x1080_noui.jpg": [
+  "组8 第八街区现状",
+  "index.html?city=block8&time=day&tier=high&bots=1&seed=12&t=871.3&slot=3 1920x1080; played to the end (lost); all DOM but #view hidden"
+ ],
+ "shanghai_night_start_zh_1133x744.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=shanghai&time=night&tier=high&seed=12 1133x744; start page"
+ ],
+ "shanghai_night_start_zh_1133x744_noui.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=shanghai&time=night&tier=high&seed=12 1133x744; start page; all DOM but #view hidden"
+ ],
+ "tokyo_day_end_lost_zh_1920x1080.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=901.4&slot=3 1920x1080; played to the end (lost)"
+ ],
+ "tokyo_day_end_lost_zh_1920x1080_noui.jpg": [
+  "组1 同一时刻五个尺度",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=901.4&slot=3 1920x1080; played to the end (lost); all DOM but #view hidden"
+ ],
+ "shanghai_day_start_zh_1133x744.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=shanghai&time=day&tier=high&seed=12 1133x744; start page"
+ ],
+ "shanghai_day_start_zh_1133x744_noui.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=shanghai&time=day&tier=high&seed=12 1133x744; start page; all DOM but #view hidden"
+ ],
+ "tokyo_night_start_zh_1133x744.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=tokyo&time=night&tier=high&seed=12 1133x744; start page"
+ ],
+ "tokyo_night_start_zh_1133x744_noui.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=tokyo&time=night&tier=high&seed=12 1133x744; start page; all DOM but #view hidden"
+ ],
+ "shanghai_night_end_won_zh_1133x744.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=879.8&slot=3 1133x744; played to the end (dawn)"
+ ],
+ "shanghai_night_end_won_zh_1133x744_noui.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=879.8&slot=3 1133x744; played to the end (dawn); all DOM but #view hidden"
+ ],
+ "shanghai_day_end_won_zh_1133x744.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=879.8&slot=3 1133x744; played to the end (dawn)"
+ ],
+ "shanghai_day_end_won_zh_1133x744_noui.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=879.8&slot=3 1133x744; played to the end (dawn); all DOM but #view hidden"
+ ],
+ "tokyo_night_end_lost_zh_1133x744.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=901.4&slot=3 1133x744; played to the end (lost)"
+ ],
+ "tokyo_night_end_lost_zh_1133x744_noui.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=901.4&slot=3 1133x744; played to the end (lost); all DOM but #view hidden"
+ ],
+ "tokyo_day_start_zh_1133x744.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=tokyo&time=day&tier=high&seed=12 1133x744; start page"
+ ],
+ "tokyo_day_start_zh_1133x744_noui.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=tokyo&time=day&tier=high&seed=12 1133x744; start page; all DOM but #view hidden"
+ ],
+ "shanghai_night_gaze_tactical_f1.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=184.0&slot=24 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "shanghai_night_gaze_tactical_f2.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=184.0&slot=24 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "shanghai_night_gaze_tactical_f3.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=184.0&slot=24 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "shanghai_day_gaze_tactical_f1.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=184.0&slot=24 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "shanghai_day_gaze_tactical_f2.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=184.0&slot=24 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "shanghai_day_gaze_tactical_f3.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=184.0&slot=24 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "shanghai_night_gaze_map_f1.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=189.0&slot=24 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "shanghai_night_gaze_map_f2.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=189.0&slot=24 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "shanghai_night_gaze_map_f3.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=189.0&slot=24 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "shanghai_day_gaze_map_f1.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=189.0&slot=24 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "shanghai_day_gaze_map_f2.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=189.0&slot=24 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "shanghai_day_gaze_map_f3.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=189.0&slot=24 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "tokyo_night_gaze_tactical_f1.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=184.0&slot=19 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "tokyo_night_gaze_tactical_f2.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=184.0&slot=19 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "tokyo_night_gaze_tactical_f3.jpg": [
+  "组4 注视光带 三帧",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=184.0&slot=19 1920x1080; lull before wave, stepped until the bar is near the unit; frames 0.35 s apart"
+ ],
+ "shanghai_night_line_before_map.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; zoom=map, before the line is lost"
+ ],
+ "tokyo_night_gaze_map_f1.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=189.0&slot=19 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "shanghai_night_fall_battle_f1.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "tokyo_night_gaze_map_f2.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=189.0&slot=19 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "shanghai_night_fall_battle_f2.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "shanghai_night_fall_battle_f3.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "tokyo_night_gaze_map_f3.jpg": [
+  "组4 注视光带 三帧(全图)",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=189.0&slot=19 1920x1080; zoom=map; frames 1.5 s apart"
+ ],
+ "shanghai_night_line_lost_map.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; zoom=map, about 11 s after line 0 was lost"
+ ],
+ "shanghai_night_relight_map_a.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; barricades of line 0 put back by test hook (sim.debug), 1.2 s after"
+ ],
+ "shanghai_night_relight_map_b.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; same, 7 s after"
+ ],
+ "tokyo_day_end_lost_zh_1133x744.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=901.4&slot=3 1133x744; played to the end (lost)"
+ ],
+ "tokyo_day_end_lost_zh_1133x744_noui.jpg": [
+  "组3 开始页和结算页 1133x744(改前现状,ART-001 未在测试版里)",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=901.4&slot=3 1133x744; played to the end (lost); all DOM but #view hidden"
+ ],
+ "shanghai_day_line_before_map.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; zoom=map, before the line is lost"
+ ],
+ "shanghai_day_fall_battle_f1.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "shanghai_day_fall_battle_f2.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "shanghai_day_fall_battle_f3.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "shanghai_day_line_lost_map.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; zoom=map, about 11 s after line 0 was lost"
+ ],
+ "shanghai_day_relight_map_a.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; barricades of line 0 put back by test hook (sim.debug), 1.2 s after"
+ ],
+ "shanghai_day_relight_map_b.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=454.3&slot=24 1920x1080; same, 7 s after"
+ ],
+ "tokyo_night_line_before_map.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; zoom=map, before the line is lost"
+ ],
+ "tokyo_night_fall_battle_f1.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "tokyo_night_fall_battle_f2.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "tokyo_night_fall_battle_f3.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "tokyo_night_line_lost_map.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; zoom=map, about 11 s after line 0 was lost"
+ ],
+ "tokyo_night_relight_map_a.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; barricades of line 0 put back by test hook (sim.debug), 1.2 s after"
+ ],
+ "tokyo_night_relight_map_b.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=tokyo&time=night&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; same, 7 s after"
+ ],
+ "tokyo_day_line_before_map.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; zoom=map, before the line is lost"
+ ],
+ "tokyo_day_fall_battle_f1.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "tokyo_day_fall_battle_f2.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "tokyo_day_fall_battle_f3.jpg": [
+  "组4 落光 三帧",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; line 0 lost, camera on the column (zoom 2.2); frames 0.7 s apart"
+ ],
+ "tokyo_day_line_lost_map.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; zoom=map, about 11 s after line 0 was lost"
+ ],
+ "tokyo_day_relight_map_a.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; barricades of line 0 put back by test hook (sim.debug), 1.2 s after"
+ ],
+ "tokyo_day_relight_map_b.jpg": [
+  "组7 失守和复灯 全图",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=489.3&slot=19 1920x1080; same, 7 s after"
+ ],
+ "shanghai_day_guns_circle.jpg": [
+  "组6 白昼落弹圈压在尸群上",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=414.7&slot=24 1920x1080; support.call('guns', free) on the crowd outside gate 8; warning mark shown"
+ ],
+ "shanghai_day_guns_circle_noui.jpg": [
+  "组6 白昼落弹圈压在尸群上",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=414.7&slot=24 1920x1080; support.call('guns', free) on the crowd outside gate 8; warning mark shown; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege1_tactical.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 1"
+ ],
+ "shanghai_night_siege1_tactical_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 1; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege1_tactical_wide.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 1"
+ ],
+ "shanghai_night_siege1_tactical_wide_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 1; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege1_battle.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 1"
+ ],
+ "shanghai_night_siege1_battle_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 1; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege2_tactical.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 2"
+ ],
+ "shanghai_night_siege2_tactical_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 2; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege2_tactical_wide.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 2"
+ ],
+ "shanghai_night_siege2_tactical_wide_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 2; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege2_battle.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 2"
+ ],
+ "shanghai_night_siege2_battle_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 2; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege3_tactical.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 3"
+ ],
+ "shanghai_night_siege3_tactical_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 3; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege3_tactical_wide.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 3"
+ ],
+ "shanghai_night_siege3_tactical_wide_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 3; all DOM but #view hidden"
+ ],
+ "shanghai_day_jets_circle.jpg": [
+  "组6 白昼落弹圈压在尸群上",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=414.7&slot=24 1920x1080; support.call('jets', free) on the crowd outside gate 8; warning mark shown"
+ ],
+ "shanghai_day_jets_circle_noui.jpg": [
+  "组6 白昼落弹圈压在尸群上",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=414.7&slot=24 1920x1080; support.call('jets', free) on the crowd outside gate 8; warning mark shown; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege3_battle.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 3"
+ ],
+ "shanghai_night_siege3_battle_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 3; all DOM but #view hidden"
+ ],
+ "shanghai_day_jets_pass_f1.jpg": [
+  "组6 战机通场",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=414.7&slot=24 1920x1080; as above, during the pass, frames 0.3 s apart"
+ ],
+ "shanghai_day_jets_pass_f2.jpg": [
+  "组6 战机通场",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=414.7&slot=24 1920x1080; as above, during the pass, frames 0.3 s apart"
+ ],
+ "shanghai_day_jets_pass_f3.jpg": [
+  "组6 战机通场",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=414.7&slot=24 1920x1080; as above, during the pass, frames 0.3 s apart"
+ ],
+ "shanghai_day_jets_pass_f4.jpg": [
+  "组6 战机通场",
+  "index.html?city=shanghai&time=day&tier=high&bots=1&seed=12&t=414.7&slot=24 1920x1080; as above, during the pass, frames 0.3 s apart"
+ ],
+ "tokyo_day_guns_circle.jpg": [
+  "组6 白昼落弹圈压在尸群上",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=225.6&slot=19 1920x1080; support.call('guns', free) on the crowd outside gate 6; warning mark shown"
+ ],
+ "tokyo_day_guns_circle_noui.jpg": [
+  "组6 白昼落弹圈压在尸群上",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=225.6&slot=19 1920x1080; support.call('guns', free) on the crowd outside gate 6; warning mark shown; all DOM but #view hidden"
+ ],
+ "tokyo_day_jets_circle.jpg": [
+  "组6 白昼落弹圈压在尸群上",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=225.6&slot=19 1920x1080; support.call('jets', free) on the crowd outside gate 6; warning mark shown"
+ ],
+ "tokyo_day_jets_circle_noui.jpg": [
+  "组6 白昼落弹圈压在尸群上",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=225.6&slot=19 1920x1080; support.call('jets', free) on the crowd outside gate 6; warning mark shown; all DOM but #view hidden"
+ ],
+ "tokyo_day_jets_pass_f1.jpg": [
+  "组6 战机通场",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=225.6&slot=19 1920x1080; as above, during the pass, frames 0.3 s apart"
+ ],
+ "tokyo_day_jets_pass_f2.jpg": [
+  "组6 战机通场",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=225.6&slot=19 1920x1080; as above, during the pass, frames 0.3 s apart"
+ ],
+ "tokyo_day_jets_pass_f3.jpg": [
+  "组6 战机通场",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=225.6&slot=19 1920x1080; as above, during the pass, frames 0.3 s apart"
+ ],
+ "tokyo_day_jets_pass_f4.jpg": [
+  "组6 战机通场",
+  "index.html?city=tokyo&time=day&tier=high&bots=1&seed=12&t=225.6&slot=19 1920x1080; as above, during the pass, frames 0.3 s apart"
+ ],
+ "gray320/tokyo_night_near_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_near_1920x1080.jpg"
+ ],
+ "gray320/tokyo_night_near_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_near_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_night_tactical_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_tactical_1920x1080.jpg"
+ ],
+ "gray320/tokyo_night_tactical_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_tactical_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_night_battle_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_battle_1920x1080.jpg"
+ ],
+ "gray320/tokyo_night_battle_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_battle_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_night_map_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_map_1920x1080.jpg"
+ ],
+ "gray320/tokyo_night_map_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_map_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_night_near_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_near_1920x1080.jpg"
+ ],
+ "gray320/shanghai_night_near_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_near_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_night_tactical_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_tactical_1920x1080.jpg"
+ ],
+ "gray320/shanghai_night_tactical_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_tactical_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_day_near_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_near_1920x1080.jpg"
+ ],
+ "gray320/shanghai_night_battle_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_battle_1920x1080.jpg"
+ ],
+ "gray320/shanghai_night_battle_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_battle_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_day_near_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_near_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_day_tactical_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_tactical_1920x1080.jpg"
+ ],
+ "gray320/shanghai_night_map_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_map_1920x1080.jpg"
+ ],
+ "gray320/shanghai_day_tactical_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_tactical_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_night_map_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_map_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_day_battle_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_battle_1920x1080.jpg"
+ ],
+ "gray320/shanghai_day_battle_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_battle_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_day_map_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_map_1920x1080.jpg"
+ ],
+ "gray320/shanghai_day_map_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_map_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_night_start_zh_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_start_zh_1920x1080.jpg"
+ ],
+ "gray320/tokyo_night_start_zh_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_start_zh_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_night_start_zh_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_start_zh_1920x1080.jpg"
+ ],
+ "gray320/shanghai_night_start_zh_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_start_zh_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_day_start_zh_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_start_zh_1920x1080.jpg"
+ ],
+ "gray320/shanghai_day_start_zh_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_start_zh_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_night_end_lost_zh_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_end_lost_zh_1920x1080.jpg"
+ ],
+ "gray320/tokyo_night_end_lost_zh_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_night_end_lost_zh_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_day_end_won_zh_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_end_won_zh_1920x1080.jpg"
+ ],
+ "gray320/shanghai_day_end_won_zh_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_day_end_won_zh_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_day_near_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_near_1920x1080.jpg"
+ ],
+ "gray320/tokyo_day_near_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_near_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_night_end_won_zh_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_end_won_zh_1920x1080.jpg"
+ ],
+ "gray320/tokyo_day_tactical_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_tactical_1920x1080.jpg"
+ ],
+ "gray320/tokyo_day_tactical_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_tactical_1920x1080_noui.jpg"
+ ],
+ "gray320/shanghai_night_end_won_zh_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of shanghai_night_end_won_zh_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_day_battle_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_battle_1920x1080.jpg"
+ ],
+ "gray320/tokyo_day_battle_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_battle_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_day_map_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_map_1920x1080.jpg"
+ ],
+ "gray320/tokyo_day_map_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_map_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_day_start_zh_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_start_zh_1920x1080.jpg"
+ ],
+ "gray320/tokyo_day_start_zh_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_start_zh_1920x1080_noui.jpg"
+ ],
+ "gray320/tokyo_day_end_lost_zh_1920x1080_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_end_lost_zh_1920x1080.jpg"
+ ],
+ "gray320/tokyo_day_end_lost_zh_1920x1080_noui_gray320.jpg": [
+  "组2 320 宽灰度",
+  "grey 320px of tokyo_day_end_lost_zh_1920x1080_noui.jpg"
+ ],
+ "shanghai_night_siege4_tactical.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 4"
+ ],
+ "shanghai_night_siege4_tactical_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 4; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege4_tactical_wide.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 4"
+ ],
+ "shanghai_night_siege4_tactical_wide_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 4; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege4_battle.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 4"
+ ],
+ "shanghai_night_siege4_battle_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 4; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege5_tactical.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 5"
+ ],
+ "shanghai_night_siege5_tactical_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 5; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege5_tactical_wide.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 5"
+ ],
+ "shanghai_night_siege5_tactical_wide_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 5; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege5_battle.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 5"
+ ],
+ "shanghai_night_siege5_battle_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 5; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege6_tactical.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 6"
+ ],
+ "shanghai_night_siege6_tactical_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1; moment 6; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege6_tactical_wide.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 6"
+ ],
+ "shanghai_night_siege6_tactical_wide_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=1.8; moment 6; all DOM but #view hidden"
+ ],
+ "shanghai_night_siege6_battle.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 6"
+ ],
+ "shanghai_night_siege6_battle_noui.jpg": [
+  "组5 攻城兽进场",
+  "index.html?city=shanghai&time=night&tier=high&bots=1&seed=12&t=658.0&slot=24 1920x1080; camera on the siege beast, zoom=battle; moment 6; all DOM but #view hidden"
+ ],
+ "audio_overview_v7.jpg": [
+  "组9 声音总览(部分:不含静音两秒和塔受伤环境声)",
+  "不是新拍的:docs/art/sheets/sound/v7-总览.png(12-29 07:30)缩存为 jpg"
+ ]
+}

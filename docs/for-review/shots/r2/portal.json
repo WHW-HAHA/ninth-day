@@ -1,0 +1,270 @@
+{
+ "intro_line1_zh_1920x1080.jpg": [
+  "开场",
+  "portal.html 1920x1080; __portal.go('intro')"
+ ],
+ "intro_line3_zh_1920x1080.jpg": [
+  "开场",
+  "portal.html 1920x1080; __portal.go('intro') + Space x2"
+ ],
+ "intro_last_zh_1920x1080.jpg": [
+  "开场",
+  "portal.html 1920x1080; __portal.go('intro') + Escape"
+ ],
+ "intro_line3_en_1920x1080.jpg": [
+  "开场",
+  "portal.html 1920x1080; lang('en'), go('intro') + Space x2"
+ ],
+ "intro_line1_zh_390x844.jpg": [
+  "开场",
+  "portal.html 390x844; __portal.go('intro')"
+ ],
+ "intro_line3_zh_390x844.jpg": [
+  "开场",
+  "portal.html 390x844; __portal.go('intro') + Space x2"
+ ],
+ "intro_last_zh_390x844.jpg": [
+  "开场",
+  "portal.html 390x844; __portal.go('intro') + Escape"
+ ],
+ "intro_line3_en_390x844.jpg": [
+  "开场",
+  "portal.html 390x844; lang('en'), go('intro') + Space x2"
+ ],
+ "login_empty_zh_1920x1080.jpg": [
+  "登记",
+  "portal.html 1920x1080; __portal.go('login')"
+ ],
+ "login_picked_zh_1920x1080.jpg": [
+  "登记",
+  "portal.html 1920x1080; __portal.go('login'); document.querySelector('[data-arsenal=cn] .pick').click()"
+ ],
+ "login_error_zh_1920x1080.jpg": [
+  "登记",
+  "portal.html 1920x1080; __portal.go('login'); document.querySelector('.foot .pick').click()"
+ ],
+ "login_empty_zh_1133x744.jpg": [
+  "登记",
+  "portal.html 1133x744; __portal.go('login')"
+ ],
+ "login_picked_zh_1133x744.jpg": [
+  "登记",
+  "portal.html 1133x744; __portal.go('login'); document.querySelector('[data-arsenal=cn] .pick').click()"
+ ],
+ "login_error_zh_1133x744.jpg": [
+  "登记",
+  "portal.html 1133x744; __portal.go('login'); document.querySelector('.foot .pick').click()"
+ ],
+ "login_empty_zh_390x844.jpg": [
+  "登记",
+  "portal.html 390x844; __portal.go('login')"
+ ],
+ "login_picked_zh_390x844.jpg": [
+  "登记",
+  "portal.html 390x844; __portal.go('login'); document.querySelector('[data-arsenal=cn] .pick').click()"
+ ],
+ "login_error_zh_390x844.jpg": [
+  "登记",
+  "portal.html 390x844; __portal.go('login'); document.querySelector('.foot .pick').click()"
+ ],
+ "login_empty_en_1920x1080.jpg": [
+  "登记",
+  "portal.html 1920x1080; __portal.lang('en'); __portal.go('login')"
+ ],
+ "login_picked_en_1920x1080.jpg": [
+  "登记",
+  "portal.html 1920x1080; __portal.lang('en'); __portal.go('login'); document.querySelector('[data-arsenal=cn] .pick').click()"
+ ],
+ "login_error_en_1920x1080.jpg": [
+  "登记",
+  "portal.html 1920x1080; __portal.lang('en'); __portal.go('login'); document.querySelector('.foot .pick').click()"
+ ],
+ "archive_ch1_index_zh_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.go('archive')"
+ ],
+ "archive_ch5_zh_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.go('archive'); document.getElementById('ch5').scrollIntoView()"
+ ],
+ "archive_ch6_zh_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.go('archive'); document.getElementById('ch6').scrollIntoView()"
+ ],
+ "archive_six_cities_zh_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.go('archive'); document.getElementById('six').scrollIntoView()"
+ ],
+ "archive_sayings_zh_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.go('archive'); document.getElementById('words').scrollIntoView()"
+ ],
+ "archive_ch1_index_zh_390x844.jpg": [
+  "档案",
+  "portal.html 390x844; __portal.go('archive')"
+ ],
+ "archive_ch5_zh_390x844.jpg": [
+  "档案",
+  "portal.html 390x844; __portal.go('archive'); document.getElementById('ch5').scrollIntoView()"
+ ],
+ "archive_ch6_zh_390x844.jpg": [
+  "档案",
+  "portal.html 390x844; __portal.go('archive'); document.getElementById('ch6').scrollIntoView()"
+ ],
+ "archive_six_cities_zh_390x844.jpg": [
+  "档案",
+  "portal.html 390x844; __portal.go('archive'); document.getElementById('six').scrollIntoView()"
+ ],
+ "archive_sayings_zh_390x844.jpg": [
+  "档案",
+  "portal.html 390x844; __portal.go('archive'); document.getElementById('words').scrollIntoView()"
+ ],
+ "archive_ch1_index_en_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.lang('en'); __portal.go('archive')"
+ ],
+ "archive_ch5_en_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.lang('en'); __portal.go('archive'); document.getElementById('ch5').scrollIntoView()"
+ ],
+ "archive_ch6_en_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.lang('en'); __portal.go('archive'); document.getElementById('ch6').scrollIntoView()"
+ ],
+ "archive_six_cities_en_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.lang('en'); __portal.go('archive'); document.getElementById('six').scrollIntoView()"
+ ],
+ "archive_sayings_en_1920x1080.jpg": [
+  "档案",
+  "portal.html 1920x1080; __portal.lang('en'); __portal.go('archive'); document.getElementById('words').scrollIntoView()"
+ ],
+ "globe_first_order_card_zh_1920x1080.jpg": [
+  "地球",
+  "portal.html 1920x1080; __portal.order()"
+ ],
+ "globe_first_zh_1920x1080.jpg": [
+  "地球",
+  "portal.html 1920x1080; __portal.go('globe')"
+ ],
+ "globe_shanghai_offensive_zh_1920x1080.jpg": [
+  "地球",
+  "portal.html 1920x1080; __portal.setTime(1798503164000); __portal.select('shanghai')"
+ ],
+ "globe_shanghai_no_offensive_zh_1920x1080.jpg": [
+  "地球",
+  "portal.html 1920x1080; __portal.setTime(1798477964000); __portal.select('shanghai')"
+ ],
+ "globe_nowebgl_zh_1920x1080.jpg": [
+  "地球",
+  "portal.html 1920x1080; getContext('webgl') forced to null, go('globe')"
+ ],
+ "globe_first_order_card_zh_390x844.jpg": [
+  "地球",
+  "portal.html 390x844; __portal.order()"
+ ],
+ "globe_first_zh_390x844.jpg": [
+  "地球",
+  "portal.html 390x844; __portal.go('globe')"
+ ],
+ "globe_shanghai_offensive_zh_390x844.jpg": [
+  "地球",
+  "portal.html 390x844; __portal.setTime(1798503164000); __portal.select('shanghai')"
+ ],
+ "globe_shanghai_no_offensive_zh_390x844.jpg": [
+  "地球",
+  "portal.html 390x844; __portal.setTime(1798477964000); __portal.select('shanghai')"
+ ],
+ "globe_nowebgl_zh_390x844.jpg": [
+  "地球",
+  "portal.html 390x844; getContext('webgl') forced to null, go('globe')"
+ ],
+ "side_globe_zh_844x390.jpg": [
+  "手机横拿",
+  "portal.html 844x390; __portal.go('globe')"
+ ],
+ "side_globe_shanghai_zh_844x390.jpg": [
+  "手机横拿",
+  "portal.html 844x390; __portal.select('shanghai')"
+ ],
+ "side_arsenal_zh_844x390.jpg": [
+  "手机横拿",
+  "portal.html 844x390; go('arsenal')"
+ ],
+ "side_foes_brute_zh_844x390.jpg": [
+  "手机横拿",
+  "portal.html 844x390; go('foes'), pick brute"
+ ],
+ "arsenal_picked_zh_390x844.jpg": [
+  "军械",
+  "portal.html 390x844; go('arsenal'), ls.arsenal=cn (already picked)"
+ ],
+ "arsenal_unpicked_tab_zh_390x844.jpg": [
+  "军械",
+  "portal.html 390x844; go('arsenal'), pick sys=us (not yet picked)"
+ ],
+ "arsenal_picked_zh_1133x700.jpg": [
+  "军械",
+  "portal.html 1133x700; go('arsenal'), ls.arsenal=cn (already picked)"
+ ],
+ "arsenal_unpicked_tab_zh_1133x700.jpg": [
+  "军械",
+  "portal.html 1133x700; go('arsenal'), pick sys=us (not yet picked)"
+ ],
+ "arsenal_longpage_picked_zh_390x844.jpg": [
+  "军械",
+  "portal.html 390x844 go('arsenal'); screens of the scrolling box stitched; button [data-key=set] at 1241-1289 css px on screen 1, page height 1342 css px; red lines mark each 844 px screen"
+ ],
+ "arsenal_longpage_unpicked_zh_390x844.jpg": [
+  "军械",
+  "portal.html 390x844 go('arsenal') pick us; screens of the scrolling box stitched; button [data-key=set] at 1241-1289 css px on screen 1, page height 1342 css px; red lines mark each 844 px screen"
+ ],
+ "foes_brute_zh_1600x900.jpg": [
+  "档案收录",
+  "portal.html 1600x900; go('foes'), pick brute"
+ ],
+ "foes_spitter_zh_1600x900.jpg": [
+  "档案收录",
+  "portal.html 1600x900; go('foes'), pick spitter"
+ ],
+ "foes_3known_brute_zh_1600x900.jpg": [
+  "档案收录",
+  "portal.html?seen=walker,brute,spitter 1600x900; go('foes'), pick brute (one of 3 on file)"
+ ],
+ "foes_3known_unfiled_dog_zh_1600x900.jpg": [
+  "档案收录",
+  "portal.html?seen=walker,brute,spitter 1600x900; go('foes'), pick dog (not on file, 3 known)"
+ ],
+ "foes_none_known_zh_1600x900.jpg": [
+  "档案收录",
+  "portal.html?seen=none 1600x900; go('foes'), nothing on file"
+ ],
+ "foes_brute_zh_390x844.jpg": [
+  "档案收录",
+  "portal.html 390x844; go('foes'), pick brute"
+ ],
+ "foes_spitter_zh_390x844.jpg": [
+  "档案收录",
+  "portal.html 390x844; go('foes'), pick spitter"
+ ],
+ "foes_3known_brute_zh_390x844.jpg": [
+  "档案收录",
+  "portal.html?seen=walker,brute,spitter 390x844; go('foes'), pick brute (one of 3 on file)"
+ ],
+ "foes_3known_unfiled_dog_zh_390x844.jpg": [
+  "档案收录",
+  "portal.html?seen=walker,brute,spitter 390x844; go('foes'), pick dog (not on file, 3 known)"
+ ],
+ "foes_none_known_zh_390x844.jpg": [
+  "档案收录",
+  "portal.html?seen=none 390x844; go('foes'), nothing on file"
+ ],
+ "late_loading_zh_1600x900.jpg": [
+  "展示页",
+  "portal.html 1600x900; go('arsenal') with portal-dossier.js held back"
+ ],
+ "late_failed_zh_1600x900.jpg": [
+  "展示页",
+  "portal.html 1600x900; go('arsenal') with portal-dossier.js failing"
+ ]
+}
