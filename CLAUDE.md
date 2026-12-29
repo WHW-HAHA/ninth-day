@@ -6,6 +6,8 @@
 
 ## 最优先事项（用户 12-29 定）
 
+**阶段性整理，给 reviewer 一个干净的目录**（用户 12-29：新建了几个 agent 来 review 项目，「你现在以及以后要阶段性的整理和存放所有文件」）：每完成一个阶段（验收、提交、发布之后），主会话更新 `docs/for-review/STATUS.md`（什么已通过、什么已发布、什么正在做、什么暂停）和三份指南（`game-design.md`、`art-story.md`、`optimization.md`）里变了的路径和「已经知道的问题」，把新验收通过的图登记进 `docs/for-review/gallery.json`，然后运行 `node tools/review-snapshot.mjs <提交>` 刷新 `E:\last-street-review`。reviewer 只看那个目录；他们的发现写在 `docs/for-review/findings/`，主会话每个阶段开始前读一遍。新文件按类放好：设计文档进 `docs/design/`，验收图进 `docs/play/draft/<主题>/`（文件名带版本），临时文件只放 `.tmp/`，不在根目录和 `docs/` 下散放文件。
+
 **验收**（用户 12-29：「所有材料的 review 要严格遵循我说过的所有设计和性能要求」）：每件交付物按 `docs/design/REVIEW.md` 逐条审，硬项不过就打回，不进 `docs/test/`。先过第 0 节「均衡」：设计、玩法适配度、性能三样都要及格，且不能互相拖累。用户提了新要求，当天加进那张单子。
 
 **气氛：天算已经成神，末世感**（用户 12-29）。它不在场、精确、巨大、漠然、从上面来；冷白的天光对琥珀的地灯。但人不是必亡：失地可以夺回（复灯），绝望七分、希望三分。迹象清单见 `docs/design/STYLE.md` 0.4 节，开始页、开场、每波开始、结算四处必须有。
@@ -36,6 +38,7 @@
 | 弹道、爆炸、音效 | `.claude/skills/ls-fx-audio/SKILL.md` |
 | 素材怎么登记、调、烘焙、验收 | `.claude/skills/ls-assets/SKILL.md` |
 | 做过什么、改过什么 | `docs/CHANGELOG.md` |
+| 给 reviewer 的入口、状态表、三份指南（游戏设计 / 美术和故事 / 优化） | `docs/for-review/README.md` |
 
 ## 硬性要求
 
