@@ -54,7 +54,7 @@ node tools/sim-test.mjs          # 规则测试
 node tools/net-test.mjs          # 联网测试
 node tools/city-check.mjs        # 三张地图的布局检查
 node tools/ruin-test.mjs         # 楼塌规则
-node tools/balance.mjs 24 shanghai   # 电脑对打 24 局，看通过率（默认 4 线程，慢）
+node tools/balance.mjs 24 --city shanghai   # 电脑对打 24 局，看通过率（默认 4 线程，慢）
 ```
 
 想亲手玩：双击 `play/lab.html`（测试空间，能选兵种、调丧尸数量和强度、单人）或 `play/portal.html`。
