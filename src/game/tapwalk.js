@@ -7,7 +7,7 @@ export function createTapWalk() {
   const W = {
     x: 0, y: 0, /** It runs until it is there. */ rush: false,
     /** stick: the finger has come down where a ring may still take it, so it can only be a tap. */
-    down(e, stick) { if (!f) f = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), stick, far: false }; },
+    down(e, stick) { if (!f) f = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, stick, far: false }; },
     move(e) { if (f?.id !== e.pointerId) return; f.x = e.clientX; f.y = e.clientY; if (!f.far && hypot(f.x - f.x0, f.y - f.y0) > SLOP) { f.far = true; if (f.stick) f = null; } },
     cancel() { f = order = null; },
     /** Once a frame: true when there is a new place to go to, at x, y of the picture. */
@@ -17,7 +17,8 @@ export function createTapWalk() {
     },
   };
   addEventListener('pointerup', e => {
-    if (f?.id !== e.pointerId) return; const q = f, t = performance.now(); f = null; if (q.far && t - q.t < TAP || t - q.t >= TAP) return;
+    if (f?.id !== e.pointerId) return; const q = f, t = e.timeStamp; f = null;     // when the finger was there, not when a slow frame got round to it
+    if (q.far && t - q.t < TAP || t - q.t >= TAP) return;
     W.rush = t - last.t < TWICE && hypot(q.x - last.x, q.y - last.y) < NEAR; last = { x: q.x, y: q.y, t }; order = { x: q.x, y: q.y };
   });
   addEventListener('pointercancel', e => { if (f?.id === e.pointerId) f = null; }); return W;
