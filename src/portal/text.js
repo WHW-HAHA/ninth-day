@@ -15,6 +15,7 @@ const zh = {
     fighting: ['参战', 'Fighting', () => '', s => ['进行中的战斗 ', { b: num(s.battles) }, ' 场']],
     forging: ['生产', 'Forging', () => '', s => ['今日交付 ', { b: num(s.delivered) }, ' 辆']],
   },
+  relit: ['夺回的街区', 'Blocks relit', n => `今日 +${n}`],                                             // the number that goes up, under the one that goes down
   feed: { head: '战报', en: 'Bulletin', no: n => `NO. ${String(n).padStart(4, '0')}`, more: '展开', less: '收起' },
   oath: ['我守这条街。', '街后面是塔，塔后面是城。', '灯在，城在。', '六城公约 · 誓词'],
   offensive: { head: '天算攻势', en: 'Providence offensive', left: '后结束', go: '前往' },
@@ -31,12 +32,12 @@ const zh = {
     ask: '先去训练', askEn: 'Training first', after: '练过一次，再选一座城。', go: '去第八街区', later: '先看战局',
   },
   fronts: { shanghai: ['北岸', '海堤', '西郊'], tokyo: ['北郊', '湾口', '西郊'], newyork: ['北郊', '湾口', '西岸'], paris: ['北郊', '东郊', '南郊'], london: ['北郊', '东郊', '河口'], petersburg: ['北线', '南郊', '湾口'] },
-  card: { side: (n, no) => `第${CN[n]}城　CITY ${no}`, level: '守城', silence: ['静默强度', 'Silence'], stock: ['库存', 'Stock'], fronts: ['战区', 'Fronts'], people: p => `人口 ${num(p)}`, left: t => `攻势剩余 ${t}`, state: { held: '守着', fought: '争夺', lost: '失守' } },
+  card: { side: (n, no) => `第${CN[n]}城　CITY ${no}`, level: '守城', silence: ['静默强度', 'Silence'], stock: ['库存', 'Stock'], fronts: ['战区', 'Fronts'], people: p => `人口 ${num(p)}`, left: t => `攻势剩余 ${t}`, state: { held: '守着', fought: '争夺', lost: '熄灯' } },
   seal: { held: ['守', '守着'], pressed: ['危', '告急'], fallen: ['陷', '陷落'], urgent: ['急', '缺人手'], building: ['建设中', '建设中'] },
   entry: { chosen: '已选', note: (s, hot) => `静默强度 ${s}${hot ? ' · 攻势中，战功加 25%' : ''}`, defend: ['守城', 'Defend'], front: ['战区', 'Front'], forge: ['工厂', 'Forge'], closed: '尚未开放', losing: f => `${f}告急`, fought: f => `${f}争夺`, holding: '三面守着', short: u => `缺${u}`, stocked: '库存够用' },
   brief: {
     front: ['战区', 'Front', ['推到静默外面去：拔掉方碑，护送补给车队，夺回工厂。', '那里没有路灯，没有配电箱，光只来自自己的车灯和手电。敌人以战争机器为主。', '12 到 16 人，一场 10 到 12 分钟。打下来的地盘，算进这座城周围战区的控制度。']],
-    forge: ['工厂', 'Forge', ['在总装线上造重装备，或者在装箱线上备弹药、灯和路障件。', '一个人，三分钟一班，手机竖屏也能上工。', '造出来的装备进这座城的库存，守城的人才叫得到。']],
+    forge: ['工厂', 'Forge', ['在总装线上造重装备，或者在装箱线上备弹药、灯和路障件。', '把自己分到一条产线就行，之后按时间自己出货，关掉页面也照算。攒满一天就停，不催你回来。', '造出来的装备进这座城的库存，守城的人才叫得到。']],
   },
   unit: { anvil: ['铁砧', '坦克', '辆'], owl: ['游隼', '直升机', '架'], rain: ['连枷', '火箭车', '辆'], herd: ['牧犬', '步兵车', '辆'], mule: ['驮马', '吉普车', '辆'], wick: ['灯芯', '特种部队', '队'] },
   arsenal: {
@@ -47,7 +48,7 @@ const zh = {
   },
   report: {
     providence: '天算', tally: n => `今日清点：${num(n)}`,
-    lost: r => `${r.front}战区失守，守军退回静默边缘`, near: r => `${r.front}外立起一座方碑，距静默边缘 ${r.n} 公里`, rush: r => `急单：${r.unit[1]}缺口 ${num(r.n)} ${r.unit[2]}`, held: r => `第 ${r.block} 街区守住，塔完好`, lit: r => `第 ${r.block} 街区重新点亮 ${r.n} 个街坊`,
+    relit: r => `复灯：${r.front}外又亮了一处`, lost: r => `${r.front}熄灯，守军退回静默边缘`, near: r => `${r.front}外立起一座方碑，距静默边缘 ${r.n} 公里`, rush: r => `急单：${r.unit[1]}缺口 ${num(r.n)} ${r.unit[2]}`, held: r => `第 ${r.block} 街区守住，塔完好`, lit: r => `第 ${r.block} 街区重新点亮 ${r.n} 个街坊`,
     made: r => `${CN[r.works]}厂交付 ${r.model} ${r.n} ${r.unit[2]}`, convoy: r => `补给船队靠岸，${r.model} ${r.n} ${r.unit[2]}入库`, stele: r => `${r.front}战区拔除方碑一座`, trucks: r => `${r.front}护送结束，六辆卡车到了${CN[r.n]}辆`, beast: r => `第 ${r.block} 街区击退${{ dogs: '犬群', herd: '冲阵兽' }[r.beast]}`,
   },
   archive: {
@@ -88,6 +89,7 @@ const en = {
     fighting: ['FIGHTING', '', () => '', s => [{ b: num(s.battles) }, ' battles under way']],
     forging: ['FORGING', '', () => '', s => [{ b: num(s.delivered) }, ' delivered today']],
   },
+  relit: ['BLOCKS RELIT', '', n => `+${n} today`],
   feed: { head: 'BULLETIN', en: '', no: n => `NO. ${String(n).padStart(4, '0')}`, more: 'Open', less: 'Close' },
   oath: ['I hold this street.', 'Behind the street is the spire. Behind the spire is the city.', 'While the lamp burns, the city stands.', 'Six Cities Pact · The oath'],
   offensive: { head: 'PROVIDENCE OFFENSIVE', en: '', left: 'left', go: 'Go' },
@@ -104,12 +106,12 @@ const en = {
     ask: 'Training first', askEn: '', after: 'Go through it once, then choose a city.', go: 'Go to Block 8', later: 'See the war first',
   },
   fronts: { shanghai: ['North Bank', 'Sea Wall', 'West Side'], tokyo: ['North Side', 'Bay Mouth', 'West Side'], newyork: ['North Side', 'Bay Mouth', 'West Bank'], paris: ['North Side', 'East Side', 'South Side'], london: ['North Side', 'East Side', 'Estuary'], petersburg: ['North Line', 'South Side', 'Bay Mouth'] },
-  card: { side: (n, no) => `CITY ${no}`, level: 'DEFEND', silence: ['SILENCE', ''], stock: ['STOCK', ''], fronts: ['FRONTS', ''], people: p => `${num(p)} people`, left: t => `offensive ends in ${t}`, state: { held: 'held', fought: 'contested', lost: 'lost' } },
+  card: { side: (n, no) => `CITY ${no}`, level: 'DEFEND', silence: ['SILENCE', ''], stock: ['STOCK', ''], fronts: ['FRONTS', ''], people: p => `${num(p)} people`, left: t => `offensive ends in ${t}`, state: { held: 'held', fought: 'contested', lost: 'dark' } },
   seal: { held: ['守', 'Held'], pressed: ['危', 'In danger'], fallen: ['陷', 'Fallen'], urgent: ['急', 'Hands needed'], building: ['建设中', 'Under construction'] },
   entry: { chosen: '', note: (s, hot) => `Silence ${s}${hot ? ' · under attack, merit +25%' : ''}`, defend: ['DEFEND', ''], front: ['FRONT', ''], forge: ['FORGE', ''], closed: 'Not open yet', losing: f => `${f} failing`, fought: f => `${f} contested`, holding: 'All three held', short: u => `Short of ${u}`, stocked: 'Stock is enough' },
   brief: {
     front: ['FRONT', '', ['Push out past the Silence: pull down Steles, escort supply convoys, take back factories.', 'There are no street lamps and no relay boxes out there. The only light is your headlamps and torches. Most of the enemy are war machines.', '12 to 16 players, 10 to 12 minutes. Ground you take counts toward control of the fronts around this city.']],
-    forge: ['FORGE', '', ['Build heavy equipment on the assembly line, or pack ammunition, lamps and barricade parts on the crate line.', 'One player, three minutes a shift. It works on a phone held upright.', 'What you build goes into this city\'s stock. The defenders can only call what is there.']],
+    forge: ['FORGE', '', ['Build heavy equipment on the assembly line, or pack ammunition, lamps and barricade parts on the crate line.', 'Assign yourself to a line and it produces over time, even with the page closed. It stops when a day of output is stored. Nothing nags you to come back.', 'What you build goes into this city\'s stock. The defenders can only call what is there.']],
   },
   unit: { anvil: ['Anvil', 'tanks', ''], owl: ['Falcon', 'helicopters', ''], rain: ['Flail', 'rocket trucks', ''], herd: ['Shepherd', 'carriers', ''], mule: ['Mule', 'jeeps', ''], wick: ['Wick', 'special forces', ''] },
   arsenal: {
@@ -120,7 +122,7 @@ const en = {
   },
   report: {
     providence: 'PROVIDENCE', tally: n => `Today's tally: ${num(n)}`,
-    lost: r => `${r.front} front lost. Our people are back at the edge of the Silence`, near: r => `New Stele raised off ${r.front}, ${r.n} km from the edge of the Silence`, rush: r => `Rush order: short of ${num(r.n)} ${r.unit[1]}`, held: r => `Block ${r.block} held. Spire intact`, lit: r => `Block ${r.block}: ${r.n} quarters relit`,
+    relit: r => `${r.front}: one more block relit`, lost: r => `${r.front} has gone dark. Our people are back at the edge of the Silence`, near: r => `New Stele raised off ${r.front}, ${r.n} km from the edge of the Silence`, rush: r => `Rush order: short of ${num(r.n)} ${r.unit[1]}`, held: r => `Block ${r.block} held. Spire intact`, lit: r => `Block ${r.block}: ${r.n} quarters relit`,
     made: r => `Works ${r.works} delivered ${r.n} × ${r.model}`, convoy: r => `Supply convoy in port: ${r.n} × ${r.model} into stock`, stele: r => `${r.front} front: one Stele pulled down`, trucks: r => `${r.front} escort over. ${r.n} of 6 trucks arrived`, beast: r => `Block ${r.block}: ${{ dogs: 'dog pack', herd: 'chargers' }[r.beast]} driven off`,
   },
   archive: {
@@ -155,7 +157,7 @@ export const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), p = n
 /** Everything the page sets in the serif (class zh). tools/portal-check.mjs walks the pages and fails if one is missing from the font. */
 export function serif() {
   const all = []; for (const t of [zh, en]) {
-    all.push(t.title, t.intro.lines, t.intro.enter, t.login.head, t.login.pick, t.login.enter, t.login.save, Object.values(t.stats).map(s => s[0]), t.feed.head, t.oath.slice(0, 3), t.offensive.head, t.offensive.go, Object.values(t.city).map(c => c[0]), Object.values(t.fronts), Object.values(t.level).map(l => l[0]), t.train.head, t.train.block, t.train.ask, t.train.go, t.train.later, t.nogl[0], t.card.silence, t.card.stock, t.card.fronts, Object.values(t.seal).map(s => s[0]), t.entry.defend[0], t.entry.front[0], t.entry.forge[0],
+    all.push(t.title, t.intro.lines, t.intro.enter, t.login.head, t.login.pick, t.login.enter, t.login.save, Object.values(t.stats).map(s => s[0]), t.relit[0], t.feed.head, t.oath.slice(0, 3), t.offensive.head, t.offensive.go, Object.values(t.city).map(c => c[0]), Object.values(t.fronts), Object.values(t.level).map(l => l[0]), t.train.head, t.train.block, t.train.ask, t.train.go, t.train.later, t.nogl[0], t.card.silence, t.card.stock, t.card.fronts, Object.values(t.seal).map(s => s[0]), t.entry.defend[0], t.entry.front[0], t.entry.forge[0],
       t.brief.front[0], t.brief.forge[0], Object.values(t.unit).map(u => u[0]), t.arsenal.head, t.arsenal.pick, t.arsenal.picked, ['cn', 'us', 'ru'].map(k => [t.arsenal[k].mark, t.arsenal[k].name, t.arsenal[k].trait]), t.report.providence, t.archive.head, t.archive.replay, [1, 2, 3, 4, 5, 6, 7].map(t.archive.numeral), t.archive.chapters.map(c => [c.t, c.lit ?? [], c.tally?.(0) ?? '']), t.archive.foes.head, t.archive.foes.groups.map(g => [g.t, g.rows.map(r => r[0])]), t.archive.cities.head, t.archive.sayings.head, t.archive.sayings.rows, t.nav.close, t.nav.back);
   }
   let ascii = ''; for (let c = 32; c < 127; c++) ascii += String.fromCharCode(c);

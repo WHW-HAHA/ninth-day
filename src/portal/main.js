@@ -27,7 +27,7 @@ const languages = () => h('div', { class: 'langs' }, ['zh', 'en'].map((l, i) => 
 
 // ---------------------------------------------------------------- the globe screen
 function home() {
-  const stat = k => { const [a, b] = T.stats[k]; return h('div', { class: 'stat ' + k }, h('div', { class: 'lab' }, h('i'), h('span', { class: 'zh' }, a), en(b)), h('div', { class: 'val' }, $['n_' + k] = h('span', { class: 'num' }), $['u_' + k] = h('span', { class: 'unit' })), $['s_' + k] = h('div', { class: 'sub' })); };
+  const stat = k => { const [a, b] = T.stats[k]; return h('div', { class: 'stat ' + k }, h('div', { class: 'lab' }, h('i'), h('span', { class: 'zh' }, a), en(b)), h('div', { class: 'val' }, $['n_' + k] = h('span', { class: 'num' }), $['u_' + k] = h('span', { class: 'unit' })), $['s_' + k] = h('div', { class: 'sub' }), k === 'alive' ? h('div', { class: 'relit' }, $.relit = h('span', { class: 'num' }), h('span', { class: 'zh' }, T.relit[0]), en(T.relit[1]), $.today = h('span', { class: 'up' })) : null); };
   const day = T.day(812), root = h('section', { id: 'home', class: 'screen' },
     topBar(h('i', { class: 'rule' }), h('div', { class: 'day' }, h('span', { class: 'd0' }, day[0]), $.day = h('span', { class: 'num' }), h('span', { class: 'd1' }, day[2]), $.stamp = h('span', { class: 'en stamp' })), lampRow(true, 'nav'), h('i', { class: 'rule' }),
       h('nav', { class: 'tools' }, button('', () => go('archive'), T.nav.archive), button('', () => go('arsenal'), T.nav.arsenal), languages())),
@@ -45,7 +45,7 @@ function home() {
 }
 function bulletin(r) {                                                                     // a report from war.js in words
   const unit = r.unit && T.unit[r.unit], text = T.report[r.kind]({ ...r, unit, front: r.front === undefined ? '' : T.fronts[r.city][r.front], model: r.arsenal ? T.arsenal[r.arsenal].short[r.unit] : '' });
-  return h('div', { class: 'it' + (r.bad ? ' bad' : '') }, h('span', { class: 't num' }, clock(r.at % 864e5).slice(0, 5)), button('c', () => choose(r.city), name(r.city)), h('p', {}, text));
+  return h('div', { class: 'it' + (r.bad ? ' bad' : r.kind === 'relit' ? ' lit' : '') }, h('span', { class: 't num' }, clock(r.at % 864e5).slice(0, 5)), button('c', () => choose(r.city), name(r.city)), h('p', {}, text));
 }
 function cardOf(id) {
   shownCard = cardSign(); const held = document.activeElement?.dataset?.way;
@@ -65,7 +65,8 @@ function cardOf(id) {
 }
 function explain(kind) {
   brief?.remove(); brief = null; if (!kind) return; const back = document.activeElement, [a, b, lines] = T.brief[kind] ?? [], shut = () => { explain(null); back?.isConnected && back.focus?.(); };
-  const drill = kind === 'train', body = drill ? [plate('large'), h('h2', { class: 'zh' }, T.train.ask), en(T.train.askEn), h('p', {}, T.train.line), h('p', {}, T.train.after), h('div', { class: 'two' }, toBlock('pick big', T.train.go), button('pick', shut, T.train.later))] : [seal('building'), h('h2', { class: 'zh' }, a), en(b), ...lines.map(l => h('p', {}, l)), button('pick', shut, T.nav.close)];
+  const say = s => h('p', {}, lang === 'zh' ? s.split(/(?<=[，。：])/).map(b => h('span', {}, b)) : s);                                   // Chinese breaks at the stops, never inside a word
+  const drill = kind === 'train', body = drill ? [plate('large'), h('h2', { class: 'zh' }, T.train.ask), en(T.train.askEn), say(T.train.line), say(T.train.after), h('div', { class: 'two' }, toBlock('pick big', T.train.go), button('pick', shut, T.train.later))] : [seal('building'), h('h2', { class: 'zh' }, a), en(b), ...lines.map(say), button('pick', shut, T.nav.close)];
   brief = h('div', { class: 'veil', onclick: e => { if (e.target === brief) shut(); } }, h('div', { class: 'brief' + (drill ? ' order' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': drill ? T.train.ask : a }, body)); page.append(brief); brief.querySelector('.pick').focus({ preventScroll: true });
 }
 
@@ -117,7 +118,8 @@ function refresh() {
   war = warAt(time.now()); globe.war(war); if (screen !== 'globe') return; const s = war;
   put($.day, String(s.day)); put($.stamp, `${lang === 'zh' ? T.dayShort(s.day) + ' · ' : ''}${new Date(s.date).toISOString().slice(0, 10)} · ${clock(s.now % 864e5)} ${T.utc}`); put($.issue, T.feed.no(s.day));
   for (const k of ['fallen', 'alive', 'fighting', 'forging']) { put($['n_' + k], num(s[k])); put($['u_' + k], T.stats[k][2](s)); rich($['s_' + k], T.stats[k][3](s)); }
-  const sign = s.reports[0].id + '|' + s.tally.n; if (sign !== $.feed.dataset.is) { $.feed.dataset.is = sign; $.feed.replaceChildren(...s.reports.map(bulletin), h('div', { class: 'it it0' }, h('span', { class: 't num' }, '00:00'), h('span', { class: 'c' }, T.report.providence), h('p', {}, T.report.tally(s.tally.n)))); }
+  put($.relit, num(s.relit.n)); put($.today, T.relit[2](s.relit.today));
+  const sign = [s.reports[0].id, s.tally.n, s.relit.n].join('|'); if (sign !== $.feed.dataset.is) { $.feed.dataset.is = sign; const ends = [bulletin({ kind: 'relit', ...s.relit }), h('div', { class: 'it it0' }, h('span', { class: 't num' }, '00:00'), h('span', { class: 'c' }, T.report.providence), h('p', {}, T.report.tally(s.tally.n)))]; if (s.relit.at < s.tally.at) ends.reverse(); $.feed.replaceChildren(...s.reports.map(bulletin), ...ends); }          // the last two lines stay: the block that came back and the day's count, the later one first
   put($.target, `${no(s.offensive.city)} ${name(s.offensive.city)}`); const now = JSON.stringify([s.offensive.city, s.cities]); if (now !== shownWar) { shownWar = now; lampsNow(); labelsNow(); } if (city && cardSign() !== shownCard) cardOf(city); tick();
 }
 function tick() { const left = clock(war.offensive.end - war.now); if ($.count) put($.count, left); if ($.left) put($.left, T.card.left(left)); }

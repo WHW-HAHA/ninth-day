@@ -2,7 +2,7 @@
 // The page knows only war.state(nowMs). When the real server exists, replace this file and keep the shape (docs/design/TECH.md, "门户"). No words here: reports carry a kind and numbers, text.js says them. There is no count of people online: that number is only ever real, so a demo does not have one.
 const HOUR = 3600e3, DAY = 24 * HOUR, SPELL = 8 * HOUR;                                  // an offensive lasts eight hours and the next begins as it ends
 const DAY812 = Date.UTC(2026, 11, 28), ZERO = Date.UTC(2048, 2, 17);                     // 28 December 2026 here is day 812 there, 7 June 2050
-const TALLY812 = 187402116, LOSS812 = 31208;
+const TALLY812 = 187402116, LOSS812 = 31208, RELIT812 = 3076, SLOT = 2 * HOUR;              // blocks taken back before day 812; since then at most one every two hours
 
 /** The six, in the order the user gave. people: share of the tally. calm: usual strength of the Silence. fronts: around the city, clockwise from `from` degrees, a third of the circle each. maker: the arsenal its works build. open: its street can be played. beast: what its bulletins report, only kinds the archive marks as sighted. */
 export const CITIES = [
@@ -34,10 +34,19 @@ function tally(day) { if (tallies.has(day)) return tallies.get(day); let d = 812
 /** How hard city i is being pressed at that moment, 0..1, and by which offensive. It gives way in the first half hour and is mostly back two hours after the end. */
 function pressed(i, now) { let k = 0, by = 0; const s = Math.floor(now / SPELL); for (let n = s - 1; n <= s + 1; n++) if (target(n) === i) { const t = (now - n * SPELL) / HOUR, v = t < 8 ? ease((t + 1) / 1.5) : Math.max(0, 1 - (t - 8) / 2.5) ** 2; if (v > k) { k = v; by = n; } } return { k, by }; }
 
+/** How firmly each of a city's three fronts is held, 0..100. */
+function lines(i, now, { k, by }) { const weak = Math.floor(hash(by, i, 9) * 3); return [0, 1, 2].map(f => { const calm = 66 + 17 * drift(now, 11 * HOUR, i, f, 3) + 9 * drift(now, 5 * HOUR, i, f, 4), to = f === weak ? 13 + 4 * drift(now, 2 * HOUR, i, 5) : f === (weak + 1) % 3 ? 40 + 7 * drift(now, 2 * HOUR, i, 6) : calm - 8; return Math.max(4, Math.min(96, Math.round(calm + (to - calm) * k))); }); }
+
+// Blocks taken back: the one number here that only goes up. The cities take turns; when a turn comes, the city's firmest front relights one block, if it is held at 72 or better. So the count follows the war above, and a city under attack adds little.
+const turns = new Map(), before = new Map([[812, RELIT812]]);
+function relight(n) { if (!turns.has(n)) { const i = pick(n, 6, 53), at = n * SLOT + Math.floor(hash(n, 51) * 115) * 60e3, holds = lines(i, at, pressed(i, at)), front = holds.indexOf(Math.max(...holds)); turns.set(n, holds[front] >= 72 ? { n, at, city: CITIES[i].id, front } : null); } return turns.get(n); }
+const lit = (from, to) => { let n = 0; for (let s = Math.floor(from / SLOT); s * SLOT < to; s++) if ((relight(s)?.at ?? Infinity) <= to) n++; return n; };      // from: a midnight
+function relit(day) { if (before.has(day)) return before.get(day); const start = DAY812 + (day - 812) * DAY, v = RELIT812 + (day > 812 ? lit(DAY812, start - 1) : -lit(start, DAY812 - 1)); before.set(day, v); return v; }
+
 function city(i, now, alive) {
-  const c = CITIES[i], { k, by } = pressed(i, now), weak = Math.floor(hash(by, i, 9) * 3), short = STOCK[Math.floor(hash(by, i, 11) * 5)], mix = (a, b) => Math.round(a + (b - a) * k);
+  const c = CITIES[i], press = pressed(i, now), { k, by } = press, short = STOCK[Math.floor(hash(by, i, 11) * 5)], mix = (a, b) => Math.round(a + (b - a) * k);
   const silence = mix(c.calm + 6 * drift(now, 7 * HOUR, i, 1), 36 + 4 * drift(now, 3 * HOUR, i, 2));
-  const fronts = [0, 1, 2].map(f => { const calm = 66 + 17 * drift(now, 11 * HOUR, i, f, 3) + 9 * drift(now, 5 * HOUR, i, f, 4), hold = Math.max(4, Math.min(96, mix(calm, f === weak ? 13 + 4 * drift(now, 2 * HOUR, i, 5) : f === (weak + 1) % 3 ? 40 + 7 * drift(now, 2 * HOUR, i, 6) : calm - 8))); return { hold, state: hold < 20 ? 'lost' : hold < 50 ? 'fought' : 'held' }; });
+  const fronts = lines(i, now, press).map(hold => ({ hold, state: hold < 20 ? 'lost' : hold < 50 ? 'fought' : 'held' }));
   const stock = Object.fromEntries(STOCK.map((s, n) => { const calm = 58 + 17 * drift(now, 19 * HOUR, i, n, 7) + 7 * drift(now, 6 * HOUR, i, n, 8); return [s, Math.max(3, Math.min(98, Math.round(calm + ((s === short ? 19 : calm - 6) - calm) * k)))]; }));
   const least = STOCK.reduce((a, b) => (stock[b] < stock[a] ? b : a)), gap = Math.max(0, Math.round((50 - stock[least]) * NEED[least]));
   return { id: c.id, no: c.no, silence, stock, supply: Math.round(62 + 20 * drift(now, 17 * HOUR, i, 12)), people: Math.round(alive * c.people / 1e4) * 1e4, state: silence < 1 ? 'fallen' : silence < 45 ? 'pressed' : 'held', fronts, open: !!c.open, low: gap ? { kind: least, gap } : null };
@@ -62,6 +71,7 @@ function report(k) {
 const dayOf = now => 812 + Math.floor((now - DAY812) / DAY);
 export function state(now) {
   const day = dayOf(now), midnight = DAY812 + (day - 812) * DAY, alive = tally(day), spell = Math.floor(now / SPELL), hour = (now - midnight) / HOUR, cities = CITIES.map((_, i) => city(i, now, alive));
+  let turn = Math.floor(now / SLOT); while (!(relight(turn)?.at <= now)) turn--; const last = relight(turn), today = lit(midnight, now);
   let k = Math.floor(now / BEAT); while (when(k) > now) k--; const reports = []; for (let n = 0; n < 6; n++) reports.push(report(k - n));
   return {
     demo: true, now, day, date: ZERO + day * DAY + (now - midnight),                       // the moment in the world of the story, in milliseconds
@@ -70,6 +80,6 @@ export function state(now) {
     battles: Math.round(47 + 9 * drift(now, 45 * 60e3, 45)), delivered: Math.floor(908 * hour + 60 * Math.sin(hour * Math.PI / 4) ** 2),
     cities, offensive: { city: CITIES[target(spell)].id, start: spell * SPELL, end: (spell + 1) * SPELL, next: CITIES[target(spell + 1)].id },
     foundry: { city: CITIES[target(Math.floor(now / DAY / 9) + 400)].id, km: Math.round(1800 * (1 - mod(now / DAY / 9, 1))) },
-    reports, tally: { at: midnight, n: alive },
+    reports, tally: { at: midnight, n: alive }, relit: { n: relit(day) + today, today, at: last.at, city: last.city, front: last.front },   // blocks taken back: how many, how many since midnight, when and where the last one was
   };
 }

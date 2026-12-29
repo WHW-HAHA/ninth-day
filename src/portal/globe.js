@@ -1,4 +1,4 @@
-// The globe of the portal. Eight draws, no post-processing, no shadows, no depth buffer: everything is a flat sprite or a thin ribbon placed by the same small projection, back to front.
+// The globe of the portal. Nine draws, no post-processing, no shadows, no depth buffer: everything is a flat sprite or a thin ribbon placed by the same small projection, back to front.
 // Look: docs/design/portal/sheet.html (first frame). One unit on the sheet is 1/326 of the globe's radius there, so sizes below are the sheet's pixels.
 import { WebGLRenderer, Scene, Camera, Mesh, Points, BufferGeometry, BufferAttribute, RawShaderMaterial, GLSL3, Quaternion, Vector3, Vector2, Matrix3, Matrix4, NormalBlending, DynamicDrawUsage } from 'three';
 import { LAND } from './land.js'; import { CITIES } from './war.js'; import { C } from '../art/tokens.js';
@@ -8,10 +8,13 @@ const at = (lat, lon) => { const p = lat * D, l = lon * D; return [Math.cos(p) *
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const n = Math.hypot(...a); return a.map(q => q / n); }, angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) / D;
 const slerp = (a, b, t) => { const w = angle(a, b) * D, s = Math.sin(w), p = Math.sin((1 - t) * w) / s, q = Math.sin(t * w) / s; return [a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q]; };
 const random = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), LAMP = rgb(C.lamp), ALARM = rgb(C.alarm), COLD = rgb(C.cold);
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), LAMP = rgb(C.lamp), ALARM = rgb(C.alarm), COLD = rgb(C.cold), FELL = rgb(C.fallen);
 const SPOT = CITIES.map(c => at(c.lat, c.lon)), RING = [0, 1, 2, 4, 3, 5, 0], TURN = new Vector3(0, 1, 0), TILT = new Vector3(1, 0, 0);
 /** The orientation that puts a place in the middle of the view, north up. */
 const pose = (lat, lon, q = new Quaternion()) => q.setFromAxisAngle(TILT, lat * D).multiply(new Quaternion().setFromAxisAngle(TURN, -lon * D));
+
+/** Two arms of the Line, in the world: it turns with the globe like anything else in the sky. Stood so that from home it runs almost straight, between Tokyo and Shanghai, clear of every lamp and name; 1.26 globes across, so it stays clear of the columns too. */
+const HOOP = (() => { const roll = -12 * D, tilt = -4 * D, s = Math.sin(tilt), back = pose(HOME.lat, HOME.lon).invert(); return [[Math.cos(roll), Math.sin(roll), 0], [-Math.sin(roll) * s, Math.cos(roll) * s, Math.cos(tilt)]].map(a => new Vector3(...a).applyQuaternion(back).multiplyScalar(1.26).toArray().map(n => n.toFixed(5))); })();
 
 const HEAD = `precision highp float; uniform mat3 uR; uniform vec2 uC, uV; uniform float uS, uDpr, uT; uniform vec3 uSun;
 vec4 put(vec2 p) { return vec4(p.x / uV.x * 2.0 - 1.0, 1.0 - p.y / uV.y * 2.0, 0.0, 1.0); }
@@ -26,8 +29,9 @@ const SHADERS = {
       float rim = clamp(1.0 - abs(d - uS) / px * 0.9, 0.0, 1.0) * 0.22; vec3 cold = vec3(${COLD}); c = mix(c, cold, a > 0.0 ? rim / max(rim, a) : 1.0); a = max(a, rim);
       if (d > uS + 11.0 * uU) { float g = atan(p.x, p.y) / 0.0523598776, n = floor(g + 0.5); bool big = mod(n + 120.0, 10.0) < 0.5; float off = abs(g - n) * 0.0523598776 * d, end = uS + (big ? 22.0 : 16.0) * uU; float k = clamp(1.0 - off / px, 0.0, 1.0) * step(uS + 12.0 * uU, d) * step(d, end); c = vec3(139, 145, 152) / 255.0; a = k * (big ? 0.6 : 0.3); }
       o = vec4(c, a); }`],
-  land: [`in vec3 position; out vec4 c; out float r; void main() { vec3 v = uR * position; if (v.z < 0.03) { gl_Position = GONE; gl_PointSize = 0.0; return; } gl_Position = put(flat2(v)); r = max(uS * ${(1.5 / SHEET).toFixed(5)} * uDpr, 1.15); gl_PointSize = r + 1.0; r /= gl_PointSize;
-      float day = clamp((dot(position, uSun) + 0.1) / 0.3, 0.0, 1.0); c = vec4((vec3(80, 95, 108) + vec3(56, 56, 54) * day) / 255.0, (0.44 + 0.54 * v.z) * limb(v)); }`,
+  land: [`in vec3 position; in vec2 aNear; out vec4 c; out float r; uniform vec2 uReach[18]; void main() { vec3 v = uR * position; if (v.z < 0.03) { gl_Position = GONE; gl_PointSize = 0.0; return; } gl_Position = put(flat2(v)); r = max(uS * ${(1.5 / SHEET).toFixed(5)} * uDpr, 1.15); gl_PointSize = r + 1.0; r /= gl_PointSize;
+      float day = clamp((dot(position, uSun) + 0.1) / 0.3, 0.0, 1.0); c = vec4((vec3(82, 82, 84) + vec3(48, 46, 44) * day) / 255.0, (0.44 + 0.5 * v.z) * limb(v));
+      if (aNear.x >= 0.0) { vec2 to = uReach[int(aNear.x)]; float past = aNear.y - to.x; if (past < 0.0) c = vec4(vec3(${LAMP}), (0.3 + 0.42 * v.z) * limb(v)); else if (past < to.y) c = vec4(vec3(${FELL}) * 1.25, (0.5 + 0.5 * v.z) * limb(v)); } }`,
     `in vec4 c; in float r; void main() { vec2 q = abs(gl_PointCoord - 0.5) * 2.0; float w = 1.0 - r, k = clamp((1.0 - max(q.x, q.y)) / max(w, 0.001) * 0.5, 0.0, 1.0); o = vec4(c.rgb, c.a * k); }`],
   ember: [`in vec3 position; in vec4 aTone; out float a, core, halo; void main() { vec3 v = uR * position; if (v.z < 0.04) { gl_Position = GONE; gl_PointSize = 0.0; return; } gl_Position = put(flat2(v)); float r = max(uS * ${(1.05 / SHEET).toFixed(5)}, 0.6), all = aTone.w > 0.5 ? r * 5.5 : r + 0.5 / uDpr; halo = aTone.w; core = r / all; gl_PointSize = all * 2.0 * uDpr;
       a = aTone.x * (0.4 + 0.6 * v.z) * limb(v) * (1.0 + 0.32 * sin(6.2831853 * (uT / aTone.y + aTone.z))); }`,
@@ -39,6 +43,9 @@ const SHADERS = {
     `in vec4 c; in float kind; void main() { vec2 q = abs(gl_PointCoord - 0.5) * 2.0; float d = kind < 0.5 ? q.x + q.y : kind < 1.5 ? max(q.x, q.y) : length(q), s = max(fwidth(d), 0.02), k = kind < 1.5 ? clamp((0.92 - d) / s + 0.5, 0.0, 1.0) : pow(max(0.0, 1.0 - d), 2.0); o = vec4(c.rgb, c.a * k); }`],
   lamp: [`in vec3 position; in vec2 aOne; out float a, core; uniform float uU; void main() { vec3 v = uR * position; if (v.z < 0.0) { gl_Position = GONE; gl_PointSize = 0.0; return; } gl_Position = put(flat2(v)); float r = max(30.0 * uU, 19.0) * (1.0 + 0.05 * sin(6.2831853 * (uT / 5.3 + aOne.x))); core = max(3.1 * uU, 2.4) / r; a = smoothstep(0.0, 0.10, v.z) * aOne.y; gl_PointSize = 2.0 * r * uDpr; }`,
     `in float a, core; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float h = d < 0.25 ? mix(0.75, 0.30, d * 4.0) : 0.30 * (1.0 - (d - 0.25) / 0.75); vec3 warm = mix(vec3(1.0, 0.769, 0.47), vec3(${LAMP}), min(1.0, d * 4.0)); float k = clamp((core - d) / max(fwidth(d), 0.01) + 0.5, 0.0, 1.0); o = vec4(mix(warm, vec3(1.0, 0.957, 0.87), k), max(h, k) * a); }`],
+  // The Line: the ring PROVIDENCE built in orbit. One hard line, one brightness, no glow, and nothing about it ever changes. Drawn last, so no lamp tints it; the globe hides its far half.
+  orbit: [`in vec2 position; out vec3 v; out float side, wide; uniform float uU; void main() { wide = min(1.0, 0.7 + 0.3 * uU) * 0.5; float c = cos(position.x), s = sin(position.x); vec3 a = uR * vec3(${HOOP[0]}), b = uR * vec3(${HOOP[1]}), t = b * c - a * s; v = a * c + b * s; side = position.y * (wide + 0.5 / uDpr); gl_Position = put(flat2(v) + normalize(vec2(t.y, t.x)) * side); }`,
+    `uniform float uS, uDpr; in vec3 v; in float side, wide; void main() { float k = clamp((wide - abs(side)) * uDpr + 0.5, 0.0, 1.0); if (v.z < 0.0) k *= clamp((length(v.xy) - 1.0) * uS * uDpr + 0.5, 0.0, 1.0); o = vec4(${COLD}, k * 0.92); }`],
 };
 
 /** Thin lines of constant width. Each piece: { a, b, col, alpha, w, dash: [from, to] in radians or null }. */
@@ -56,6 +63,7 @@ function world() {
   const raw = atob(LAND.bits), bits = Uint8Array.from(raw, c => c.charCodeAt(0)), rnd = random(20350607), far = (v, d) => SPOT.every(q => angle(q, v) > d);
   const land = (lat, lon) => { const x = Math.floor(((lon + 540) % 360) / 360 * LAND.w) % LAND.w, y = Math.min(LAND.h - 1, Math.max(0, Math.floor((90 - lat) / 180 * LAND.h))), i = y * LAND.w + x; return bits[i >> 3] >> (i & 7) & 1; };
   const dots = []; for (let lat = 89, row = 0; lat > -84; lat -= 0.66, row++) { const n = Math.max(1, Math.round(545 * Math.cos(lat * D))); for (let k = 0; k < n; k++) { const lon = -180 + (k + (row % 2) * 0.5) * 360 / n; if (land(lat, lon)) dots.push(...at(lat, lon)); } }
+  const near = new Float32Array(dots.length / 3 * 2).fill(-1), edge = Math.cos(9 * D); SPOT.forEach((q, c) => { const e = unit(cross([0, 1, 0], q)), n = cross(q, e); for (let i = 0, j = 0; i < dots.length; i += 3, j += 2) { if (dots[i] * q[0] + dots[i + 1] * q[1] + dots[i + 2] * q[2] < edge) continue; const v = dots.slice(i, i + 3), d = angle(q, v); if (near[j] >= 0 && near[j + 1] <= d) continue; near[j] = c * 3 + Math.round((Math.atan2(dot(v, e), dot(v, n)) / D - CITIES[c].from + 360) / 120) % 3; near[j + 1] = d; } });      // which front of which city a dot of land lies in, and how many degrees out
   const fallen = [], tone = []; for (let guard = 0; fallen.length < 1928 * 3 && guard < 4e5; guard++) { const lat = -45 + rnd() * 112, lon = -180 + rnd() * 360; if (!land(lat, lon) || rnd() > 0.1 + 0.9 * Math.exp(-(((lat - 30) / 22) ** 2)) || (lat > 59 && lon > -75 && lon < -10)) continue; const v = at(lat, lon); if (!far(v, 3.4)) continue; fallen.push(...v); tone.push(0.28 + 0.62 * rnd(), 4 + 5 * rnd(), rnd(), rnd() < 0.07 ? 1 : 0); }
   const steles = []; for (let guard = 0; steles.length < 150 && guard < 2e5; guard++) { const lat = -50 + rnd() * 122, lon = -180 + rnd() * 360; if (!land(lat, lon)) continue; const v = at(lat, lon); if (far(v, 12) && !steles.some(q => angle(q, v) < 6.5)) steles.push(v); }
   const joined = steles.map(() => new Set()); steles.forEach((a, i) => steles.map((b, j) => [angle(a, b), j]).filter(([d, j]) => j !== i && d < 24).sort((p, q) => p[0] - q[0]).slice(0, 2).forEach(([, j]) => { joined[i].add(j); joined[j].add(i); }));
@@ -65,22 +73,23 @@ function world() {
   const lines = []; joined.forEach((s, i) => { for (const j of s) if (j > i) lines.push({ a: steles[i], b: steles[j], col: COLD, alpha: 0.2, w: 0.7 }); });
   const legs = RING.slice(1).map((b, i) => ({ a: SPOT[RING[i]], b: SPOT[b], w: angle(SPOT[RING[i]], SPOT[b]) })); for (const l of legs) lines.push(...line(Array.from({ length: 41 }, (_, i) => slerp(l.a, l.b, i / 40)), { col: LAMP, alpha: 0.5, w: 1, dashed: true }));
   for (const q of SPOT) lines.push(...line(circle(q, 2.6, 0, 360, 9), { col: LAMP, alpha: 0.5, w: 1 }));
-  return { dots, fallen, tone, steles, walks, grid, lines, legs };
+  return { dots, near, fallen, tone, steles, walks, grid, lines, legs };
 }
 
 /** hooks: pick(cityId | null), lost(gone), moved(labels: [{x, y, on}], centre: {lat, lon}). layout comes from the page: { w, h, cx, cy, r, near: { cx, cy } } in CSS pixels. */
 export function createGlobe(canvas, hooks) {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), W = world(), U = { uR: { value: new Matrix3() }, uC: { value: new Vector2() }, uV: { value: new Vector2(1, 1) }, uS: { value: 1 }, uU: { value: 1 }, uDpr: { value: 1 }, uT: { value: 0 }, uSun: { value: new Vector3(1, 0, 0) } };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), W = world(), U = { uR: { value: new Matrix3() }, uC: { value: new Vector2() }, uV: { value: new Vector2(1, 1) }, uS: { value: 1 }, uU: { value: 1 }, uDpr: { value: 1 }, uT: { value: 0 }, uSun: { value: new Vector3(1, 0, 0) }, uReach: { value: new Float32Array(36) } };
   let gl = null; try { gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' }); } catch { /* no WebGL: the page goes on without the picture */ }
   for (const [e, gone] of [['webglcontextlost', true], ['webglcontextrestored', false]]) canvas.addEventListener(e, () => { if (!gone) gl?.setClearColor(C.ink, 1); hooks.lost?.(gone); });      // the browser took the picture away, or gave it back
   const scene = new Scene(), camera = new Camera(); scene.matrixAutoUpdate = false;
   const add = (kind, geometry, points) => { const m = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: U, vertexShader: HEAD + SHADERS[kind][0], fragmentShader: FRAG + SHADERS[kind][1], transparent: true, depthTest: false, depthWrite: false, blending: NormalBlending }), o = points ? new Points(geometry, m) : new Mesh(geometry, m); o.frustumCulled = false; o.matrixAutoUpdate = false; scene.add(o); return o; };
   const cloud = sets => { const g = new BufferGeometry(); for (const [k, [a, n, live]] of Object.entries(sets)) { const b = new BufferAttribute(a instanceof Float32Array ? a : new Float32Array(a), n); if (live) b.setUsage(DynamicDrawUsage); g.setAttribute(k, b); } return g; };
   const quad = new BufferGeometry(); quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2)); quad.setIndex([0, 1, 2, 2, 1, 3]); add('disc', quad);
-  add('ribbon', ribbons(W.grid)); add('land', cloud({ position: [W.dots, 3] }), true); add('ember', cloud({ position: [W.fallen, 3], aTone: [W.tone, 4] }), true); add('ribbon', ribbons(W.lines));
+  add('ribbon', ribbons(W.grid)); add('land', cloud({ position: [W.dots, 3], aNear: [W.near, 2] }), true); add('ember', cloud({ position: [W.fallen, 3], aTone: [W.tone, 4] }), true); add('ribbon', ribbons(W.lines));
   const PULSES = 3, still = W.steles.length, trips = W.legs.flatMap((l, i) => (l.w < 12 ? [] : [0.3, 0.64].map((from, n) => ({ ...l, from: from + n * 0.03 * i })))), total = still + PULSES + trips.length, sp = new Float32Array(total * 3), sc = new Float32Array(total * 4), sk = new Float32Array(total * 2);
   for (let i = 0; i < total; i++) { const k = i < still ? 0 : i < still + PULSES ? 2 : 1; sp.set(W.steles[i] ?? [0, 1, 0], i * 3); sc.set(k === 1 ? [1, 0.851, 0.651, 1] : [...COLD, k ? 0 : 1], i * 4); sk.set([k, [4.6, 3.6, 17][k]], i * 2); }
   const sparks = add('spark', cloud({ position: [sp, 3, 1], aCol: [sc, 4, 1], aKind: [sk, 2] }), true), marks = add('ribbon', ribbons([{ a: SPOT[0], b: SPOT[0], col: ALARM, alpha: 0 }])), lampOn = new Float32Array(CITIES.flatMap((_, i) => [i * 0.37 % 1, 1])), lamps = add('lamp', cloud({ position: [SPOT.flat(), 3], aOne: [lampOn, 2, 1] }), true);
+  const hoop = new BufferGeometry(), TURNS = 256; hoop.setAttribute('position', new BufferAttribute(new Float32Array(Array.from({ length: TURNS * 2 + 2 }, (_, i) => [(i >> 1) / TURNS * 2 * Math.PI, i & 1 ? 1 : -1]).flat()), 2)); hoop.setIndex(Array.from({ length: TURNS }, (_, i) => [0, 1, 2, 2, 1, 3].map(k => k + i * 2)).flat()); add('orbit', hoop);
   if (gl) { gl.setClearColor(C.ink, 1); gl.sortObjects = false; }                                // drawn in the order they were added
 
   // where we look
@@ -117,7 +126,7 @@ export function createGlobe(canvas, hooks) {
     get lost() { return !gl || gl.getContext().isContextLost(); }, info: () => ({ calls: gl?.info.render.calls ?? 0, triangles: gl?.info.render.triangles ?? 0, points: gl?.info.render.points ?? 0, land: W.dots.length / 3, fallen: W.fallen.length / 3, steles: still, zoom: eye.zoom, chosen: CITIES[chosen]?.id ?? null, size: [canvas.width, canvas.height] }),
     layout(next, dpr) { const first = L.w === 1; L = next; U.uV.value.set(L.w, L.h); U.uDpr.value = dpr; U.uU.value = L.r / SHEET; gl?.setPixelRatio(dpr); gl?.setSize(L.w, L.h, false); if (first) settle(); else if (!free()) { const c = chosen >= 0 ? L.near : L; eye.cx = c.cx; eye.cy = c.cy; } },
     choose(id) { chosen = id ? CITIES.findIndex(c => c.id === id) : -1; touched = -Infinity; spin.set(0, 0); if (calm.matches) settle(); }, settle,
-    war(state) { attack = CITIES.findIndex(c => c.id === state.offensive.city); const h = state.date, hour = h / 3600e3 % 24, n = (h - Date.UTC(new Date(h).getUTCFullYear(), 0, 0)) / 864e5; U.uSun.value.set(...at(23.44 * Math.sin(2 * Math.PI * (284 + n) / 365), (12 - hour) * 15)); state.cities.forEach((c, i) => { lampOn[i * 2 + 1] = c.state === 'fallen' ? 0 : 1; }); const s = [...lampOn].join(); if (s !== sign) { sign = s; lamps.geometry.attributes.aOne.needsUpdate = true; } mark(state); },
+    war(state) { attack = CITIES.findIndex(c => c.id === state.offensive.city); const h = state.date, hour = h / 3600e3 % 24, n = (h - Date.UTC(new Date(h).getUTCFullYear(), 0, 0)) / 864e5; U.uSun.value.set(...at(23.44 * Math.sin(2 * Math.PI * (284 + n) / 365), (12 - hour) * 15)); state.cities.forEach((c, i) => { lampOn[i * 2 + 1] = c.state === 'fallen' ? 0 : 1; }); const s = [...lampOn].join(); if (s !== sign) { sign = s; lamps.geometry.attributes.aOne.needsUpdate = true; } state.cities.forEach((c, i) => c.fronts.forEach((f, n) => { U.uReach.value.set(c.state === 'fallen' ? [0, 0] : [f.state === 'lost' ? 2.6 : 2.6 + f.hold * 0.05, f.state === 'held' ? 0 : 1.5], (i * 3 + n) * 2); })); mark(state); },
     /** One frame. ms: the page's clock; dt: seconds since the last frame. */
     frame(ms, dt) {
       now = ms; const home = !free(), k = 1 - Math.exp(-dt * 3.2), c = chosen >= 0 ? L.near : L; if (!held && spin.lengthSq() > 1) { turn(spin.x * dt, spin.y * dt); spin.multiplyScalar(Math.exp(-dt * 2.6)); }
