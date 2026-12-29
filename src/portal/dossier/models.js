@@ -35,7 +35,7 @@ export const MODELS = {
   walker: { make: homeward, r: 4.1, h: 3.4, y: 1.0, yaw: -8, pitch: 8, dim: [.42, 1.35, .3, .5, 2.2], marks: [['', -.3, 1.45, 2.95, -1, .86, 1], ['', 1.7, 1.55, .5, 1, .02, 1]] },
   brute: { make: brute, r: 2.25, h: 3.1, y: 1.15, yaw: -28, marks: [['foreR', 0.32, -0.11, 0.16, 1, 0.8], ['spine', 0.8, 1.05, 0.51, 1, 0, 1]] },
   spitter: { make: spitter, r: 1.6, h: 2.6, y: 1.05, yaw: -28, marks: [['spine', 0.12, 0.13, 0.53, -1, 0.5], ['head', 0.01, 0.34, 0.31, 1, 0.08]] },
-  boss: { make: boss, r: 15, h: 23, y: 9, yaw: -30, marks: [['chest', -0.34, -1.33, 7.27, -1, 0.6], ['lamps0chest', 1.54, 12.99, -3.79, 1, 0.02, 1]] },
+  boss: { make: boss, r: 15.5, h: 26, y: 10, yaw: -30, marks: [['chest', -0.34, -1.33, 7.27, -1, 0.6], ['lamps2chest', 7.72, 9.07, 3.78, 1, 0.02, 1]] },
   'dog.shanghai': { make: () => dogs(pSh, 'shanghai'), r: 3, h: 2, y: .7, yaw: -26, marks: [['', 0.04, 1.39, 1.89, -1, 0.04], ['', 2.07, 1.03, -0.3, 1, 0.1]] },
   'dog.tokyo': { make: () => dogs(pTk, 'tokyo'), r: 3, h: 2, y: .7, yaw: -26, marks: [['', -0.01, 1.37, 1.82, -1, 0.04], ['', 1.85, 1.08, -0.32, 1, 0.1]] },
   'charger.shanghai': { make: () => big('foe.buffalo'), r: 2.6, h: 2.9, y: 1.1, yaw: -40, marks: [['chest', 0.06, 0.75, 0.35, 1, 0.02, 1], ['head', 0.05, 0.07, 0.38, -1, 0.7]] },

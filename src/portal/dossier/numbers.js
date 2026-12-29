@@ -1,17 +1,17 @@
 // Every number the two showrooms print, worked out from the rules (src/shared/constants.js) and nothing else. What is only a story (calibres, tonnes) is words and stands in text.js.
 // People on screen are counted three to one of the rules (CROWD_X, src/game/horde.js); merit is shown in the same count. tools/portal-build.mjs reads the 3 from that file.
-import { UNITS, FOES, MERIT, CAPS, CITY, HORDE, WAVES, MATCH, GATE } from '../../shared/constants.js';
+import { UNITS, FOES, MERIT, CAPS, CITY, HORDE, WAVES, MATCH, GATE } from '../../shared/constants.js'; import { MODELS } from './files.js';
 
 export const OURS = ['anvil', 'owl', 'rain', 'wick', 'herd', 'mule'], THEIRS = ['walker', 'brute', 'spitter', 'boss', 'dog', 'charger', 'siege'], TWO = ['shanghai', 'tokyo'];
-export const listed = kind => kind in UNITS, paired = foe => foe in KIN;      // listed: the rules know it; paired: two cities have each their own kind
+export const listed = kind => kind in UNITS && `${kind}.cn` in MODELS, paired = foe => foe in KIN;      // listed: the rules know it and it has a model of its own (rules alone are not enough: a class may be in the rules weeks before it can be seen); paired: two cities have each their own kind
 const KIN = { dog: 'packs', charger: 'herds', siege: 'siege' }, X = __CROWD_X__, kmh = v => Math.round(v * 3.6), share = (v, best) => Math.max(.02, Math.min(1, v / best));
 
 /* ---------- ours ---------- */
-const power = U => U.main.foe / U.main.period * U.main.r, tough = U => U.hp / (U.hide ?? 1), quick = U => U.speed * U.run, best = f => Math.max(...Object.values(UNITS).map(f));
+const power = U => U.main.foe / U.main.period * (U.main.r ?? U.main.half), tough = U => U.hp / (U.hide ?? 1), quick = U => U.speed * U.run, best = f => Math.max(...OURS.filter(listed).map(k => f(UNITS[k])));
 export function unit(kind) {
   const U = UNITS[kind], M = U.main; return {
     bars: {
-      fire: { k: share(power(U), best(power)), a: Math.round(M.foe / M.period), b: M.r },                  // damage to one big foe per second × radius of a hit, against the strongest of the four
+      fire: { k: share(power(U), best(power)), a: Math.round(M.foe / M.period), b: M.r },                  // damage to one big foe per second × radius of a hit, against the strongest of those listed
       guard: { k: share(tough(U), best(tough)), a: Math.round(tough(U)) },                                // hp ÷ how much of a bite gets through (hide)
       move: { k: share(quick(U), best(quick)), a: kmh(quick(U)) },                                         // speed × run, in km/h
     },

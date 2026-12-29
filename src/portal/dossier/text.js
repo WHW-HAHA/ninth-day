@@ -12,7 +12,7 @@ const zh = {
   sub: { least: n => `${n} 米以内打不到`, clear: n => `一炮穿过 ${n} 米`, shot: s => (s >= 1 ? `每 ${s} 秒一发` : `每秒 ${Math.round(1 / s * 10) / 10} 发`), rifle: '全队合计', board: '叫它来的小队自己上车', most: (n, u) => `全场最多 ${n} ${u}`, free: '开局就是，不用叫' },
   nth: n => `第 ${n}`, after: '波之后', every: '每条街', towns: { shanghai: '上海', tokyo: '东京', block8: '第八街区' },
   trait: '关键特性', counter: '对付它', tale: '设定', taleNote: '写在档案里，不进规则。', name: '代号',
-  empty: '未列装', emptyLine: m => `型号已经定了：${m}。车还没造出来，这里先空着。`, emptyNote: '造好以前，战场上也叫不到。',
+  empty: '未列装', emptyLine: m => `型号已经定了：${m}。车还没造出来，这里先空着。`, emptyNote: '造好以后，数字补在这里。',
   class: { anvil: '主战坦克', owl: '武装直升机', rain: '火箭炮', wick: '特种部队', herd: '步兵战车', mule: '吉普车' }, squad: { cn: '特战小队', us: '特种小队', ru: '特种小队' },
   line: { anvil: '堵住路口。一炮打穿一条街。', owl: '哪里危急，飞去哪里。', rain: '停在后方，把远处的尸潮削薄。', wick: '四个人。修路障，点灯，叫来重装备。', herd: '把步兵送上街。', mule: '跑得最快的那一辆。' },
   does: {
@@ -59,7 +59,7 @@ const en = {
   sub: { least: n => `cannot hit within ${n} m`, clear: n => `one shell goes through ${n} m`, shot: s => (s >= 1 ? `one every ${s} seconds` : `${Math.round(1 / s * 10) / 10} a second`), rifle: 'for the whole squad', board: 'the squad that calls it gets in', most: n => `${n} at most on the field`, free: 'you start as one' },
   nth: n => `Wave ${n}`, after: 'and after', every: 'Every street', towns: { shanghai: 'Shanghai', tokyo: 'Tokyo', block8: 'Block 8' },
   trait: 'Key feature', counter: 'Against it', tale: 'Background', taleNote: 'On file only. Not in the rules.', name: 'Code name',
-  empty: 'NOT YET IN SERVICE', emptyLine: m => `The model is settled: ${m}. It has not been built yet, so the floor is empty.`, emptyNote: 'Until it is, it cannot be called in either.',
+  empty: 'NOT YET IN SERVICE', emptyLine: m => `The model is settled: ${m}. It has not been built yet, so the floor is empty.`, emptyNote: 'Its numbers go here once it is built.',
   class: { anvil: 'Main battle tank', owl: 'Attack helicopter', rain: 'Rocket artillery', wick: 'Special forces', herd: 'Infantry fighting vehicle', mule: 'Utility vehicle' }, squad: { cn: 'Fire Team', us: 'Fire Team', ru: 'Fire Team' },
   line: { anvil: 'Plugs the street. One shell goes the length of a block.', owl: 'Goes where it burns.', rain: 'Stands well back and thins them far out.', wick: 'Four people. They repair, relight and call in the heavy units.', herd: 'Brings the infantry in.', mule: 'The fastest thing on wheels.' },
   does: {
