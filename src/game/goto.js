@@ -1,10 +1,10 @@
 // Click a notice, go there: whatever on the screen carries data-go="..." sends the player's own unit to that event by the same route as a right click.
-// Keys: gate:<index>, depot:<index>, call:<kind> (the nearest depot, to call in a heavy unit there: callin.js), zone:<index> (its relay box), tower:0, at:<x>,<z> (a teammate's call), self (only brings the picture back).
+// Keys: gate:<index>, depot:<index>, crate:<id>, call:<kind> (the nearest depot, to call in a heavy unit there: callin.js), zone:<index> (its relay box), tower:0, at:<x>,<z> (a teammate's call), self (only brings the picture back).
 // The stick, WASD or a right click take over at any time; clicking the same notice again stops.
 import { UNITS } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
 
-const BACK = { anvil: 14, wick: 12, rain: UNITS.rain.main.min + 15, owl: 8 }, LOST = 30;      // metres behind the barricade; that much further in when it is down
+const BACK = { anvil: 14, wick: 12, rain: UNITS.rain.main.min + 15, owl: 8, mule: 16, herd: 11 }, LOST = 30;      // metres behind the barricade; that much further in when it is down
 const CSS = '[data-go]{pointer-events:auto!important;cursor:pointer;touch-action:none}[data-go]:hover{filter:brightness(1.25)}.edge[data-go]::after,.tag[data-go]::after,#depots .ptr[data-go]::after{content:"";position:absolute;inset:-12px}#feed [data-go]{padding:.25em 0;margin:-.25em 0;text-decoration:underline;text-decoration-color:#fff4;text-underline-offset:.3em}#hud.whole #feed [data-go],body.menu [data-go],body.done [data-go]{pointer-events:none!important}';
 
 export function createGoto({ nav, cam, say, shut }) {
@@ -19,6 +19,7 @@ export function createGoto({ nav, cam, say, shut }) {
       const air = p.kind === 'owl', far = d => Math.hypot(d.x - u.x, d.z - u.z), open = d => d.air === air && (s.depots[d.id]?.on ?? true), d = L.depots[i] && open(L.depots[i]) ? L.depots[i] : L.depots.filter(open).sort((a, b) => far(a) - far(b))[0]; if (!d) return null;
       const l = far(d) || 1, r = Math.min(l, d.r * 0.4); return [d.x + (u.x - d.x) / l * r, d.z + (u.z - d.z) / l * r];
     }
+    if (t === 'crate') { const o = s.crates?.find(o => o.id === i); return o ? [o.x, o.z] : null; }
     if (t === 'call') {      // on foot, so any ground depot; it stays with the one it has picked as long as that is lit
       const far = d => Math.hypot(d.x - u.x, d.z - u.z), open = d => !d.air && (s.depots[d.id]?.on ?? true); if (shop < 0 || !open(L.depots[shop])) shop = L.depots.filter(open).sort((a, b) => far(a) - far(b))[0]?.id ?? -1; if (shop < 0) return null;
       const d = L.depots[shop], l = far(d) || 1, r = Math.min(l, d.r * 0.4); return [d.x + (u.x - d.x) / l * r, d.z + (u.z - d.z) / l * r];

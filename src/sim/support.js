@@ -46,7 +46,7 @@ export function createSupport(S) {
   function strike(kind, o, m, K) {
     if (max(Math.abs(m.x), Math.abs(m.z)) > L.size / 2 - 1) return;     // off the map: nobody there and nothing to see
     const L_ = live[kind], once = key => (kind === 'jets' ? !L_.hit.has(key) && !!L_.hit.add(key) : true), dx = sin(o.dir), dz = cos(o.dir); S.ev({ t: 'blast', x: clamp(m.x), z: clamp(m.z), r: K.r, w: K.w });
-    for (let i = 0; i < K.wreck.n; i++) S.ruin.blast({ x: m.x, z: m.z, y: K.wreck.y, slot: o.slot, w: K.wreck.w });
+    for (let i = 0; i < K.wreck.n; i++) S.ruin.blast({ x: m.x, z: m.z, y: K.wreck.y, r: K.r, slot: o.slot, w: K.wreck.w });
     let near; if (kind === 'jets') { const x = o.x + dx * m.d, z = o.z + dz * m.d, h = K.half / 2; S.wipe([-1, 1].map(s => ({ x: x + dz * h * s, z: z - dx * h * s, dx, dz, len: K.step, half: h })), o.slot, K.w); near = (u, r) => { const t = (u.x - x) * dx + (u.z - z) * dz, s = Math.abs((u.x - x) * dz - (u.z - z) * dx); return t > -r && t < K.step + r && s < K.half + r ? 1 : 0; }; }
     else { S.wipe([{ x: m.x, z: m.z, r: K.r }], o.slot, K.w); near = (u, r) => max(0, 1 - 0.6 * max(0, hypot(u.x - m.x, u.z - m.z) - r) / K.r) * (hypot(u.x - m.x, u.z - m.z) < K.r + r ? 1 : 0); }
     for (const f of [...state.foes]) { const F = FOES[f.type]; if (F.soft || f.hp <= 0) continue; const k = near(f, F.r); if (k > 0 && once('f' + f.id)) S.hitFoe(f, (f.type === 'boss' || f.type === 'siege' ? f.maxHp * K.boss : K.foe[f.type] ?? 1e4) * k, o.slot, K.w); }

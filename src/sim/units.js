@@ -1,4 +1,4 @@
-import { UNITS, RUN } from '../shared/constants.js';
+import { UNITS, RUN, CARS } from '../shared/constants.js';
 
 const TAU = Math.PI * 2;
 const SLIDE = [[0.924, 0.383], [0.924, -0.383], [0.707, 0.707], [0.707, -0.707], [0.383, 0.924], [0.383, -0.924]];       // cosine and sine of a little to one side, then a little to the other
@@ -36,7 +36,7 @@ export function moveUnit(unit, cmd, dt, layout) {
   if (len > (out ? 0 : 0.05)) {
     const want = Math.atan2(mx, mz); ry = turn(ry, want, steer * dt);
     let vx = mx * speed * dt, vz = mz * speed * dt;
-    if (unit.kind === 'anvil' || unit.kind === 'rain') {               // vehicles only go where they point
+    if (CARS.includes(unit.kind)) {                                    // vehicles only go where they point
       const go = Math.max(0, Math.cos(want - ry)) * Math.min(1, len) * speed * dt; vx = Math.sin(ry) * go; vz = Math.cos(ry) * go;
     }
     if (unit.kind === 'owl') {

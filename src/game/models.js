@@ -24,13 +24,29 @@ const named = (kind, sys) => (sys ? `unit.${kind}.${sys}` : `unit.${kind}`), spo
 const thinner = (u, id, team) => { const full = u.body.geometry; let thin = null; u.lite = on => { u.body.geometry = on ? thin ??= proto(id, { team, lite: 1 }).g : full; }; };
 
 /* ================= anvil ================= */
-export function anvil(team = TEAM.me, sys = ARSENALS[0]) {
-  const id = named('anvil', sys), G = stamp(proto(id, { team })), u = G.userData, P = u.parts, two = [P.barrelL, P.barrelR], single = P.barrelL.userData.p0.x === P.barrelR.userData.p0.x, back = [0, 0];      // single: one gun that hangs on both barrel bones, half on each
+export function anvil(team = TEAM.me, sys = ARSENALS[0], kind = 'anvil', recoil = .5) {
+  const id = named(kind, sys), G = stamp(proto(id, { team })), u = G.userData, P = u.parts, two = [P.barrelL, P.barrelR], single = P.barrelL.userData.p0.x === P.barrelR.userData.p0.x, back = [0, 0];      // single: one gun that hangs on both barrel bones, half on each
   u.muzzles = two.map(b => spot(u.at.muzzle, b)); u.mg = spot(u.at.mg ?? [0, 1.28, 3.25], P.turret); if (sys) thinner(u, id, team);
-  u.fire = (side, age) => { back[side] = bump(age, 0, .05, .5); two.forEach((b, i) => { b.position.z = b.userData.p0.z - (single ? .5 * Math.max(...back) : .65 * back[i]); }); P.turret.position.z = P.turret.userData.p0.z - .05 * bump(age, 0, .05, .3); };  // age: seconds since that barrel fired
+  u.fire = (side, age) => { back[side] = bump(age, 0, .05, .5); two.forEach((b, i) => { b.position.z = b.userData.p0.z - (single ? recoil * Math.max(...back) : .65 * back[i]); }); P.turret.position.z = P.turret.userData.p0.z - .05 * bump(age, 0, .05, .3); };  // age: seconds since that barrel fired
   const [front, rear] = u.at.links ?? [.66, .66], links = ['linkFL', 'linkRL', 'linkFR', 'linkRR'].map(n => P[n]); u.half = P.linkFR.userData.p0.x; u.rear = P.linkRR.userData.p0.z - .4;
   /** Metres each track has run. */
   u.roll = (left, right) => links.forEach((l, i) => { l.rotation.x = ((i < 2 ? left : right) / (i % 2 ? rear : front)) % (2 * PI); });
+  return G;
+}
+
+/* ================= herd (C-099, a stand-in shape on the tank's bones) ================= */
+export function herd(team = TEAM.me, sys = ARSENALS[0]) {
+  const G = anvil(team, sys, 'herd', .16), u = G.userData; u.muzzles.length = 1; u.tube = u.mg; return G;      // tube: where the missile leaves, left of the turret
+}
+
+/* ================= mule (C-099, a stand-in shape) ================= */
+export function mule(team = TEAM.me, sys = ARSENALS[0]) {
+  const id = named('mule', sys), G = stamp(proto(id, { team })), u = G.userData, P = u.parts, W = u.wheels = ['wheel0L', 'wheel0R', 'wheel1L', 'wheel1R'].map(n => P[n]); if (sys) thinner(u, id, team);
+  const R = W[0].userData.p0.y; u.base = W[0].userData.p0.z - W[2].userData.p0.z; u.half = W[1].userData.p0.x; u.rear = W[3].userData.p0.z - .5; u.mg = spot(u.at.muzzle, P.gun); u.lamp = spot(u.at.lamp, P.turret);
+  u.roll = (metres, steer = 0) => { const a = (metres / R) % (2 * PI); W.forEach((w, i) => w.rotation.set(a, i < 2 ? steer : 0, 0, 'YXZ')); };
+  u.fire = age => { P.gun.position.z = P.gun.userData.p0.z - .09 * bump(age, 0, .03, .12); };
+  /** The crates on its bed: as many as it has left. */
+  let on = 2; u.crates = n => { if (n === on) return; on = n; [P.crate0, P.crate1].forEach((b, i) => b.scale.setScalar(i < n ? 1 : .001)); };
   return G;
 }
 

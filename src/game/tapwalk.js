@@ -2,6 +2,9 @@
 // The rings keep their thumbs: a finger that starts to push is a stick (input.js), two fingers are a pinch.
 const { hypot } = Math, SLOP = 14, TAP = 300, AGAIN = 200, TWICE = 380, NEAR = 70;      // pixels a tap may wander; milliseconds: longest tap, between two destinations of a held finger, between two taps; pixels between them
 
+/** Has this player ever sent the unit somewhere with a tap? Until then hud.js shows one line that says how. Remembered in the browser. at: when he learned it. */
+export const lesson = { done: (() => { try { return localStorage.getItem('ls.tapwalk') === '1'; } catch { return false; } })(), at: -1e9, learn(now) { if (lesson.done) return; lesson.done = true; lesson.at = now; try { localStorage.setItem('ls.tapwalk', '1'); } catch { /* private window */ } } };
+
 export function createTapWalk() {
   let f = null, sent = 0, last = { x: 0, y: 0, t: -1e9 }, order = null;
   const W = {
@@ -12,7 +15,7 @@ export function createTapWalk() {
     cancel() { f = order = null; },
     /** Once a frame: true when there is a new place to go to, at x, y of the picture. */
     want(now) {
-      if (order) { W.x = order.x; W.y = order.y; order = null; return true; }
+      if (order) { lesson.learn(now); W.x = order.x; W.y = order.y; order = null; return true; }
       if (f && !f.stick && now - f.t > TAP && now - sent > AGAIN) { sent = now; W.rush = false; W.x = f.x; W.y = f.y; return true; } return false;
     },
   };

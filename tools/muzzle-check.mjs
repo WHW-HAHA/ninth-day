@@ -1,8 +1,8 @@
-// Do the guns of all twelve models (four units, three arsenals) fire from where their barrels end, and is no muzzle ever in the ground? node tools/muzzle-check.mjs [label] [page] [cases]
+// Do the guns of all eighteen models (six units, three arsenals) fire from where their barrels end, and is no muzzle ever in the ground? node tools/muzzle-check.mjs [label] [page] [cases]
 // Three parts. model: the point a model calls its muzzle is the end of the barrel that is drawn, near and far version alike. fire: every tracer, flash and rocket starts at such a point while the unit really shoots.
-// ground: whatever the squad does, every rifle stays above the street, and so does every round. cases: names of units (anvil, rain, wick, owl), arsenals (cn, us, ru) or of things the squad does (idle, walk, …); comma between them.
+// ground: whatever the squad does, every rifle stays above the street, and so does every round. cases: names of units (anvil, rain, wick, owl, mule, herd), arsenals (cn, us, ru) or of things the squad does (idle, walk, …); comma between them.
 import { launch } from './weapon-lib.mjs'; import { mkdirSync } from 'node:fs';
-const label = process.argv[2] ?? 'now', PAGE = process.argv[3] || 'file:///E:/last-street/docs/play/lab.html', OUT = 'E:/last-street/.tmp/muzzle', LOW = 0.35, SYS = ['cn', 'us', 'ru'], KINDS = ['anvil', 'rain', 'wick', 'owl']; mkdirSync(OUT, { recursive: true });
+const label = process.argv[2] ?? 'now', PAGE = process.argv[3] || 'file:///E:/last-street/docs/play/lab.html', OUT = 'E:/last-street/.tmp/muzzle', LOW = 0.35, SYS = ['cn', 'us', 'ru'], KINDS = ['anvil', 'rain', 'wick', 'owl', 'mule', 'herd']; mkdirSync(OUT, { recursive: true });
 const { browser, open } = await launch(); let bad = 0;
 const ask = process.argv[4]?.split(','), pick = (list, all) => { const l = ask ? all.filter(x => ask.includes(x)) : all; return l.length ? l : list; };
 const say = (good, name, text, page) => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name.padEnd(16), text, page.errors.slice(0, 1).join().slice(0, 200)); };
@@ -11,7 +11,7 @@ const enter = async (kind, sys) => { const page = await open(PAGE, `go=1&kind=${
 
 /** Where the barrels of one unit end: every point its model names, and for the rocket truck every tube. */
 const POINTS = () => { window.points = () => { const u = __units()[__info().me], d = u.model.userData, P = d.parts, l = [], add = (n, o) => o && l.push([n, o, __at3(o)]);
-  if (u.kind === 'anvil') { d.muzzles.forEach(o => add('gun', o)); add('mg', d.mg); } else if (u.kind === 'owl') { add('gun', d.muzzle); add('pod', d.podL); add('pod', d.podR); } else if (u.kind === 'wick') { d.soldiers.forEach((m, i) => add('rifle' + i, m.muzzle)); add('gatling', d.gatling.muzzle); add('tube', d.launcher.muzzle); }
+  if (u.kind === 'anvil') { d.muzzles.forEach(o => add('gun', o)); add('mg', d.mg); } else if (u.kind === 'mule') add('gun', d.mg); else if (u.kind === 'herd') { d.muzzles.forEach(o => add('gun', o)); add('mg', d.tube); } else if (u.kind === 'owl') { add('gun', d.muzzle); add('pod', d.podL); add('pod', d.podR); } else if (u.kind === 'wick') { d.soldiers.forEach((m, i) => add('rifle' + i, m.muzzle)); add('gatling', d.gatling.muzzle); add('tube', d.launcher.muzzle); }
   else { const o = d.muzzle, keep = o.position.clone(); for (const t of d.at.tubes) { o.position.set(...t); l.push(['tube', o, __at3(o), t]); } o.position.copy(keep); } return l; }; };
 
 async function model(page, name) {
@@ -27,10 +27,10 @@ async function model(page, name) {
 }
 async function fire(page, kind, name) {
   await page.evaluate(() => { G.set.n = 1500; G.set.far = 40; G.set.god = G.set.ammo = G.set.cd = true; G.keep(); G.clear(); G.fill(); window.Y = []; const near = (x, y, z) => { let b = 1e9, w = ''; for (const [k, , q] of points()) { const d = Math.hypot(q[0] - x, q[1] - y, q[2] - z); if (d < b) { b = d; w = k; } } return [b, w]; };
-    const me = __units()[__info().me], own = (x, z) => Math.hypot(x - me.x, z - me.z) < 8, f = __fx.tracer, h = __fx.trail; __fx.tracer = function (x, y, z, ex, ey, ez, v, ...r) { if (own(x, z) && v < 300 && !(me.kind === 'wick' && y > 3.2)) Y.push(near(x, y, z)); return f.call(this, x, y, z, ex, ey, ez, v, ...r); };
+    const me = __units()[__info().me], own = (x, z) => Math.hypot(x - me.x, z - me.z) < 8, f = __fx.tracer, h = __fx.trail; __fx.tracer = function (x, y, z, ex, ey, ez, v, ...r) { if (own(x, z) && v < (me.kind === 'herd' ? 500 : 300) && !(me.kind === 'wick' && y > 3.2)) Y.push(near(x, y, z)); return f.call(this, x, y, z, ex, ey, ez, v, ...r); };
     __fx.trail = function (x, y, z, ...r) { if (own(x, z)) { const q = near(x, y, z); if (me.kind === 'rain') q[1] += [x, z].map(v => (v * 10 | 0)).join(); Y.push(q); } return h.call(this, x, y, z, ...r); }; });
   await page.mouse.move(500, 120); await page.evaluate(() => { for (let i = 0; i < 150; i++) __step(1 / 60, 1, i % 6 === 0); }); await page.keyboard.press('Space'); await page.evaluate(() => { for (let i = 0; i < 330; i++) __step(1 / 60, 1, i % 6 === 0); });
-  const r = await page.evaluate(() => { const by = {}; for (const [d, k] of Y) { const o = by[k.replace(/tube-?\d.*/, 'tube')] ??= [0, 0]; o[0]++; o[1] = Math.max(o[1], d); } return by; }), want = { anvil: ['gun', 'mg'], rain: ['tube'], owl: ['gun', 'pod'], wick: ['rifle0', 'rifle1', 'rifle2', 'rifle3', 'gatling', 'tube'] }[kind], miss = want.filter(k => !r[k]), far = Math.max(...Object.values(r).map(o => o[1]));
+  const r = await page.evaluate(() => { const by = {}; for (const [d, k] of Y) { const o = by[k.replace(/tube-?\d.*/, 'tube')] ??= [0, 0]; o[0]++; o[1] = Math.max(o[1], d); } return by; }), want = { mule: ['gun'], herd: ['gun', 'mg'], anvil: ['gun', 'mg'], rain: ['tube'], owl: ['gun', 'pod'], wick: ['rifle0', 'rifle1', 'rifle2', 'rifle3', 'gatling', 'tube'] }[kind], miss = want.filter(k => !r[k]), far = Math.max(...Object.values(r).map(o => o[1]));
   await page.screenshot({ path: `${OUT}/${label}-${name}.jpg`, type: 'jpeg', quality: 92 }); say(!miss.length && far < 0.12, name + ' fire', Object.entries(r).map(([k, [n]]) => `${k} ${n}`).join(', ') + `; furthest from a muzzle ${far.toFixed(2)} m${miss.length ? ' NOTHING FROM ' + miss : ''}`, page);
 }
 

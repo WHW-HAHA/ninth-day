@@ -9,6 +9,7 @@ import { CROWD_X } from './horde.js';
 import { groundY } from './world.js';
 import { DAY } from './day.js';
 import { T, zoneName } from './text.js';
+import { inside, wire } from './cards.js';
 
 const { hypot, atan2, ceil, max, min } = Math, K = SUPPORT.kinds, fmt = n => Math.round(n).toLocaleString('en-US'), price = k => K[k].price * CROWD_X, PULL = 7;      // PULL: metres before a drag says a direction
 const OURS = DAY ? [0.95, 0.42, 0.05] : [1.1, 0.55, 0.14], NOT = DAY ? [0.22, 0.24, 0.26] : [0.42, 0.45, 0.48];
@@ -21,9 +22,9 @@ const PICTURE = {
 export function createSupportAim({ stage, input, sight, say, click }) {
   const box = document.getElementById('calls'), was = new WeakMap(), put = (e, k, v) => { let m = was.get(e); if (!m) was.set(e, m = {}); if (m[k] === v) return; m[k] = v; if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v; else e.style[k] = v; };
   const cards = CALLS.map((k, i) => {
-    const e = document.createElement('div'); e.className = 'c f'; e.dataset.k = k; e.setAttribute('role', 'button'); e.title = `${T.strike.name[k]} · ${T.strike.role[k]}`; e.setAttribute('aria-label', e.title);
-    e.innerHTML = `<svg class="pic" viewBox="0 0 48 48" fill="currentColor">${PICTURE[k]}</svg><svg class="rg" viewBox="0 0 24 24"><path class="r" d="M12 2H22V22H2V2H12" fill="none" stroke="#8f9296" stroke-width="2" pathLength="63" stroke-dasharray="0 63"/></svg><kbd class="k">${i + 4}</kbd><span class="s">${T.strike.team}</span><span class="p">${fmt(price(k))}</span><span class="y"></span>`; box.append(e);
-    e.addEventListener('pointerdown', v => { v.preventDefault(); v.stopPropagation(); if (!v.button) press(k); }); return { k, e, ring: e.querySelector('.r'), note: e.querySelector('.y'), why: 'merit', fresh: -9 };
+    const e = document.createElement('div'); e.className = 'c f'; e.dataset.k = k; e.setAttribute('aria-label', `${T.strike.name[k]} · ${T.strike.role[k]}`);
+    e.innerHTML = inside(`<svg class="pic" viewBox="0 0 48 48" fill="currentColor">${PICTURE[k]}</svg><svg class="rg" viewBox="0 0 24 24"><path class="r" d="M12 2H22V22H2V2H12" fill="none" stroke="#8f9296" stroke-width="2" pathLength="63" stroke-dasharray="0 63"/></svg>`, i + 4, T.strike.name[k], T.strike.role[k], fmt(price(k))); box.append(e); e.querySelector('.s').textContent = T.strike.team;
+    wire(e, () => press(k), i + 4); return { k, e, ring: e.querySelector('.r'), note: e.querySelector('.y'), why: 'merit', fresh: -9 };
   });
   const hint = document.createElement('div'); hint.id = 'aimat'; document.body.append(hint);
   let s = null, p = null, u = null, slot = 0, t = 0, clock = -9, aim = '', held = false, from = { x: 0, z: 0 }, to = { x: 0, z: 0 }, px = 0, py = 0, touched = false, told = false, sent = -9, plan = null;
@@ -46,7 +47,7 @@ export function createSupportAim({ stage, input, sight, say, click }) {
 
   function read() {
     const end = s.phase === 'dawn' || s.phase === 'lost'; for (const c of cards) {
-      const w = why(c.k), o = s.support[c.k], mine = aim === c.k; if (!w && c.why === 'merit') { c.fresh = t; if (!told) { told = true; say(T.strike.can(T.strike.name[c.k], CALLS.indexOf(c.k) + 4, input.touch), 'ok'); } } if (w !== 'down') c.why = w === 'merit' ? 'merit' : 'paid';
+      const w = why(c.k), o = s.support[c.k], mine = aim === c.k; if (!w && c.why === 'merit') { c.fresh = t; if (!told) { told = true; say(T.strike.can(T.strike.name[c.k], CALLS.indexOf(c.k) + 4, input.touch), 'ok', '', (q, me) => q.players[me].merit < K[c.k].price); } } if (w !== 'down') c.why = w === 'merit' ? 'merit' : 'paid';
       const poor = p.merit < K[c.k].price; put(c.e, 'display', end ? 'none' : ''); put(c.e, 'class', 'c f' + (!w || mine ? ' can' : '') + (mine ? ' go' : '') + (w === 'busy' ? ' busy' : w === 'wait' ? ' wait' : '') + (t - c.fresh < 1.2 ? ' new' : '')); put(c.ring, 'strokeDasharray', w === 'wait' ? `${(63 * min(1, max(0, 1 - (o.ready - s.tick) * DT / K[c.k].cd))).toFixed(0)} 63` : '0 63');
       put(c.note, 'text', mine ? T.strike.pick : w === 'busy' ? T.strike.busy : w === 'wait' ? T.callin.sec(left(c.k)) : poor ? T.callin.short(short(c.k)) : w === 'phase' ? T.strike.later : T.callin.note['']);
     }
@@ -55,7 +56,7 @@ export function createSupportAim({ stage, input, sight, say, click }) {
     press, stop, get aiming() { return aim; }, reset() { stop(); s = p = u = null; told = false; clock = sent = -9; for (const c of cards) { c.why = 'merit'; c.fresh = -9; } },
     /** Events of the match: who called what, and where. */
     take(list, me) {
-      for (const e of list) if (e.t === 'support') { const o = { x: e.x, z: e.z, dir: e.dir }, own = u && u.kind !== 'owl' && supportGap(e.kind, o, u.x, u.z) <= 2, who = e.slot === me ? '' : s?.players[e.slot]?.name ?? ''; say(T.strike.call[e.kind](place(e.kind, o), K[e.kind].delay, who, T.strike.sea[L.city] ?? T.strike.sea.block8), own ? 'hot' : 'ok'); if (own) say(T.strike.out, 'hot'); if (aim === e.kind) stop(); }
+      for (const e of list) if (e.t === 'support') { const o = { x: e.x, z: e.z, dir: e.dir }, own = u && u.kind !== 'owl' && supportGap(e.kind, o, u.x, u.z) <= 2, who = e.slot === me ? '' : s?.players[e.slot]?.name ?? '', till = (s?.time ?? 0) + K[e.kind].delay + 4, over = q => q.time > till || q.time < till - 60; say(T.strike.call[e.kind](place(e.kind, o), K[e.kind].delay, who, T.strike.sea[L.city] ?? T.strike.sea.block8), own ? 'hot' : 'ok', '', over); if (own) say(T.strike.out, 'hot', '', q => over(q) || supportGap(e.kind, o, q.players[me].x, q.players[me].z) > 4); if (aim === e.kind) stop(); }
         else if (e.t === 'refused' && e.slot === me && K[e.kind] && p) refuse(e.kind, e.why); else if (e.t === 'playerDown' && e.slot === me) stop();
     },
     /** Once a frame, before the devices are read. */

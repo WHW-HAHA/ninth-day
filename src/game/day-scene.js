@@ -7,26 +7,25 @@ import { SKY, SUN, DU, DAYPAL, BOX, PALL, across } from './day.js';
 import { shadowArea } from './shadow-area.js';
 import { dark } from './strips.js';
 import { PYRES } from './day-town.js';
-import { M, look } from './look.js';
+import { M, look, onlyNear } from './look.js';
 import { FX } from './kit.js';
 import { puffs, DUST } from './fx.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k), TAU = Math.PI * 2;
 
 /* Lamp pools and light shafts under the models mean nothing in the sun; contact shadows and the plaza ring stay. Patched here so that kit.js needs no second version. */
-if (look.time === 'day') FX.fragmentShader = FX.fragmentShader.replace('gl_FragColor=vec4(vC*r*r*r*wetN,0.);return;', 'gl_FragColor=vec4(vC*r*r*r*step(.4,vC.r)*.5,0.);return;')
-  .replace('gl_FragColor=vec4(vC*e*e*pow(max(1.-q.y,0.),1.6)*smoothstep(0.,.05,q.y),0.);return;', 'discard;').replace(/if\(k<3\.5\)\{[^\n]*\n/, 'if(k<3.5)discard;\n')
-  .replace('gl_FragColor=vec4(vC*(pow(1.-r,3.)+.9*exp(-r*r*60.)),0.);return;', 'gl_FragColor=vec4(vC*(.10*pow(1.-r,3.)+.8*exp(-r*r*70.)),0.);return;').replace('gl_FragColor=vec4(vC*wetN,0.);}', 'gl_FragColor=vec4(vec3(.95,.62,.22)*.8,.75*clamp(vC.r*2.2,0.,1.));}');
-
-/** Identity rings are additive at night; on sand they need body and a dark edge. Finds the ring mesh by its shape instead of changing actors.js. */
-const RING_DAY = 0.24;                                                    // how strongly they are painted (user, 12-28: dim)
-export function repaintRings(scene) {
-  const o = scene.children.find(q => q.isMesh && q.geometry.isInstancedBufferGeometry && q.renderOrder === 3 && q.geometry.attributes.b && q.geometry.attributes.a); if (!o) { console.warn('daylight: identity rings not found'); return; }
-  const m = o.material; m.blending = THREE.NormalBlending; m.needsUpdate = true;
-  m.vertexShader = m.vertexShader.replace('q=position.xz*(1.+w)', 'q=position.xz*(1.+w*2.4)').replace('(b.r<.1?.72:b.r<.2?.55:1.)', '(b.r<.1?.95:b.r<.2?.7:1.15)');
-  m.fragmentShader = `varying vec2 q;varying vec4 c;varying float w;void main(){float r=length(q),e=abs(r-1.),k=1.-smoothstep(w*.55,w*.95,e),d=dot(q/max(r,.01),vec2(sin(c.w),cos(c.w)));k=max(k,step(.2,max(c.g,c.r))*smoothstep(.93,.95,d)*(1.-smoothstep(w*.8,w*1.5,abs(r-1.-w*.8))));
-    float edge=1.-smoothstep(w*1.1,w*2.3,e);vec3 h=c.r>1.?vec3(1.,.30,.02):c.r<.1?vec3(.02,.60,.80):vec3(.86,.85,.80);float a=max(k,edge*.35);gl_FragColor=vec4(h*k/max(a,.001),a*${RING_DAY});}`;
+/* What is not found there any more is reported: lab-check fails on it. */
+if (look.time === 'day') {
+  const put = (src, tag, code) => { if (!(tag instanceof RegExp ? tag.test(src) : src.includes(tag))) { console.error('daylight: not in the ground light shader of kit.js any more:', String(tag)); return src; } return src.replace(tag, () => code); }; let f = FX.fragmentShader;
+  f = put(f, 'gl_FragColor=vec4(vC*r*r*r*wetN,0.);return;', 'gl_FragColor=vec4(vC*r*r*r*step(.4,vC.r)*.5,0.);return;');
+  f = put(f, 'gl_FragColor=vec4(vC*e*e*pow(max(1.-q.y,0.),1.6)*smoothstep(0.,.05,q.y),0.);return;', 'discard;');
+  f = put(f, /if\(k<3\.5\)\{[^\n]*\n/, 'if(k<3.5)discard;\n');
+  f = put(f, 'gl_FragColor=vec4(vC*(pow(1.-r,3.)+.9*exp(-r*r*60.)),0.);return;', 'gl_FragColor=vec4(vC*(.10*pow(1.-r,3.)+.8*exp(-r*r*70.)),0.);return;');
+  FX.fragmentShader = put(f, 'gl_FragColor=vec4(vC*wetN,0.);}', 'gl_FragColor=vec4(vec3(.95,.62,.22)*.8,.75*clamp(vC.r*2.2,0.,1.));}');
 }
+
+/** Nothing to do any more: actors.js picks the daylight rings itself (TECH-036). Goes when main.js, which still calls it, is taken apart. */
+export function repaintRings() {}
 
 export function createDay({ scene, stage, fx, world, sun, hemi }) {
   const { renderer, rig } = stage, uT = fx.uT, R = rng(17);
@@ -54,8 +53,8 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
     vertexShader: `attribute vec4 a0,a1;uniform float uT,uK;uniform sampler2D tDust;uniform vec4 uDBox;varying vec2 q,uv2;varying vec4 c;
       void main(){vec3 p=a0.xyz;float s,a;vec3 k;
       if(a1.x<.5){float d=texture2D(tDust,(p.xz-uDBox.xy)*uDBox.zw).r;if(d<.03){gl_Position=vec4(2.,2.,2.,1.);return;}
-        float t=fract(uT*(.030+.02*a1.w)+a1.y);p.xz+=vec2(.86,-.5)*(t-.5)*26.;s=a0.w*(.8+.4*t);a=d*sin(t*3.1416)*.30*uK;k=mix(${L.free ? 'vec3(.050,.057,.070),vec3(.105,.116,.136)' : 'vec3(.118,.074,.040),vec3(.205,.135,.078)'},a1.w);}
-      else{float t=fract(uT*.034+a1.y);p.y+=a1.z*pow(t,.8);p.xz+=vec2(17.,-9.)*t*t*a0.w+vec2(sin(t*9.+a1.w*6.),cos(t*8.+a1.w*4.))*1.3*t;s=mix(1.6,10.5,pow(t,.75))*a0.w;a=smoothstep(0.,.05,t)*pow(1.-t,1.2)*.86;k=mix(vec3(.022,.018,.016),vec3(.115,.092,.076),smoothstep(.0,.8,t));}
+        float t=fract(uT*(.030+.02*a1.w)+a1.y);p.xz+=vec2(.86,-.5)*(t-.5)*26.;s=a0.w*(.8+.4*t);a=d*sin(t*3.1416)*.30*uK;k=mix(vec3(.060,.057,.057),vec3(.125,.119,.117),a1.w);}
+      else{float t=fract(uT*.034+a1.y);p.y+=a1.z*pow(t,.8);p.xz+=vec2(17.,-9.)*t*t*a0.w+vec2(sin(t*9.+a1.w*6.),cos(t*8.+a1.w*4.))*1.3*t;s=mix(1.6,10.5,pow(t,.75))*a0.w;a=smoothstep(0.,.05,t)*pow(1.-t,1.2)*.86;k=mix(vec3(.022,.018,.016),vec3(.100,.094,.092),smoothstep(.0,.8,t));}
       float r=a1.w*6.283+uT*(a1.w-.5)*.1,n=sin(r),o=cos(r);vec4 m=viewMatrix*vec4(p,1.);m.xy+=mat2(o,n,-n,o)*position.xy*s;q=mat2(o,n,-n,o)*position.xy;c=vec4(k,a);uv2=(position.xy*.5+.5)*.5+vec2(floor(a1.w*2.),floor(fract(a1.w*7.3)*2.))*.5;gl_Position=projectionMatrix*m;}`,
     fragmentShader: 'varying vec2 q,uv2;varying vec4 c;uniform sampler2D map;void main(){float a=texture2D(map,uv2).a*c.a;gl_FragColor=vec4(c.rgb*(.70+.62*smoothstep(-.8,.8,q.y*.6-q.x*.8))*a,a);}' }));
   air.frustumCulled = false; air.layers.set(1); air.renderOrder = 2; scene.add(air);
@@ -77,7 +76,7 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
   }
 
   /* ---------- what the fight leaves behind: bodies heaped against the gates (blood in the sand: gore.js) ---------- */
-  const HEAP = 84, heap = body(), heaps = L.GATES.map(() => new THREE.InstancedMesh(heap, M.soft, HEAP)), spots = [], o3 = new THREE.Object3D(), tint = new THREE.Color(), shown = new Uint16Array(K), dead = new Float32Array(K); for (const [k, h] of heaps.entries()) { h.receiveShadow = true; h.count = 0; h.visible = false; h.boundingSphere = new THREE.Sphere(new THREE.Vector3(L.GATES[k].x + L.GATES[k].d[0] * 9, 0, L.GATES[k].z + L.GATES[k].d[1] * 9), L.GATES[k].half + 14); scene.add(h); }   // one a gate: only those in sight are drawn, and only as many bodies as lie there
+  const HEAP = 84, heap = body(), heaps = L.GATES.map(() => onlyNear(new THREE.InstancedMesh(heap, M.soft, HEAP))), spots = [], o3 = new THREE.Object3D(), tint = new THREE.Color(), shown = new Uint16Array(K), dead = new Float32Array(K); for (const [k, h] of heaps.entries()) { h.receiveShadow = true; h.count = 0; h.visible = false; h.boundingSphere = new THREE.Sphere(new THREE.Vector3(L.GATES[k].x + L.GATES[k].d[0] * 9, 0, L.GATES[k].z + L.GATES[k].d[1] * 9), L.GATES[k].half + 14); scene.add(h); }   // one a gate: only those in sight are drawn, and only as many bodies as lie there; from high above a body is a pixel, and the stain under the heap shows the place
   L.GATES.forEach((q, k) => { const w = q.half + 2.5, l = []; for (let i = 0; i < HEAP; i++) { const u = R.range(-1, 1) * w, v = 2.6 + Math.pow(R(), 1.7) * 13; l.push([q.x + q.d[0] * v + across(q)[0] * u, clamp(0.42 - v * 0.05, 0, 0.4) * R(), q.z + q.d[1] * v + across(q)[1] * u, R() * TAU, R.range(-.25, .25), R.range(0.9, 1.12), v + R() * 5]); } l.sort((a, b) => a[6] - b[6]); spots.push(l); for (let i = 0; i < HEAP; i++) { heaps[k].setColorAt(i, tint.set(['#6d4a3c', '#4d4238', '#5b3228', '#6a5b48', '#43413c', '#74604c'][Math.floor(R() * 6)])); } });
   function pile() { for (let k = 0; k < K; k++) { const n = Math.floor(HEAP * (1 - Math.exp(-dead[k] / 650))); if (n === shown[k]) continue; heaps[k].count = shown[k] = n; heaps[k].visible = n > 0; } }
   for (let k = 0; k < K; k++) for (let i = 0; i < HEAP; i++) { const s = spots[k][i]; o3.position.set(s[0], s[1] + 0.02, s[2]); o3.rotation.set(s[4], s[3], s[4] * 0.6); o3.scale.setScalar(s[5]); o3.updateMatrix(); heaps[k].setMatrixAt(i, o3.matrix); }

@@ -59,7 +59,7 @@ const ACT = {
     const H = F.hurl; if ((S.hurlT -= DT) <= 0) { const p = nearest(S, f, H.range, false, 0.6); if (p) { S.hurlT = H.period; S.ev({ t: 'shot', foe: f.id, w: 'acid', x: f.x, z: f.z, y: 9, tx: p.x, tz: p.z, ft: H.flight }); S.blasts.push({ t: H.flight, x: p.x, z: p.z, r: H.splash, w: 'acid', dmg: H.unit, air: 1, gate: -1 }); } }
     if (td < 6) { f.state = 'hit'; face(f, L.TOWER.x, L.TOWER.z); if (f.hitT <= 0) { S.hitTower(F.tower); f.hitT = F.period; S.ev({ t: 'blast', x: f.x, z: f.z, r: F.reach, w: 'stomp' }); } return; }
     if (f.state === 'hit' && f.hitT > F.period - 0.6) return;          // plants its feet while it strikes
-    const g = walk(S, f, F); f.state = 'walk'; if (g >= 0) S.hitGate(g, F.gate);
+    const g = walk(S, f, F); f.state = 'walk'; S.ruin.shoulder(f, F.reach); if (g >= 0) S.hitGate(g, F.gate);
   },
 };
 export function stepFoes(S) {

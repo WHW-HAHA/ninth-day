@@ -1,6 +1,6 @@
 // Every number the two showrooms print, worked out from the rules (src/shared/constants.js) and nothing else. What is only a story (calibres, tonnes) is words and stands in text.js.
 // People on screen are counted three to one of the rules (CROWD_X, src/game/horde.js); merit is shown in the same count. tools/portal-build.mjs reads the 3 from that file.
-import { UNITS, FOES, MERIT, CAPS, CITY, HORDE, WAVES, MATCH, GATE } from '../../shared/constants.js'; import { MODELS } from './files.js';
+import { UNITS, FOES, MERIT, CAPS, CRATE, CITY, HORDE, WAVES, MATCH, GATE } from '../../shared/constants.js'; import { MODELS } from './files.js';
 
 export const OURS = ['anvil', 'owl', 'rain', 'wick', 'herd', 'mule'], TWO = ['shanghai', 'tokyo'];
 /** The enemy in six classes (docs/design/WORLD.md 0), in the order of the row. A class with nobody in it has not been seen yet: the page shows it broken and grey. The beasts with a slab in their backs are living and made in one: 'fused'. */
@@ -13,12 +13,12 @@ const power = U => U.main.foe / U.main.period * (U.main.r ?? U.main.half), tough
 export function unit(kind) {
   const U = UNITS[kind], M = U.main; return {
     bars: {
-      fire: { k: share(power(U), best(power)), a: Math.round(M.foe / M.period), b: M.r },                  // damage to one big foe per second × radius of a hit, against the strongest of those listed
+      fire: { k: share(power(U), best(power)), a: Math.round(M.foe / M.period), b: M.r, line: M.r ? 0 : M.pierce },                  // damage to one big foe per second × radius of a hit, against the strongest of those listed
       guard: { k: share(tough(U), best(tough)), a: Math.round(tough(U)) },                                // hp ÷ how much of a bite gets through (hide)
       move: { k: share(quick(U), best(quick)), a: kmh(quick(U)) },                                         // speed × run, in km/h
     },
     range: M.range, ammo: U.load.ammo, crew: UNITS.wick.main.men,                                          // the squad that calls a vehicle gets in and is its crew; the four of them are counted where they shoot
-    price: (MERIT.price[kind] ?? 0) * X, most: CAPS[kind], least: M.min ?? 0, period: M.period, pierce: M.pierce, ability: U.ability, charges: U.load.charges,
+    price: (MERIT.price[kind] ?? 0) * X, most: CAPS[kind], least: M.min ?? 0, period: M.period, pierce: M.pierce, ability: U.ability, charges: U.load.charges, mag: M.mag, change: M.change, guard: U.guard, crate: kind === 'mule' ? CRATE : null,
   };
 }
 

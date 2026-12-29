@@ -2,26 +2,23 @@
 // Shots that land close together in time and place feed one number, which jumps and grows; the sum of all numbers equals the counter in the corner.
 import * as THREE from 'three';
 import { CROWD_X } from './horde.js';
+import { C } from '../art/tokens.js';
+import { panels, WHOLE } from './panels.js';
 
-const CALLED = new Set(['bomb', 'shell']), LIVE = 12, BLAST = new Set(['rocket', 'bazooka', 'strike', 'canister', 'cannon']), LIFE = 1.1;
-/** Three splashes, drawn once as pictures: a ragged blot, thrown drops, runs downwards. */
-const splash = seed => { let a = seed; const r = () => (a = (a * 16807) % 2147483647) / 2147483647, N = 22, p = []; for (let i = 0; i < N; i++) { const w = i / N * 6.2832, d = (i % 2 ? 21 : 29) + r() * 13; p.push([50 + Math.cos(w) * d * 1.18, 44 + Math.sin(w) * d * 0.74]); }
-  const mid = (q, s) => [(q[0] + s[0]) / 2, (q[1] + s[1]) / 2], f = q => q.map(n => n.toFixed(1)).join(' '); let d = 'M' + f(mid(p[N - 1], p[0])); p.forEach((q, i) => { d += 'Q' + f(q) + ' ' + f(mid(q, p[(i + 1) % N])); });
-  let drops = ''; for (let i = 0; i < 9; i++) { const w = r() * 6.2832, l = 38 + r() * 12; drops += `<circle cx='${(50 + Math.cos(w) * l * 1.05).toFixed(1)}' cy='${(44 + Math.sin(w) * l * 0.85).toFixed(1)}' r='${(1.2 + r() * 2.6).toFixed(1)}'/>`; } for (let i = 0; i < 3; i++) { const x = 30 + i * 18 + r() * 8, h = 72 + r() * 24; drops += `<path d='M${x - 2.4} 55L${x - 1.3} ${h}A2.2 2.6 0 1 0 ${x + 1.3} ${h}L${x + 2.4} 55z'/>`; }
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 104'><g fill='#4a0303'><path d='${d}' transform='translate(0 2)'/></g><g fill='#a30b08'><path d='${d}'/>${drops}</g></svg>`)}")`; };
-const CSS = `#pops{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1;font-family:inherit}
-#pops b{position:absolute;left:0;top:0;white-space:nowrap;font:700 1em/1.2 var(--cond),var(--sans);font-variant-numeric:tabular-nums;letter-spacing:.01em;color:#f6efdd;will-change:transform,opacity;text-shadow:0 0 2px #2a0000,0 0 2px #2a0000,0 1px 3px #2a0000}
-#pops b::before{content:'';position:absolute;z-index:-1;left:50%;top:50%;width:max(3em,135%);height:2.9em;transform:translate(-50%,-46%);background:var(--s) center/100% 100% no-repeat;opacity:.9}
-#pops b.mid::before{width:max(3.5em,150%);height:3.3em;opacity:1}#pops b.big{color:#ffd9c2}#pops b.w{font-family:var(--serif);font-weight:900;letter-spacing:0}#pops b.big::before{width:max(4.1em,165%);height:3.9em;opacity:1}
-${[11, 47, 83].map((s, i) => `#pops b.s${i}{--s:${splash(s * 7919)}}`).join('')}`;
+const CALLED = new Set(['bomb', 'shell']), LIVE = 3, BLAST = new Set(['rocket', 'bazooka', 'strike', 'canister', 'cannon']), LIFE = 1.1;
+// The bottom of a number is a plate of the bulletin (user 12-29, after ART round 1): ink, square corners, one red line under it; from 60 on a square seal is stamped over its corner, in the amber of the seal on the last page (ART-094). Blood belongs to the street, not to the interface.
+const CSS = `#pops{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;font-family:inherit}
+#pops b{position:absolute;left:0;top:0;white-space:nowrap;padding:.06em .26em .14em;background:var(--plate);box-shadow:inset 0 -.075em 0 ${C.uiRed};font:700 1em/1.08 var(--cond),var(--sans);font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--ink);will-change:transform,opacity}
+#pops b.mid,#pops b.big{box-shadow:inset 0 -.11em 0 ${C.uiRed};padding-bottom:.18em}#pops b.w{font-family:var(--serif);font-weight:900;letter-spacing:0;padding:.14em .4em .24em}
+#pops b.big::after{content:'击';position:absolute;right:-1.05em;top:-.72em;width:1.5em;height:1.5em;display:grid;place-items:center;font:900 .44em/1 var(--serif);color:${C.uiGround};background:var(--amber);box-shadow:inset 0 0 0 .09em var(--amber),inset 0 0 0 .15em ${C.uiGround};transform:rotate(-7deg)}`;
 
 export function createKillPops(stage, names) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.append(css);
   const box = document.createElement('div'); box.id = 'pops'; document.body.insertBefore(box, document.getElementById('hud').nextSibling);
-  const pool = Array.from({ length: LIVE }, (_, i) => { const e = document.createElement('b'); e.style.display = 'none'; box.append(e); return { e, i: i % 3, on: false }; }), v = new THREE.Vector3(); let carry = 0;
+  const pool = Array.from({ length: LIVE }, () => { const e = document.createElement('b'); e.style.display = 'none'; box.append(e); return { e, on: false, hit: 0, born: 0, lift: 0 }; }), order = [...pool], v = new THREE.Vector3(); let carry = 0;
   const free = () => pool.find(o => !o.on) ?? pool.reduce((a, b) => (a.hit < b.hit ? a : b));
-  const show = (o, t) => { o.on = true; o.hit = t; o.e.style.display = ''; };
-  function paint(o) { o.e.textContent = o.text ?? '+' + o.n; o.e.className = `s${o.i} ` + (o.text ? 'big w' : o.n >= 60 ? 'big' : o.n >= 20 ? 'mid' : ''); o.size = o.text ? 24 : Math.min(CALLED.has(o.blast) ? 46 : 40, 17 + 3.2 * Math.sqrt(o.n)); o.e.style.fontSize = o.size + 'px'; }
+  const show = (o, t) => { if (!o.on) o.lift = 0; o.on = true; o.hit = t; o.e.style.display = ''; };
+  function paint(o) { o.e.textContent = o.text ?? '+' + o.n; o.e.className = (o.text ? 'w' : o.n >= 60 ? 'big' : o.n >= 20 ? 'mid' : ''); o.size = o.text ? 24 : Math.min(CALLED.has(o.blast) ? 46 : 40, 17 + 3.2 * Math.sqrt(o.n)); o.e.style.fontSize = o.size + 'px'; }
   return {
     /** The events of one tick. */
     take(list, me, t) {
@@ -36,11 +33,17 @@ export function createKillPops(stage, names) {
         paint(o); show(o, t);
       }
     },
+    /** The newest keeps its place; an older one under it is pushed up whole; never on a panel or on another label (panels.js). Over the whole city there are none. */
     update(t, off) {
-      for (const o of pool) {
+      off ||= stage.rig.d > WHOLE; panels.round(4); order.sort((a, b) => b.hit - a.hit || b.born - a.born);
+      for (const o of order) {
         if (!o.on) continue; const a = (t - o.hit) / LIFE; if (a >= 1 || a < 0 || off) { o.on = false; o.e.style.display = 'none'; continue; }
         v.set(o.x, o.y, o.z).project(stage.camera); const kick = Math.max(0, 1 - (t - o.hit) / 0.14), keep = (n, lo, hi) => Math.min(hi, Math.max(lo, n)), x = keep((v.x + 1) / 2 * stage.W + o.dx, 48, stage.W - 48), y = keep((1 - v.y) / 2 * stage.H, 150, stage.H - 130) - 10 - 34 * (1 - (1 - a) ** 2);       // rockets land out of the picture: their numbers stay at its edge
-        o.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${(1 + 0.45 * kick * kick).toFixed(3)})`; o.e.style.opacity = v.z > 1 ? 0 : Math.min(1, (1 - a) * 2.6).toFixed(2);
+        const w = panels.wide(o.e.textContent, o.size, o.text ? '900' : '700', o.text ? 'serif' : '"LS Cond","Bahnschrift","Arial Narrow",sans-serif') + o.size * 0.8, big = !o.text && o.n >= 60 ? 1 : 0, h = o.size * (1.45 + 0.32 * big), more = o.size * 0.46 * big; let X = x, Y = y, ok = false;
+        for (let i = 0; i < 6 && !ok; i++) { const l = X - w / 2, r = X + w / 2 + more, a = panels.wall(l, Y - h, r, Y, 2), b = a ? null : panels.other(4, l, Y - h, r, Y); if (a) X = (a[0] + a[2]) / 2 < stage.W / 2 ? a[2] + w / 2 + 4 : a[0] - w / 2 - more - 4; else if (b) Y = b[1] - 3; else ok = true; }
+        if (!ok || Y - h < 0 || X < w / 2 || X > stage.W - w / 2 || Math.abs(X - x) > stage.W * 0.3) { o.e.style.opacity = 0; continue; } panels.claim(4, X - w / 2, Y - h, X + w / 2, Y); o.lift += (Y - y - o.lift) * 0.35; if (Math.abs(Y - y - o.lift) < 1 || panels.wall(X - w / 2, y + o.lift - h, X + w / 2, y + o.lift, 1)) o.lift = Y - y;
+        const jump = kick && !panels.wall(X - w * 0.73, Y - h * 1.23, X + w * 0.73, Y + h * 0.23) ? 1 + 0.45 * kick * kick : 1;      // beside a panel it does not swell
+        o.e.style.transform = `translate(${X.toFixed(1)}px,${(y + o.lift).toFixed(1)}px) translate(-50%,-100%) scale(${jump.toFixed(3)})`; o.e.style.opacity = v.z > 1 ? 0 : Math.min(1, (1 - a) * 2.6).toFixed(2);
       }
     },
     clear() { carry = 0; for (const o of pool) { o.on = false; o.e.style.display = 'none'; } },

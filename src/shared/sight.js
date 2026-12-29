@@ -67,7 +67,7 @@ export class Sight {
       const { tall } = this.map, S = SIGHT.search, y = UNITS.owl.y, far = max(S.min, min(S.max, p.aimR)); let k = 1; for (let i = 4; i < 16; i++) { const q = i / 16, c = this.L.cellOf(x + sx * far * q, z + sz * far * q); if (c >= 0 && y * (1 - q) < tall[c]) { k = q; break; } }       // it ends on the first roof in its way
       this.#round(x + sx * far * k, z + sz * far * k, S.r, p, y); return;
     }
-    if (p.kind !== 'wick') { this.#cone(p, sx, sz, SIGHT.head.reach, SIGHT.head.half); return; }
+    if (p.kind !== 'wick') { const H = SIGHT[p.kind] ?? SIGHT.head; this.#cone(p, sx, sz, H.reach, H.half); return; }
     const P = SIGHT.pool; this.#cone(p, sx, sz, p.run ? SIGHT.torch.run : SIGHT.torch.reach, SIGHT.torch.half); if (p.gat > 0) { this.#round(x, z, P.round, p, 0); return; }
     const { solid } = this.L.grid; let far = P.ahead; for (let d = 4; d < P.ahead + 5; d += 2) { const c = this.L.cellOf(x + sx * d, z + sz * d); if (c < 0 || solid[c]) { far = max(2.5, d - 6.5); break; } } this.#round(x + sx * far, z + sz * far, P.r, p, 0);       // drawn in where a house stands close
   }

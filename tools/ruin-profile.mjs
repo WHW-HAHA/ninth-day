@@ -1,0 +1,21 @@
+// node tools/ruin-profile.mjs — where the worst frames of a collapse go: the scene of ruin-bench.mjs under the sampling profiler, the worst frames taken apart by function (inclusive ms). Wants a page that is not minified, or the names say nothing.
+// PAGE=dir/index.html  TIME=night|day  HOUSES=4  RATE=2  WORST=4 (how many frames)  MIN=0.6 (leave out what took less, ms)
+import { launch } from './weapon-lib.mjs'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
+const E = process.env, RATE = +(E.RATE ?? 2), WORST = +(E.WORST ?? 4), MIN = +(E.MIN ?? 0.6), { browser, open } = await launch(), r1 = v => Math.round(v * 10) / 10;
+const p = await open(pathToFileURL(resolve(E.PAGE ?? 'E:/last-street/docs/play/index.html')).href, `seed=12&slot=6&bots=1&t=245&time=${E.TIME ?? 'night'}&tier=pad`, { w: 1133, h: 744, dpr: 2, touch: true }), c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: RATE }); await p.waitForTimeout(4000);
+await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start');
+const frames = await p.evaluate(n => { const S = __sim().debug, R = S.ruin.ruin, P = S.ruin.ground.plan, me = S.state.players[__info().me], H = P.houses.filter(h => h.b.floors >= 4).sort((a, b) => Math.hypot(a.cx - me.x, a.cz - me.z) - Math.hypot(b.cx - me.x, b.cz - me.z)).slice(0, n), step = S.ruin.step, out = [], raf = window.requestAnimationFrame, t0 = performance.now(), seen = {};
+  function __markMarkMark() { const e = performance.now() + 8; while (performance.now() < e); } out.push({ mark: performance.now() }); __markMarkMark();
+  { const V = __ruins().view, on = V.on; V.on = e => { seen[e.t] = (seen[e.t] ?? 0) + 1; on(e); }; }
+  setTimeout(() => { S.ruin.step = () => { step(); S.ruin.step = step; const t = performance.now(); for (const h of H) for (let k = 0; k < 4; k++) for (let i = h.first; i < h.first + h.count; i++) { const q = P.bays[i]; R.hit('bomb', q.mx, 2, q.mz, 255); } out.push({ bomb: performance.now(), took: performance.now() - t }); }; }, 600);
+  window.requestAnimationFrame = f => raf(n => { const a = performance.now(), k = f.name === 'loop' ? {} : null; for (const q in seen) delete seen[q]; f(n); if (k) out.push({ a, b: performance.now(), v: __ruins().view.stats.ms, ev: JSON.stringify(seen), ...__cost() }); });
+  return new Promise(ok => setTimeout(() => ok(out), 6500)); }, +(E.HOUSES ?? 4));
+const { profile } = await c.send('Profiler.stop'); if (p.errors.length) console.log(p.errors.slice(0, 3)); await browser.close();
+const N = new Map(profile.nodes.map(n => [n.id, n])); for (const n of profile.nodes) for (const k of n.children ?? []) N.get(k).up = n; const name = n => `${n.callFrame.functionName || '(anon)'}:${n.callFrame.lineNumber + 1}`;
+let t = profile.startTime / 1000; const S = profile.samples.map((id, i) => { t += profile.timeDeltas[i] / 1000; return { t, n: N.get(id) }; }), m0 = S.find(s => /MarkMark/.test(s.n.callFrame.functionName)).t - frames[0].mark, bomb = frames.find(f => f.bomb), F = frames.filter(f => f.a); console.log('hitting them took', r1(bomb?.took), 'ms');
+const at = f => r1((f.a - bomb.bomb) / 10) / 100, after = F.filter(f => f.b > bomb.bomb); console.log('frames over 10 ms after the bombs (s: all/sim/ruins.view):', after.filter(f => f.all > 10).map(f => `${at(f)}: ${r1(f.all)}/${r1(f.sim)}/${r1(f.v)}`).join('  '));
+for (const f of [...after].sort((a, b) => b.all - a.all).slice(0, WORST)) {
+  const inc = new Map(), self = new Map(); for (let i = 0; i < S.length - 1; i++) { const s = S[i]; if (s.t - m0 < f.a || s.t - m0 > f.b) continue; const d = S[i + 1].t - s.t, done = new Set(); self.set(name(s.n), (self.get(name(s.n)) ?? 0) + d); for (let n = s.n; n; n = n.up) { const k = name(n); if (!done.has(k)) { done.add(k); inc.set(k, (inc.get(k) ?? 0) + d); } } }
+  const top = (m, k) => [...m].filter(e => e[1] >= MIN).sort((a, b) => b[1] - a[1]).slice(0, k).map(([k, v]) => `${k} ${r1(v)}`).join(', ');
+  console.log(`\n${at(f)} s: all ${r1(f.all)} sim ${r1(f.sim)} draw ${r1(f.draw)} actors ${r1(f.actors)} horde ${r1(f.horde)} ruins ${r1(f.v)} calls ${f.calls} tris ${f.tris} events ${f.ev}\n  inclusive: ${top(inc, 34)}\n  self: ${top(self, 14)}`);
+}

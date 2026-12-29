@@ -31,6 +31,14 @@ export function pieceGeometry() {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('f', new THREE.Float32BufferAttribute(f, 3)); g.instanceCount = 0; return g;
 }
 
+/** The same for a small screen (C-111), where most of the triangles above end in less than a pixel: only the face that looks at the camera (corner y = 2: the vertex shader picks it), straight bars, and with `small` every other corner and no bars. A box has no visible back, so the picture is the same. */
+export function leanGeometry(small = false) {
+  const c = [], f = [], step = small ? 2 : 1, v = (i, s, surf) => { c.push(i, s, 0); f.push(surf, 0, 0); };
+  for (let i = 0; i < K; i += step) { const j = (i + step) % K; v(K, 2, 0); v(i, 2, 0); v(j, 2, 0); v(i, 0, 2); v(i, 1, 2); v(j, 1, 2); v(i, 0, 2); v(j, 1, 2); v(j, 0, 2); }
+  if (!small) for (let b = 0; b < 4; b++) for (const [t, s] of [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]]) { c.push(b, 0, 1 + b); f.push(3, t, s); }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('f', new THREE.Float32BufferAttribute(f, 3)); g.instanceCount = 0; return g;
+}
+
 /** The loose stuff on one 4 x 4 m square of rubble: slabs on edge, blocks, bricks, bent bars. In the order of size, so that drawing only the beginning leaves the big ones. e: x, z of the block it belongs to, height at which it shows, sort (0 concrete, 1 brick, 2 plaster, 3 iron, 4 wood). */
 export function litterGeometry(n = 9) {
   const p = [], e = [], M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SIZE = [2.7, 2.1, 1.6, 1.25, 1.0, 0.9, 0.7, 0.6, 0.5]; let small = 0;
@@ -43,6 +51,12 @@ export function litterGeometry(n = 9) {
     if (i === 3) small = p.length / 3;
   }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('e', new THREE.Float32BufferAttribute(e, 4)); g.instanceCount = 0; g.userData = { all: p.length / 3, few: small }; return g;
+}
+
+/** The big stones of g, the very same ones, and of their iron only the flat side of two bars in three: 7 cm are half a pixel on a tablet (C-111). */
+export function leanLitter(g) {
+  const P = g.attributes.position.array, E = g.attributes.e.array, p = [], e = []; let bar = 0; for (let i = 0; i < g.userData.few;) { const iron = E[i * 4 + 3] === 3, n = iron ? 12 : 3, k = iron ? bar++ % 6 < 4 ? 6 : 0 : 3; for (let j = i; j < i + k; j++) { p.push(P[j * 3], P[j * 3 + 1], P[j * 3 + 2]); e.push(E[j * 4], E[j * 4 + 1], E[j * 4 + 2], E[j * 4 + 3]); } i += n; }
+  const o = new THREE.InstancedBufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); o.setAttribute('e', new THREE.Float32BufferAttribute(e, 4)); o.instanceCount = 0; return o;
 }
 
 /** 64 x 64 numbers from 0 to 255: how the drawn surface of the rubble differs from the smooth one, every metre. The page's physics and the shaders read the same ones. */
@@ -64,10 +78,19 @@ export function roomGeometry() {
   const p = [], q = [], v = (part, side, i, e, x = 0, y = 0, z = 0) => { p.push(x, y, z); q.push(part, side, i, e); }, quad = (part, side, a, b, c, d) => { for (const [i, e] of [a, b, c, a, c, d]) v(part, side, i, e); }, N = 12;
   for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) { v(0, s, 0, 2); v(0, s, i, 0); v(0, s, i + 1, 0); quad(0, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); }                    // floor slab: a fan to the middle, and its broken edge
   for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) { quad(1, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); quad(1, s, [i, 1], [i + 1, 1], [i + 1, 2], [i, 2]); }                     // inside of the outer walls, and the top of what is left of them
-  const bare = p.length / 3; for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { quad(2, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); quad(2, s, [i, 1], [i + 1, 1], [i + 1, 2], [i, 2]); quad(2, s, [i, 3], [i + 1, 3], [i + 1, 2], [i, 2]); }   // two walls across
+  for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { quad(2, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); quad(2, s, [i, 1], [i + 1, 1], [i + 1, 2], [i, 2]); quad(2, s, [i, 3], [i + 1, 3], [i + 1, 2], [i, 2]); }   // two walls across
   const few = p.length / 3, box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0).toNonIndexed().attributes.position.array;
   for (let k = 0; k < 4; k++) for (let i = 0; i < box.length; i += 3) v(4, k, 0, 0, box[i], box[i + 1], box[i + 2]);
   for (let k = 0; k < 4; k++) for (let i = 0; i < box.length; i += 3) v(5, k, 0, 0, box[i], box[i + 1], box[i + 2]);
   for (let s = 0; s < 4; s++) for (let b = 0; b < 7; b++) for (const [a, c] of [[0, 1], [1, 2]]) quad(3, s, [b, a * 2], [b, a * 2 + 1], [b, c * 2 + 1], [b, c * 2]);
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.instanceCount = 0; g.userData = { all: p.length / 3, few, bare }; return g;
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.instanceCount = 0; g.userData = { all: p.length / 3, few }; return g;
 }
+/** What roomGeometry() shows of a bay without its small parts, in two geometries, for a small screen with many rooms open (C-111). There, three of four triangles are folded away because a side is whole. Here a whole room (part 10, 11) has one
+ * triangle of floor and one pane of wall for every side that is whole, and a strip (part 9) is an instance of its own for every broken edge: which one is told in the flags, side * 65536, + 262144 for the wall. */
+export function plainRooms() {
+  const p = [], q = [], v = (part, side, i, e) => { p.push(0, 0, 0); q.push(part, side, i, e); }; for (let s = 0; s < 4; s++) { v(10, s, 0, 2); v(10, s, 0, 0); v(10, s, 12, 0); for (const [i, e] of [[0, 0], [12, 0], [12, 1], [0, 0], [12, 1], [0, 1]]) v(11, s, i, e); } return kit(p, q);
+}
+export function brokenEdge() {
+  const p = [], q = [], v = (i, e) => { p.push(0, 0, 0); q.push(9, 0, i, e); }; for (let i = 0; i < 12; i++) for (const e of [0, 1]) for (const [a, b] of [[i, e], [i + 1, e + 1], [i, e + 1], [i, e], [i + 1, e], [i + 1, e + 1]]) v(a, b); return kit(p, q);
+}
+const kit = (p, q) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.instanceCount = 0; return g; };

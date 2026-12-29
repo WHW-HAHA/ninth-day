@@ -4,16 +4,17 @@
 // once for everybody. WebSocket is reliable and ordered, so a client that got every frame can apply every difference; one that
 // joins late or was skipped because its link is slow gets a full picture instead (also encoded once per frame at most).
 import { layout, layoutOf } from '../shared/layout.js';
-import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, SIGHT, LINES, ARSENALS, arsenalOf, SUPPORT } from '../shared/constants.js';
+import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, SIGHT, LINES, ARSENALS, arsenalOf, SUPPORT, CRATE, FLEET, SEA } from '../shared/constants.js';
 import { derive } from '../sim/supply.js';
 import { PRIORS } from './priors.js';
 import { across } from '../sim/lines.js';
+import { SeaWire, seaMap } from '../sim/sea.js';
 import { planOf } from '../ruin/rules.js';
 
 export const STEP_MS = Math.round(DT * 1000);
-export const CLIENT = { hello: 1, input: 2, resync: 3, leave: 4 };
+export const CLIENT = { hello: 1, input: 2, resync: 3, leave: 4, touch: 5 };       // touch: somebody is at the page, nothing else
 export const SERVER = { welcome: 1, snap: 2, match: 3, bye: 4 };
-export const BYE = { version: 1, full: 2, replaced: 3, busy: 4, abuse: 5, silent: 6 };
+export const BYE = { version: 1, full: 2, replaced: 3, busy: 4, abuse: 5, silent: 6, idle: 7 };
 export const PHASES = ['muster', 'wave', 'lull', 'boss', 'dawn', 'lost'];
 export const FOE_TYPES = Object.keys(FOES), FOE_STATES = ['walk', 'hit', 'spit', 'stand', 'run', 'pounce', 'paw', 'charge', 'halt', 'ram', 'rage'];       // from 'stand' on: the beasts (src/sim/beasts.js)
 export const MAX_FOES = 96, NONE = 255;
@@ -58,8 +59,8 @@ export class Reader {
 const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
 // One for every city: whoever holds another map is turned away as if he had another version.
 const versions = new Map(), versionFor = L => {
-  let h = 2166136261; for (const c of 'last-street/11' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES, SUPPORT.kinds, SUPPORT.keep])) h = hash(h, c.charCodeAt(0));
-  for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); return h;
+  let h = 2166136261; for (const c of 'last-street/14' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES, SUPPORT.kinds, SUPPORT.keep, CRATE, FLEET, [SEA.deep, SEA.gather, SEA.quiet, SEA.slide, SEA.most, SEA.steps]])) h = hash(h, c.charCodeAt(0));
+  for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); for (const b of seaMap(L).blocks) h = hash(h, b.q); return h;       // and where the sea outside can stand: it goes over the wire by the place of a square in that list
 };
 export const versionOf = city => { const L = layoutOf(city); if (!versions.has(L.id)) versions.set(L.id, versionFor(L)); return versions.get(L.id); };
 
@@ -79,12 +80,12 @@ const PLAYER = [
   c('cd', (p, t, o) => until(p.cd, t, o), (p, v, t) => { p.cd = left(v, t); }),
   c('flags', p => (p.down ? 1 : 0) | (p.hot ? 2 : 0) | (p.bot ? 0 : 4) | (p.winded ? 8 : 0) | (p.run ? 16 : 0) | p.supply << 5 | (p.aimed ? 0 : 128), (p, v) => { p.down = !!(v & 1); p.hot = !!(v & 2); p.bot = !(v & 4); p.winded = !!(v & 8); p.run = !!(v & 16); p.supply = v >> 5 & 3; p.aimed = !(v & 128); }),
   c('gat', (p, t, o) => until(p.gat, t, o), (p, v, t) => { p.gat = left(v, t); }), num('charges', 1), num('spare', 1), c('beltT', (p, t, o) => until(p.beltT, t, o), (p, v, t) => { p.beltT = left(v, t); }),
-  c('kind', p => KINDS.indexOf(p.kind) | ARSENALS.indexOf(p.arsenal) << 2, (p, v) => { p.kind = KINDS[v & 3]; p.arsenal = ARSENALS[v >> 2]; p.y = UNITS[p.kind].y; }),      // and whose equipment it is: there is no room for another column
+  c('kind', p => KINDS.indexOf(p.kind) | ARSENALS.indexOf(p.arsenal) << 3, (p, v) => { p.kind = KINDS[v & 7]; p.arsenal = ARSENALS[v >> 3]; p.y = UNITS[p.kind].y; }),      // and whose equipment it is: there is no room for another column
   c('respawnT', (p, t, o) => until(p.respawnT, t, o), (p, v, t) => { p.respawnT = left(v, t); }),
   num('gate', 1), hp('maxHp'),
   c('picks', p => (p.upgrades[0] + 1) | (p.upgrades[1] + 1) << 2 | (p.offer + 1) << 4, (p, v) => { p.upgrades[0] = (v & 3) - 1; p.upgrades[1] = (v >> 2 & 3) - 1; p.offer = (v >> 4) - 1; }),
   slow(num('kills', Q.kills)), slow(num('score', Q.kills)), slow(num('foeDmg', 1)), slow(num('elites', 1)), slow(num('deaths', 1)),
-  c('call', p => KINDS.indexOf(p.call) + 1, (p, v) => { p.call = KINDS[v - 1] ?? ''; }), c('callT', (p, t, o) => until(p.callT, t, o), (p, v, t) => { p.callT = left(v, t); }), slow(c('merit', p => Math.floor(p.merit + 1e-6), (p, v) => { p.merit = v; })),       // 31 columns: the mask has room for no more
+  c('call', p => KINDS.indexOf(p.call) + 1, (p, v) => { p.call = KINDS[v - 1] ?? ''; }), c('callT', (p, t, o) => until(p.callT, t, o), (p, v, t) => { p.callT = left(v, t); }), slow(c('merit', p => Math.floor(p.merit + 1e-6), (p, v) => { p.merit = v; })),       // 31 columns: the mask has room for one more
 ];
 const FOE = [
   num('x', Q.pos), num('z', Q.pos), c('ry', f => ang(f.ry), (f, v) => { f.ry = unang(v); }), c('hp', f => some(f.hp, 1), (f, v) => { f.hp = v; }), c('hitT', (f, t, o) => until(f.hitT, t, o), (f, v, t) => { f.hitT = left(v, t); }),
@@ -98,6 +99,8 @@ const ZONE = [
 const GATE = [c('hp', g => some(g.hp, 1), (g, v) => { g.hp = v; }), c('flags', g => (g.broken ? 1 : 0) | (g.hot ? 2 : 0) | (g.firm ? 4 : 0) | (g.seal ?? 0) << 3, (g, v) => { g.broken = !!(v & 1); g.hot = !!(v & 2); if (g.firm !== undefined || v & 4) g.firm = !!(v & 4); g.seal = v >> 3; }), num('maxHp', 1), c('sealT', (g, t, o) => until(g.sealT, t, o), (g, v, t) => { g.sealT = g.seal ? left(v, t) : 0; })];       // who is putting it up again, slot + 1, and until when
 // Heaps across streets (C-097). Which cells they lie on follows from the middle and the way they face.
 const POST = [num('id', 1), num('slot', 1), num('x', Q.pos), num('z', Q.pos), c('dir', o => ang(o.dir), (o, v) => { o.dir = unang(v); }), hp('hp')];
+// Crates set down by jeeps (C.36): how much is left in half portions, and the tick they are gone at, which stands still
+const BOX = [num('id', 1), num('slot', 1), num('x', Q.pos), num('z', Q.pos), num('until', 1), c('left', o => some(o.left, 2), (o, v) => { o.left = v / 2; })];
 const beam = i => [c('beam' + i, s => ang(s.tower.beams[i].a), (s, v) => { s.tower.beams[i].a = unang(v); if (!i) s.tower.beam = s.tower.beams[0].a; }), c('lamp' + i, s => Math.round(s.tower.beams[i].k * 50) * 2 + (s.tower.beams[i].on ? 1 : 0), (s, v) => { s.tower.beams[i].k = (v >> 1) / 50; s.tower.beams[i].on = !!(v & 1); })];
 const HEAD = [
   c('tower', s => some(s.tower.hp, 1), (s, v) => { s.tower.hp = v; }),
@@ -109,9 +112,12 @@ const HEAD = [
   ...Object.keys(SUPPORT.kinds).flatMap(k => [...['ready', 'at', 'end'].map(f => c(k + f, s => s.support[k][f], (s, v) => { s.support[k][f] = v; })), ...['x', 'z'].map(f => c(k + f, s => Math.round(s.support[k][f] * Q.pos), (s, v) => { s.support[k][f] = v / Q.pos; })), c(k + 'dir', s => ang(s.support[k].dir), (s, v) => { s.support[k].dir = unang(v); }), c(k + 'who', s => s.support[k].slot | ARSENALS.indexOf(s.support[k].arsenal) << 5, (s, v) => { s.support[k].slot = v & 31; s.support[k].arsenal = ARSENALS[v >> 5]; })]),
 ];
 
+// The people outside the wall (GDD C.37), eight 16 m squares to a row; each row is looked at once a second.
+const TIDE = Array.from({ length: SeaWire.W }, (_, k) => c('s' + k, o => o[k], (o, v) => { o[k] = v; }));
+
 /* ---------------- tables: rows of integers, sent as changes ---------------- */
-class Table {
-  constructor(cols, rows) { this.cols = cols; this.w = cols.length; this.rows = rows; this.cur = new Int32Array(this.w * rows); this.old = new Int32Array(this.w * rows); }
+export class Table {
+  constructor(cols, rows) { if (cols.length > 32) throw new RangeError(`a table of ${cols.length} columns: the mask of a row holds 32`); this.cols = cols; this.w = cols.length; this.rows = rows; this.cur = new Int32Array(this.w * rows); this.old = new Int32Array(this.w * rows); }
   keep() { this.old.set(this.cur); }
   row(r, obj, tick, all = true) { const { cols, w, cur } = this; for (let k = 0, i = r * w; k < w; k++, i++) if (all || !cols[k].slow) cur[i] = cols[k].q(obj, tick, cur[i]); }
   set(r, obj, tick) { const { cols, w, cur } = this; for (let k = 0, i = r * w; k < w; k++, i++) cols[k].s(obj, cur[i], tick); }
@@ -195,7 +201,7 @@ function codeTile(io, from, to, base, next, n) {
 
 /* ---------------- events ---------------- */
 const EV = { shot: 1, acid: 2, blast: 3, kills: 4, gateHit: 5, offer: 6, json: 7, bore: 8, fall: 9 }, SAME_SLOT = 32, SAME_POS = 64, SAME_W = 128;
-export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone', 'rubble', 'bomb', 'shell'];
+export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone', 'rubble', 'bomb', 'shell', 'chain', 'missile'];
 const FX = new Set(['shot', 'blast', 'kills', 'gateHit']);             // pure effects: a client that falls behind may miss them
 export const isEffect = e => FX.has(e.t);
 const enc12 = (v, size) => Math.max(0, Math.min(4095, Math.round((v + size / 2) / size * 4095))), dec12 = (q, size) => q / 4095 * size - size / 2;       // size: of the map, metres
@@ -242,16 +248,17 @@ export function readEvents(i, players, out, size = 640) {
   }
 }
 
+const SQUARES = new Array(SeaWire.W).fill(0);
 /* ---------------- the quantized picture of a match ---------------- */
 export class Model {
   /** `shape` is the state of any fresh sim in this city: it tells which statistics exist, how many blocks and gates. */
   constructor(shape, L = layout) {
     this.L = L; this.map = mapOf(L); const CELL_COUNT = this.map.cells, TILE_COUNT = this.map.tiles; this.stats = Object.keys(shape.stats); const st = shape.stats;
     const STAT = this.stats.map(k => (typeof st[k] === 'boolean' ? c(k, o => (o[k] ? 1 : 0), (o, v) => { o[k] = !!v; }) : num(k, 1)));
-    this.tables = { head: new Table(HEAD, 1), players: new Table(PLAYER, shape.players.length), foes: new Table(FOE, MAX_FOES), zones: new Table(ZONE, shape.zones.length), gates: new Table(GATE, shape.gates.length), posts: new Table(POST, LINES.post.all), stats: new Table(STAT, 1) };
+    this.tables = { head: new Table(HEAD, 1), players: new Table(PLAYER, shape.players.length), foes: new Table(FOE, MAX_FOES), zones: new Table(ZONE, shape.zones.length), gates: new Table(GATE, shape.gates.length), posts: new Table(POST, LINES.post.all), crates: new Table(BOX, CRATE.all), sea: new Table(TIDE, (this.sea = new SeaWire(L)).rows), stats: new Table(STAT, 1) };
     this.list = Object.values(this.tables); this.names = shape.players.map(() => ''); this.renamed = [];
     this.tick = 0; this.base = new Uint8Array(CELL_COUNT * 2); this.next = new Uint8Array(CELL_COUNT * 2); this.waited = new Uint8Array(TILE_COUNT); this.pickd = new Uint8Array(TILE_COUNT); this.weight = new Float32Array(TILE_COUNT); this.cost = 0.6; this.deferred = 0;
-    this.foeRow = new Map(); this.enc = new Coder(); this.dec = new Decoder(); this.tmp = new Writer(4096); this.zero = null; this.foeObj = new Map(); this.postRow = new Map(); this.postObj = new Map();
+    this.foeRow = new Map(); this.enc = new Coder(); this.dec = new Decoder(); this.tmp = new Writer(4096); this.zero = null; this.foeObj = new Map(); this.postRow = new Map(); this.postObj = new Map(); this.boxRow = new Map(); this.boxObj = new Map();
   }
 
   /** Server side: take the picture of this step. `all` also refreshes the once-a-second columns. */
@@ -259,7 +266,7 @@ export class Model {
     const T = this.tables, t = this.tick = s.tick; for (const x of this.list) x.keep(); all ||= s.phase === 'dawn' || s.phase === 'lost';
     T.head.row(0, s, t); s.players.forEach((p, i) => { T.players.row(i, p, t, all || (t + i) % 10 === 0); });
     this.renamed.length = 0; s.players.forEach((p, i) => { if (this.names[i] !== p.name) { this.names[i] = p.name; this.renamed.push(i); } });
-    s.zones.forEach((z, i) => T.zones.row(i, z, t)); s.gates.forEach((g, i) => T.gates.row(i, g, t)); this.#rows(s.posts, this.postRow, T.posts, o => o.id, (r, o) => T.posts.row(r, o, t)); if (all || t % 5 === 0) T.stats.row(0, s.stats, t);
+    s.zones.forEach((z, i) => T.zones.row(i, z, t)); s.gates.forEach((g, i) => T.gates.row(i, g, t)); this.#rows(s.posts, this.postRow, T.posts, o => o.id, (r, o) => T.posts.row(r, o, t)); this.#rows(s.crates, this.boxRow, T.crates, o => o.id, (r, o) => T.crates.row(r, o, t)); if (all || t % 5 === 0) T.stats.row(0, s.stats, t); for (let r = 0; r < T.sea.rows; r++) if (all || (t + r) % SEA.steps === 0) T.sea.row(r, this.sea.take(r, s.field.sea), t);
     this.#rows(s.foes, this.foeRow, T.foes, f => f.id, (r, f, fresh) => { if (fresh || !FOES[f.type].soft || (t + f.id) % 2) T.foes.row(r, f, t); });       // dogs, of which there are many, every other step
     const { next } = this, { CELLS, cells: CELL_COUNT } = this.map, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const w = W[CELLS[k]], r = R[CELLS[k]]; next[k] = w > 0 ? level(w) : 0; next[CELL_COUNT + k] = r > 0 ? level(r) : 0; }
   }
@@ -317,8 +324,10 @@ export class Model {
     s.players.forEach((p, i) => { T.players.set(i, p, t); p.name = this.names[i]; }); s.zones.forEach((z, i) => T.zones.set(i, z, t)); s.gates.forEach((g, i) => T.gates.set(i, g, t)); T.stats.set(0, s.stats, t);
     this.#objects(T.foes, 7, this.foeObj, s.foes, t, () => ({ id: 0, type: '', x: 0, z: 0, ry: 0, hp: 0, maxHp: 0, state: 'walk', hitT: 0, gate: 0, t: 0 }), (r, f) => { T.foes.cols[8].s(f, T.foes.cur[r * T.foes.w + 8]); });   // the type first: another column asks for it
     this.#objects(T.posts, 0, this.postObj, s.posts, t, () => ({ id: 0, slot: 0, x: 0, z: 0, dir: 0, hp: 0, maxHp: LINES.post.hp, cells: null })); for (const o of s.posts) o.cells ??= across(this.L, this.L.cellOf(o.x, o.z), o.dir) ?? [];
+    this.#objects(T.crates, 0, this.boxObj, s.crates, t, () => ({ id: 0, slot: 0, x: 0, z: 0, left: 0, until: 0 }));
     derive(s, this.L);
     const { base } = this, { CELLS, cells: CELL_COUNT } = this.map, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const at = CELLS[k]; W[at] = BODIES[base[k]]; R[at] = BODIES[base[CELL_COUNT + k]]; }
+    for (let r = 0; r < T.sea.rows; r++) { T.sea.set(r, SQUARES, t); this.sea.give(r, SQUARES); } this.sea.show(s.field);
   }
   #objects(table, idCol, map, list, tick, make, first) {
     const rows = []; for (let r = 0; r < table.rows; r++) { const id = table.cur[r * table.w + idCol]; if (id > 0) rows.push([id, r]); }
@@ -337,13 +346,14 @@ export const TOKEN = 16;
 export function hello({ name = '', kind, arsenal, token = null, city }) { const o = new Writer(96).u8(CLIENT.hello).u32(versionOf(city)).u8(KINDS.includes(kind) ? KINDS.indexOf(kind) : NONE).u8((token ? 1 : 0) | ARSENALS.indexOf(arsenalOf(arsenal)) << 1); if (token) o.raw(token); return o.str(cleanName(name), 64).done(); }
 export function readHello(i) { const version = i.u32(), k = i.u8(), f = i.u8(), token = f & 1 ? i.raw(TOKEN).slice() : null; return { version, kind: KINDS[k], arsenal: arsenalOf(ARSENALS[f >> 1]), token, name: cleanName(i.str(64)) }; }
 const s8 = v => Math.round(Math.max(-1, Math.min(1, +v || 0)) * 127), CALLS = Object.keys(SUPPORT.kinds), m16 = v => Math.round(Math.max(-1000, Math.min(1000, +v || 0)) * Q.pos), AIM = 90, s16 = v => Math.round(Math.max(-364, Math.min(364, +v || 0)) * AIM);       // rockets reach 350 m
-const FORT = ['seal', 'block'];
+const FORT = ['seal', 'block'], PINGS = 5, PICKS = 3;                   // the tap byte holds three small numbers, one counted in steps of the other two: ping 0 to 4, pick 0 to 2, and which unit or what to build
+if (KINDS.length > 8 || PINGS * PICKS * (1 + KINDS.length + FORT.length) > 256) throw new RangeError(`${KINDS.length} kinds of unit: the player table has three bits for them, below those of the arsenal, and the tap byte has to hold them too`);
 /** 11 bytes, 12 with a tap (ping, pick, and one of: another kind of unit, a barricade to seal, a street to block), 7 more with a call for jets or shells (bit 128: which, where, which way). seq comes back in snapshots; ack is the last frame the client holds. */
 export function input(o, seq, ack, cmd) {
-  const u = CALLS.includes(cmd.support?.kind) ? cmd.support : null, extra = (cmd.ping & 7) | (cmd.pick & 3) << 3 | (cmd.kind ? KINDS.indexOf(cmd.kind) + 1 : FORT.includes(cmd.fort) ? KINDS.length + 1 + FORT.indexOf(cmd.fort) : 0) << 5;
+  const u = CALLS.includes(cmd.support?.kind) ? cmd.support : null, extra = Math.max(0, Math.min(PINGS - 1, cmd.ping | 0)) + PINGS * (Math.max(0, Math.min(PICKS - 1, cmd.pick | 0)) + PICKS * (cmd.kind ? KINDS.indexOf(cmd.kind) + 1 : FORT.includes(cmd.fort) ? KINDS.length + 1 + FORT.indexOf(cmd.fort) : 0));
   o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0) | (cmd.manual ? 8 : 0) | (cmd.wide ? 16 : 0) | (cmd.hold ? 32 : 0) | (cmd.day ? 64 : 0) | (u ? 128 : 0)); if (extra) o.u8(extra); if (u) o.u8(CALLS.indexOf(u.kind)).i16(m16(u.x)).i16(m16(u.z)).u16(ang(+u.dir || 0)); return o.done();
 }
 export function readInput(i) {
   const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, manual: false, wide: false, hold: false, day: false, ping: 0, pick: 0, kind: null, support: null, fort: null }, f = i.u8(); cmd.day = !!(f & 64); cmd.hold = !!(f & 32); cmd.ability = !!(f & 1); cmd.run = !!(f & 4); cmd.manual = !!(f & 8); cmd.wide = !!(f & 16);
-  if (f & 2) { const e = i.u8(); cmd.ping = e & 7; cmd.pick = e >> 3 & 3; cmd.kind = KINDS[(e >> 5) - 1] ?? null; cmd.fort = FORT[(e >> 5) - 1 - KINDS.length] ?? null; } if (f & 128) { const kind = CALLS[i.u8()], x = i.i16() / Q.pos, z = i.i16() / Q.pos, dir = unang(i.u16() % Q.ang); if (kind) cmd.support = { kind, x, z, dir }; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; } return { seq, ack, cmd };
+  if (f & 2) { const e = i.u8(), k = Math.floor(e / PINGS / PICKS) - 1; cmd.ping = e % PINGS; cmd.pick = Math.floor(e / PINGS) % PICKS; cmd.kind = KINDS[k] ?? null; cmd.fort = FORT[k - KINDS.length] ?? null; } if (f & 128) { const kind = CALLS[i.u8()], x = i.i16() / Q.pos, z = i.i16() / Q.pos, dir = unang(i.u16() % Q.ang); if (kind) cmd.support = { kind, x, z, dir }; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; } return { seq, ack, cmd };
 }

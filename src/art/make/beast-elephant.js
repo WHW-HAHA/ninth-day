@@ -25,7 +25,7 @@ export default function makeElephant(p) {
     k.on('ear' + AB(s)); const tear = s > 0 ? [[.98 * E, .62 * E], [.8 * E, .7 * E], [.84 * E, 1.02 * E]] : [[1.02 * E, .78 * E]];
     plate(k, 'hide', p.ear, [[0, -.22 * E], [.5 * E, -.5 * E], [1.0 * E, -.3 * E], [1.2 * E, .2 * E], ...tear, [.5 * E, 1.3 * E], [.16 * E, .95 * E], [0, .35 * E]], [s * .56, 2.62, 1.62], [s * .4, 0, -.917], [s * .05, -1, 0], .07);
     k.on('head'); horn(k, 'bone', p.tusk, s < 0 ? [[s * .3, 1.86, 2.08, .1], [s * .4, 1.46, 2.56, .085], [s * .4, 1.36, 2.56 + .5 * p.tusks, .06], [s * .33, 1.56, 2.56 + .92 * p.tusks, 0]] : [[s * .3, 1.86, 2.08, .1], [s * .4, 1.46, 2.56, .085], [s * .41, 1.4, 2.82, .075]], 5);
-    if (s > 0) bar(k, [.41, 1.39, 2.78], [.41, 1.39 + .1, 2.56 + .92 * p.tusks], .15, { tip: true });                                                   // the right tusk was broken off short: it has been made up to the length of the left, dead straight
+    if (s > 0) bar(k, [.41, 1.39, 2.78], [.41, 1.39 + .1, 2.56 + .92 * p.tusks], .15);                                                   // the right tusk was broken off short: it has been made up to the length of the left, dead straight
     eye(k, p.eye, s * .41, 2.36, 2.02, .075 * p.eyes, [s * .85, .3, .45]); }
   const z = v => v * p.size; return k.done('brute', { at: { kind: 'elephant', size: p.size, long: z(5.2), wide: z(1.0), head: [0, z(2.3), z(2.3)], muzzle: [0, z(.3), z(2.4)] } });
 }

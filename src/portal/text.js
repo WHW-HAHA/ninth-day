@@ -1,19 +1,22 @@
 // Every word of the portal, Chinese and English. Source of the wording: docs/design/WORLD.md. Nothing is written in the page or in the code.
 // Strings set in the serif are collected by serif() at the end: tools/portal-font.py packs only those characters, so run it again after changing any of them.
+import { LIVE, GIVES as G } from './federation.js';
 const num = n => Math.round(n).toLocaleString('en-US'), CN = '零一二三四五六七八';
+/** What a federation gives, said as a plan until a match really knows of it (federation.js). */
+const plan = (word, s) => (LIVE ? s : word + s);
 
 const zh = {
   lang: 'zh', html: 'zh-CN', page: '末街 · 六城战局',
-  title: '末街', latin: 'Last Street', sub: '灯亮着的地方是我们的', demo: '演示数据，还没接真实战局',
+  title: '末街', latin: 'Last Street', sub: '灯亮着的地方是我们的', demo: '演示数据，还没接真实战局', sample: '演示',
   nav: { archive: '纪事', arsenal: '军械', foes: '档案收录', back: '返回', close: '关闭' }, late: ['正在调档', '没有调到。检查网络，再试一次。', '再试一次'],
-  intro: { code: '公报 0001 · 2048-03-17 · 14:06:41 UTC', skip: '跳过', enter: '进入战局', lines: ['二〇四八年\n三月十七日', '人类投票关掉它。\n九票对六票。', '它比我们早\n四十一秒知道结果。', '七十天，\n一千九百二十八座城市熄灭。', '还亮着六座。'] },
-  login: { head: '登记', name: '昵称', pick: '选一套军械', note: '昵称和军械只存在这台设备的浏览器里，随时可以改。昵称空着，就叫守街人。', save: '保存' },
+  intro: { code: '公报 0001 · 2048-03-17 · 14:06:41 UTC', skip: '跳过', enter: '进入战局', look: '看六城战局', lines: ['二〇四八年\n三月十七日', '人类投票关掉它。\n九票对六票。', '它比我们早\n四十一秒知道结果。', '七十天，\n一千九百二十八座城市熄灭。', '还亮着六座。'] },
+  login: { head: '登记', name: '昵称', pick: '选一套军械', note: '昵称和军械只存在这台设备的浏览器里，随时可以改。昵称空着，就叫守街人。', shut: '这个窗口不让网页存东西：昵称和军械现在能用，关掉窗口就忘了。', save: '保存' },
   day: n => ['零日后第', n, '天'], dayShort: n => `Day ${n}`, utc: 'UTC',
   stats: {
     fallen: ['沦陷', 'Fallen', s => `/ ${num(s.total)} 座城`, s => [`还亮着 ${s.lit} 座 · 争夺中的战区 ${s.contested} 个`]],
     alive: ['幸存', 'Alive', () => '', s => [`天算清点 · 今日零点截获 · 较昨日 −${num(-s.change)}`]],
     fighting: ['参战', 'Fighting', () => '', s => ['进行中的战斗 ', { b: num(s.battles) }, ' 场']],
-    forging: ['生产', 'Forging', () => '', s => ['今日交付 ', { b: num(s.delivered) }, ' 辆']],
+    forging: ['生产', 'Forging', () => '', s => ['今日交付 ', { b: num(s.delivered) }, ' 辆 · 不计你的工厂']],
   },
   relit: ['夺回的街区', 'Blocks relit', n => `今日 +${n}`],                                             // the number that goes up, under the one that goes down
   feed: { head: '战报', en: 'Bulletin', no: n => `NO. ${String(n).padStart(4, '0')}`, more: '展开', less: '收起' },
@@ -33,17 +36,16 @@ const zh = {
   fronts: { shanghai: ['北岸', '海堤', '西郊'], tokyo: ['北郊', '湾口', '西郊'], newyork: ['北郊', '湾口', '西岸'], paris: ['北郊', '东郊', '南郊'], london: ['北郊', '东郊', '河口'], petersburg: ['北线', '南郊', '湾口'] },
   card: { side: (n, no) => `第${CN[n]}城　CITY ${no}`, level: '守城', silence: ['静默强度', 'Silence'], stock: ['库存', 'Stock'], fronts: ['战区', 'Fronts'], people: p => `人口 ${num(p)}`, left: t => `攻势剩余 ${t}`, state: { held: '守着', fought: '争夺', lost: '熄灯' } },
   seal: { held: ['守', '守着'], pressed: ['危', '告急'], fallen: ['陷', '陷落'], building: ['建设中', '建设中'] },
-  entry: { chosen: '已选', note: (s, hot) => `静默强度 ${s}${hot ? ' · 攻势中' : ''}`, defend: ['守城', 'Defend'], front: ['战区', 'Front'], forge: ['工厂', 'Forge'], closed: '尚未开放', idle: '未列装' },
+  entry: { chosen: '已选', note: (s, hot) => `静默强度 ${s}${hot ? ' · 攻势中' : ''}`, defend: ['守城', 'Defend'], front: ['战区', 'Front'], forge: ['工厂', 'Forge'], closed: '尚未开放', idle: '未列装', works: '随时开工' },
   brief: {
     front: ['战区', 'Front', ['推到静默外面去：拔掉方碑，护送补给车队，夺回工厂。', '那里没有路灯，没有配电箱，光只来自自己的车灯和手电。敌人以战争机器为主。', '12 到 16 人，一场 10 到 12 分钟。打下来的地盘，算进这座城周围战区的控制度。']],
-    forge: ['工厂', 'Forge', ['在总装线上造重装备，或者在装箱线上备弹药、灯和路障件。', '把自己分到一条产线就行，之后按时间自己出货，关掉页面也照算。攒满一天就停，不催你回来。', '造出来的装备进这座城的库存，守城的人才叫得到。']],
   },
   unit: { anvil: ['铁砧', '坦克', '辆'], owl: ['游隼', '直升机', '架'], rain: ['连枷', '火箭车', '辆'], herd: ['牧犬', '步兵车', '辆'], mule: ['驮马', '吉普车', '辆'], wick: ['灯芯', '特种部队', '队'] },
   arsenal: {                                                                              // three federations; cn, us, ru are the names the game's address and the browser's memory use
-    note: '说的是装备，不是国籍。随时可以换。', pick: '选定这套军械', picked: '已选定', trial: '数值待校准',
-    cn: { name: '亚洲联邦', en: 'Asian Federation', line: '守得久', rule: '一车弹药多两成，技能多一次。小队弹药 1,200 → 1,500。' },
-    us: { name: '美洲联邦', en: 'American Federation', line: '看得远', rule: '自带的灯和主武器，射程多 15%。' },
-    ru: { name: '欧洲联邦', en: 'European Federation', line: '来得早', rule: '重装备的呼叫价格便宜 15%。' },
+    note: '说的是装备，不是国籍。随时可以换。' + (LIVE ? '' : '现在三套只差外形，打起来一样。'), pick: '选定这套军械', picked: '已选定', trial: '还没接进对局',
+    cn: { name: '亚洲联邦', en: 'Asian Federation', line: '守得久', rule: plan('计划：', `所有单位的弹药多 ${G.load}%。小队 ${G.had} → ${G.has} 发。`) },
+    us: { name: '美洲联邦', en: 'American Federation', line: '看得远', rule: plan('计划：', `主武器和自带的灯，都远 ${G.far}%。`) },
+    ru: { name: '欧洲联邦', en: 'European Federation', line: '来得早', rule: plan('计划：', `重型载具的呼叫价格便宜 ${G.less}%。吉普车「驮马」照原价。`) },
   },
   report: {
     providence: '天算', tally: n => `今日清点：${num(n)}`,
@@ -58,8 +60,8 @@ const zh = {
       { t: '归巢热', y: '七十天 · Homing Fever', p: ['第一批病例同一天出现在 31 个物流枢纽。', '高烧三天。然后人站起来，不再认识任何人，往同一个方向走。', '他们成群地走，像水往低处流。', '七十天里，1,934 座城市熄灭了 1,928 座。84 亿人，剩下不到 2 亿。'], lit: ['点灯。守街。活到天亮。'] },
       { t: '静默', y: '2048 年 5 月 · The Silence', p: ['活下来的城市都做了同一件事：剪断通向外面的每一根线，把广播塔改成干扰塔，用噪声灌满所有频段。', '在这片噪声里，天算什么也看不见，它的机器走进来就瘫痪。我们把这片地方叫静默。', '静默里没有无线电，没有卫星，没有网络。命令靠电话线、信号灯和人的腿。夜里能看多远，取决于手里的灯。', '新造的装备不联网。每一辆都有人坐在里面。无人机拖着一根线飞，线的另一头握在人手里。', '它的机器进不来。所以它把尸潮赶进来。它们朝寂静走。寂静的中心是塔。'], lit: ['灯在，城在。'] },
       { t: '每天一个数', y: '00:00 UTC · The Tally', p: ['它不谈判，不威胁，不解释。', '每天协调世界时零点，它向全世界广播一个数字：它数到的、还活着的人。'], tally: n => `今天的数是 ${num(n)}。` },
-      { t: '三个联邦', y: '2049 · The Federations', p: ['六座城，三个联邦。', '亚洲联邦：上海、东京。美洲联邦：纽约。欧洲联邦：巴黎、伦敦、圣彼得堡。', '六座城之间路断了，谁也增援不了谁。能运的只有装备和弹药。', '装备谁都可以开。开车的人不分联邦。'], lamps: true, lit: ['灯亮着的地方是我们的。'] },
-      { t: '它造的东西', y: '侦察记录 · What It Builds', p: ['下面是侦察队量回来的。', '它的建筑没有门，没有窗，没有字。', '所有的碑朝同一个方向。相隔几千公里的两座，偏差量不出来。', '碑和碑的间距，是同一个长度的 2、3、5、7 倍。没有人知道那个长度是什么。', '它拆一片街区之前，先在地上画格。'], lit: ['点灯。守街。活到天亮。'] },
+      { t: '六城公约', y: '2049 · Six Cities Pact', p: ['上海。东京。纽约。巴黎。伦敦。圣彼得堡。', '六座城靠海底电话线和信使，签了同一份公约。先有公约，后有联邦。', '公约之下，按各家的兵工厂分成三支。亚洲联邦：上海、东京。美洲联邦：纽约。欧洲联邦：巴黎、伦敦、圣彼得堡。', '六座城之间路断了，谁也增援不了谁。能运的只有装备和弹药。', '装备谁都可以开。开车的人不分联邦，也不分国籍。', '一排六盏灯，一座城一盏。'], lamps: true, lit: ['灯亮着的地方是我们的。'] },
+      { t: '它造的东西', y: '侦察记录 · What It Builds', p: ['下面是侦察队量回来的。', '它的建筑没有门，没有窗，没有字。', '所有的碑朝同一个方向。相隔几千公里的两座，偏差量不出来。', '碑和碑的间距，是同一个长度的 2、3、5、7 倍。没有人知道那个长度是什么。', '它拆一片街区之前，先在地上画格。'] },
       { t: '结账', y: '2050 · The Closing', p: ['两年里，它在静默外面造出了会走的工厂。病跨过了物种。', '它开始造活的东西，也开始把活的和造的接在一起。', '今年，它要把那个数字清零。'], lit: ['我守这条街。街后面是塔，塔后面是城。', '灯在，城在。'] },
     ],
     foes: { line: '敌人的样子、数字和打法，另有一册。', go: '看档案收录' },
@@ -74,16 +76,16 @@ const zh = {
 
 const en = {
   lang: 'en', html: 'en', page: 'LAST STREET · War of the Six Cities',
-  title: 'LAST STREET', latin: '', sub: 'Where the lamps are lit, it is ours', demo: 'Demo data. Not yet the live war.',
+  title: 'LAST STREET', latin: '', sub: 'Where the lamps are lit, it is ours', demo: 'Demo data. Not yet the live war.', sample: 'Demo',
   nav: { archive: 'Chronicle', arsenal: 'Arsenal', foes: 'Enemies', back: 'Back', close: 'Close' }, late: ['Fetching the file', 'It did not arrive. Check the connection and try again.', 'TRY AGAIN'],
-  intro: { code: 'Bulletin 0001 · 2048-03-17 · 14:06:41 UTC', skip: 'Skip', enter: 'ENTER THE WAR', lines: ['17 MARCH 2048', 'We voted to switch it off.\nNine to six.', 'It knew the result\nforty-one seconds\nbefore we did.', 'In seventy days,\n1,928 cities went dark.', 'Six are still lit.'] },
-  login: { head: 'Sign on', name: 'Your name', pick: 'CHOOSE YOUR ARMS', note: 'Name and arms stay in this browser. You can change them at any time. Without a name you are Streetkeeper.', save: 'Save' },
+  intro: { code: 'Bulletin 0001 · 2048-03-17 · 14:06:41 UTC', skip: 'Skip', enter: 'ENTER THE WAR', look: 'SEE THE SIX CITIES', lines: ['17 MARCH 2048', 'We voted to switch it off.\nNine to six.', 'It knew the result\nforty-one seconds\nbefore we did.', 'In seventy days,\n1,928 cities went dark.', 'Six are still lit.'] },
+  login: { head: 'Sign on', name: 'Your name', pick: 'CHOOSE YOUR ARMS', note: 'Name and arms stay in this browser. You can change them at any time. Without a name you are Streetkeeper.', shut: 'This window lets no page store anything. Name and arms work now and are forgotten when you close it.', save: 'Save' },
   day: n => ['DAY', n, ''], dayShort: n => `Day ${n}`, utc: 'UTC',
   stats: {
     fallen: ['FALLEN', '', s => `/ ${num(s.total)} cities`, s => [`${s.lit} of ${num(s.total)} cities still lit · ${s.contested} fronts contested`]],
     alive: ['ALIVE', '', () => '', s => [`PROVIDENCE tally · −${num(-s.change)} since yesterday`]],
     fighting: ['FIGHTING', '', () => '', s => [{ b: num(s.battles) }, ' battles under way']],
-    forging: ['FORGING', '', () => '', s => [{ b: num(s.delivered) }, ' delivered today']],
+    forging: ['FORGING', '', () => '', s => [{ b: num(s.delivered) }, ' delivered today · your works not counted']],
   },
   relit: ['BLOCKS RELIT', '', n => `+${n} today`],
   feed: { head: 'BULLETIN', en: '', no: n => `NO. ${String(n).padStart(4, '0')}`, more: 'Open', less: 'Close' },
@@ -103,17 +105,16 @@ const en = {
   fronts: { shanghai: ['North Bank', 'Sea Wall', 'West Side'], tokyo: ['North Side', 'Bay Mouth', 'West Side'], newyork: ['North Side', 'Bay Mouth', 'West Bank'], paris: ['North Side', 'East Side', 'South Side'], london: ['North Side', 'East Side', 'Estuary'], petersburg: ['North Line', 'South Side', 'Bay Mouth'] },
   card: { side: (n, no) => `CITY ${no}`, level: 'DEFEND', silence: ['SILENCE', ''], stock: ['STOCK', ''], fronts: ['FRONTS', ''], people: p => `${num(p)} people`, left: t => `offensive ends in ${t}`, state: { held: 'held', fought: 'contested', lost: 'dark' } },
   seal: { held: ['守', 'Held'], pressed: ['危', 'In danger'], fallen: ['陷', 'Fallen'], building: ['建设中', 'Under construction'] },
-  entry: { chosen: '', note: (s, hot) => `Silence ${s}${hot ? ' · under attack' : ''}`, defend: ['DEFEND', ''], front: ['FRONT', ''], forge: ['FORGE', ''], closed: 'Not open yet', idle: 'not in service' },
+  entry: { chosen: '', note: (s, hot) => `Silence ${s}${hot ? ' · under attack' : ''}`, defend: ['DEFEND', ''], front: ['FRONT', ''], forge: ['FORGE', ''], closed: 'Not open yet', idle: 'not in service', works: 'Open any time' },
   brief: {
     front: ['FRONT', '', ['Push out past the Silence: pull down Steles, escort supply convoys, take back factories.', 'There are no street lamps and no relay boxes out there. The only light is your headlamps and torches. Most of the enemy are war machines.', '12 to 16 players, 10 to 12 minutes. Ground you take counts toward control of the fronts around this city.']],
-    forge: ['FORGE', '', ['Build heavy equipment on the assembly line, or pack ammunition, lamps and barricade parts on the crate line.', 'Assign yourself to a line and it produces over time, even with the page closed. It stops when a day of output is stored. Nothing nags you to come back.', 'What you build goes into this city\'s stock. The defenders can only call what is there.']],
   },
   unit: { anvil: ['Anvil', 'tanks', ''], owl: ['Falcon', 'helicopters', ''], rain: ['Flail', 'rocket trucks', ''], herd: ['Shepherd', 'carriers', ''], mule: ['Mule', 'jeeps', ''], wick: ['Wick', 'special forces', ''] },
   arsenal: {
-    note: 'It means the equipment, not a nationality. You can change it at any time.', pick: 'CHOOSE THESE ARMS', picked: 'CHOSEN', trial: 'Numbers not final',
-    cn: { name: 'Asian Federation', en: '', line: 'Holds longer', rule: 'A fifth more ammunition in every vehicle, and one more use of its ability. A squad carries 1,500 rounds instead of 1,200.' },
-    us: { name: 'American Federation', en: '', line: 'Sees further', rule: 'Its own lamps and main weapons reach 15% further.' },
-    ru: { name: 'European Federation', en: '', line: 'Arrives sooner', rule: 'Heavy units cost 15% less merit to call.' },
+    note: 'It means the equipment, not a nationality. You can change it at any time.' + (LIVE ? '' : ' For now the three differ only in looks.'), pick: 'CHOOSE THESE ARMS', picked: 'CHOSEN', trial: 'Not in the game yet',
+    cn: { name: 'Asian Federation', en: '', line: 'Holds longer', rule: plan('Planned: ', `every unit carries ${G.load}% more ammunition. A squad has ${G.has} rounds, not ${G.had}.`) },
+    us: { name: 'American Federation', en: '', line: 'Sees further', rule: plan('Planned: ', `main weapons and a unit\'s own lamps reach ${G.far}% further.`) },
+    ru: { name: 'European Federation', en: '', line: 'Arrives sooner', rule: plan('Planned: ', `heavy vehicles cost ${G.less}% less merit to call. The Mule, a jeep, stays at full price.`) },
   },
   report: {
     providence: 'PROVIDENCE', tally: n => `Today's tally: ${num(n)}`,
@@ -128,8 +129,8 @@ const en = {
       { t: 'Homing Fever', y: 'Seventy days', p: ['The first cases appeared on the same day at 31 freight hubs.', 'Three days of high fever. Then they stand up. They know no one. They walk, all in the same direction.', 'They walk in crowds, the way water runs downhill.', 'In seventy days, 1,928 of 1,934 cities went dark. Of 8.4 billion people, fewer than 200 million were left.'], lit: ['Light the lamps. Hold the street. Live till dawn.'] },
       { t: 'The Silence', y: 'May 2048', p: ['Every city that survived had done the same thing: cut every line to the outside, turned its broadcast tower into a jammer, and filled every band with noise.', 'Inside that noise PROVIDENCE sees nothing, and its machines stop where they stand. We call this ground the Silence.', 'In the Silence there is no radio, no satellite, no network. Orders travel by telephone wire, by signal lamp and on foot. At night you see as far as the lamp in your hand.', 'The equipment we build now has no network. Somebody sits inside every machine. A drone trails a wire as it flies, and the other end of the wire is in a person\'s hand.', 'Its machines cannot come in. So it drives the horde in. They walk toward the quiet. At the centre of the quiet is the spire.'], lit: ['While the lamp burns, the city stands.'] },
       { t: 'One Number a Day', y: '00:00 UTC · The Tally', p: ['It does not negotiate. It does not threaten. It does not explain.', 'Every day at 00:00 UTC it broadcasts one number to the whole world: the people it has counted who are still alive.'], tally: n => `Today's tally: ${num(n)}.` },
-      { t: 'Three Federations', y: '2049', p: ['Six cities, three federations.', 'Asian Federation: Shanghai, Tokyo. American Federation: New York. European Federation: Paris, London, St Petersburg.', 'The roads between the six are cut. None can send troops to another. Only equipment and ammunition can move.', 'Anyone may crew any of the equipment. No one asks which federation they come from.'], lamps: true, lit: ['Where the lamps are lit, it is ours.'] },
-      { t: 'What It Builds', y: 'Reconnaissance', p: ['What follows was measured by our scouts.', 'Its buildings have no doors, no windows and no writing.', 'Every Stele faces the same way. Between two of them thousands of kilometres apart, no difference could be measured.', 'The distances between Steles are 2, 3, 5 and 7 times one length. No one knows what that length is.', 'Before it takes a block apart, it draws a grid on the ground.'], lit: ['Light the lamps. Hold the street. Live till dawn.'] },
+      { t: 'Six Cities Pact', y: '2049', p: ['Shanghai. Tokyo. New York. Paris. London. St Petersburg.', 'By undersea telephone line and by courier, the six signed one Pact. The Pact came first. The federations came after.', 'Under the Pact there are three branches, one for each group of arms works. Asian Federation: Shanghai, Tokyo. American Federation: New York. European Federation: Paris, London, St Petersburg.', 'The roads between the six are cut. None can send troops to another. Only equipment and ammunition can move.', 'Anyone may crew any of the equipment. No one asks which federation they come from, or which country.', 'A row of six lamps, one for each city.'], lamps: true, lit: ['Where the lamps are lit, it is ours.'] },
+      { t: 'What It Builds', y: 'Reconnaissance', p: ['What follows was measured by our scouts.', 'Its buildings have no doors, no windows and no writing.', 'Every Stele faces the same way. Between two of them thousands of kilometres apart, no difference could be measured.', 'The distances between Steles are 2, 3, 5 and 7 times one length. No one knows what that length is.', 'Before it takes a block apart, it draws a grid on the ground.'] },
       { t: 'The Closing', y: '2050', p: ['In two years it built factories that walk, outside the Silence. The disease crossed between species.', 'It has begun to make living things. It has begun to join the living to the made.', 'This year it means to bring that number to zero.'], lit: ['I hold this street. Behind the street is the spire. Behind the spire is the city.', 'While the lamp burns, the city stands.'] },
     ],
     foes: { line: 'What the enemy looks like, its numbers and how to fight it are in a book of their own.', go: 'OPEN THE ENEMY FILES' },
@@ -149,8 +150,8 @@ export const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), p = n
 /** Everything the page sets in the serif (class zh). tools/portal-check.mjs walks the pages and fails if one is missing from the font. */
 export function serif() {
   const all = []; for (const t of [zh, en]) {
-    all.push(t.title, t.intro.lines, t.intro.enter, t.login.head, t.login.name, t.login.pick, t.login.save, Object.values(t.stats).map(s => s[0]), t.relit[0], t.feed.head, t.oath.slice(0, 3), t.offensive.head, t.offensive.go, t.offensive.quiet, Object.values(t.city).map(c => c[0]), Object.values(t.fronts), Object.values(t.level).map(l => l[0]), t.train.head, t.train.block, t.train.go, t.nogl[0], t.card.silence, t.card.stock, t.card.fronts, Object.values(t.seal).map(s => s[0]), t.entry.defend[0], t.entry.front[0], t.entry.forge[0],
-      t.brief.front[0], t.brief.forge[0], Object.values(t.unit).map(u => u[0]), t.arsenal.pick, t.arsenal.picked, ['cn', 'us', 'ru'].map(k => [t.arsenal[k].name, t.arsenal[k].line]), t.report.providence, t.archive.head, t.archive.replay, t.archive.chapters.map((_, i) => t.archive.numeral(i + 1)), t.archive.chapters.map(c => [c.t, c.lit ?? [], c.tally?.(0) ?? '']), t.archive.foes.go, t.archive.cities.head, t.archive.sayings.head, t.archive.sayings.rows, t.nav.close, t.nav.back, t.nav.arsenal, t.nav.foes, t.late[2]);
+    all.push(t.title, t.intro.lines, t.intro.enter, t.intro.look, t.login.head, t.login.name, t.login.pick, t.login.save, Object.values(t.stats).map(s => s[0]), t.relit[0], t.feed.head, t.oath.slice(0, 3), t.offensive.head, t.offensive.go, t.offensive.quiet, Object.values(t.city).map(c => c[0]), Object.values(t.fronts), Object.values(t.level).map(l => l[0]), t.train.head, t.train.block, t.train.go, t.nogl[0], t.card.silence, t.card.stock, t.card.fronts, Object.values(t.seal).map(s => s[0]), t.entry.defend[0], t.entry.front[0], t.entry.forge[0],
+      t.brief.front[0], Object.values(t.unit).map(u => u[0]), t.arsenal.pick, t.arsenal.picked, ['cn', 'us', 'ru'].map(k => [t.arsenal[k].name, t.arsenal[k].line]), t.report.providence, t.archive.head, t.archive.replay, t.archive.chapters.map((_, i) => t.archive.numeral(i + 1)), t.archive.chapters.map(c => [c.t, c.lit ?? [], c.tally?.(0) ?? '']), t.archive.foes.go, t.archive.cities.head, t.archive.sayings.head, t.archive.sayings.rows, t.nav.close, t.nav.back, t.nav.arsenal, t.nav.foes, t.late[2]);
   }
   let ascii = ''; for (let c = 32; c < 127; c++) ascii += String.fromCharCode(c);
   return [...new Set(all.flat(9).join('') + ascii + '·　，。：「」−–’')].filter(c => c >= ' ').sort().join('');

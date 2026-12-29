@@ -8,11 +8,13 @@ import { STYLES } from '../styles.js';
 import { M, G, vol, GATE0, C_TOWER } from './look.js';
 import { worldSteps, groundY, zoneCirc } from './world.js';
 import { createStage, createGovernor, TIERS } from './stage.js';
+import { createGlLost, calm } from './gl-lost.js';
 import { createFx, MOTE, SMOKE, FLASH } from './fx.js';
 import { createActors } from './actors.js';
 import { createBeastView, HAS as BEASTS } from './beasts.js';
 import { createCues } from './cues.js';
 import { createHorde, wallMap, CROWD_X, TIERS as CROWD } from './horde.js';
+import { seaMap } from '../sim/sea.js';
 import { createGore } from './gore.js';
 import { createKillPops } from './kill-pop.js';
 import { createHud } from './hud.js';
@@ -20,8 +22,10 @@ import { createAmmo } from './ammo.js';
 import { createInput } from './input.js';
 import { createGoto } from './goto.js';
 import { createHold } from './hold.js';
-import { createCallIn, HEAVY, price, fmt } from './callin.js';
+import { createCallIn, HEAVY, KEY as HEAVY_KEY, price, fmt } from './callin.js';
 import { createWorks } from './works.js';
+import { createWatchUi, watchButton } from './watch-ui.js';
+import { createTakeover } from './takeover.js';
 import { createSupportAim } from './support-aim.js';
 import { createSupportView } from './support-view.js';
 import { CALLS } from '../sim/index.js';
@@ -44,6 +48,8 @@ import { createDay, repaintRings } from './day-scene.js';
 import { compileAll, enterButton, face, painted, rehearse, unroll, until } from './start.js';
 import { loadModels, stats as modelStats } from '../art/baked.js';
 import { DT } from '../shared/constants.js';
+/** The player's name on this device. A browser may refuse storage (all cookies blocked, storage full): the match must start all the same. */
+const savedName = v => { try { return v === undefined ? localStorage.getItem('ls.name') : localStorage.setItem('ls.name', v); } catch { return null; } };
 
 const Q = new URLSearchParams(location.search), MINE = arsenalOf(Q.get('arsenal')) /* whose equipment I fight with */, $ = id => document.getElementById(id), P = STYLES.A.pal, N = L.grid.n, HALF = L.size / 2, C = N * N, TAU = Math.PI * 2;
 const DIRECT = Q.get('bots') === '1' || Q.has('t') || Q.get('go') === '1', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k);
@@ -55,8 +61,8 @@ const stage = createStage(tier), { scene, camera, rig, renderer, look } = stage;
 const audio = createAudio(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.start(), { passive: true });
 
 /* ---------- sky ---------- */
-const NIGHT = { bg: '#030609', fog: '#060b11', sky: '#6486b0', soil: '#141416', hemi: 0.24, sun: '#86abdc', sunK: 0.17, ex: 1.32, fogK: 0.0018 }, DAWN = { bg: '#a9bccb', fog: '#a3b6c6', sky: '#c4d8ea', soil: '#6a665f', hemi: 1.75, sun: '#ffd2a0', sunK: 3.9, ex: 1.12, fogK: 0.0012 };
-if (L.free) Object.assign(NIGHT, { bg: '#0b0f15', fog: '#10161f', sky: '#a9b6c6', soil: '#252d3a', hemi: L.city === 'tokyo' ? 1.5 : 1.2, sun: '#c6d2e2', sunK: 0.8, ex: 1.4, fogK: 0.0010 });      // the line above stays as it is: tools/style-build.mjs, ruin-build.mjs, tokyo-build.mjs and art-check.mjs read the night of Block 8 out of it
+const NIGHT = { bg: '#110d05', fog: '#171104', sky: '#f6fbff', soil: '#434446', hemi: 0.384, sun: '#fafeff', sunK: 0.383, ex: 1.32, fogK: 0.0018 }, DAWN = { bg: '#a9bccb', fog: '#a3b6c6', sky: '#c4d8ea', soil: '#6a665f', hemi: 1.75, sun: '#ffd2a0', sunK: 3.9, ex: 1.12, fogK: 0.0012 };
+if (L.free) Object.assign(NIGHT, { bg: '#0b0f15', fog: '#10161f', sky: '#a9b6c6', soil: '#252d3a', hemi: L.city === 'tokyo' ? 1.5 : 1.2, sun: '#c6d2e2', sunK: 0.8, ex: 1.4, fogK: 0.0010 });      // the line above keeps its form, NIGHT = { ... } and one number a name, and src/art/view.js keeps the same numbers (art-check compares them): tools/style-build.mjs, ruin-build.mjs, tokyo-build.mjs and art-check.mjs read the night of Block 8 out of it
 scene.background = new THREE.Color(NIGHT.bg); scene.fog = new THREE.FogExp2(NIGHT.fog, NIGHT.fogK); const hemi = new THREE.HemisphereLight(NIGHT.sky, NIGHT.soil, NIGHT.hemi), moon = new THREE.DirectionalLight(NIGHT.sun, NIGHT.sunK); scene.add(hemi, moon);
 const MOON = L.free ? [-190, 230, 90] : [170, 230, -120], aim = (x, y, z) => { if (area) area.aim(x, y, z); else moon.position.set(x, y, z); }; let area = null; moon.position.set(...MOON); moon.castShadow = DAY || stage.tier.moon; Object.assign(moon.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 700 }); moon.shadow.mapSize.setScalar(stage.tier.shadow); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.12; if (L.free && !DAY) area = shadowArea({ scene, stage, light: moon, dir: moon.position }); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 const col = [new THREE.Color(), new THREE.Color()], blend = (out, a, b, k) => out.copy(col[0].set(a)).lerp(col[1].set(b), k); let sunUp = false, sunny = null, storm = 0;   // sunny: the daylight scene, only in daylight
@@ -68,7 +74,7 @@ function sky(day, gloom) {
 }
 
 /* ---------- match ---------- */
-let fx, world, actors, cues, sights, horde, gore = null, hud, input, holding, ruins = null, ash = null, omen = null, vista = null, session = null, time = 0, menu = !DIRECT, finish = -1, result = '', mapHeld = false, seenTick = -1, cost = { sim: 0, horde: 0, actors: 0, hud: 0, draw: 0, all: 0 };
+let fx, world, actors, cues, sights, horde, gore = null, hud, input, holding, god = null /* the god view: watch-ui.js */, wish = { wanted: false }, ruins = null, ash = null, omen = null, vista = null, session = null, time = 0, menu = !DIRECT, finish = -1, result = '', mapHeld = false, seenTick = -1, cost = { sim: 0, horde: 0, actors: 0, hud: 0, draw: 0, all: 0 };
 const zoneDark = new Uint8Array(C), shut = new Uint8Array(C), pace = new Float32Array(C).fill(1), lamps = []; let cellsDark = '';
 const bearing = new Float32Array(C).fill(9);
 for (let c = 0; c < C; c++) if (L.grid.walk[c]) { const dx = L.cellX(c) - L.TOWER.x, dz = L.cellZ(c) - L.TOWER.z; if (Math.hypot(dx, dz) < HORDE.beamRange) { bearing[c] = Math.atan2(dx, dz); } }
@@ -76,7 +82,7 @@ const NO_PACE = new Float32Array(C), feed = { walkers: null, runners: null, flow
 
 /** The crowd asks once about every metre of the map whether a parked car stands there. Only cells near a car need the exact answer. */
 function carAt() { const near = new Uint8Array(C); for (const o of world.fleet.list) for (const a of [-2.7, 0, 2.7]) for (const b of [-2.7, 0, 2.7]) { const c = L.cellOf(o.x + a, o.z + b); if (c >= 0) near[c] = 1; } return (x, z) => { const c = L.cellOf(x, z); return c >= 0 && near[c] === 1 && world.fleet.solid(x, z) || inWreck(x, z); }; }
-function newHorde() { horde?.dispose(); horde = createHorde({ renderer, scene, materials: M, tier: CROWD[tier] ? tier : 'low', walk: L.grid.walk, blocked: carAt(), houses: L.buildings, groundY, speed: { walker: HORDE.walker, runner: HORDE.runner }, cap: HORDE.cap, seed: 7, gore: gore ??= createGore({ renderer, scene, fx, tier }) }); }
+function newHorde() { horde?.dispose(); horde = createHorde({ renderer, scene, materials: M, tier: CROWD[tier] ? tier : 'low', walk: L.grid.walk, land: seaMap(L).land, home: seaMap(L).home, blocked: carAt(), houses: world.outside ? [...L.buildings, ...world.outside] : L.buildings, groundY, speed: { walker: HORDE.walker, runner: HORDE.runner }, cap: HORDE.cap, seed: 7, gore: gore ??= createGore({ renderer, scene, fx, tier }) }); }
 
 /* Lamps: every circuit has a little life of its own. It browns out while its block is being overrun, stutters and dies, or surges back on. */
 class Lamp {
@@ -110,8 +116,8 @@ function light(s, dt) {
 
 const inView = (x, z, pad = 1.6) => Math.abs(x - rig.focus.x) < rig.radius * 1.9 * pad && Math.abs(z - rig.focus.z) < rig.radius * 1.4 * pad;
 function react(s, list) {
-  const me = session.me, u = actors.units[me], dist = (x, z) => Math.hypot(x - u.x, z - u.z); feed.events.length = 0; for (const e of late) { feed.events.push(e); if (e.w) sunny?.kill(e); } late.length = 0; cues.begin(me, time); callin.take(list, me); if (!menu) { strikes.take(list, me); works.take(list, me); }
-  if (!menu) pops.take(list, me, time); horde.brief(list, s.players); for (const e of list) if (!strikeView.event(e, s) && !actors.beasts.event(e, s) && !cues.event(e, s)) switch (e.t) {   // shots, blasts and their sounds: cues.js
+  const me = session.me, u = actors.units[me], dist = (x, z) => Math.hypot(x - u.x, z - u.z); feed.events.length = 0; for (const e of late) { feed.events.push(e); if (e.w) sunny?.kill(e); } late.length = 0; cues.begin(me, time, god?.on ? rig.focus : null); callin.take(list, me); if (!menu) { strikes.take(list, me); works.take(list, me); }
+  if (!menu) { if (!god?.on) pops.take(list, me, time); god?.hear(list, s); } horde.brief(list, s.players); for (const e of list) if (!strikeView.event(e, s) && !actors.beasts.event(e, s) && !cues.event(e, s)) switch (e.t) {   // shots, blasts and their sounds: cues.js
     case 'kills': e.type = 'kills'; feed.events.push(e); sunny?.kill(e); break;
     case 'gateHit': if (inView(L.GATES[e.gate].x, L.GATES[e.gate].z)) { const g = L.GATES[e.gate], q = (Math.random() - 0.5) * (g.half * 2 + 4), x = g.x + g.d[0] * 1.6 + g.d[1] * q, z = g.z + g.d[1] * 1.6 + g.d[0] * q; for (let i = 0; i < 4; i++) fx.put(3, x, 1, z, (Math.random() - 0.5) * 7 + g.d[0] * -3, 3 + Math.random() * 5, (Math.random() - 0.5) * 7 + g.d[1] * -3, 0.5, 0.05, 0.05, 1.6, 1, 0.5, -20); fx.put(SMOKE, x, 0.8, z, 0, 1.2, 0, 1.1, 1, 3, 0.10, 0.09, 0.08, 0, 1); } break;
     case 'gateBreak': { fallen.add(e.gate); const g = L.GATES[e.gate], w = g.half + 3; rig.shake = Math.max(rig.shake, clamp(1.3 - dist(g.x, g.z) / 80, 0, 1.2)); for (let i = 0; i < 5; i++) { const q = (i / 4 - 0.5) * 2 * w, x = g.x + Math.abs(g.d[1]) * q + g.d[0], z = g.z + Math.abs(g.d[0]) * q + g.d[1]; fx.later(i * 0.07, () => { if (inView(x, z)) fx.boom(x, 0.4, z, 0.8, 12, 0.7); }); for (let k = 0; k < 5; k++) fx.put(SMOKE, x, 1, z, -g.d[0] * (4 + k * 2) + Math.random(), 1.5, -g.d[1] * (4 + k * 2) + Math.random(), 2.6, 2, 7, 0.10, 0.085, 0.07, 0, 1.2); } break; }
@@ -119,8 +125,8 @@ function react(s, list) {
     case 'zoneDark': audio.lightOff(); break;
     case 'zoneLit': { const o = L.zones[e.zone], [x, z] = o.relay; if (time - (litAt[e.zone] ?? -99) < 9) break; litAt[e.zone] = time; hud.call('zoneLit', e); audio.lightOn(); if (DAY) { sunny.cleared(x, z); fx.wave(x, z, 46, 1.6, 0.9, 0.6, 0.2); break; } fx.wave(x, z, 46, 1.6, 1.5, 0.75, 0.2); fx.wave(x, z, 24, 1.1, 1.8, 1, 0.3); fx.light(x, 8, z, 70, 2600, 1, 0.62, 0.25, 1.3); fx.put(FLASH, x, 5, z, 0, 0, 0, 0.9, 6, 13, 2.6, 1.5, 0.5); for (let i = 0; i < 90; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 30; fx.put(MOTE, x + Math.cos(a) * r, 0.3, z + Math.sin(a) * r, 0, 3 + Math.random() * 6, 0, 1.6 + Math.random() * 1.6, 0.22, 0.32, 2.2, 1.15, 0.35, 0, 0.6, r / 34 + Math.random() * 0.3); } break; }
     case 'waveStart': seenFoe.clear(); if (!e.boss) audio.alarm(); if (omen) hud.tally(omen.tally(s)); break;
-    case 'lineLost': { const o = omen?.lost(e.line, s, menu ? rig.focus : u); if (o) rig.shake = Math.max(rig.shake, 0.5 * clamp(1 - dist(o.x, o.z) / 120, 0, 1)); break; }
-    case 'lineBack': omen?.regained(e.line, s, menu ? rig.focus : u); break;
+    case 'lineLost': { const o = omen?.lost(e.line, s, menu || god?.on ? rig.focus : u); if (o) rig.shake = Math.max(rig.shake, 0.5 * clamp(1 - dist(o.x, o.z) / 120, 0, 1)); break; }
+    case 'lineBack': omen?.regained(e.line, s, menu || god?.on ? rig.focus : u); break;
     case 'waveEnd': hud.call('waveEnd', e); break;
     case 'callout': hud.call(e.code, e); if (e.code === 'boss' || e.code === 'bossPlaza' || e.code === 'siege' || e.code === 'siegePlaza') { audio.roar(); if (e.code === 'siege') rig.shake = Math.max(rig.shake, 0.8); } else if (e.code !== 'hot') audio.alarm(); break;
     case 'foeSpawn': if (e.type !== 'boss' && e.type !== 'siege' && !seenFoe.has(e.type + e.gate)) { seenFoe.add(e.type + e.gate); hud.call(e.type, e); } break;
@@ -128,7 +134,7 @@ function react(s, list) {
     case 'playerDown': if (inView(e.x, e.z)) actors.down(e); if (e.slot === me) { audio.crash(); rig.shake = 1.1; } break;
     case 'playerUp': if (inView(e.x, e.z)) actors.up(e); break;
     case 'ping': { const p = s.players[e.slot]; hud.ping(e, p); if (e.kind < 3) fx.wave(e.x, e.z, 14, 1.4, 1.5, 0.3, 0.2); else fx.wave(e.x, e.z, 10, 1.2, 0.2, 0.9, 1.2); if (e.slot === me || p.gate === s.players[me].gate || !p.bot) audio.ping(e.kind); break; }
-    case 'offer': if (e.slot === me) audio.click(); break;
+    case 'offer': if (e.slot === me && !god?.on) audio.click(); break;
     case 'dawn': case 'lost': conclude(e.t, s); break;
     case 'match': reset(); break;
     case 'net': hud.net(e.status); break;
@@ -145,33 +151,34 @@ function conclude(kind, s) {
     gone.on = true; gone.walkers.set(s.field.walkers); gone.runners.set(s.field.runners); for (let c = 0; c < C; c++) { const n = gone.walkers[c] + gone.runners[c]; if (n < 0.3) continue; const x = L.cellX(c), z = L.cellZ(c); fx.later(1 + Math.hypot(x - L.TOWER.x, z - L.TOWER.z) / 45 + Math.random() * 1.5, () => { gone.walkers[c] = gone.runners[c] = 0; late.push({ type: 'kills', x, z, r: 2, n }); }); }
   }
   if (menu) return; const p = s.players[session.me], e = $('end'); e.className = kind === 'dawn' ? 'won' : 'lost'; e.querySelector('h2').textContent = kind === 'dawn' ? T.won : T.lost; e.querySelector('p').textContent = kind === 'dawn' ? T.wonSub : T.lostSub; const f = n => Math.round(n).toLocaleString('en-US');
-  e.querySelector('.sum').innerHTML = [[f(p.kills * CROWD_X), T.youEnd], [f(s.stats.killed * CROWD_X), T.teamEnd], [`${s.zones.filter((z, i) => !z.dark && !s.lines?.[L.zones[i].line]?.lost).length}/${L.zones.length}`, T.litEnd]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join(''); omen?.page(s); const mine = session; setTimeout(() => { if (session === mine && finish >= 0) { document.body.classList.remove('play'); document.body.classList.add('over'); } }, kind === 'dawn' ? 9000 : 4500);
+  e.querySelector('.sum').innerHTML = [...(god?.on ? [] : [[f(p.kills * CROWD_X), T.youEnd]]), [f(s.stats.killed * CROWD_X), T.teamEnd], [`${s.zones.filter((z, i) => !z.dark && !s.lines?.[L.zones[i].line]?.lost).length}/${L.zones.length}`, T.litEnd]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join(''); omen?.page(s); const mine = session; setTimeout(() => { if (session === mine && finish >= 0) { document.body.classList.remove('play'); document.body.classList.add('over'); } }, kind === 'dawn' ? 9000 : 4500);
 }
 
 /* ---------- one frame ---------- */
-const cmd = () => input.cmd, barrel = createBarrel(); let sentAt = 0, blindness = 0;
+const cmd = () => input.cmd, takeover = createTakeover(), barrel = createBarrel(); let sentAt = 0, blindness = 0;
 let lightsDue = false;                                                 // the map of moving lights must be painted again, also when frames in between were not drawn
 function frame(dt, draw = true) {
   const t0 = performance.now(); time += dt; session.tick?.(dt); const s = session.state, me = session.me, ev = session.events(), t1 = performance.now(); if (me < 0) return;
   G.uClk.value = time % 1000; tickModels(time);
   if (s.tick !== seenTick) { seenTick = s.tick; applyWorld(s); works.sync(s); actors.sync(actors.beasts.split(s, me), me, time); }
   react(s, ev); const own = s.players[me], u = actors.units[me];
-  if (!menu && !own.bot) { const m = actors.me.live ? actors.me : own; going.update(time, s, me, m); callin.update(time, s, me); strikes.update(time, s, me, u); works.update(time, s, me, u); holding.update(time, !own.down); const tapped = input.read(m.x, m.z, own.kind, own.down); if (tapped || time - sentAt > 0.045) { sentAt = time; input.cmd.day = DAY; session.input(input.cmd); } if (actors.me.live) { for (const e of ev) if (e.t === 'shot' && e.slot === me && e.w !== 'pistol' && e.w !== 'bazooka' && e.w !== 'drone') barrel.shot(e, input.cmd); const { call, gat, reload } = own; Object.assign(actors.me, { call, gat, reload }); actors.predict(barrel.lead(input.cmd, own, dt), dt, time); } }
-  else if (!menu) input.read(u.x, u.z, own.kind, true);
+  if (!menu && !own.bot) { const m = actors.me.live ? actors.me : own; going.update(time, s, me, m); callin.update(time, s, me); strikes.update(time, s, me, u); works.update(time, s, me, u); holding.update(time, !own.down); const tapped = input.read(m.x, m.z, own.kind, own.down); if (tapped || time - sentAt > 0.045) { sentAt = time; input.cmd.day = DAY; session.input(input.cmd); } if (actors.me.live) { for (const e of ev) if (e.t === 'shot' && e.slot === me && e.w !== 'pistol' && e.w !== 'bazooka' && e.w !== 'missile' && e.w !== 'drone') barrel.shot(e, input.cmd); const { call, gat, reload } = own; Object.assign(actors.me, { call, gat, reload }); actors.predict(barrel.lead(input.cmd, own, dt), dt, time); } }
+  const lent = !menu && own.bot && !session.local && !god?.on; if (!menu && own.bot) input.read(u.x, u.z, own.kind, own.down || !lent, lent);      // lent: online, the computer has my seat until I touch something
 
   // camera: a little ahead of the unit, towards what the player points at (not what the unit has picked for itself: the picture would sway)
   if (menu) { const a = time * 0.05; rig.wantMap = false; rig.update(dt, (L.free ? L.GATES[1].x : 4) + Math.sin(a) * 26, (L.free ? L.GATES[1].z + 62 : -118) + Math.cos(a * 0.7) * 22, snapNext); }
-  else { const c = input.cmd, l = Math.hypot(c.ax, c.az), r = clamp((own.bot ? own.aimR : l) * 0.2, 0, 15) * (own.down ? 0 : 1), sx = own.bot ? Math.sin(u.aim) : l > 0.1 ? c.ax / l : 0, sz = own.bot ? Math.cos(u.aim) : l > 0.1 ? c.az / l : 0; rig.wantMap = mapHeld; input.cam.update(dt, u.x + sx * r, u.z + sz * r - (u.kind === 'owl' ? 6 : 0), snapNext); } snapNext = false; vista?.frame(dt, time, menu ? 1 : finish >= 0 ? 2 : 0);
-  actors.update(dt, time, s, me, rig.focus, rig.radius, camera); actors.beasts.update(dt, time); for (const q of actors.units) if ((q.kind === 'anvil' || q.kind === 'rain') && q.speed > 0.5) { if (world.fleet.shove(q.x, q.z, UNITS[q.kind].r)) sunny?.moved(); const c = world.market?.crush(q.x, q.z, UNITS[q.kind].r); if (c) sunny.crushed(c); }
+  else if (!god?.frame(dt, s, mapHeld, u)) { const c = input.cmd, l = Math.hypot(c.ax, c.az), r = clamp((own.bot ? own.aimR : l) * 0.2, 0, 15) * (own.down ? 0 : 1), sx = own.bot ? Math.sin(u.aim) : l > 0.1 ? c.ax / l : 0, sz = own.bot ? Math.cos(u.aim) : l > 0.1 ? c.az / l : 0; rig.wantMap = mapHeld; input.cam.update(dt, u.x + sx * r, u.z + sz * r - (u.kind === 'owl' ? 6 : 0), snapNext); } snapNext = false; const eye = god?.on ? rig.focus : u; vista?.frame(dt, time, menu ? 1 : finish >= 0 ? 2 : 0);
+  actors.update(dt, time, s, me, rig.focus, rig.radius, camera); actors.beasts.update(dt, time); for (const q of actors.units) if (q.kind !== 'wick' && q.kind !== 'owl' && q.speed > 0.5) { if (world.fleet.shove(q.x, q.z, UNITS[q.kind].r)) sunny?.moved(); const c = world.market?.crush(q.x, q.z, UNITS[q.kind].r); if (c) sunny.crushed(c); }
   sights.update(dt, s, actors.units, own, actors.me, rig); for (const o of world.relays) if (Math.abs(o.position.x - rig.focus.x) < rig.radius * 2.4 && Math.abs(o.position.z - rig.focus.z) < rig.radius * 2) o.userData.tick(time);   // the stage leaves out the ones off the picture; hiding them here cost them their fixed shadow
-  G.uXr.value.set(u.x, u.z, 62, clamp(1 - rig.map * 4, 0, 1) * (DAY ? 1 : 1 - look.day.value) * (u.kind === 'owl' ? 1 - (u.over ?? 0) : 1)); if (menu) G.uXr.value.set(rig.focus.x, rig.focus.z, 90, vista ? 0 : 1); if (vista?.k > 0) G.uXr.value.w *= 1 - vista.k;
+  G.uXr.value.set(eye.x, eye.z, eye === u ? 62 : 80, clamp(1 - rig.map * 4, 0, 1) * (DAY ? 1 : 1 - look.day.value) * (eye === u && u.kind === 'owl' ? 1 - (u.over ?? 0) : 1)); if (menu) G.uXr.value.set(rig.focus.x, rig.focus.z, 90, vista ? 0 : 1); if (vista?.k > 0) G.uXr.value.w *= 1 - vista.k;
   cues.frame(dt, s, { live: !menu && !own.bot && finish < 0, over: menu || finish >= 0, aimR: actors.me.aimR, wants: input.cmd?.ability, wide: !!input.cmd?.wide, sight: sights.sight });
-  strikeView.frame(time, dt, s, me, !menu && finish < 0); if (!menu) { callin.frame(fx.guides, u); strikes.frame(fx.guides); works.frame(fx.guides, dt); } omen?.frame(dt, time, s, menu); light(s, dt); ruins.frame(dt, s); ash?.frame(dt, time, u, menu || finish >= 0, vista.k > 0.4); const ta = performance.now();
+  strikeView.frame(time, dt, s, me, !menu && finish < 0); if (!menu && !god?.on) { callin.frame(fx.guides, u); strikes.frame(fx.guides); works.frame(fx.guides, dt); } omen?.frame(dt, time, s, menu); light(s, dt); ruins.frame(dt, s); ash?.frame(dt, time, eye, menu || finish >= 0, vista.k > 0.4); const ta = performance.now();
 
-  feed.walkers = gone.on ? gone.walkers : s.field.walkers; feed.runners = gone.on ? gone.runners : s.field.runners; feed.flow = s.field.flow; feed.drift = s.field.drift; feed.hunted = s.field.hunted; feed.haste = s.field.haste ?? 1; feed.pace = pace; feed.time = time; feed.height = renderer.domElement.height; feed.map = soft(clamp(rig.map * 1.5 - 0.5, 0, 1)); horde.update(dt, feed); const t2 = performance.now();
+  feed.gates = s.gates; feed.next = s.phase === 'lull' || s.phase === 'muster' ? session.sim?.debug.coming?.() : null; feed.walkers = gone.on ? gone.walkers : s.field.walkers; feed.runners = gone.on ? gone.runners : s.field.runners; feed.flow = s.field.flow; feed.drift = s.field.drift; feed.hunted = s.field.hunted; feed.haste = s.field.haste ?? 1; feed.pace = pace; feed.time = time; feed.height = renderer.domElement.height; { const m = clamp((rig.zoom / rig.zmax - 0.5) / 0.5, 0, 1); feed.map = soft(clamp(Math.max(rig.map, rig.zmax > 1.6 ? soft(m) : 0) * 1.5 - 0.5, 0, 1)); }       // the far end of the wheel is the same map as M
+  horde.update(dt, feed); const t2 = performance.now();
   fx.far.d = rig.d; const c = fx.rain.c.value, q = clamp(rig.d / 200, 0.5, 3); c.copy(rig.focus); fx.rain.box.value.set(125 * q, 70 * q, 85 * q); fx.rain.len.value = 0.95 * Math.min(q, 1.3); if (fx.update(time, camera, renderer.domElement.height)) lightsDue = true;
-  const mood = s.zones[zoneCirc(u.x, u.z)]?.dark && !menu && finish < 0 ? 1 : 0; blindness += (mood - blindness) * Math.min(1, dt * 1.5); look.vg.value = DAY ? mix(mix(0.42, 1.15, blindness), 0.3, rig.map) : mix(mix(0.85, 2.3, blindness), 0.3, Math.max(rig.map, look.day.value)); look.hurt.value = finish >= 0 || menu || own.bot && !DIRECT ? 0 : clamp(1 - (time - (u.hurt || -9)) / 0.6, 0, 1) * 0.3 + (own.down ? 0.5 : own.hp < own.maxHp * 0.3 ? 0.35 + 0.12 * Math.sin(time * 6) : 0);
-  if (!menu) { hud.update(time, s, me, actors, world.power.power, input); pops.update(time, rig.map > 0.5 || vista?.k > 0.05); ammo.update(time, s, me, actors.units[me]); } const t3 = performance.now();
+  const mood = s.zones[zoneCirc(u.x, u.z)]?.dark && !menu && !god?.on && finish < 0 ? 1 : 0; blindness += (mood - blindness) * Math.min(1, dt * 1.5); look.vg.value = DAY ? mix(mix(0.42, 1.15, blindness), 0.3, rig.map) : mix(mix(0.85, 2.3, blindness), 0.3, Math.max(rig.map, look.day.value)); look.hurt.value = finish >= 0 || menu || god?.on || own.bot && !DIRECT ? 0 : clamp(1 - (time - (u.hurt || -9)) / 0.6, 0, 1) * 0.3 + (own.down ? 0.5 : own.hp < own.maxHp * 0.3 ? 0.35 + 0.12 * Math.sin(time * 6) : 0);
+  if (!menu) { hud.update(time, s, me, actors, world.power.power, input); pops.update(time, rig.map > 0.5 || vista?.k > 0.05); ammo.update(time, s, me, actors.units[me]); takeover.frame(input, session, stage, u, lent, own.down || finish >= 0 || s.phase === 'dawn' || s.phase === 'lost'); } const t3 = performance.now();
   if (DAY) { sunny.kick(dt, actors.units, feed, inView, time); sunny.frame(dt); if (draw) sunny.castShadows([actors.root], horde, ruins.casters); }
   area?.follow(); if (draw) { if (lightsDue) { lightsDue = false; fx.paint(renderer); } stage.render(); } const t4 = performance.now();
   cost.sim = session.cost ?? 0; cost.horde = t2 - ta; cost.actors = ta - t1 + (performance.now() - t4); cost.hud = t3 - t2; cost.draw = t4 - t3; cost.all = t4 - t0;
@@ -190,6 +197,7 @@ const governor = MOBILE ? createGovernor(() => {                  // smoother ed
 }, 21);
 function sync() { const g = renderer.getContext(), q = new Uint8Array(4); renderer.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); return performance.now(); }
 let hold = false;
+const lost = createGlLost({ stage, tier: () => tier, session: () => session, menu: () => menu, quiet: () => dispatchEvent(new Event('blur')), async back(lower, step, off) { if (lower && tier !== 'low') setTier(tier === 'high' ? 'mid' : 'low'); else newHorde(); const calmDown = gore.still, out = session.state.foes.length ? () => {} : actors.showcase(rig.focus), away = camera.clone(); away.position.y = 5000; gore.reset(session.state.stats.killed); if (!session.local) react(session.state, calm(session.events())); renderer.shadowMap.needsUpdate = true; const s = compileAll(stage, () => { horde.update(0, { ...feed, walkers: NO_PACE, runners: NO_PACE, events: [], camera: away }); fx.paint(renderer); if (DAY) sunny.castShadows([actors.root], horde, ruins.casters); stage.render(); }); out(); step(0.3); await until(s.ready); if (off()) return; await s.collect(); if (off()) return; step(0.8); await breathe(); sunny?.moved(); lightsDue = snapNext = renderer.shadowMap.needsUpdate = true; frame(0.001); for (let i = 0; i < 16; i++) gore.frame(0.11, time, 0, 0, false); gore.still = calmDown; frame(0.001); } });      // the card was taken away: what lived on it only is made again (gl-lost.js)
 /** Average whole-frame time in ms with the GPU forced to finish at both ends. */
 window.__bench = n => { hold = true; for (let i = 0; i < 4; i++) frame(1 / 60); const a = sync(); for (let i = 0; i < n; i++) frame(1 / 60); const t = (sync() - a) / n; hold = false; return t; };
 /** CPU parts per frame, and the time the GPU needs for the picture alone. */
@@ -204,10 +212,10 @@ window.__squad = () => actors.units[session.me].model.userData.soldiers?.map(m =
 
 /** By day the portraits are cut out: a black backdrop that vanishes at night would sit on a sunlit street as a dark halo. */
 function blackout(c) { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data, r = p[0] + 5, q = p[1] + 5, b = p[2] + 5; for (let i = 0; i < p.length; i += 4) { p[i] = Math.max(0, p[i] - r); p[i + 1] = Math.max(0, p[i + 1] - q); p[i + 2] = Math.max(0, p[i + 2] - b); p[i + 3] = Math.min(255, Math.max(p[i], p[i + 1], p[i + 2]) * 9); } g.putImageData(d, 0, 0); }
-/* ---------- pictures of the four units for the start screen, taken high above the city with the game's own camera and post ---------- */
+/* ---------- pictures of the units for the start screen, taken high above the city with the game's own camera and post ---------- */
 async function portraits() {
   const out = {}, cam = new THREE.PerspectiveCamera(26, stage.W / stage.H, 1, 60), pass = stage.composer.passes[0], back = scene.background, keep = [hemi.intensity, moon.intensity, scene.fog.density, look.vg.value], O = new THREE.Vector3(0, 600, 0); cam.layers.enable(1); pass.camera = cam; scene.background = new THREE.Color(0); hemi.intensity = 2.6; moon.intensity = 5; scene.fog.density = 0; look.vg.value = 0; moon.position.set(-120, 230, 160); const sky = hemi.color.clone(); if (DAY) hemi.color.set('#cdbfa6');
-  const { anvil, rain, wick, owl, TEAM } = await import('./models.js'), D = { anvil: [anvil, 19, 1.0, 0.75], rain: [rain, 21, 1.2, 0.8], wick: [wick, 19, 2.3, 0.5], owl: [owl, 23, 0.1, 0.7] };
+  const { anvil, rain, wick, owl, mule, herd, TEAM } = await import('./models.js'), D = { mule: [mule, 15, 1.1, 0.75], herd: [herd, 19, 1.2, 0.75], anvil: [anvil, 19, 1.0, 0.75], rain: [rain, 21, 1.2, 0.8], wick: [wick, 19, 2.3, 0.5], owl: [owl, 23, 0.1, 0.7] };
   for (const a of ARSENALS) for (const k of KINDS) { const [make, d, y, ry] = D[k], m = make(TEAM.me, a); m.position.copy(O); m.rotation.y = ry; if (k === 'owl') { m.userData.setAltitude(0.9); m.userData.spin(0.3); } if (k === 'wick') m.userData.pose(0.4, 'stand'); m.traverse(o => { o.castShadow = false; if (o.isMesh && o.material.isShaderMaterial && k === 'owl') o.visible = false; }); scene.add(m); const s = Math.min(1, stage.W / stage.H / 1.35); cam.position.set(0, O.y + y + Math.sin(0.52) * d / s, Math.cos(0.52) * d / s); cam.lookAt(0, O.y + y, 0); stage.render();
     const c = document.createElement('canvas'), H = renderer.domElement.height, W = Math.min(renderer.domElement.width, H * 4 / 3); c.width = 480; c.height = 360; c.getContext('2d').drawImage(renderer.domElement, (renderer.domElement.width - W) / 2, (H - W * 0.75) / 2, W, W * 0.75, 0, 0, 480, 360); if (DAY) blackout(c); out[`${k}-${a}`] = DAY ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85); m.removeFromParent(); await breathe(); }
   pass.camera = camera; scene.background = back; [hemi.intensity, moon.intensity, scene.fog.density, look.vg.value] = keep; hemi.color.copy(sky); if (DAY) sunny.placeSun(); else aim(...MOON); return out;
@@ -224,7 +232,8 @@ function settle() {
 const seed = Q.has('seed') ? +Q.get('seed') : undefined, slot = Q.has('slot') ? +Q.get('slot') : null;
 let started = false;                                                     // ?seed and ?t only shape the first match
 async function enter(name) {
-  const next = await openSession({ name, arsenal: MINE, slot, watch: Q.get('bots') === '1', ...(started ? {} : { seed, skip: +(Q.get('t') ?? 0) }) }); started = true; session?.close(); session = next; menu = false; reset(); applyWorld(session.state); if (DAY) { storm = 0; sunny.jump(session.state.zones); sunny.past(session.state.stats.killed); world.market?.reset(); sunny.moved(); } for (const l of lamps) l.t = time - 99; setBody('play'); if (session.me < 0) throw new Error('no seat');
+  const watching = wish.wanted || !!god?.on || !started && Q.get('watch') === '1'; wish.wanted = false;
+  const next = await openSession({ name, arsenal: MINE, slot, watch: watching || Q.get('bots') === '1', ...(started ? {} : { seed, skip: +(Q.get('t') ?? 0) }) }); started = true; session?.close(); session = next; menu = false; reset(); applyWorld(session.state); if (DAY) { storm = 0; sunny.jump(session.state.zones); sunny.past(session.state.stats.killed); world.market?.reset(); sunny.moved(); } for (const l of lamps) l.t = time - 99; setBody('play'); god.begin(name, MINE, watching); if (session.me < 0) throw new Error('no seat');
 }
 const setBody = c => { document.body.className = c + (DAY ? ' daylight' : ''); };
 /** Night or day. The two looks share no materials, so the page starts over; everything typed so far is kept. */
@@ -235,30 +244,30 @@ function timeSwitch() {
 }
 async function boot() {
   const marks = window.__load = {}; let t0 = performance.now(); const mark = k => { const n = performance.now(); marks[k] = Math.round(n - t0); t0 = n; };
-  const start = $('start'); start.querySelector('h1').textContent = T.title; start.querySelector('p').textContent = T.sub; $('again').textContent = T.again; $('nick').placeholder = T.name; $('nick').value = localStorage.getItem('ls.name') ?? ''; $('hint').textContent = MOBILE ? T.touch : T.keys; if (DIRECT) setBody('play'); timeSwitch();
+  const start = $('start'); start.querySelector('h1').textContent = T.title; start.querySelector('p').textContent = T.sub; $('again').textContent = T.again; $('nick').placeholder = T.name; $('nick').value = savedName() ?? ''; $('hint').textContent = MOBILE ? T.touch : T.keys; if (DIRECT) setBody('play'); timeSwitch();
   // the start screen can be used from here on; everything below happens behind it, in pieces (start.js)
   const faces = Object.fromEntries(KINDS.map(k => [k, face(k, MINE)])), button = enterButton($('enter'), T, () => go()), quick = () => DIRECT || button.wanted;
   $('plan').textContent = T.plan; $('kinds').innerHTML = HEAVY.map(k => `<figure title="${T.role[k]}"><img alt="" src="${faces[k]}"><figcaption>${T.kind[k]}<span>${T.callin.merit} <b>${fmt(price(k))}</b></span></figcaption></figure>`).join('');
-  $('enter').onclick = button.press; $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') button.press(); }); await painted();
+  $('enter').onclick = button.press; wish = watchButton(); $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') button.press(); }); await painted();
   mark('page'); await loadModels(); button.step(0.05); fx = createFx(scene, { dust: stage.tier.dust }); await breathe(); let part = 0; world = await unroll(worldSteps(scene, renderer), () => button.step(0.05 + 0.05 * ++part)); for (let i = 0; i <= C_TOWER; i++) lamps.push(new Lamp(i)); await breathe();
   mark('city'); ruins = stage.ruins = createRuins({ scene, renderer, fx, rig, world, tier, onMoved: () => { if (DAY) sunny?.moved(); else if (moon.castShadow) renderer.shadowMap.needsUpdate = true; } }); ash = createAsh({ scene, fx, rig, tier, ground: groundY }); omen = createOmen({ scene, fx, ash, audio }); vista = createVista({ scene, camera, stage });      // reads the city's triangles, so before createActors() lets go of them
   actors = createActors(scene, fx, () => (tier === 'pad' ? 'low' : tier)); actors.beasts = createBeastView({ scene, fx, rig, actors, audio, dust: () => stage.tier.dust }); cues = createCues({ fx, audio, actors, rig, camera, late, horde: () => horde }); sights = createSightView(scene); if (Q.get('seen') === '1') sights.show(); actors.props.onFall = () => sunny?.moved(); if (DAY) { repaintRings(scene); sunny = createDay({ scene, stage, fx, world, sun: moon, hemi }); } for (const _ of actors.warm(MINE)) await breathe(); button.step(0.5); newHorde(); mark('models'); marks.live = modelStats.live; if (Q.get('faces')) window.__faces = await portraits();   // tools/art-sheet.mjs --faces
-  hud = createHud({ stage, input: () => input, on: { mute: () => audio.toggle(), muted: () => audio.muted, map: () => { mapHeld = !mapHeld; } } }); ammo = createAmmo(stage); input = createInput(stage, { sl: $('sl'), sr: $('sr'), ability: $('ab') }, { hold: () => audio.click?.(), map: v => { mapHeld = v; }, call: i => (HEAVY[i] ? callin.press(HEAVY[i]) : CALLS[i - HEAVY.length] ? strikes.press(CALLS[i - HEAVY.length]) : works.press()) }); holding = createHold(input, $('ab'), () => audio.click?.()); going = createGoto({ nav: input.nav, cam: input.cam, say: k => hud.going(k), shut: () => { mapHeld = false; } }); callin = createCallIn({ faces, input, going, say: (...a) => hud.say(...a), click: () => audio.click(), chime: () => audio.supply?.('done') });
-  strikes = createSupportAim({ stage, input, sight: () => sights.sight, say: (...a) => hud.say(...a), click: () => audio.click() }); strikeView = createSupportView({ fx, audio, actors, cues, rig, stage }); window.__strikes = { aim: strikes, view: strikeView }; works = createWorks({ stage, input, fx, near: inView, moved: () => sunny?.moved(), say: (...a) => hud.say(...a), click: () => audio.click(), chime: () => audio.supply?.('done') }); window.__works = works;
-  ruins.connect({ sight: () => sights.sight, horde: () => horde, wall: wallMap, nav: () => input.nav, props: actors.props, sunny: () => sunny, audio, cues: () => cues, clock: () => time }); for (const _ of ruins.rehearse()) await breathe(); mark('ruins');
+  hud = createHud({ stage, input: () => input, on: { mute: () => audio.toggle(), muted: () => audio.muted, map: () => { mapHeld = !mapHeld; } } }); ammo = createAmmo(stage); input = createInput(stage, { sl: $('sl'), sr: $('sr'), ability: $('ab') }, { hold: () => audio.click?.(), map: v => { mapHeld = v; }, call: i => { if (god?.on) return; const k = HEAVY.find(k => HEAVY_KEY[k] === i + 1), f = CALLS[i - 3]; k ? callin.press(k) : f ? strikes.press(f) : works.press(); } }); holding = createHold(input, $('ab'), () => audio.click?.()); going = createGoto({ nav: input.nav, cam: input.cam, say: k => hud.going(k), shut: () => { mapHeld = false; } }); callin = createCallIn({ faces, input, going, say: (...a) => hud.say(...a), click: () => audio.click(), chime: () => audio.supply?.('done') });
+  strikes = createSupportAim({ stage, input, sight: () => sights.sight, say: (...a) => hud.say(...a), click: () => audio.click() }); strikeView = createSupportView({ fx, audio, actors, cues, rig, stage }); window.__strikes = { aim: strikes, view: strikeView }; works = createWorks({ stage, input, fx, near: inView, moved: () => sunny?.moved(), say: (...a) => hud.say(...a), click: () => audio.click(), chime: () => audio.supply?.('done') }); window.__works = works; god = window.__god = createWatchUi({ stage, input, session: () => session, say: (...a) => hud.say(...a), click: () => audio.click() });
+  ruins.connect({ sight: () => sights.sight, horde: () => horde, wall: wallMap, nav: () => input.nav, props: actors.props, sunny: () => sunny, audio, cues: () => cues, clock: () => time, fell: (b, n) => god?.fell(b, n), say: t => { if (menu || god?.on) return false; hud.say(input.touch ? t.touch : t.mouse); return true; } }); for (const _ of ruins.rehearse()) await breathe(); mark('ruins');
   // one of every kind of thing stands in the scene while the driver builds the shaders, on its own threads
   const herdAway = BEASTS ? actors.beasts.show(rig.focus) : () => {}, all = actors.showcase(rig.focus), none = { walkers: new Float32Array(C), runners: new Float32Array(C), flow: new Int8Array(C * 2) }, away = camera.clone(); away.position.y = 5000;
   const shaders = compileAll(stage, () => ruins.warm(() => { horde.update(0, { ...feed, ...none, camera: away }); fx.paint(renderer); if (DAY) sunny.castShadows([actors.root], horde, ruins.casters); stage.render(); })); settle(); if (DAY) sunny.moved(); mark('compile'); button.step(0.55); await breathe();
-  if (DIRECT) await enter(Q.get('name') ?? localStorage.getItem('ls.name') ?? T.you); else { session = new LocalSession({ seed: 11, watch: true, slot: 3 }); await rehearse(session.sim, 96, DT, quick, k => button.step(0.55 + 0.25 * k)); }
+  if (DIRECT) await enter(Q.get('name') ?? savedName() ?? T.you); else { session = new LocalSession({ seed: 11, watch: true, slot: 3 }); await rehearse(session.sim, 96, DT, quick, k => button.step(0.55 + 0.25 * k)); }
   mark('session'); await until(shaders.ready); await shaders.collect(); mark('link'); button.step(0.85);
   // draw every kind of thing once, so that no shader is compiled in the middle of a fight
   frame(1 / 60); await breathe(); renderer.shadowMap.needsUpdate = true; frame(1 / 60); all(); herdAway(); await breathe(); fx.blast(rig.focus.x, rig.focus.z, 4, 'cannon'); fx.tracer(0, 1, 0, 1, 1, 1, 10, 1, 1, 1, 1); frame(1 / 60); await breathe();
   mark('shaders'); if (!forced && !MOBILE) { const probe = () => { let ms = window.__bench(4); for (let i = 0; i < 3 && ms > 7; i++) ms = Math.min(ms, window.__bench(6)); return ms; /* a fast machine is recognised at once */ }; let ms = probe(); if (ms > 10) { tier = tier === 'high' ? 'mid' : 'low'; stage.setTier(tier); newHorde(); frame(1 / 60); ms = probe(); if (ms > 13 && tier === 'mid') { tier = 'low'; stage.setTier(tier); newHorde(); } } }
   mark('probe'); document.body.classList.add('ready');
-  async function go() { if ($('enter').disabled) return; $('enter').disabled = true; const name = $('nick').value.trim(); localStorage.setItem('ls.name', name); audio.start(); audio.click(); await enter(name || T.you); $('enter').disabled = false; }
-  $('again').onclick = () => { const p = session.state.players[session.me]; audio.click(); if (session.local) enter(p.name); else { setBody('play ready'); if (session.state.phase === 'dawn' || session.state.phase === 'lost') return; } };
+  async function go() { if ($('enter').disabled) return; $('enter').disabled = true; const name = $('nick').value.trim(); savedName(name); audio.start(); audio.click(); await enter(name || T.you); $('enter').disabled = false; }
+  $('again').onclick = () => { const p = session.state.players[session.me]; audio.click(); if (session.local) enter(god.on ? god.name : p.name); else { setBody('play ready'); if (session.state.phase === 'dawn' || session.state.phase === 'lost') return; } };
   let prev = performance.now(), n = 0; const perf = Q.get('perf') === '1' && createPerf(() => ({ cost, tier, scale: stage.scale, samples: stage.samples, steps: governor.steps, size: `${renderer.domElement.width}x${renderer.domElement.height}`, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, load: marks, worker: !!session.worker })), upright = matchMedia('(orientation:portrait)');
-  requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const ms = now - prev; prev = now; if (hold || (MOBILE && upright.matches && session.local)) return; if (!forced && n > 30) governor.frame(ms, cost.all); /* before drawing: a step down resizes the canvas, which wipes it */ frame(Math.min(0.1, Math.max(0.001, ms / 1000))); if (++n === 5) window.__ready = info(); if (perf) perf(ms); });
+  requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const ms = now - prev; prev = now; if (lost.hold() || hold || (MOBILE && upright.matches && session.local)) return; if (!forced && n > 30) governor.frame(ms, cost.all); /* before drawing: a step down resizes the canvas, which wipes it */ frame(Math.min(0.1, Math.max(0.001, ms / 1000))); if (++n === 5) window.__ready = info(); if (perf) perf(ms); });
   button.ready();                                                        // pressed while still loading: goes in now
 }
 boot().catch(e => { console.error(e); $('enter').textContent = String(e.message ?? e); throw e; });

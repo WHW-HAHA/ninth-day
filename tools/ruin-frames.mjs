@@ -1,0 +1,23 @@
+// node tools/ruin-frames.mjs old=a/index.html,new=b/index.html — the same collapse frame by frame on a clock that moves 1/60 s a picture, RUNS times in every build by turns. For every frame the median over the runs: what stays is the work of that frame, and not whatever else the machine was doing in one of them.
+// ruin-bench.mjs measures what a player gets, this one what the code costs; on a busy machine only this one can tell two builds apart.  TIMES=night,day  RUNS=5  HOUSES=4  RATE=2 (processor slowed down so many times)  LEN=480 frames after the bombs  WORST=4: that many of the worst frames in detail
+import { launch } from './weapon-lib.mjs'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path'; import { cpus } from 'node:os'; import { writeFileSync } from 'node:fs';
+const PAGES = process.argv[2].split(',').map(q => q.split('=')), E = process.env, RUNS = +(E.RUNS ?? 5), LEN = +(E.LEN ?? 480), LEAD = 60, { browser, open } = await launch(), r1 = v => Math.round(v * 10) / 10, clock = () => cpus().reduce(([a, b], c) => [a + c.times.idle, b + Object.values(c.times).reduce((x, y) => x + y)], [0, 0]);
+async function once(file, time) {
+  const p = await open(pathToFileURL(resolve(file)).href, `seed=12&slot=6&bots=1&t=245&time=${time}&tier=pad`, { w: 1133, h: 744, dpr: 2, touch: true }), c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: +(E.RATE ?? 2) });
+  const out = await p.evaluate(([n, LEN, LEAD]) => new Promise(ok => {
+    __hold(true); const S = __sim().debug, R = S.ruin.ruin, P = S.ruin.ground.plan, step = S.ruin.step, out = [], t0 = S.state.tick, watch = globalThis.__t; while (S.state.tick === t0) __step(1 / 60, 1); let i = 0;       // from the frame after a step of the match, so that the steps fall on the same frames in every run
+    requestAnimationFrame(function go() {
+      if (i === LEAD) { const me = S.state.players[__info().me], H = P.houses.filter(h => h.b.floors >= 4).sort((a, b) => Math.hypot(a.cx - me.x, a.cz - me.z) - Math.hypot(b.cx - me.x, b.cz - me.z)).slice(0, n); S.ruin.step = () => { step(); S.ruin.step = step; for (const h of H) for (let k = 0; k < 4; k++) for (let i = h.first; i < h.first + h.count; i++) { const q = P.bays[i]; R.hit('bomb', q.mx, 2, q.mz, 255); } }; }
+      if (watch) for (const k in watch) delete watch[k]; __step(1 / 60, 1); out.push({ ...__cost(), ...watch, ruins: __ruins().view.stats.ms }); if (++i < LEN + LEAD) requestAnimationFrame(go); else ok(out); }); }), [+(E.HOUSES ?? 4), LEN, LEAD]);
+  if (p.errors.length) console.log('ERRORS', p.errors.slice(0, 3)); await p.context().close(); return out;
+}
+for (const time of (E.TIMES ?? 'night,day').split(',')) {
+  const all = PAGES.map(() => []), t0 = clock(); for (let k = 0; k < RUNS; k++) for (const [i, [, f]] of PAGES.entries()) all[i].push(await once(f, time)); const t1 = clock(); if (E.SAVE) writeFileSync(`${E.SAVE}_${time}.json`, JSON.stringify(all));
+  for (const [i, [name]] of PAGES.entries()) {
+    const F = all[i][0].map((o, n) => { const m = {}; for (const k of new Set(all[i].flatMap(r => Object.keys(r[n])))) { const l = all[i].map(r => r[n][k] ?? 0).sort((x, y) => x - y); m[k] = l[l.length >> 1]; } return m; }), least = F.map((_, n) => Math.min(...all[i].map(r => r[n].all)));       // least: the quickest of the runs, the nearest there is to a machine with nothing else to do
+    for (const [part, a, b] of [['before', 0, LEAD], ['falling', LEAD, LEAD + 240], ['after', LEAD + 300, LEAD + LEN]]) { const s = F.slice(a, b); if (!s.length) continue; const l = s.map(o => o.all).sort((x, y) => x - y), w = s.reduce((x, y) => (y.all > x.all ? y : x)); console.log(`${time} ${name} ${part.padEnd(8)} median ${r1(l[l.length >> 1])}  95 % ${r1(l[l.length * 0.95 | 0])}  worst ${r1(w.all)} (frame ${F.indexOf(w) - LEAD}, sim ${r1(w.sim)})  over 16 ms ${l.filter(v => v > 16).length}  [quickest run of every frame: worst ${r1(Math.max(...least.slice(a, b)))}, over 16 ms ${least.slice(a, b).filter(v => v > 16).length}]  triangles ${s.map(o => o.tris).sort((x, y) => x - y)[s.length >> 1]}, most ${Math.max(...s.map(o => o.tris))}  calls most ${Math.max(...s.map(o => o.calls))}`); }
+    for (const o of F.slice(LEAD).sort((a, b) => b.all - a.all).slice(0, +(E.WORST ?? 4))) console.log(`     frame ${F.indexOf(o) - LEAD}: ` + Object.entries(o).filter(([k, v]) => !['calls', 'tris', 'programs'].includes(k) && v >= 0.5).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${r1(v)}`).join(', '));
+  }
+  console.log(`${time}: the machine was ${Math.round(100 - (t1[0] - t0[0]) / (t1[1] - t0[1]) * 100)} % busy`);
+}
+await browser.close();

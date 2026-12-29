@@ -18,6 +18,7 @@ export function createGround(set) {
   const G = L.GATES[GATE], stats = { rate: 0, mates: 0, near: Infinity, hit: 0, alive: 0 }, log = []; let full = null, was = '', still = null, topT = 0;
 
   state.difficulty = 0;                                                  // the first wave is already planned when the panel arrives: nobody comes of it
+  S.sea?.clear();                                                        // nor of the crowd outside the wall (C-101): here the panel says how many there are
   const mine = new Set();                                                // the special ones I asked for
   /* ---- only me, and the computer squads I called in (mates: { q, full, was, hold, cmd, goes }) ---- */
   let mates = []; const mateOf = q => mates.find(m => m.q === q);

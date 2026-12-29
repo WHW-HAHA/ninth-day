@@ -7,11 +7,11 @@ import { ruinSum, NOTHING } from '../sim/ruin.js';
 import { Model, Reader, Writer, writeEvents, isEffect, readHello, readInput, CLIENT, SERVER, BYE, versionOf, TOKEN, STEP_MS } from './protocol.js';
 
 const SEC = Math.round(1000 / STEP_MS);                                // steps per second; every duration here is in steps
-export const GRACE = 10 * SEC, RESTART = 20 * SEC, SILENT = 10 * SEC, HELLO_WAIT = 5 * SEC, CHECK = 5 * SEC, IDLE = 45 * SEC, CALM = 60 * SEC, MAX_FAULTS = 3;       // a room that breaks down again and again, never a minute apart, is closed the time after MAX_FAULTS
+export const GRACE = 120 * SEC, RESTART = 20 * SEC, SILENT = 10 * SEC, HELLO_WAIT = 5 * SEC, CHECK = 5 * SEC, IDLE = 45 * SEC, CALM = 60 * SEC, HOLD = 90 * SEC, YIELD = 120 * SEC, EVICT = 600 * SEC, MAX_FAULTS = 3;       // a room that breaks down again and again, never a minute apart, is closed the time after MAX_FAULTS
 const BUDGET = 1750;                                                   // bytes per frame to one client, overhead left out: 17.5 KB/s
 const MAX_LAG = 2.5 * SEC, MAX_FLIGHT = 40e3;                          // a client this far behind gets nothing until it has caught up
 const RATE = 3, BURST = 60, MAX_STRIKES = 400, MAX_MESSAGE = 160;      // inputs per step, saved-up inputs, tolerated excess, bytes
-const AIM_SLACK = 3;                                                   // metres the point under a mouse at rest may wander by itself: the camera shakes when a barricade falls
+const SLOW = 200;                                                      // ms: a step that takes longer than two should is written down, for on one machine all rooms wait for it
 const hex = a => Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
 const random = n => crypto.getRandomValues(new Uint8Array(n)), newSeed = () => new DataView(random(4).buffer).getUint32(0);
 
@@ -24,28 +24,29 @@ export function every(ms, fn) {
 
 /**
  * Which of these rooms somebody who wants to play in `city` (a full map id) goes to: the one he was in, even when it is full, for the seat may be his own;
- * else one with a free seat, those with people in it first and of them the fullest; else undefined: open a new one. rooms: anything with { id, city, taken, humans }.
+ * else (once people can come as a group: the one his friends are in) one with a free seat, those with people in it first and of them the fullest; else a full one where somebody has been away long enough to give up his (#yield);
+ * else undefined: open a new one. rooms: anything with { id, city, taken, humans, spare }.
  */
 export function pickRoom(rooms, city, asked) {
-  let best; for (const r of rooms) { if (r.city !== city) continue; if (r.id === asked) return r; if (r.taken < PLAYERS && (!best || (r.humans > 0) - (best.humans > 0) || r.taken - best.taken) > 0) best = r; } return best;
+  const free = r => r.taken < PLAYERS; let best; for (const r of rooms) { if (r.city !== city) continue; if (r.id === asked) return r; if (r.taken - (r.spare ?? 0) < PLAYERS && (!best || free(r) - free(best) || (r.humans > 0) - (best.humans > 0) || r.taken - best.taken) > 0) best = r; } return best;
 }
 
 export class Room {
   /**
    * city: which map, for as long as the room lives (shared/layout.js); a page that shows another one is turned away. auto: run on own timer while somebody is here (tests step by hand). onchange(room): a seat was taken or freed.
-   * idle: steps without a sign of life after which the computer plays a seat. day: is this match played by day (GDD, GD-012); the same for everybody, and for the next match too unless nextDay is set.
+   * idle: steps without a sign of life after which the computer plays a seat; spare: after which it can be given to somebody else if there is no other; evict: after which he is sent away. day: is this match played by day (GDD, GD-012); the same for everybody, and for the next match too unless nextDay is set.
    * onfail(room): it broke down once too often and is closed, everybody was sent away; the owner must forget it. log(text): where a breakdown is written down.
    * onidle(room): the last seat went free and the clock stopped; the match is kept in memory until the owner drops the room.
    */
-  constructor({ id = hex(random(4)), seed, difficulty = 1, botSkill, auto = true, restart = RESTART, grace = GRACE, idle = IDLE, day = false, onchange, onidle, onfail, log = console.error, city } = {}) {
-    this.layout = layoutOf(city); Object.assign(this, { city: this.layout.id, id, difficulty, botSkill, auto, restartAfter: restart, grace, idleAfter: idle, nextDay: !!day, onchange, onidle, onfail, log, faults: 0, broken: 0, faultAt: 0, noted: -CALM });
-    this.now = 0; this.frame = 0; this.matches = 0; this.seats = new Array(PLAYERS).fill(null); this.greeting = new Set(); this.clients = new Set(); this.stop = null;
+  constructor({ id = hex(random(4)), seed, difficulty = 1, botSkill, auto = true, restart = RESTART, grace = GRACE, idle = IDLE, spare = YIELD, evict = EVICT, day = false, onchange, onidle, onfail, log = console.error, city } = {}) {
+    this.layout = layoutOf(city); Object.assign(this, { city: this.layout.id, id, difficulty, botSkill, auto, restartAfter: restart, grace, idleAfter: idle, spareAfter: spare, evictAfter: evict, nextDay: !!day, onchange, onidle, onfail, log, faults: 0, broken: 0, faultAt: 0, noted: -CALM, slowAt: -CALM });
+    this.now = 0; this.frame = 0; this.matches = 0; this.seats = new Array(PLAYERS).fill(null); this.greeting = new Set(); this.clients = new Set(); this.kept = new Map(); this.stop = null;
     this.body = new Writer(16384); this.msg = new Writer(16384); this.ev = new Writer(4096); this.times = { step: new Float32Array(600), encode: new Float32Array(600), n: 0 };
     this.begin(seed);
   }
   begin(seed = newSeed()) {
     this.seed = seed >>> 0; this.day = !!this.nextDay; this.sim = createSim({ seed: this.seed, players: PLAYERS, city: this.city, day: this.day, difficulty: this.difficulty, ...(this.botSkill === undefined ? {} : { botSkill: this.botSkill }) });
-    this.model = new Model(this.sim.state, this.layout); this.model.capture(this.sim.state, true); this.ended = 0; this.matches++;
+    this.model = new Model(this.sim.state, this.layout); this.model.capture(this.sim.state, true); this.ended = 0; this.matches++; this.kept.clear();
     this.seats.forEach((s, slot) => { if (!s) return; s.purse = 0; if (s.away) this.#mark(s, slot); else this.sim.join(slot, { name: s.name, arsenal: s.arsenal }); });       // a new match: everybody on foot again, nobody keeps a unit or merit
     for (const c of this.clients) { c.full = true; c.vital = []; this.#tell(c.conn, new Writer(16).u8(SERVER.match).u32(this.seed).f32(this.difficulty).u8(this.day ? 1 : 0).done()); }
   }
@@ -66,6 +67,11 @@ export class Room {
   /** Seats spoken for: playing, about to say hello, or kept for somebody who dropped out. */
   get taken() { let n = this.greeting.size; for (const s of this.seats) if (s) n++; return n; }
   get free() { return PLAYERS - this.taken; }
+  /** Seats whose owner is connected and has given no sign of life for so long that the computer plays them. */
+  get away() { let n = 0; for (const s of this.seats) if (s?.client && s.away) n++; return n; }
+
+  /** Of the seats taken, those that would be given to somebody else if there were no other. */
+  get spare() { let n = 0; for (const s of this.seats) if (this.#idle(s)) n++; return n; }
 
   attach(conn) {
     const wait = { conn, until: this.now + HELLO_WAIT }; this.greeting.add(wait);
@@ -83,18 +89,22 @@ export class Room {
   #pay(seat, slot) { this.sim.state.players[slot].merit += seat.purse; seat.purse = 0; }
   #free(slot) { const s = this.seats[slot]; this.seats[slot] = null; this.#pay(s, slot); this.sim.leave(slot); }
   /**
-   * Is this command a sign of life. The page repeats its last one four times a second whether or not anybody is there, so only a difference counts: a tap, a key, a stick. What a mouse points at also moves
-   * because the camera does. So it has to move a good way; and while the computer drives, with the camera after it, it says nothing at all.
+   * Is this command a sign of life. The page says so itself when anybody does anything there (CLIENT.touch); an order is one too. The page repeats its last command four times a second whether or not anybody is
+   * there, so a difference counts: a tap, a key, a stick. Not what a mouse points at, which moves because the camera does. Walking counts while it goes on, for ninety seconds after the last other sign: a key can
+   * be weighed down. A page that goes out of sight lets go of everything (client.js, #rest). In a seat the computer plays it takes something new.
    */
-  #alive(seat, cmd) {
-    const keys = [cmd.mx, cmd.mz, cmd.ability, cmd.run, cmd.manual, cmd.wide, cmd.hold].join(), tap = cmd.ping || cmd.pick || cmd.kind || cmd.support || cmd.fort, turn = Math.hypot(cmd.ax - seat.ax, cmd.az - seat.az), stick = cmd.wide || (!cmd.ax && !cmd.az) !== (!seat.ax && !seat.az);
-    const yes = !!tap || keys !== seat.keys || (stick ? turn > 0 : !seat.away && turn > AIM_SLACK); if (yes || seat.away) { seat.ax = cmd.ax; seat.az = cmd.az; } seat.keys = keys; return yes;
+  #heed(c, cmd) {
+    const { seat } = c;
+    const keys = [cmd.mx, cmd.mz, cmd.ability, cmd.run, cmd.manual, cmd.wide, cmd.hold].join(), tap = cmd.ping || cmd.pick || cmd.kind || cmd.support || cmd.fort, stick = cmd.wide && (cmd.ax !== seat.ax || cmd.az !== seat.az);
+    if (tap || stick || keys !== seat.keys) this.#here(c); else if (!seat.away && (cmd.mx || cmd.mz) && this.now - seat.fresh <= HOLD) seat.touched = this.now; Object.assign(seat, { keys, ax: cmd.ax, az: cmd.az });
   }
+  /** Somebody is there. */
+  #here(c) { const { seat } = c; seat.touched = seat.fresh = this.now; if (seat.away) { this.#back(seat, c.slot); this.#changed(); } }
   #bye(conn, why) { conn.onmessage = conn.onclose = () => {}; this.#tell(conn, new Uint8Array([SERVER.bye, why])); conn.close(why); }
   #seat(conn, { name, token, arsenal }) {
     const key = token && hex(token); let slot = key ? this.seats.findIndex(s => s?.key === key) : -1, resumed = slot >= 0, seat = this.seats[slot];
     if (resumed) { if (seat.client) { this.#bye(seat.client.conn, BYE.replaced); this.clients.delete(seat.client); } if (name) seat.name = name; seat.arsenal = arsenal; }
-    else { slot = this.#pickSlot(); if (slot < 0) { this.#bye(conn, BYE.full); return; } seat = this.seats[slot] = { key: hex(random(TOKEN)), name, arsenal, client: null, until: 0, away: false, purse: 0, touched: this.now, keys: '', ax: 0, az: 0 }; this.sim.join(slot, seat); }
+    else { slot = this.#pickSlot(); if (slot < 0) slot = this.#yield(); if (slot < 0) { this.#bye(conn, BYE.full); return; } seat = this.seats[slot] = { key: hex(random(TOKEN)), name, arsenal, client: null, until: 0, away: false, purse: 0, touched: this.now, fresh: this.now, keys: '', ax: 0, az: 0 }; this.sim.join(slot, seat); this.#repay(key, slot); }
     const c = { conn, slot, seat, full: true, ack: 0, seq: 0, heard: this.now, allow: BURST, strikes: 0, flight: [], bytes: 0, vital: [], skipped: 0 };
     seat.client = c; seat.until = 0; this.clients.add(c); if (this.now - seat.touched <= this.idleAfter) this.#back(seat, slot); else this.#mark(seat, slot);       // the unit and the merit are the seat's, whoever sits in it; a page that comes back by itself is no sign of life
     conn.onmessage = b => this.#message(c, b); conn.onclose = () => this.#safe(() => this.#drop(c, this.grace));
@@ -111,6 +121,22 @@ export class Room {
   }
   #changed() { this.onchange?.(this); }
 
+  /* ---- a seat nobody plays is not kept for ever (TECH-017; the rule: GD-029) ---- */
+  /** Away for ten minutes: sent away, and the page does not come back by itself. When the last one goes, the clock stops. */
+  #evict(c) { if (this.now - c.seat.touched <= this.evictAfter) return false; this.#vacate(c.slot); this.#changed(); return true; }
+  /** Two minutes without a sign of life, connected or not. */
+  #idle(s) { return !!s?.away && this.now - s.touched > this.spareAfter; }
+  /** All thirty seats are somebody's: the one who has been away longest, and long enough, makes way. Gives the seat, or -1. */
+  #yield() {
+    let slot = -1; this.seats.forEach((s, i) => { if (this.#idle(s) && (slot < 0 || s.touched < this.seats[slot].touched)) slot = i; });
+    if (slot >= 0) this.#vacate(slot); return slot;
+  }
+  /** His merit does not stay with the seat: it is kept under his token until the match ends, and is his again on whatever seat he gets in this room (#repay). The unit, and what the computer has earned, go to whoever is next. */
+  #vacate(slot) {
+    const s = this.seats[slot], c = s.client; if (s.purse > 0) this.kept.set(s.key, s.purse); s.purse = 0; if (c) { this.#bye(c.conn, BYE.idle); this.clients.delete(c); s.client = null; } this.#free(slot);
+  }
+  #repay(key, slot) { const n = this.kept.get(key); if (!n) return; this.kept.delete(key); this.sim.state.players[slot].merit += n; }
+
   /* ---- what clients say ---- */
   #strike(c, n) { c.strikes += n; if (c.strikes > MAX_STRIKES) { this.#bye(c.conn, BYE.abuse); this.#drop(c, 0); } }
   #message(c, b) {
@@ -119,6 +145,7 @@ export class Room {
     let what, said; try { const i = new Reader(b); what = i.u8(); if (what === CLIENT.input) said = readInput(i); } catch { what = -1; }
     switch (what) {
       case CLIENT.input: this.#command(c, said); break;
+      case CLIENT.touch: this.#order(() => this.#here(c)); break;
       case CLIENT.resync: if (this.now > (c.resync ?? 0)) { c.resync = this.now + SEC; c.full = true; } break;
       case CLIENT.leave: this.#safe(() => this.#drop(c, 0)); c.conn.close(0); break;
       default: this.#safe(() => this.#strike(c, 10));
@@ -126,8 +153,10 @@ export class Room {
   }
   /** A command the rules choke on is written down and left out: it must not cost the others their match, nor him his seat. */
   #command(c, { seq, ack, cmd }) {
-    c.seq = seq; this.#acked(c, ack);
-    try { if (this.#alive(c.seat, cmd)) { c.seat.touched = this.now; if (c.seat.away) { this.#back(c.seat, c.slot); this.#changed(); } } this.sim.input(c.slot, cmd); } catch (e) { if (this.now - this.noted >= CALM) { this.noted = this.now; this.#note('command refused', e); } }
+    c.seq = seq; this.#acked(c, ack); this.#order(() => { this.#heed(c, cmd); this.sim.input(c.slot, cmd); });
+  }
+  #order(fn) {
+    try { fn(); } catch (e) { if (this.now - this.noted >= CALM) { this.noted = this.now; this.#note('command refused', e); } }
   }
   #acked(c, ack) { const k = c.flight.findIndex(f => (f.frame & 65535) === ack); if (k >= 0) for (const f of c.flight.splice(0, k + 1)) c.bytes -= f.bytes; }
 
@@ -143,7 +172,7 @@ export class Room {
     const t0 = performance.now(); this.now++; this.frame++;
     if (this.ended && this.now >= this.ended + this.restartAfter) this.begin();
     for (const w of this.greeting) if (this.now > w.until) { this.greeting.delete(w); this.#bye(w.conn, BYE.silent); this.#changed(); }
-    for (const c of [...this.clients]) { c.allow = Math.min(BURST, c.allow + RATE); if (c.strikes > 0) c.strikes--;
+    for (const c of [...this.clients]) { c.allow = Math.min(BURST, c.allow + RATE); if (c.strikes > 0) c.strikes--; if (this.#evict(c)) continue;
       if (!c.seat.away && this.now - c.seat.touched > this.idleAfter) { this.#lend(c.seat, c.slot); this.#changed(); }
       if (this.now - c.heard === SEC) this.sim.input(c.slot, {}); if (this.now - c.heard > SILENT) { this.#bye(c.conn, BYE.silent); this.#drop(c, this.grace); }      // no word for a second: stop driving into walls
     }
@@ -151,6 +180,7 @@ export class Room {
     if (!this.taken) { this.stop?.(); this.stop = null; this.onidle?.(this); return; }
     this.sim.step(); this.#watchEnd(); const t1 = performance.now(); this.#broadcast(this.sim.drainEvents()); const t2 = performance.now();
     const T = this.times, k = T.n++ % T.step.length; T.step[k] = t1 - t0; T.encode[k] = t2 - t1;
+    if (t2 - t0 > SLOW && this.now - this.slowAt >= CALM) { this.slowAt = this.now; this.#note('slow step', `${Math.round(t2 - t0)} ms (rules ${Math.round(t1 - t0)}, sending ${Math.round(t2 - t1)})`); }
   }
 
   #broadcast(events) {
@@ -174,6 +204,6 @@ export class Room {
 
   report() {
     const n = Math.min(this.times.n, this.times.step.length), a = Array.from({ length: n }, (_, k) => this.times.step[k] + this.times.encode[k]).sort((x, y) => x - y), s = this.sim.state, r = v => Math.round((v ?? 0) * 100) / 100;
-    return { id: this.id, city: this.city, humans: this.humans, taken: this.taken, away: this.seats.filter(s => s?.client && s.away).length, day: this.day, broken: this.broken, running: !!this.stop, match: this.matches, phase: s.phase, wave: s.wave, time: Math.round(s.time), tickMs: { mean: r(a.reduce((x, y) => x + y, 0) / (n || 1)), p95: r(a[Math.floor(n * 0.95)]), max: r(a[n - 1]) } };
+    return { id: this.id, city: this.city, humans: this.humans, taken: this.taken, away: this.away, spare: this.spare, day: this.day, broken: this.broken, running: !!this.stop, match: this.matches, phase: s.phase, wave: s.wave, time: Math.round(s.time), tickMs: { mean: r(a.reduce((x, y) => x + y, 0) / (n || 1)), p95: r(a[Math.floor(n * 0.95)]), max: r(a[n - 1]) } };
   }
 }

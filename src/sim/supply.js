@@ -1,5 +1,5 @@
 // What a unit carries, where a squad gets more, and how heavy units come and go. The server is the only judge of all three.
-import { UNITS, KINDS, CAPS, SUPPLY, RESPAWN, MERIT, DT } from '../shared/constants.js';
+import { UNITS, KINDS, CAPS, FLEET, SUPPLY, RESPAWN, MERIT, DT } from '../shared/constants.js';
 import { landing } from './units.js';
 import { drop } from './weapons.js';
 
@@ -22,7 +22,8 @@ export function silence(state, L) { if (!L.lines) return 1; const n = L.lines.le
 export function derive(state, L) {
   L.depots.forEach((d, i) => { const o = state.depots[i] ??= { on: true, serving: 0, waiting: 0 }; o.on = depotWorks(state, d); o.serving = o.waiting = 0; });
   for (const k of KINDS) state.slots[k] = CAPS[k];
-  for (const p of state.players) { if (!p.bot) for (const k of KINDS) if (holds(p, k)) state.slots[k]--; if (p.supply) { const i = depotAt(L, p); if (i >= 0) state.depots[i][p.supply === 1 ? 'serving' : 'waiting']++; } }
+  let heavy = 0; for (const p of state.players) { if (!p.bot) for (const k of KINDS) if (holds(p, k)) { state.slots[k]--; heavy += k !== 'wick'; } if (p.supply) { const i = depotAt(L, p); if (i >= 0) state.depots[i][p.supply === 1 ? 'serving' : 'waiting']++; } }
+  for (const k of KINDS) if (k !== 'wick') state.slots[k] = Math.min(state.slots[k], Math.max(0, FLEET - heavy));
 }
 
 /** One step of every depot: first come, first served, `bays` at a time. Squads get everything, a heavy unit only its hull mended: one call is one load. */
@@ -48,14 +49,14 @@ function serve(S, p, q, at) {
 
 /** Is this place one where a unit can be called in: the plaza round the lighthouse, or any depot whose lamps are lit. */
 export const callPlace = (state, L, p) => Math.hypot(p.x - L.TOWER.x, p.z - L.TOWER.z) < RESPAWN.swapR || L.depots.some(d => depotWorks(state, d) && Math.hypot(d.x - p.x, d.z - p.z) < d.r);
-const holds = (p, k) => !p.down && p.call !== 'wick' && (p.kind === k || p.call === k);
+const holds = (p, k) => !p.down && p.call !== 'wick' && (p.kind === k || p.call === k), rides = p => !p.down && p.call !== 'wick' && (p.kind !== 'wick' || !!p.call);      // rides: in something heavy, or it is on its way
 /**
  * Why this unit cannot call in that kind just now, or '' if it can. 'down', 'busy' (one is on its way, or the crew is getting out), 'heavy' (only a squad on foot calls), 'merit', 'full' (every place taken; for people
  * only other people count, a computer player gives way), 'place'. Reads nothing but the state, so the page asks the same function as the server.
  */
 export function callable(state, L, p, kind) {
   if (p.down) return 'down'; if (p.call) return 'busy'; if (p.kind !== 'wick' || !MERIT.price[kind]) return 'heavy'; if (p.merit < MERIT.price[kind]) return 'merit';
-  if (state.players.reduce((n, o) => n + (o !== p && holds(o, kind) && (p.bot || !o.bot)), 0) >= CAPS[kind]) return 'full'; return callPlace(state, L, p) ? '' : 'place';
+  if (state.players.reduce((n, o) => n + (o !== p && holds(o, kind) && (p.bot || !o.bot)), 0) >= CAPS[kind] || state.players.reduce((n, o) => n + (o !== p && rides(o) && (p.bot || !o.bot)), 0) >= FLEET) return 'full'; return callPlace(state, L, p) ? '' : 'place';
 }
 /** Nothing left to fight with: main gun with its reserve, and the ability. A hull gun does not count. */
 export const isEmpty = p => p.kind !== 'wick' && p.ammo < 1 && p.charges < 1 && !(p.kind === 'rain' && p.spare > 0);
@@ -68,7 +69,7 @@ export function createKinds(S) {
   const bail = (p, why) => { if (p.kind === 'wick' || p.call || p.down) return; drop(S, p); p.call = 'wick'; p.callT = MERIT.bail; S.ev({ t: 'bail', slot: p.slot, was: p.kind, why }); };
   function call(p, kind) {
     const why = callable(state, L, p, kind); if (why) { S.ev({ t: 'refused', slot: p.slot, kind, why }); return; }
-    if (state.players.reduce((n, o) => n + holds(o, kind), 0) >= CAPS[kind]) { const o = state.players.filter(o => o.bot && holds(o, kind)).sort((a, b) => (a.call ? -1 : loadOf(a)) - (b.call ? -1 : loadOf(b)) || a.slot - b.slot)[0]; if (o.call) off(o, 'seat'); else bail(o, 'seat'); }
+    const same = state.players.reduce((n, o) => n + holds(o, kind), 0) >= CAPS[kind]; if (same || state.players.reduce((n, o) => n + rides(o), 0) >= FLEET) { const o = state.players.filter(o => o.bot && (same ? holds(o, kind) : rides(o))).sort((a, b) => (a.call ? -1 : loadOf(a)) - (b.call ? -1 : loadOf(b)) || a.slot - b.slot)[0]; if (!o) { S.ev({ t: 'refused', slot: p.slot, kind, why: 'full' }); return; } if (o.call) off(o, 'seat'); else bail(o, 'seat'); }
     p.merit -= MERIT.price[kind]; p.call = kind; p.callT = MERIT.board; S.ev({ t: 'call', slot: p.slot, kind });
   }
   return {

@@ -46,7 +46,7 @@ export function createProps(scene, { fx }) {
   const self = {
     items, onFall: null, hit, bytes, ms: 0,
     frame(dt, t, units, foes) {
-      for (const u of units) if ((u.kind === 'anvil' || u.kind === 'rain') && u.speed > 0.5 && u.rig.downT < 0) hit(u.x, u.z, UNITS[u.kind].r * 0.95, t, u.vx, u.vz); for (const f of foes.values()) if (f.type === 'boss') hit(f.x, f.z, 5, t);
+      for (const u of units) if (u.kind !== 'wick' && u.kind !== 'owl' && u.speed > 0.5 && u.rig.downT < 0) hit(u.x, u.z, UNITS[u.kind].r * 0.95, t, u.vx, u.vz); for (const f of foes.values()) if (f.type === 'boss') hit(f.x, f.z, 5, t);
       for (const o of moving) { const q = min(1, (t - o.t) / FALL), a = q < 1 ? 1.5 * q * q : 1.5, flat = 1 - (o.type === 'tree' ? 0.62 : 0.4) * max(0, (q - 0.55) / 0.45); lay(o, a, flat); if (q >= 1) { moving.delete(o); self.onFall?.(); } }
     },
     reset() { moving.clear(); for (const o of items) if (o.t >= 0) { o.t = -1; lay(o, 0, 1); for (const [a, i, y] of o.beams ?? []) { a.setY(i, y); a.needsUpdate = true; } } self.onFall?.(); },

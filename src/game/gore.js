@@ -14,7 +14,7 @@ import { layout as L } from '../shared/layout.js';
 const HALF = BOX / 2, N = L.grid.n, OUT = L.size / 2, SLOTS = 24, BURSTS = 6, BEAT = 0.1, LAND = 0.36;
 // spray: bodies that may spray at once. bursts: explosions at once, each with `mist` clouds and `bits` pieces. map: texels along a side
 const LIMIT = { high: { spray: 220, bursts: 6, mist: 9, bits: 27, map: 2048 }, mid: { spray: 110, bursts: 5, mist: 6, bits: 14, map: 2048 }, pad: { spray: 36, bursts: 3, mist: 4, bits: 7, map: 1024 }, low: { spray: 0, bursts: 0, mist: 0, bits: 0, map: 1024 } };
-const FADE = [1, 9, 3];                                                   // out of 255, every two seconds: gathered (every third time), wet, single stains
+const FADE = [1, NIGHT ? 9 : 45, 3];                                      // out of 255, every two seconds: gathered (every third time), wet, single stains. By day wet is the colour of fresh blood: gone in about 10 s, so bright red means somebody is dying there now. At night it is only the gloss, and that stays for a minute
 
 /* Droplet k of a body, metres a second: along the shot, across it, up. The spray in the air and its drops on the ground use the same numbers, so they meet. */
 const SPURT = `

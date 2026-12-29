@@ -4,15 +4,16 @@
 import * as THREE from 'three';
 import { layout as L } from '../shared/layout.js';
 import { CITY, FOES } from '../shared/constants.js';
-import { resolve } from '../art/tokens.js';
+import { resolve, C } from '../art/tokens.js';
 import { proto } from '../art/baked.js';
 import { beast, createPack, createHerd, rowOf, CLIP, HERD_CLIP } from '../art/make/beast-pack.js';
 import { stride } from '../art/make/beast-pose.js';
 import { stamp, MAT } from './kit.js';
-import { M, SEEN } from './look.js';
+import { M, SEEN, G as MAPS } from './look.js';
 import { groundY } from './world.js';
+import { emerge } from './emerge.js';
 import { DUST, SHOCK, SMOKE } from './fx.js';
-import { LINE } from './guides.js';
+import { LINE, FRAME, STROKE } from './guides.js';
 import { DAY } from './day.js';
 import pSh from '../../assets/params/foe.packsh.json'; import pTk from '../../assets/params/foe.packtk.json';
 
@@ -20,6 +21,8 @@ const { sin, cos, hypot, atan2, min, max, abs, floor, random, exp, PI } = Math, 
 export const HAS = !!CITY[L.id]?.beasts, isBeast = f => FOES[f.type].beast === true;
 const TOKYO = L.id.startsWith('tokyo'), HERD = TOKYO ? 'boar' : 'buffalo', BIG = TOKYO ? 'bear' : 'elephant', DOGS = 88, HEADS = 20;       // places in a batch: the living and those that lie about
 const FALLEN = { dog: 9, charger: 16 }, DIRT = DAY ? [0.62, 0.55, 0.46] : [0.17, 0.145, 0.13], WARN = DAY ? [0.85, 0.05, 0.03] : [1.5, 0.07, 0.04];
+/** The cold light of the machine, on the siege beast and on nothing else that walks (GD-046): how long the frame stays where a foot came down, its long side and the half of its line in metres. INK: what a cold line needs behind it on pale ground. */
+const COLD = new THREE.Color(C.steleCold).toArray(), INK = [0.012, 0.014, 0.017], PRINT = { life: 1.2, size: 2, w: 0.045 };
 /** What throws a body about. Anything else, and that is bullets and dogs under a track, lays it down where it was. */
 const THROWS = new Set(['cannon', 'rocket', 'bazooka', 'strike', 'canister', 'stomp', 'rubble']);
 
@@ -32,18 +35,40 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
   function build() {
     if (kit) return kit; const pack = createPack(resolve(TOKYO ? pTk : pSh), TOKYO ? 'tokyo' : 'shanghai', { base: M.horde, seen: SEEN, night: !DAY, max: DOGS }), herd = createHerd(stamp(proto('foe.' + HERD)), { brute: MAT.brute, max: HEADS }), big = beast(stamp(proto('foe.' + BIG)), MAT.brute);
     for (const o of [pack.mesh, herd.mesh]) { o.visible = false; o.name = 'beasts'; scene.add(o); } big.name = 'beasts'; big.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); const leg = big.userData.parts, tall = leg.hips.userData.p0.y + leg.chest.userData.p0.y + leg.armL.userData.p0.y;
-    return kit = { pack, herd, big, step: { trot: stride('dog', 'trot', 0.9), run: stride('dog', 'run', 0.9), walk: stride(HERD, 'walk', 1.35), charge: stride(HERD, 'charge', 1.35), bigWalk: stride(BIG, 'walk', tall), bigCharge: stride(BIG, 'charge', tall) }, tris: { dogs: pack.tris, charger: herd.tris[0], siege: big.userData.tris } };
+    return kit = { pack, herd, big, thread: threadOf(big), step: { trot: stride('dog', 'trot', 0.9), run: stride('dog', 'run', 0.9), walk: stride(HERD, 'walk', 1.35), charge: stride(HERD, 'charge', 1.35), bigWalk: stride(BIG, 'walk', tall), bigCharge: stride(BIG, 'charge', tall) }, tris: { dogs: pack.tris, charger: herd.tris[0], siege: big.userData.tris } };
+  }
+  const prints = [0, 1].map(() => ({ x: 0, y: 0, z: 0, at: -9 })), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), P3 = new THREE.Vector3(), OPT = { k: 1, dir: 0, half: 0, y: 0, over: false }; let print = 0;
+  /** The three ends of the cold thread on the stele, as they stand on the chest bone: read from the model, so they stay right whatever is done to it. */
+  function threadOf(big) {
+    const g = big.userData.body.geometry, P = g.attributes.position, S = g.attributes.aS, J = g.attributes.skinIndex, sk = big.userData.body.skeleton, b = sk.bones.findIndex(q => q === big.userData.parts.chest), v = new THREE.Vector3(), best = [-1e9, -1e9, -1e9], r = [0, 1, 2].map(() => new THREE.Vector3());
+    for (let i = 0; i < P.count; i++) if (S.getZ(i) > 1 && J.getX(i) === b) { v.fromBufferAttribute(P, i); [v.y * 40 + v.z - v.x * 4, v.y * 40 + v.z + v.x * 4, -v.y * 40 + v.z + v.x * 4].forEach((k, j) => { if (k > best[j]) { best[j] = k; r[j].copy(v); } }); }
+    return best[0] > -1e9 ? r.map(q => q.applyMatrix4(sk.boneInverses[b])) : null;
+  }
+  /** How well this place is seen, 0..1, from the picture the shaders use (sight-view.js). */
+  const seenAt = (x, z) => { const { data, width: n } = MAPS.tSeen.value.image, i = floor((x / L.size + 0.5) * n), j = floor((z / L.size + 0.5) * n); return i < 0 || j < 0 || i >= n || j >= n ? 0 : data[j * n + i] / 255; };
+  /** A straight line in the air from a to b. */
+  function stroke(a, b, w, col, k = 1, over = false) { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = hypot(x, y, z); if (l < 0.01) return; OPT.k = k; OPT.dir = atan2(x, z); OPT.half = Math.acos(clamp(y / l, -1, 1)); OPT.y = a.y; OPT.over = over; fx.guides.show(STROKE, a.x, a.z, l, w, col, OPT); }
+  /** The siege beast in the dark (ART-070): the lit edge of its stele, a frame on the ground where each foot came down; from high above one upright bar, and with the whole city in the picture a still dotted line that says which way the tower is. Six places at the most, and nothing here moves on its own. */
+  function tell(o) {
+    if (fx.whole()) {
+      const cam = actors.camera; if (!cam) return; const e = cam.matrixWorld.elements, y = groundY(o.x, o.z) + 4, deep = (e[12] - o.x) * e[8] + (e[13] - y) * e[9] + (e[14] - o.z) * e[10], px = 2 * deep * Math.tan(cam.fov * PI / 360) / innerHeight;      // metres that make one pixel of the page there
+      P3.set(e[4], e[5], e[6]); P1.set(o.x, y, o.z).addScaledVector(P3, -5 * px); P2.copy(P1).addScaledVector(P3, 10 * px); if (DAY) stroke(P1, P2, 4.4 * px, INK, 0.8, true); stroke(P1, P2, 3.4 * px, COLD, 1, true);
+      const dx = L.TOWER.x - o.x, dz = L.TOWER.z - o.z, l = hypot(dx, dz), gap = 8 * px; if (l > gap + 6) { OPT.k = 0.3; OPT.dir = atan2(dx, dz); OPT.half = 5 * px; OPT.y = y; OPT.over = true; fx.guides.show(LINE, o.x + dx / l * gap, o.z + dz / l * gap, min(40, l - gap), 0, DAY ? INK : COLD, OPT); } return;
+    }
+    if (!near(o.x, o.z)) return; const dark = seenAt(o.x, o.z) < 0.5;
+    for (const p of prints) if (t >= p.at && t - p.at < PRINT.life) { OPT.half = OPT.dir = 0; OPT.over = false; OPT.y = p.y; if (DAY) { OPT.k = 0.75; fx.guides.show(FRAME, p.x, p.z, PRINT.size, PRINT.w * 2.6, INK, OPT); } OPT.k = 1; fx.guides.show(FRAME, p.x, p.z, PRINT.size, PRINT.w, COLD, OPT); }
+    if (!dark || !kit.thread) return; const b = kit.big.userData.parts.chest; b.updateWorldMatrix(true, false); const [a, c, d] = kit.thread; P1.copy(a).applyMatrix4(b.matrixWorld); P2.copy(c).applyMatrix4(b.matrixWorld); P3.copy(d).applyMatrix4(b.matrixWorld); stroke(P1, P2, 0.05, COLD); stroke(P3, P2, 0.05, COLD);
   }
   const near = (x, z, k = 1) => abs(x - rig.focus.x) < rig.radius * 1.9 * k + 6 && abs(z - rig.focus.z) < rig.radius * 1.5 * k + 6;
   const quake = (x, z, k) => { const u = actors.units[actors.beasts?.me ?? 0]; if (u) rig.shake = max(rig.shake, clamp(k - hypot(x - u.x, z - u.z) / 90, 0, 1)); };
   function kick(x, z, n, v, s) { if (!near(x, z)) return; const y = groundY(x, z); for (let i = 0; i < (dust() ? n : n / 2); i++) { const a = random() * TAU, q = v * (0.4 + random() * 0.6); fx.put(DUST, x + cos(a) * 0.4, y + 0.25, z + sin(a) * 0.4, cos(a) * q, 0.5 + random(), sin(a) * q, 0.8 + random() * 0.5, s * 0.5, s * 2, ...DIRT, 0, 2.4); } }
 
   /** One body: where it was shown last, where the rules have it now, and how far it has walked, so that its feet do not slide. */
-  function track(f) { return { id: f.id, type: f.type, x: f.x, z: f.z, ry: f.ry, ax: f.x, az: f.z, ar: f.ry, bx: f.x, bz: f.z, br: f.ry, t0: t, dur: 0.1, speed: 0, dist: (f.id * 0.37) % 3, state: f.state, since: t, hp: 1, seen: 0, seed: (f.id * 0.6180339) % 1, side: f.id & 1 ? 1 : -1, G: null, off: 0, foot: 0, hurt: -9 }; }
+  function track(f, first) { return { born: first ? -99 : t, id: f.id, type: f.type, x: f.x, z: f.z, ry: f.ry, ax: f.x, az: f.z, ar: f.ry, bx: f.x, bz: f.z, br: f.ry, t0: t, dur: 0.1, speed: 0, dist: (f.id * 0.37) % 3, state: f.state, since: t, hp: 1, seen: 0, seed: (f.id * 0.6180339) % 1, side: f.id & 1 ? 1 : -1, G: null, off: 0, foot: 0, hurt: -9 }; }
   function sync(s) {
-    if (s.tick === latest) return; if (s.tick < latest) clear(); latest = s.tick;
+    if (s.tick === latest) return; if (s.tick < latest) clear(); const first = latest < 0; latest = s.tick;
     for (const f of s.foes) {
-      if (!isBeast(f)) continue; let o = foes.get(f.id); if (!o && done) continue; if (!o) foes.set(f.id, o = track(f)); o.seen = latest; const hp = f.hp / f.maxHp; if (hp < o.hp - 0.004) o.hurt = t; o.hp = hp; if (f.state !== o.state) { o.state = f.state; o.since = t; o.hit = false; }
+      if (!isBeast(f)) continue; let o = foes.get(f.id); if (!o && done) continue; if (!o) foes.set(f.id, o = track(f, first)); o.seen = latest; const hp = f.hp / f.maxHp; if (hp < o.hp - 0.004) o.hurt = t; o.hp = hp; if (f.state !== o.state) { o.state = f.state; o.since = t; o.hit = false; }
       if (f.x === o.bx && f.z === o.bz && f.ry === o.br && f.type === 'dog') continue;       // over a network a dog is told of every other step
       const far = hypot(f.x - o.x, f.z - o.z) > 14; o.ax = far ? f.x : o.x; o.az = far ? f.z : o.z; o.ar = o.ry; o.bx = f.x; o.bz = f.z; o.br = f.ry; o.dur = clamp(t - o.t0, 0.09, 0.24); o.t0 = t;
     }
@@ -67,7 +92,7 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
     t = now; if (showing) return; if (!foes.size && !fallen.length) { if (kit) { kit.pack.mesh.visible = kit.herd.mesh.visible = false; kit.big.removeFromParent(); } V.boss = null; return; } build(); V.boss = null; let n = 0, m = 0, giant = null; const { pack, herd, step } = kit;
     for (const o of foes.values()) {
       const u = clamp((t - o.t0) / o.dur, 0, 1.2), x = o.ax + (o.bx - o.ax) * u, z = o.az + (o.bz - o.az) * u, d = hypot(x - o.x, z - o.z); o.x = x; o.z = z; o.ry = o.ar + wrap(o.br - o.ar) * min(1, u); o.speed += ((dt > 0 ? d / dt : 0) - o.speed) * (1 - exp(-dt * 9)); const s = t - o.since;
-      if (o.type === 'siege') { giant = o; continue; } if (!near(x, z)) { o.dist += d; o.G = null; continue; } o.G = SHOWN; const y = groundY(x, z);
+      if (o.type === 'siege') { giant = o; continue; } if (!near(x, z)) { o.dist += d; o.G = null; continue; } o.G = SHOWN; const y = groundY(x, z) + emerge(o.type, t - o.born);
       if (o.type === 'dog') {
         if (n >= DOGS) continue; const gait = o.speed > 2.9 ? 'run' : 'trot'; o.dist += d / step[gait]; const row = o.state === 'pounce' && s < 0.9 ? rowOf('pounce', s) : o.speed < 0.35 ? rowOf('stand', t + o.seed * 5) : rowOf(gait, o.dist * CLIP[gait].dur); pack.set(n++, x, y, z, o.ry, row, o.seed > 0.66 ? 1 : 0, o.seed, 0.92 + o.seed * 0.2);
       } else {
@@ -83,21 +108,21 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
       if (!near(o.x, o.z)) continue; const y = groundY(o.x, o.z) + (o.y ?? 0) + sink(o, end), dog = o.type === 'dog'; if (dog ? n >= DOGS : m >= HEADS) continue; const row = rowOf(o.side > 0 ? 'dieL' : 'dieR', o.v ? min(s, 0.45) : s + (o.spin ? 0.4 : 0), dog ? CLIP : HERD_CLIP);
       if (dog) pack.set(n++, o.x, y, o.z, o.ry, row, o.seed > 0.66 ? 1 : 0, o.seed, 0.92 + o.seed * 0.2); else herd.set(m++, o.x, y, o.z, o.ry, row, 0, o.seed, 0.95 + o.seed * 0.12);
     }
-    pack.count(n); pack.mesh.visible = n > 0; herd.count(m); herd.mesh.visible = m > 0; if (giant) giantAt(giant, dt); else kit.big.removeFromParent();
+    pack.count(n); pack.mesh.visible = n > 0; herd.count(m); herd.mesh.visible = m > 0; if (giant) { giantAt(giant, dt); if (giant.dieT === undefined) tell(giant); } else kit.big.removeFromParent();
     for (let k = charges.length - 1; k >= 0; k--) if (t - charges[k].at > charges[k].ft + 0.3) charges.splice(k, 1);
   }
   /** Where it is about to run: a red line that shoots out along the road while it scrapes. Only as far as it means to go. */
   function line(o, s) { let r = 30, b = 1e9; for (const c of charges) { const d = hypot(c.x - o.x, c.z - o.z); if (d < b && d < 16) { b = d; r = c.r; } } const k = clamp(s / 0.7, 0, 1), beat = 0.65 + 0.35 * sin(s * (5 + s * 5)); fx.guides.show(LINE, o.x + sin(o.ry) * 1.8, o.z + cos(o.ry) * 1.8, r * k, 0.24, WARN, { dir: o.ry, k: beat, half: 2.4, y: 0.16 + groundY(o.x, o.z) }); }
   function giantAt(o, dt) {
-    const G = kit.big, dead = o.dieT !== undefined, s = t - (dead ? o.dieT : o.since); if (!G.parent) actors.root.add(G); if (!dead) V.boss = o; o.G = G; G.position.set(o.x, groundY(o.x, o.z), o.z); G.rotation.y = o.ry; const pose = G.userData.pose; if (!dead && o.state === 'ram') { const b = LUNGE(s); G.position.x += sin(o.ry) * b; G.position.z += cos(o.ry) * b; }
+    const G = kit.big, dead = o.dieT !== undefined, s = t - (dead ? o.dieT : o.since); if (!G.parent) actors.root.add(G); if (!dead) V.boss = o; o.G = G; G.position.set(o.x, groundY(o.x, o.z) + (dead ? 0 : emerge(o.type, t - o.born)), o.z); G.rotation.y = o.ry; const pose = G.userData.pose; if (!dead && o.state === 'ram') { const b = LUNGE(s); G.position.x += sin(o.ry) * b; G.position.z += cos(o.ry) * b; }
     if (dead) { pose(min(s, 3.4), 'die', { side: 1 }); if (s > 2 && !o.down) { o.down = true; quake(o.x, o.z, 1.2); audio.crash?.(0, 0); for (let i = 0; i < 3; i++) kick(o.x + cos(o.ry) * (i - 1) * 3, o.z - sin(o.ry) * (i - 1) * 3, 16, 9, 3); if (near(o.x, o.z)) fx.put(SHOCK, o.x, 0.4, o.z, 0, 0, 0, 0.8, 2, 14, 0.4, 0.37, 0.34); } return; }
     const flinch = max(0, 1 - (t - o.hurt) / 0.25) * 0.4, run = o.state === 'charge', kind = o.state === 'rage' ? 'rage' : o.state === 'ram' ? 'ram' : o.state === 'hit' ? 'rage' : null;
     if (kind) { pose(o.state === 'hit' ? 0.8 + s : s, kind, { flinch, side: o.side }); if (o.state === 'ram' && s > 0.84 && !o.hit) { o.hit = true; const x = o.x + sin(o.ry) * 5.5, z = o.z + cos(o.ry) * 5.5; kick(x, z, 12, 9, 2); quake(o.x, o.z, 1); for (let i = 0; i < 3; i++) fx.put(SMOKE, x, 1.5 + i, z, (random() - 0.5) * 6, 2, (random() - 0.5) * 6, 1.4, 1.2, 3.4, ...DIRT.map(v => v * 0.8), 0, 1.2); } if (o.state === 'rage' && !o.cried) { o.cried = true; audio.roar?.(); } return; }
     o.cried = false; const v = o.speed * dt / kit.step[run ? 'bigCharge' : 'bigWalk'], was = floor(o.dist * 4); o.dist += v; if (o.speed < 0.25) { pose(t, 'stand', { flinch }); return; } pose(t, run ? 'charge' : 'walk', { phase: o.dist, flinch });
-    if (floor(o.dist * 4) !== was) { const k = floor(o.dist * 4) & 1 ? 1 : -1, x = o.x + cos(o.ry) * k * 1.5 + sin(o.ry) * 1.8, z = o.z - sin(o.ry) * k * 1.5 + cos(o.ry) * 1.8, u = actors.units[V.me]; quake(o.x, o.z, run ? 0.55 : 0.32); if (u) audio.bossStep?.(hypot(u.x - o.x, u.z - o.z), 0); kick(x, z, run ? 8 : 5, run ? 6 : 4, run ? 1.6 : 1.1); }       // a foot comes down four times in a round
+    if (floor(o.dist * 4) !== was) { const k = floor(o.dist * 4) & 1 ? 1 : -1, x = o.x + cos(o.ry) * k * 1.5 + sin(o.ry) * 1.8, z = o.z - sin(o.ry) * k * 1.5 + cos(o.ry) * 1.8, u = actors.units[V.me]; quake(o.x, o.z, run ? 0.55 : 0.32); if (u) audio.bossStep?.(hypot(u.x - o.x, u.z - o.z), 0); kick(x, z, run ? 8 : 5, run ? 6 : 4, run ? 1.6 : 1.1); const p = prints[print ^= 1]; p.x = x; p.z = z; p.y = groundY(x, z) + 0.12; p.at = t; }       // a foot comes down four times in a round
     actors.props?.hit(o.x, o.z, FOES.siege.r, t, sin(o.ry), cos(o.ry));                                  // lamps and trees along its road
   }
-  const clear = () => { done = false; foes.clear(); fallen.length = 0; ends.clear(); charges.length = 0; latest = -1; V.boss = null; };
+  const clear = () => { done = false; foes.clear(); fallen.length = 0; ends.clear(); charges.length = 0; latest = -1; V.boss = null; prints[0].at = prints[1].at = -9; };
   let showing = false; const SHOWN = { parent: true };                                       // the interface asks a foe for its model to learn whether it is in the picture
   const V = {
     foes, event, update, clear, build,

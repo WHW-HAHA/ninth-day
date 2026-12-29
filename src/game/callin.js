@@ -1,24 +1,29 @@
-// Everybody starts on foot; heavy units are called in with merit (GDD C.22). The merit line in the unit panel, the three call buttons, the walk to a depot, the ring while one waits, and the messages.
+// Everybody starts on foot; heavy units are called in with merit (GDD C.22). The merit line in the unit panel, the call buttons (cards.js), the walk to a depot, the ring while one waits, and the messages.
 // The rules decide: callable() says why not, cmd.kind asks. Nothing here is worked out twice. Words ten times a second, the two arcs on the street every frame.
-import { MERIT, CAPS } from '../shared/constants.js';
+import { MERIT, CAPS, SUPPORT, LINES } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
 import { callable, loadOf, CALLS } from '../sim/index.js';
 import { ARC } from './guides.js';
 import { CROWD_X } from './horde.js';
 import { DAY } from './day.js';
 import { T } from './text.js';
+import { inside, wire, chosen } from './cards.js';
+import { VEHICLE } from './call-icons.js';
 
-export const HEAVY = Object.keys(MERIT.price), price = k => MERIT.price[k] * CROWD_X, fmt = n => Math.round(n).toLocaleString('en-US');      // cheapest first: keys 1, 2, 3
+/** Which number calls what. The three old ones keep theirs (user: the number keys stay as they are), the jeep and the carrier come after the street works. */
+export const KEY = { owl: 1, anvil: 2, rain: 3, mule: 7, herd: 8 };
+export const HEAVY = Object.keys(MERIT.price).sort((a, b) => MERIT.price[a] - MERIT.price[b]), price = k => MERIT.price[k] * CROWD_X, fmt = n => Math.round(n).toLocaleString('en-US');      // cheapest first
+const COST = { ...MERIT.price, jets: SUPPORT.kinds.jets.price, guns: SUPPORT.kinds.guns.price, seal: LINES.reseal, block: LINES.post.price };      // of all eight squares, for the line at the lower edge of each
 const PI = Math.PI, HOLD = 0.4, AMBER = [1, 0.55, 0.16], PALE = [0.3, 0.4, 0.45], DIM = DAY ? 0.55 : 0.3;      // HOLD: seconds inside a depot before calling, so that the squad does not stop on its very edge
 // The arcs are open at one side and faint, and nothing here blinks: the user has complained about glare twice and about jumping marks once.
-// The look of the merit line and the three cards is in docs/play/index.html (#merit, #calls), with the rest of the interface.
+// The look of the merit line and the cards is in docs/play/index.html (#merit, #calls), with the rest of the interface.
 
-export function createCallIn({ faces, input, going, say, click, chime }) {
+export function createCallIn({ input, going, say, click, chime }) {
   const $ = q => document.querySelector(q), make = (html, at, before = null) => { const d = document.createElement('div'); d.innerHTML = html; at.insertBefore(d, before); return d; };
   const line = make(`<div class="t"><span>${T.callin.merit}</span><b></b><em class="n"></em><em class="g"></em></div><div class="ln"><i></i></div>`, $('#unit .bars'), $('#unit .lbl')); line.id = 'merit'; const [, have, of, whom] = line.firstChild.children, fill = line.lastChild.firstChild;
-  const box = make('', $('#unit')); box.id = 'calls'; const cards = HEAVY.map((k, i) => {
-    const e = make(`<img alt="" src="${faces[k]}"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" fill="rgb(4 6 8 / .7)" stroke="rgb(233 226 208 / .3)"/><path class="r" d="M12 2H22V22H2V2H12" fill="none" stroke="#ffb25a" stroke-width="2.4" pathLength="63" stroke-dasharray="0 63"/></svg><kbd class="k">${i + 1}</kbd><span class="s"></span><span class="p">${fmt(price(k))}</span><span class="y"></span>`, box);
-    e.className = 'c'; e.dataset.k = k; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `${T.kind[k]} · ${T.role[k]}`); e.title = `${T.kind[k]} · ${T.role[k]}`; e.addEventListener('pointerdown', v => { v.preventDefault(); v.stopPropagation(); if (!v.button) press(k); }); return { k, e, ring: e.querySelector('.r'), slots: e.querySelector('.s'), note: e.querySelector('.y'), why: 'merit', fresh: -9 };
+  const box = make('', $('#unit')); box.id = 'calls'; const cards = HEAVY.map(k => {
+    const e = make(inside(`<svg class="pic v" viewBox="0 0 48 48" fill="currentColor">${VEHICLE[k]}</svg><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" fill="none" stroke="rgb(233 226 208 / .3)"/><path class="r" d="M12 2H22V22H2V2H12" fill="none" stroke="#ffb25a" stroke-width="2.4" pathLength="63" stroke-dasharray="0 63"/></svg>`, KEY[k], T.kind[k], T.role[k], fmt(price(k))), box);
+    e.className = 'c'; e.dataset.k = k; e.setAttribute('aria-label', `${T.kind[k]} · ${T.role[k]}`); wire(e, () => press(k), KEY[k], () => going.key !== 'call:' + k); return { k, e, ring: e.querySelector('.r'), slots: e.querySelector('.s'), note: e.querySelector('.y'), why: 'merit', fresh: -9 };
   });
   const was = new WeakMap(), put = (e, k, v) => { let m = was.get(e); if (!m) was.set(e, m = {}); if (m[k] === v) return; m[k] = v; if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v; else e.style[k] = v; };
   let s = null, p = null, t = 0, clock = -9, want = '', since = -1, asked = -9, askedFor = '', told = false, warned = 0, out = false, guard = -9, leftAt = 0, leftWas = -1, shown = 0;
@@ -36,15 +41,15 @@ export function createCallIn({ faces, input, going, say, click, chime }) {
     if (why === 'place') since = -1; else if (why) { const k = want; want = ''; going.press('call:' + k); refuse(k, why); } else if (since < 0) since = t; else if (t - since >= HOLD) ask(want);
   }
   function read() {
-    const foot = p.kind === 'wick' && s.phase !== 'dawn' && s.phase !== 'lost'; put(line, 'display', foot ? '' : 'none'); for (const c of cards) put(c.e, 'display', foot ? '' : 'none');       // the two beside them, jets and guns, are there for everybody (support-aim.js)
+    const foot = p.kind === 'wick' && s.phase !== 'dawn' && s.phase !== 'lost'; put(line, 'display', foot ? '' : 'none'); for (const c of cards) put(c.e, 'display', foot ? '' : 'none'); for (const e of box.children) put(e.querySelector('.m'), 'transform', `scaleX(${Math.min(1, p.merit / COST[e.dataset.k] || 0).toFixed(2)})`);       // the two beside them, jets and guns, are there for everybody (support-aim.js)
     if (!foot) {
       const load = loadOf(p), dry = p.ammo < 1 && !(p.kind === 'rain' && p.spare > 0); if (p.kind !== 'wick' && !p.call && !p.down) { if (dry && p.charges > 0 && warned < 2) { warned = 2; say(T.callin.rest(T.ability[p.kind]), 'hot'); } else if (load <= 0.25 && warned < 1) { warned = 1; say(T.callin.last, 'hot'); } } return;
     }
     const now = Math.floor(p.merit * CROWD_X + 1e-6), next = HEAVY.find(k => MERIT.price[k] > p.merit); put(have, 'text', fmt(now)); put(of, 'text', next ? `/ ${fmt(price(next))}` : ''); put(whom, 'text', next ? name(next) : ''); put(fill, 'transform', `scaleX(${next ? Math.min(1, p.merit / MERIT.price[next]).toFixed(3) : 1})`);
     for (const c of cards) {
-      const why = callable(s, L, p, c.k), mine = p.call === c.k || askedFor === c.k, going_ = want === c.k, can = !why || why === 'place'; if (can && c.why === 'merit') { c.fresh = t; if (!told) { told = true; say(T.callin.can(name(c.k), HEAVY.indexOf(c.k) + 1, input.touch), 'ok'); } } if (why !== 'busy' && why !== 'down') c.why = why;
-      put(c.e, 'class', 'c' + (can || mine ? ' can' : '') + (mine ? ' on' : going_ ? ' go' : '') + (t - c.fresh < 1.2 ? ' new' : '')); put(c.slots, 'text', `${s.slots[c.k] ?? CAPS[c.k]}/${CAPS[c.k]}`);
-      put(c.note, 'text', mine ? T.callin.sec(Math.max(1, Math.ceil(p.callT || MERIT.board))) : going_ ? T.callin.going : why === 'merit' ? T.callin.short(short(c.k)) : T.callin.note[why] ?? '');
+      const why = callable(s, L, p, c.k), mine = p.call === c.k || askedFor === c.k, going_ = want === c.k, can = !why || why === 'place'; if (can && c.why === 'merit') { c.fresh = t; if (!told) { told = true; say(T.callin.can(name(c.k), KEY[c.k], input.touch), 'ok'); } } if (why !== 'busy' && why !== 'down') c.why = why;
+      put(c.e, 'class', 'c' + (can || mine ? ' can' : '') + (mine ? ' on' : going_ ? ' go' : '') + (t - c.fresh < 1.2 ? ' new' : '')); put(c.slots, 'text', T.callin.slots(s.slots[c.k] ?? CAPS[c.k], CAPS[c.k]));
+      put(c.note, 'text', mine ? T.callin.sec(Math.max(1, Math.ceil(p.callT || MERIT.board))) : going_ ? T.callin.going : why === 'merit' ? T.callin.short(short(c.k)) : can && chosen(c.e) ? T.callin.twice : T.callin.note[why] ?? '');
     }
   }
   return {

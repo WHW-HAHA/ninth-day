@@ -1,0 +1,77 @@
+// 手机和平板上的每一个状态：各拍一张，并量有没有字压着字（ART-042，C-121）。node tools/hud-states.mjs [phone,wide,small,pad] [zh,en] [状态…] [--shots]
+// 量三样：任意两段字的框相交；一块底板盖住别的块的字；看得见的最小字号。world 里跟着人走的名牌、补给牌、跳字也算。
+// PAGE=页面地址（默认 docs/play/index.html），OUT=出图目录，VER=文件名前缀，Q=附加参数（例 &time=day），CITY=shanghai|tokyo|block8。加了 --shots 才出图，图名 <VER>_<尺寸>_<语言>_<状态>.jpg。
+import { launch } from './weapon-lib.mjs'; import { mkdirSync } from 'node:fs';
+const args = process.argv.slice(2).filter(a => a[0] !== '-'), SHOTS = process.argv.includes('--shots'), OUT = process.env.OUT ?? 'E:/last-street/docs/play/draft/c121', VER = process.env.VER ?? 'v1', PAGE = process.env.PAGE ?? 'file:///E:/last-street/docs/play/index.html', EXTRA = process.env.Q ?? '', CITY = process.env.CITY ?? 'shanghai'; if (SHOTS) mkdirSync(OUT, { recursive: true });
+const SIZES = { phone: { w: 844, h: 390 }, wide: { w: 740, h: 360 }, small: { w: 667, h: 375 }, pad: { w: 1024, h: 768 }, pc: { w: 1600, h: 900, touch: false } }, sizes = (args[0] ?? 'phone,wide,small,pad').split(','), langs = (args[1] ?? 'zh,en').split(','), only = args[2]?.split(',');
+const { browser, open } = await launch(); let bad = 0;
+
+/** Every piece of lettering that can be seen, and every plate; which of them lie on each other. */
+const measure = () => {
+  const PLATES = '#night,#map,#score .k,#score .ic svg,#feed>div,#unit .bars,#calls .c,#calls .tip,#ab,#ab kbd,#pings .disc,#pings span,#offer .cap,#offer button,#fall,#work,#learn,#hold,#back,.edge,.tag,#depots>div,#pops b,#aimat,#watching,#lookout,#net,#shut,#away';
+  const W = innerWidth, H = innerHeight, solid = e => { let o = 1; for (let q = e; q && q !== document.documentElement; q = q.parentElement) { const s = getComputedStyle(q); if (s.display === 'none' || s.visibility === 'hidden') return 0; o *= +s.opacity; } return o; };
+  const cut = (r, e) => { let { left, top, right, bottom } = r; for (let q = e; q && q !== document.body; q = q.parentElement) if (getComputedStyle(q).overflow === 'hidden') { const b = q.getBoundingClientRect(); left = Math.max(left, b.left); top = Math.max(top, b.top); right = Math.min(right, b.right); bottom = Math.min(bottom, b.bottom); } return { left, top, right, bottom }; };
+  const name = e => (e ? (e.id ? '#' + e.id : (e.parentElement?.id ? '#' + e.parentElement.id + '>' : '') + (e.className?.baseVal ?? e.className ?? e.tagName).split(' ').slice(0, 2).join('.')) : '?'), text = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; n = walk.nextNode();) { const e = n.parentElement, t = n.textContent.trim(); if (!t || /^(SCRIPT|STYLE)$/.test(e.tagName) || e.closest('#turn') || solid(e) < 0.06) continue; const g = document.createRange(); g.selectNodeContents(n); const r = cut(g.getBoundingClientRect(), e), h = r.bottom - r.top; if (r.right - r.left < 2 || h < 2 || r.right < 0 || r.left > W || r.bottom < 0 || r.top > H) continue; text.push({ t, own: e.closest(PLATES), px: parseFloat(getComputedStyle(e).fontSize), scale: 1, r: { left: r.left, right: r.right, top: r.top + h * 0.17, bottom: r.bottom - h * 0.17 } }); }
+  const hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m, plates = [...document.querySelectorAll(PLATES)].filter(e => solid(e) > 0.06).map(e => ({ e, r: e.getBoundingClientRect() })).filter(o => o.r.width > 2 && o.r.right > 0 && o.r.left < W && o.r.bottom > 0 && o.r.top < H), out = [];
+  text.forEach((a, i) => { for (const b of text.slice(i + 1)) if (hit(a.r, b.r)) out.push(`"${a.t}" × "${b.t}"`); if (a.r.left < -1 || a.r.right > W + 1 || a.r.top < -1 || a.r.bottom > H + 1) out.push(`"${a.t}" off the screen`); for (const p of plates) if (a.own && p.e !== a.own && !p.e.contains(a.own) && !a.own.contains(p.e) && hit(a.r, p.r)) { if (p.e.classList.contains('tip') || a.own.classList.contains('tip')) continue; out.push(`${name(p.e)} on "${a.t}"`); } });
+  plates.forEach((a, i) => { for (const b of plates.slice(i + 1)) if (!a.e.contains(b.e) && !b.e.contains(a.e) && hit(a.r, b.r, 3)) { const both = [a, b]; if (both.some(o => o.e.classList.contains('tip')) || both.some(o => o.e.id === 'ab') && both.some(o => o.e.matches('.ch,kbd'))) continue; out.push(`${name(a.e)} × ${name(b.e)}`); } });
+  const small = text.filter(o => o.px < 11.9 && !o.own?.matches('.tip')).map(o => `${o.px.toFixed(1)} "${o.t}"`); return { out: [...new Set(out)], min: text.length ? Math.min(...text.map(o => o.px)) : 0, small: [...new Set(small)] };
+};
+
+const STATES = {
+  learn: p => p.evaluate(() => { fresh(); far(); run(0.4); }),
+  play: p => p.evaluate(() => { fresh(); me().merit = 120; run(1); }),
+  rich: p => p.evaluate(() => { fresh(); me().merit = 0; run(0.5); me().merit = 900; run(0.7); }),
+  reload: p => p.evaluate(() => { fresh(); run(0.4); for (let i = 0; i < 400 && !/换|Reload/.test(document.getElementById('ammo').innerText); i++) { crowd(2); run(0.1); } }),
+  low: p => p.evaluate(() => { fresh(); far(); me().ammo = 200; S.hurt(me(), me().hp * 0.72); run(0.6); me().ammo = 200; run(0.2); }),
+  dry: p => p.evaluate(() => { fresh(); far(); me().ammo = 0; run(0.4); me().ammo = 0; run(0.2); }),
+  supply: p => p.evaluate(() => { fresh(); depot(); me().ammo = 300; run(1.2); }),
+  alarm: p => p.evaluate(() => { fresh(); const p = me(), g = S.state.gates[p.gate]; S.hitGate(p.gate, g.hp - g.maxHp * 0.12); const o = (p.gate + 3) % 8; S.hitGate(o, 1e9); S.hitTower(S.state.tower.hp * 0.55); S.hurt(p, p.hp * 0.7); run(1.4); }),
+  works: p => p.evaluate(() => { fresh(); breach(); me().merit = 700; run(0.5, stand); }),
+  sealing: async p => { await p.evaluate(() => { fresh(); breach(); me().merit = 700; run(0.4, stand); }); await p.tapOn('#fort'); await p.evaluate(() => run(1.4, stand)); },
+  relight: p => p.evaluate(() => { fresh(); const i = L.zones.findIndex(z => z.line === 0); const z = S.state.zones[i]; z.dark = true; z.light = 0; me().x = L.zones[i].relay[0]; me().z = L.zones[i].relay[1] + 14; run(0.6, () => { z.dark = true; }); }),
+  walking: async p => { await p.evaluate(() => { fresh(); far(); me().merit = 700; run(0.5); }); await p.tapOn('#calls [data-k=anvil]'); await p.tapOn('#calls [data-k=anvil]');      // the first tap shows the slip, the second calls (C-125)
+    await p.evaluate(() => run(0.8)); },
+  waiting: async p => { await p.evaluate(() => { fresh(); depot(); me().merit = 700; run(0.4); }); await p.tapOn('#calls [data-k=herd]'); await p.tapOn('#calls [data-k=herd]'); await p.evaluate(() => run(1.4)); },
+  aiming: async p => { await p.evaluate(() => { fresh(); me().merit = 900; run(0.6); }); await p.tapOn('#calls [data-k=jets]'); await p.evaluate(() => { run(0.3); const a = __strikes.aim; window.__strikeAt = a.aiming; }); },
+  incoming: p => p.evaluate(() => { __strikes.aim.stop(); fresh(); me().merit = 900; run(0.2); const p = me(); __sim().input(p.slot, { mx: 0, mz: 0, ax: 0, az: 0, support: { kind: 'guns', x: p.x + L.GATES[p.gate].d[0] * 48, z: p.z + L.GATES[p.gate].d[1] * 48, dir: 0 } }); run(1.5, () => { p.hp = p.maxHp; }); }),
+  tip1: p => p.evaluate(() => { fresh(); me().merit = 300; run(9); tip('jets'); }), tip2: p => p.evaluate(() => { tip('guns'); }), tip3: p => p.evaluate(() => { tip('herd'); }), tip4: p => p.evaluate(() => { tip('fort'); }),
+  disc: async p => { await p.evaluate(() => { tip(''); fresh(); run(0.4); document.getElementById('pings').classList.add('open'); run(0.1); }); await p.waitForTimeout(400); await p.evaluate(() => run(0.2)); },
+  held: p => p.evaluate(() => { document.getElementById('pings').classList.remove('open'); fresh(); __sim(); const h = document.getElementById('hold'); h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); h.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); run(0.8); }),
+  heavy: p => p.evaluate(() => { const h = document.getElementById('hold'); h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); h.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); fresh(); S.refit(me(), 'rain'); far(); run(0.6); me().reload = 12; run(0.4); }),
+  offer: p => p.evaluate(() => { fresh(); S.refit(me(), 'herd'); me().offer = 0; S.priv[me().slot].offerT = 30; run(0.8); }),
+  boss: p => p.evaluate(() => { fresh(); S.refit(me(), 'wick'); const s = S.state; s.phase = 'boss'; s.phaseT = 1; s.phaseLen = 1e6; try { S.spawnFoe?.('siege', me().gate); } catch {} run(0.6); }),
+  net: p => p.evaluate(() => { fresh(); S.state.phase = 'wave'; run(0.3); document.getElementById('net').textContent = /zh/.test(document.documentElement.lang) ? '正在重连' : 'Reconnecting'; run(0.3); }),
+  away: async p => { await p.evaluate(() => { document.getElementById('net').textContent = ''; fresh(); const o = document.getElementById('away'); if (!o) return; const en = document.documentElement.lang === 'en'; o.style.transform = `translate(${Math.round(innerWidth / 2 - 130)}px,${Math.round(innerHeight * 0.58)}px)`; if (!o.lastChild.textContent) o.lastChild.textContent = en ? 'tap to take over' : '点一下接回'; o.classList.add('on'); run(0.3); }); await p.waitForTimeout(500); await p.evaluate(() => run(0.2)); },
+  map: p => p.evaluate(() => { document.getElementById('away')?.classList.remove('on'); document.getElementById('net').textContent = ''; fresh(); war(); document.getElementById('map').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); run(1.4); }),
+  calm: p => p.evaluate(() => { fresh(); S.state.phase = 'lull'; S.state.phaseT = 1; S.state.phaseLen = 60; S.state.foes.length = 0; run(1.5, () => { S.field.walkers.fill(0); S.field.runners.fill(0); }); }),      // the map is still open: not one pixel of alarm red (ART-125)
+  far: p => p.evaluate(() => { document.getElementById('shut').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); run(1); fresh(); war(); __view({ zoom: 99 }); dispatchEvent(new Event('resize')); run(1.4); }),
+  down: p => p.evaluate(() => { __view({ zoom: 1 }); run(0.8); fresh(); S.hurt(me(), 1e6); run(1.2); }),
+  watch: async p => { await p.evaluate(() => { run(12); fresh(); __god.toggle(); run(3); }); },
+  won: async p => { await p.evaluate(() => { __god.toggle(); run(1); fresh(); S.state.phase = 'dawn'; S.ev?.({ t: 'dawn' }); run(1); __hold(false); }); await p.waitForFunction(() => document.body.classList.contains('over'), null, { timeout: 40000 }); await p.waitForTimeout(1600); },
+  lost: async p => { await p.evaluate(() => { __god.toggle(); run(1); fresh(); S.hitTower(1e9); run(1); __hold(false); }); await p.waitForFunction(() => document.body.classList.contains('over'), null, { timeout: 30000 }); await p.waitForTimeout(1600); },
+};
+for (const size of sizes) for (const lang of langs) {
+  const { touch = true, ...view } = SIZES[size], page = await open(PAGE, `go=1&seed=3&lang=${lang}&city=${CITY}&name=${encodeURIComponent(lang === 'en' ? 'Zhou' : '小周')}${touch ? '&tier=pad' : ''}${EXTRA}`, { ...view, dpr: SHOTS && size !== 'pad' ? 2 : 1, touch }); page.tapOn = async q => { const b = await page.locator(q).boundingBox(); await (touch ? page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2) : page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)); };
+  if (touch) await page.addStyleTag({ content: '#calls .c:not([data-tip]) .tip{visibility:hidden!important}' });      // a browser keeps :hover on the last thing touched; the slip itself belongs to cards.js (C-125)
+  await page.evaluate(() => {
+    __hold(true); window.S = __sim().debug; window.L = S.L; window.me = () => S.state.players[__info().me]; window.run = (s, f) => { for (let i = 0; i < Math.round(s * 30); i++) { f?.(); __step(1 / 30, 1, i % 15 === 0); } __step(1e-4, 1); };
+    const home = { ...me() }; window.crowd = n => { const g = L.GATES[me().gate]; for (const c of L.gateCells[me().gate].approach) S.field.walkers[c] = Math.max(S.field.walkers[c], n); };
+    /** The squad behind its gate in the first minute of wave 2, whole and full, nothing on the notice line but what the state brings. */
+    window.fresh = () => { document.getElementById('feed') && run(0.05); const p = me(), g = L.GATES[p.gate], s = S.state; p.down = false; p.respawnT = 0; if (p.kind !== 'wick') S.refit(p, 'wick'); s.foes.length = 0; s.phase = 'wave'; s.wave = 2; s.phaseT = 8; s.phaseLen = 77; p.offer = -1; p.x = g.x - g.d[0] * 22; p.z = g.z - g.d[1] * 22; p.hp = p.maxHp; p.ammo = 1130; p.merit = 90; p.cd = 0; for (const e of s.gates) { e.hp = e.maxHp; e.broken = false; e.hot = false; } s.tower.hp = s.tower.maxHp; for (const z of s.zones) { z.dark = false; z.light = 1; } crowd(3); run(0.4); };
+    /** A night in which three outer gates are hard pressed, one of them nearly down and one fallen; the others see few. */
+    window.war = () => { const out = L.GATES.map((g, i) => i).filter(i => !(L.GATES[i].line > 0)), most = [6, 0.1, 3, 0.4, 5, 0.1, 1, 0.2]; out.forEach((g, i) => { for (const c of L.gateCells[g].approach) S.field.walkers[c] = most[i % 8]; }); const e = S.state.gates; S.hitGate(out[0], e[out[0]].maxHp * 0.8); S.hitGate(out[2], e[out[2]].maxHp * 0.45); S.hitGate(out[4], 1e9); };
+    window.far = () => { const g = L.GATES[me().gate]; me().x = g.x - g.d[0] * 30; me().z = g.z - g.d[1] * 30; }; window.depot = () => { const d = L.depots.find(d => !d.air); me().x = d.x; me().z = d.z + 2; };
+    window.breach = () => { const i = me().gate, g = L.GATES[i]; S.hitGate(i, 1e9); window.stand = () => { me().x = g.x - g.d[0] * 9; me().z = g.z - g.d[1] * 9; me().hp = me().maxHp; S.field.around(g.x, g.z, 26, c => { S.field.walkers[c] = S.field.runners[c] = 0; }); S.state.foes.length = 0; if (S.state.gates[i].broken) S.state.gates[i].hp = 0; }; stand(); };
+    window.tip = k => { document.querySelectorAll('#calls [data-tip]').forEach(e => delete e.dataset.tip); if (k) (k === 'fort' ? document.getElementById('fort') : document.querySelector(`#calls [data-k=${k}]`)).dataset.tip = ''; __step(1e-4, 1); }; run(12);
+  });
+  for (const [k, f] of Object.entries(STATES)) {
+    if (only ? !only.includes(k) : k === 'won') continue;      // a match ends once: ask for won by name await page.evaluate(() => { const e = document.createElement('div'); e.id = 'lift'; e.style = 'position:fixed;inset:0;z-index:99'; document.body.append(e); }); await (touch ? page.touchscreen.tap(view.w / 2, 90) : page.mouse.move(view.w / 2, view.h * 0.6)); await page.evaluate(() => document.getElementById('lift').remove());      // a finger that has left a square still counts as resting on it
+    try { await f(page); } catch (e) { console.log('FAIL', size, lang, k, e.message.split('\n')[0]); bad++; continue; } await page.waitForTimeout(260); if (!/lost|won/.test(k)) { await page.evaluate(() => __step(1e-3, 2)); await page.waitForTimeout(80); await page.evaluate(() => __step(1e-3, 1)); }      // the page measures its panels between two frames; the game runs on, this test stands still
+   
+    const r = await page.evaluate(measure); if (r.out.length || touch && r.small.length) bad++; console.log(r.out.length || touch && r.small.length ? 'FAIL' : 'ok  ', size, lang, k, `least ${r.min.toFixed(1)}px`, r.out.slice(0, 12).join(' | '), r.small.length ? 'SMALL ' + r.small.slice(0, 5).join(', ') : ''); if (SHOTS) await page.screenshot({ path: `${OUT}/${VER}_${size}_${lang}_${k}.jpg`, type: 'jpeg', quality: 88 });
+  }
+  if (page.errors.length) { bad++; console.log('ERRORS', page.errors.slice(0, 3).join(' | ')); } await page.context().close();
+}
+await browser.close(); console.log(bad ? `${bad} FAILED` : 'all passed'); process.exitCode = bad ? 1 : 0;

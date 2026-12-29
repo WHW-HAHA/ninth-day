@@ -1,7 +1,7 @@
 // Game server for one machine: page over http, matches over WebSocket on the same port.
 // node server/node.mjs      PORT=8080 HOST=0.0.0.0 MAX_ROOMS=20 IP_CAP=8 TRUST_PROXY=1 (behind a reverse proxy)
 import { createServer } from 'node:http';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -9,7 +9,7 @@ import { extname, join, relative, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Room, pickRoom } from '../src/net/room.js';
-import { BYE, SERVER } from '../src/net/protocol.js';
+import { BYE, SERVER, versionOf } from '../src/net/protocol.js';
 import { MAP_IDS, mapId } from '../src/shared/layout.js';
 
 const PLAY = fileURLToPath(new URL('../docs/play/', import.meta.url)), KEEP_IDLE = 60e3, HOME = 'block8';       // HOME: where a page goes that names no city
@@ -29,30 +29,31 @@ export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRoo
   }
 
   // Files: packed once and kept that way, and a page that has a file already is told so. Packing happens beside the clock of the matches, not in it. A file that has changed since is looked at again.
-  const files = new Map();
+  const files = new Map();       // by the name on the disk (realpath): Windows opens Game.js and GAME.JS as well, and each would be packed and kept again
   function look(file, s) {
     const old = files.get(file); if (old && old.at === s.mtimeMs && old.size === s.size) return old.made;
     const made = (async () => { if (!PACK.has(extname(file).toLowerCase())) return { tag: `W/"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"` }; const raw = await readFile(file), z = await pack(raw, { level: 9 }); return { tag: `W/"${createHash('sha1').update(raw).digest('base64url')}"`, z: z.length < raw.length ? z : null }; })();
     files.set(file, { at: s.mtimeMs, size: s.size, made }); made.catch(() => files.delete(file)); return made;
   }
   async function give(req, res, file) {
-    const s = await stat(file); if (!s.isFile()) throw 0; const { tag, z } = await look(file, s), head = { 'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', etag: tag, ...(z ? { vary: 'accept-encoding' } : {}) };
+    file = await realpath(file); const s = await stat(file); if (!s.isFile()) throw 0; const { tag, z } = await look(file, s), head = { 'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', etag: tag, ...(z ? { vary: 'accept-encoding' } : {}) };
     if ((req.headers['if-none-match'] ?? '').split(',').some(t => t.trim() === tag || t.trim() === '*')) { res.writeHead(304, head); res.end(); return; }
     const small = z && /\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(req.headers['accept-encoding'] ?? ''), body = small ? z : await readFile(file); res.writeHead(200, { ...head, 'content-length': body.length, ...(small ? { 'content-encoding': 'gzip' } : {}) }); res.end(req.method === 'HEAD' ? undefined : body);
   }
   if (warm) {
-    for (const e of await readdir(root, { recursive: true, withFileTypes: true })) { const file = join(e.parentPath, e.name); if (e.isFile() && PACK.has(extname(file).toLowerCase()) && relative(root, file).split(sep)[0] !== LOOSE) await look(file, await stat(file)); }
-    for (const city of MAP_IDS) new Room({ city, auto: false });      // the first match in a city takes a second or two to lay out, and everybody already playing would stand still for it
+    for (const e of await readdir(root, { recursive: true, withFileTypes: true })) { const file = join(e.parentPath, e.name); if (e.isFile() && PACK.has(extname(file).toLowerCase()) && relative(root, file).split(sep)[0] !== LOOSE) { const real = await realpath(file); await look(real, await stat(real)); } }
+    for (const city of MAP_IDS) { new Room({ city, auto: false }); versionOf(city); }      // the first match in a city takes a second or two to lay out (streets, houses, the land of the sea outside the wall), and everybody already playing would stand still for it
   }
 
-  const http = createServer(async (req, res) => {
+  const http = createServer((req, res) => { answer(req, res).catch(e => { console.error('request failed', req.method, String(req.url).slice(0, 200), e); if (res.headersSent) res.destroy(); else { res.writeHead(500, { 'content-type': 'text/plain', 'cache-control': 'no-cache' }); res.end('something is wrong here'); } }); });       // whatever goes wrong in answering one must not end the process, and every match with it
+  async function answer(req, res) {
     const send = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); res.end(req.method === 'HEAD' ? undefined : body); };
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'no');
     let path; try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(400, 'text/plain', 'bad path'); }
-    if (path === '/stats') { const list = [...rooms.values()].map(r => r.report()); return send(200, 'application/json', JSON.stringify({ uptime: Math.round((Date.now() - started) / 1000), rooms: list.length, humans: list.reduce((n, r) => n + r.humans, 0), list }, null, 1)); }
+    if (path === '/stats') { const list = [...rooms.values()].map(r => { try { return r.report(); } catch (e) { console.error('no report', r.id, e); return { id: r.id, error: true }; } }); return send(200, 'application/json', JSON.stringify({ uptime: Math.round((Date.now() - started) / 1000), rooms: list.length, humans: list.reduce((n, r) => n + (r.humans ?? 0), 0), list }, null, 1)); }
     const file = normalize(join(root, path.endsWith('/') ? path + 'index.html' : path)); if (!file.startsWith(root + sep) || path.includes('\0')) return send(403, 'text/plain', 'no');
     try { await give(req, res, file); } catch { if (!res.headersSent) send(404, 'text/plain', 'not here'); }
-  });
+  }
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });       // messages are already packed
   http.on('upgrade', (req, socket, head) => {
@@ -67,7 +68,7 @@ export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRoo
     });
   });
   await new Promise((ok, bad) => { http.once('error', bad); http.listen(port, host, ok); });
-  return { port: http.address().port, rooms, http, openRoom, async close() { for (const r of rooms.values()) { clearTimeout(r.idle); r.close(); } for (const ws of wss.clients) ws.terminate(); http.closeAllConnections(); await new Promise(ok => http.close(ok)); } };
+  return { port: http.address().port, rooms, files, http, openRoom, async close() { for (const r of rooms.values()) { clearTimeout(r.idle); r.close(); } for (const ws of wss.clients) ws.terminate(); http.closeAllConnections(); await new Promise(ok => http.close(ok)); } };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

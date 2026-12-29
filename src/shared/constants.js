@@ -104,17 +104,34 @@ export const UNITS = {
     load: { ammo: 300, charges: 3 },
     main: { w: 'gun', period: 0.3, range: 120, r: 4, n: 1.5, foe: 14, heat: 0.05, use: 1.25 }, cool: 0.09, reset: 0.25,
     ability: { w: 'strike', cd: 20, count: 8, draw: 0.1, every: 0.11, min: 22, range: 100, spread: 8, velocity: 95, r: 5.5, foe: 35 } },      // eight rockets from the two pods in turn, to the place aimed at (shared/strike.js)
+  // C.36. Both are as wide as one of the older vehicles (r), so that the page's maps of ways (game/nav.js, one for every width) serve them too.
+  // The jeep: the quickest on the ground, thin skinned; a machine gun on the roof in belts of `mag` rounds, `change` seconds between two of them; the ability sets down a crate of ammunition (CRATE)
+  mule: { hp: 130, speed: 12.5, run: 1.5, turn: 3, aimTurn: 5, r: 2.2, y: 0, block: 0, repair: 2, relay: 2,
+    load: { ammo: 400, charges: 2 },
+    main: { w: 'mg', period: 0.3, range: 80, r: 3, n: 2.4, foe: 6, use: 2, mag: 100, change: 3 },
+    ability: { w: 'crate', cd: 10 },
+    crush: { w: 'crush', speed: 4, period: 0.5, r: 1.8, n: 0.6, foe: 3 } },
+  // The infantry carrier. Autocannon: from the first body on, everybody in a strip `pierce` metres long and `half` to each side, and any elite in it; at least `n` men a shell where they come one by one; magazines like the jeep's belts. guard: squads within `r` metres take that share of all damage.
+  // missile: goes for the elite pointed at, else for the nearest one it can see, else for the place pointed at; it follows an elite until it lands
+  herd: { hp: 300, hide: 0.5, speed: 9.5, run: 1.5, turn: 2, aimTurn: 3, r: 2.4, y: 0, block: 0, repair: 1.6, relay: 1.5, guard: { r: 12, k: 0.65 },
+    load: { ammo: 240, charges: 3 },
+    main: { w: 'chain', period: 0.4, range: 95, pierce: 5, half: 1, n: 3, foe: 24, use: 1, mag: 30, change: 3 },
+    ability: { w: 'missile', cd: 14, range: 130, min: 8, r: 3.5, foe: 1400, velocity: 90, cone: 0.35 },
+    crush: { w: 'crush', speed: 2, period: 0.5, r: 2.3, n: 1, foe: 5 } },
 };
-export const KINDS = ['anvil', 'rain', 'wick', 'owl'];
+export const KINDS = ['anvil', 'rain', 'wick', 'owl', 'mule', 'herd'];
+export const CARS = ['anvil', 'rain', 'mule', 'herd'];                  // whatever drives: it only goes where it points
+/** The crate a jeep sets down (C.36, src/sim/crates.js): metres it serves in, seconds it stays, `portions` one empty squad each. car: a vehicle gets its hull mended there like at a depot, and at most this share of its main gun's load out of one crate, once; never the jeep that brought it, nothing that flies. again: a squad that has less than this left starts taking. all: at most so many on one map. */
+export const CRATE = { r: 7, last: 45, portions: 4, car: 0.25, again: 0.85, all: 12 };
 /** Whose equipment a player fights with (STYLE.md 7): it changes how the units look and nothing in the rules. The first one is what somebody gets who says nothing. */
 export const ARSENALS = ['cn', 'us', 'ru'], arsenalOf = s => (ARSENALS.includes(s) ? s : ARSENALS[0]);
-export const CAPS = { anvil: 6, rain: 4, wick: PLAYERS, owl: 6 };       // most units of a kind on the field at once
+export const CAPS = { anvil: 6, rain: 4, wick: PLAYERS, owl: 6, mule: 4, herd: 4 }, FLEET = 20;       // most units of a kind on the field at once, and most that are not squads: ten squads at least are left for the lamps and the barricades
 /**
  * Everybody starts as wick. Heavy units are called in with merit, one load at a time, and an empty one turns back into wick (src/sim/supply.js).
  * price: in bodies, like merit itself; the page shows both times three, as it does with kills. board: seconds from the call to the unit; bail: from the last round to the squad on foot;
  * guard: seconds nothing hurts the squad then. Merit comes from SCORE: kills and damage to elites on foot only, work on barricades and lamps always.
  */
-export const MERIT = { price: { owl: 350, anvil: 500, rain: 650 }, board: 3, bail: 2, guard: 1.5 };
+export const MERIT = { price: { owl: 350, anvil: 500, rain: 650, mule: 100, herd: 240 }, board: 3, bail: 2, guard: 1.5 };
 /**
  * What can be called in from outside (GDD C.30, src/sim/support.js): two jets along a line, or the guns of the ships off the coast. price in bodies, like MERIT; cd: seconds until anybody can call it again, from the call;
  * delay: from the call to the first one that lands; tail: so long the ground stays marked after the last. jets: a strip len x 2 half metres, a bomb every `step` metres, laid at `speed` metres a second. guns: `salvos` of `each` shells, `every` seconds and
@@ -144,6 +161,8 @@ export const UPGRADES = {
   rain: [[{ id: 'cluster', r: 1.2, foe: 1.2 }, { id: 'feed', period: 0.75 }], [{ id: 'twin', an: 1.6, ar: 1.2 }, { id: 'scout', foe: 1.3, scatter: 0.5 }]],
   wick: [[{ id: 'sapper', repair: 2, relay: 2, n: 1.08, foe: 1.35 }, { id: 'marksman', n: 1.4, foe: 1.5 }], [{ id: 'drum', time: 1.4, an: 1.25 }, { id: 'grenade', n: 1.28 }]],
   owl: [[{ id: 'coolant', heat: 0.7 }, { id: 'calibre', n: 1.3, foe: 1.3 }], [{ id: 'racks', cd: 0.62 }, { id: 'armor', hp: 1.45, n: 1.2 }]],
+  mule: [[{ id: 'skirts', hp: 1.6 }, { id: 'heavy', n: 1.35, foe: 1.8 }], [{ id: 'pallet', store: 1.75 }, { id: 'belts', period: 0.8 }]],
+  herd: [[{ id: 'slats', hp: 1.4, cover: 0.75 }, { id: 'sabot', foe: 1.6 }], [{ id: 'tandem', an: 1.6 }, { id: 'dual', period: 0.75 }]],
 };
 
 export const FOES = {
@@ -183,6 +202,14 @@ export const WAVES = {
 };
 
 /**
+ * The sea outside the wall (GDD C.37, src/sim/sea.js). How many there are follows from WAVES: what is still to be sent to each gate stands outside it; on top of that comes a layer that stays. layer: bodies a 4 m cell of open land in wave 1, times the city's flow and the difficulty; rise: more with each wave;
+ * ebb: share of the layer that is left when a wave is over; boss: times so many while the boss is about; main: and before a gate under attack. soon: seconds before a wave is sent in which its people gather. deep: metres of land round the wall that they stand on; rim: they come in over the outer so many of them, most at the very edge. gather: they turn for a gate between so many metres (all of them, nobody); quiet: a gate nobody attacks counts as so much further off;
+ * slide: closer than this to the wall they go along it. pace: of a walker's speed, close to the wall, along it, close to a gate, far out; push: how much closer together they come on where many are missing. wall, camp, lip: how much thicker on the wall, before a gate under attack (falling off over `wide` metres), beside an approach road. slack: room to move; most: bodies a cell at most.
+ * steps: a round of the whole land takes so many steps; fill: share of what is missing that comes in from the edge in a round; head: share of those who set out that leave from the far end of the road, twice a round, the rest from all over.
+ */
+export const SEA = { layer: 0.65, rise: 0.06, ebb: 0.45, boss: 1.8, main: 2.2, soon: 50, deep: 172, rim: 45, gather: [80, 125], quiet: 30, slide: 8, pace: [0.5, 0.2, 1.1, 1.6], push: 3, wall: 5, camp: 9, wide: 42, lip: 1.5, slack: 1.25, most: 11, steps: 20, fill: 0.2, head: 0.24 };
+
+/**
  * What differs from map to map, and nothing else does: units, weapons and rules are the same everywhere. flow: on top of WAVES.flow. gates: how much of a wave each barricade gets, in the order of layout.GATES (1: as much as any).
  * by: the same per wave, for a map that wants to begin more gently or end harder. hot: main-assault gates per wave, where a map has not ten of them (WAVES.hot). wave, lull: seconds, in place of MATCH. boss: its strength, as difficulty would change it: where many streets lead to the lighthouse more guns reach it. way: metres it walks from where it appears to the lighthouse. beasts: packs and herds per wave, how many heads each has, siege: the siege beast comes in place of the lamp eater. A city that is not listed plays like Block 8.
  */
@@ -195,9 +222,11 @@ export const CITY = {
 // row: bodies in the front row beyond which it is all the same to a rifle squad where it aims
 // go: a bot leaves for ammunition below this load if nobody else of its gate is away; low: it must; top: in a quiet moment it goes below this; eve: and before the boss arrives below this
 export const BOTS = { think: [14, 5], error: [7, 1], nerve: [1.6, 1], rally: [0.47, 0.85], go: 0.28, low: 0.15, top: 0.4, eve: [0.4, 0.8], row: 5,
+  cars: true,                                // do computer players call jeeps and infantry carriers (C.36). false: a match without them goes bit for bit as before there were any
   worth: { anvil: 10, rain: 60 },             // bodies on the line or in the 16 m square below which a shell or a rocket is saved for later (a person's unit: AUTO.worth)
   watch: { swing: 0.7, period: 9, far: 40, past: 30 },       // nobody in sight: the light goes so many radians to either side of what the bot guards, once to and fro in `period` seconds, pointed `far` metres out; past: so far beyond the gate or the lamp lies the middle of the sweep
   hold: 7,                                   // from this wave on merit is kept for the boss
+  save: 6,                                   // and from this one on nobody saves for a jeep or a carrier any more: against the boss it is the big ones that count (C-099)
   pause: [30, 8], away: 4,                   // seconds a bot takes to make up its mind once it can pay, at most; and how many may be on their way to a depot for a heavy unit at once
   skillNormal: 0.5, skillExpert: 1 };
 /** Targets of human units. cone: an enemy this close (radians) to where the player points is taken before all others, the exact line first; wide: the same for a thumb on glass (cmd.wide); first: a squad's own choice within this many metres is the nearest it can hit, however few; guard: pointed elsewhere, one rifle still takes whoever comes this close; pace: rate of fire when nobody is there and the unit aims for itself. Then for that: think: steps between two looks; error: metres it may be off; near: closer than this counts nearer times as much; keep: so much for the target it has (within same metres); own: for the gate it stands at (rain); reach: rockets go no further by themselves, beyond that the player points on the map; gate: how far off it still belongs to one */
@@ -206,8 +235,8 @@ export const AUTO = { cone: 0.105, wide: 0.21, first: 15, guard: 8, pace: 1 / 1.
  * Light gives sight (GDD C.28, src/shared/sight.js): units pick their own targets only where one of these falls; where a player points they fire in the dark too. Metres, and radians to each side.
  * near: round every unit, lamp or no lamp. lamp: round the head of a street lamp, which hangs `arm` metres from its post over the road. gate: the searchlights of a standing barricade, so far out along its road (getting `wide` metres wider a metre)
  * and so far round it inside; lines: out, by line, where a map has several. plaza, depot: round the lighthouse and the crates. torch: on the rifles, along the aim; run: at a sprint. pool: the drone's lamp, its middle ahead of the squad; round: while it circles.
- * head: headlights of tank and rocket truck. search: the falcon's lamp, round the place it aims at, held between min and max metres from it. glow: elites that are seen in any dark. torch and pool are drawn with the same numbers (src/game/squad-light.js)
+ * head: headlights of the vehicles; mule: the jeep's searchlight, along its gun. search: the falcon's lamp, round the place it aims at, held between min and max metres from it. glow: elites that are seen in any dark. torch and pool are drawn with the same numbers (src/game/squad-light.js)
  */
-export const SIGHT = { near: 10, lamp: 16, arm: 2.3, gate: { out: 78, in: 20, wide: 0.3, lines: [78, 48, 40] }, plaza: 45, depot: 12, torch: { reach: 40, half: Math.PI / 9, run: 16 }, pool: { ahead: 13, r: 16, round: 30 }, head: { reach: 45, half: Math.PI * 25 / 180 }, search: { r: 14, min: 20, max: 48 }, glow: ['boss', 'spitter', 'siege'] };
+export const SIGHT = { near: 10, lamp: 16, arm: 2.3, gate: { out: 78, in: 20, wide: 0.3, lines: [78, 48, 40] }, plaza: 45, depot: 12, torch: { reach: 40, half: Math.PI / 9, run: 16 }, pool: { ahead: 13, r: 16, round: 30 }, head: { reach: 45, half: Math.PI * 25 / 180 }, mule: { reach: 62, half: Math.PI * 22 / 180 }, search: { r: 14, min: 20, max: 48 }, glow: ['boss', 'spitter', 'siege'] };
 /* one score so that kinds with different jobs can be compared: bodies + the work that is not bodies */
 export const SCORE = { foe: 0.09, repair: 0.04, relight: 15 };

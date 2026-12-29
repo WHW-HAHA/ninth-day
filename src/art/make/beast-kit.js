@@ -1,7 +1,7 @@
 // 变异兽共用的建模小件：病皮的上色（秃斑、肋条、背脊）、眼睛、薄片（耳朵、鬃）。规则见 ls-unit-design「动物类敌人」。
 // 注意：烘焙只按每个素材自己的生成文件判断有没有变化；改了这个文件之后要 node tools/bake.mjs foe.buffalo foe.boar foe.elephant foe.bear --force
 import * as THREE from 'three';
-import { C } from '../tokens.js';
+import { C, STELE } from '../tokens.js';
 
 export const S = [-1, 1], AB = s => (s < 0 ? 'L' : 'R');
 const fr = x => x - Math.floor(x), hash = (x, y, z) => fr(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453), sm = t => t * t * (3 - 2 * t), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -28,6 +28,8 @@ export function eye(k, col, x, y, z, r, d) {
   const n = V(...d).normalize(), u = V(0, 1, 0).cross(n).normalize(), v = n.clone().cross(u), P = (a, b) => V(x, y, z).addScaledVector(u, a * r).addScaledVector(v, b * r).addScaledVector(n, .01);
   return k.emit('eye', [[P(-1, 0), P(0, -.75), P(1, 0), col], [P(-1, 0), P(1, 0), P(0, .75), col]]);
 }
+/** 巨汉和喷吐者的眼（C-138）：换成兽的红以后，同样的自发光只有原来琥珀的一半亮，所以从第 from 个数往后的自发光改成 v（烘焙格式最大约 6.5）。 */
+export const glare = (k, from, v = 5.6) => { for (let i = from + 2; i < k.a.s.length; i += 4) k.a.s[i] = v; };
 /** 一张薄片（象耳、鬃）：poly 是片上的二维轮廓，at 原点，ex/ey 片上两条轴，t 厚度。两面都画得出来。 */
 export function plate(k, cls, col, poly, at, ex, ey, t = .05) {
   const a = V(...ex), b = V(...ey), n = a.clone().cross(b).normalize(), ring = s => poly.map(([x, y]) => V(...at).addScaledVector(a, x).addScaledVector(b, y).addScaledVector(n, s * t / 2).toArray());
@@ -42,14 +44,15 @@ export function horn(k, cls, col, pts, n = 4) {
    动物的部分是软的、圆的、暗红褐；天算的部分是平的、直的、无光的黑。两者之间永远是一刀切出来的平面，露着红肉。 */
 // material rows of the game kit [roughness, metalness, own light, wound]. A metalness above .01 tells the shader "made, not grown": no mottling, no bumps
 const MADE = [.94, .02, .03, 0], RAW = [.75, .02, .05, 0], LEAF = [.9, .02, .05, 0], COLD = [1, .02, 1.1, 0];      // own light above 1: seen in the dark, like the eyes
-function put(k, tris, s) { const m = k.top, n = V(0, 0, 0), c = new THREE.Color(); for (const [a, b, d, col, W] of tris) { const P = [a, b, d].map(v => v.clone().applyMatrix4(m)); n.subVectors(P[1], P[0]).cross(V(0, 0, 0).subVectors(P[2], P[0])); if (n.lengthSq() < 1e-14) continue; n.normalize(); c.set(col); P.forEach((p, i) => k.vert(p, n, c, s, W?.[i][0], W?.[i][1])); } return k; }
-const THREAD = new THREE.Color(C.steleCold).multiplyScalar(.75), FAINT = new THREE.Color(C.steleCold).multiplyScalar(.32);      // many threads side by side: each one dimmer, or they add up to a white block at playing distance
-/** 一块黑板：站在 at（底面中心），宽 w（左右）、高 h、厚 t（前后）；rx 往前倾。五个面，10 个三角形。line: 顶面前沿一线冷白有多粗；down: 前后两面各有一条竖边也亮，多粗（只给方碑）。挂在当前的骨头上。 */
-export function slab(k, at, w, h, t, { rx = 0, line = 0, down = 0, faint = !down } = {}) {
+function put(k, tris, s) { const m = k.top, n = V(0, 0, 0), c = new THREE.Color(); for (const [a, b, d, col, W] of tris) { const P = [a, b, d].map(v => v.clone().applyMatrix4(m)); n.subVectors(P[1], P[0]).cross(V(0, 0, 0).subVectors(P[2], P[0])); if (n.lengthSq() < 1e-14) continue; n.normalize(); P.forEach((p, i) => k.vert(p, n, c.set(Array.isArray(col) ? col[i] : col), s, W?.[i][0], W?.[i][1])); } return k; }
+const OUT = new THREE.Color(0, 0, 0), THREAD = new THREE.Color(C.steleCold).multiplyScalar(.75), FAINT = new THREE.Color(C.steleCold).multiplyScalar(.32);      // many threads side by side: each one dimmer, or they add up to a white block at playing distance
+/** 一块黑板：站在 at（底面中心），宽 w（左右）、高 h、厚 t（前后）；rx 往前倾。五个面，10 个三角形。line: 顶面前沿一线冷白有多粗；down: 右前那条竖棱的上五分之一也亮，多粗，往下淡到零（STYLE 0.7，四种兽同一写法；都从顶边的右端接下来）。faint: 几块板并排时每条暗一档；wrap: 竖线绕到侧面，从旁边也看得见（只给单独一座方碑）。挂在当前的骨头上。 */
+export function slab(k, at, w, h, t, { rx = 0, line = 0, down = line * .7, faint = false, wrap = !faint } = {}) {
   k.push(at[0], at[1], at[2], 0, rx); const x = w / 2, z = t / 2, cold = faint ? FAINT : THREAD, q = (a, b, c, d, col) => [[a, b, c, col], [a, c, d, col]], B = V(-x, 0, z), D = V(x, 0, z), E = V(x, 0, -z), F = V(-x, 0, -z), up = v => v.clone().setY(h);
   put(k, [...q(B, D, up(D), up(B), C.slabBlack), ...q(E, F, up(F), up(E), C.slabBlack), ...q(D, E, up(E), up(D), C.slabBlack), ...q(F, B, up(B), up(F), C.slabBlack), ...q(up(B), up(D), up(E), up(F), C.slabTop)], MADE);
   const e = .006; if (line) put(k, q(V(-x, h + e, z), V(x, h + e, z), V(x, h + e, z - line), V(-x, h + e, z - line), cold), COLD);
-  if (down) for (const s of [1, -1]) put(k, q(V(s * x, 0, s * (z + e)), V(s * x, h, s * (z + e)), V(s * (x - down), h, s * (z + e)), V(s * (x - down), 0, s * (z + e)), cold), COLD);
+  if (down) { const y = h * (1 - STELE.lit), fall = (a, b, c, d) => put(k, [[a, b, c, [OUT, OUT, cold]], [a, c, d, [OUT, cold, cold]]], COLD);      // a, b: the lower end, gone dark; c, d: the end at the top
+    fall(V(x - down, y, z + e), V(x, y, z + e), V(x, h, z + e), V(x - down, h, z + e)); if (wrap) fall(V(x + e, y, z), V(x + e, y, z - down), V(x + e, h, z - down), V(x + e, h, z)); }
   return k.pop();
 }
 /** 一根直的方条，从 a 到 b，粗 w：接在被切断的牙、腿上。tip: 远端的面是一点冷白。10 个三角形。 */

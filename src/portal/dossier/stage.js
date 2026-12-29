@@ -10,68 +10,98 @@ const LOOK = {                                                       // two room
   arsenal: { hemi: ['#b9b2a4', '#2a241d', 1.1], key: ['#ffe6c6', 3.3, [-6, 9, 7]], rim: ['#ffb25a', 2.6, [7, 5, -8]], fill: ['#d9d2c4', .5, [6, 2, 9]], env: [[1, .94, .85], .6], floor: ['#5f584f', '#c8b49a'], line: C.lamp, ex: 1.05 },
   foes: { hemi: ['#b4c0cc', '#1a1d20', .8], key: ['#dbe9ff', 3.4, [-2.5, 12, 4]], rim: ['#b8341a', 1.6, [7, 3, -7]], fill: ['#c4d0dc', 1.4, [-5, 2.5, 9]], env: [[.85, .92, 1], .45], floor: ['#3b3f43', '#a9b6c2'], line: C.cold, ex: 1.08 },
 };
+/** A colour as the picture shows it, for the shaders that write straight to the canvas. */
+const raw = hex => new THREE.Color(hex).convertLinearToSRGB();
 /** A room of two long lamps for metal to reflect: 128 × 64, made here, blurred by the renderer once. */
 function room([r, g, b]) {
   const W = 256, H = 128, d = new Uint16Array(W * H * 4), f = THREE.DataUtils.toHalfFloat, one = f(1);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = y / H, u = x / W, up = v > .72 && v < .8 && ((u > .08 && u < .3) || (u > .58 && u < .8)) ? 9 : v > .5 ? .22 + .5 * (v - .5) : .05 + .1 * v, i = (y * W + x) * 4; d[i] = f(up * r); d[i + 1] = f(up * g); d[i + 2] = f(up * b); d[i + 3] = one; }
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
-/** The floor fades out into the page, so the canvas has no edge. uFoe 0: a ring with ticks, like the plate of a gauge; 1: bare, with the cold light falling in one square. */
+/** Behind an outline there are two flat planes with hard edges and no light on them (STYLE.md 0.7, ART-126): the back wall, and the ground inside the frame. A black shape is read against either; brightness as the picture shows it, 0.22 and 0.16. */
+const WALL = '#31383f', GROUND = '#24292e', SHADE = '#14181c';
+/** The floor fades out into the page, so the canvas has no edge. uFoe 0: a ring with ticks, like the plate of a gauge; 1: bare, with the cold light falling in one square. uFlat 1, under an outline: one plain tone up to the frame, nothing beyond it, a shadow of one tone with a hard edge. */
 function floor() {
-  const own = { uLine: { value: new THREE.Color() }, uR: { value: 5 }, uFoe: { value: 0 }, uTint: { value: new THREE.Color() }, uInk: { value: new THREE.Color(C.ink).convertLinearToSRGB() } }, m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, dithering: true });
+  const own = { uLine: { value: new THREE.Color() }, uR: { value: 5 }, uFoe: { value: 0 }, uFlat: { value: 0 }, uClip: { value: new THREE.Vector2(0, 1e5) }, uGround: { value: raw(GROUND) }, uShade: { value: raw(SHADE) }, uTint: { value: new THREE.Color() }, uInk: { value: new THREE.Color(C.ink).convertLinearToSRGB() } }, m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, dithering: true });
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, own); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=(modelMatrix*vec4(position,1.)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;uniform vec3 uLine,uTint,uInk;uniform float uR,uFoe;float ln(float d,float w){float a=fwidth(d)+1e-5;return 1.-smoothstep(w,w+a*1.4,abs(d));}')
-      .replace('#include <opaque_fragment>', `float r=length(vQ),W=uR*.004,mark;outgoingLight=uTint*dot(outgoingLight,vec3(.08,.3,.1));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;uniform vec3 uLine,uTint,uInk,uGround,uShade;uniform vec2 uClip;uniform float uR,uFoe,uFlat;float ln(float d,float w){float a=fwidth(d)+1e-5;return 1.-smoothstep(w,w+a*1.4,abs(d));}')
+      .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>').replace('#include <opaque_fragment>', `float r=length(vQ),W=uR*.004,mark;outgoingLight=uTint*dot(outgoingLight,vec3(.08,.3,.1));
         if(uFoe<.5){float a=atan(vQ.y,vQ.x)/6.2831853,n=72.,k=fract(a*n+.5)-.5,l=mod(floor(a*n+.5),6.)<.5?.07:.03,arc=abs(k)/n*6.2831853*r;
           mark=ln(r-uR,W)+(1.-smoothstep(W,W*2.,arc))*step(uR,r)*step(r,uR*(1.+l));
           mark=clamp(mark,0.,1.)*.5;}
         else{vec2 c=abs(vQ);float s=max(c.x,c.y);mark=ln(s-uR*.86,W)*.42;outgoingLight*=mix(.35,1.,1.-smoothstep(uR*.84,uR*.9,s));}
         float far=1.-smoothstep(uR*.9,uR*2.3,r);outgoingLight+=uLine*mark*(uFoe<.5?.5:.45);
-        #include <opaque_fragment>`).replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor=vec4(mix(uInk,gl_FragColor.rgb,far*far),1.);'); };
+        #include <opaque_fragment>`).replace('#include <premultiplied_alpha_fragment>', `gl_FragColor=vec4(mix(uInk,gl_FragColor.rgb,far*far),1.);
+        if(uFlat>.5){vec2 c=abs(vQ);float s=max(c.x,c.y),on=step(uClip.x,gl_FragCoord.x)*step(gl_FragCoord.x,uClip.y);gl_FragColor=vec4(mix(mix(uShade,uGround,step(.5,getShadowMask())),uLine,ln(s-uR*.86,uR*.004)*.42),on*(1.-smoothstep(0.,fwidth(s),s-uR*.864)));}`); };
   const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.receiveShadow = true; o.renderOrder = -2; o.userData.own = own; return o;
 }
-/** Behind the enemy stands what sent it: a black slab with one cold edge, and the little that edge lights of the air. A black shape stands out against it. */
+/** Behind the enemy stands what sent it: a black slab with one cold edge, and the little that edge lights of the air. Not behind an outline: there it is the wall. */
 function slab() {
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uC: { value: new THREE.Color(C.cold) }, uK: { value: 1 } }, vertexShader: 'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uC: { value: new THREE.Color(C.cold) }, uK: { value: 1 } }, vertexShader: 'varying vec2 q;void main(){q=position.xy*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec2 q;uniform vec3 uC;uniform float uK;void main(){vec2 h=vec2(.2,.62),w=fwidth(q),d=(abs(q)-h)/w;float in_=step(max(d.x,d.y),0.),foot=smoothstep(-1.,-.5,q.y);
       float edge=(1.-smoothstep(.6,1.6,abs(q.x-h.x)/w.x))*step(abs(q.y),h.y)*foot+(1.-smoothstep(.5,1.4,abs(q.y-h.y)/w.y))*step(abs(q.x),h.x)*.4;
       float g=length(vec2((q.x-h.x*.4)*1.15,(q.y-.05)*.9)),halo=pow(max(1.-g,0.),2.)*.12*uK*(1.-in_*.82)*foot;gl_FragColor=vec4(uC*(edge*.75+halo),0.);}` });
-  m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); o.renderOrder = -1; return o;
+  m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; const o = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2).translate(0, -.5, 0), m); o.renderOrder = -1; return o;
+}
+/** The back wall of an outline, drawn on the canvas itself: from the far edge of the frame on the ground to the top, as wide as the stage, one tone, and in it one seam, a thin cold line. uBox: left, right, the frame's far edge, the seam, in pixels of the picture from its lower left corner; uThin: how wide the seam is. */
+function wall() {
+  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uBox: { value: new THREE.Vector4() }, uThin: { value: 1 }, uWall: { value: raw(WALL) }, uLine: { value: raw(C.cold) } }, vertexShader: 'void main(){gl_Position=vec4(position.xy*2.,0.,1.);}',
+    fragmentShader: 'uniform vec4 uBox;uniform float uThin;uniform vec3 uWall,uLine;void main(){vec2 p=gl_FragCoord.xy;if(p.x<uBox.x||p.x>uBox.y||p.y<uBox.z)discard;gl_FragColor=vec4(mix(uWall,uLine,step(abs(p.x-uBox.w),uThin*.5)*.62),1.);}' });
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); o.frustumCulled = false; o.renderOrder = -3; return o;
+}
+
+/** Known only by its outline: black, and on a beast that carries a slab the one cold line along the slab's upper edge (its colour is the only cold one on the body; the eyes are red). down: for a second copy of the line, whose front edge hangs this much of half the picture's height lower: on a phone the line itself is thinner than a pixel and breaks into dots. hush: the number of a bone whose cold faces stay black: a short stroke on a head that moves reads as a scratch, not as the edge of a slab (ART-129). */
+function outline(G, down, hush = -1) {
+  if (down && !G.attributes.aLow) { const P = G.attributes.position, I = G.index, n = I ? I.count : P.count, low = new Float32Array(P.count), at = i => I ? I.getX(i) : i; for (let i = 0; i < n; i += 3) { const t = [at(i), at(i + 1), at(i + 2)], z = t.map(j => P.getZ(j)), mid = (Math.max(...z) + Math.min(...z)) / 2; t.forEach((j, k) => { if (z[k] > mid) low[j] = 1; }); } G.setAttribute('aLow', new THREE.BufferAttribute(low, 1)); }
+  const m = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, toneMapped: false }), self = G.attributes.aS ? 'aS.z' : 'aE';
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute ${G.attributes.aS ? 'vec4 aS' : 'float aE'};varying float vCold;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvCold=step(1.,${self})*step(color.r*1.15,color.b)*step(.6,normal.y)${hush < 0 ? '' : `*step(.5,abs(skinIndex.x-${hush}.))`};`); if (down) sh.vertexShader = sh.vertexShader.replace('varying float vCold;', 'varying float vCold;uniform float uDown;attribute float aLow;').replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.y-=uDown*aLow*gl_Position.w;gl_Position.z-=.003*gl_Position.w;'); if (down) sh.uniforms.uDown = down;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCold;').replace('#include <color_fragment>', (down ? 'if(vCold<.5)discard;' : '') + 'diffuseColor.rgb=mix(vec3(.0006,.0009,.0012),vec3(.62,.79,1.),step(.5,vCold));'); };
+  m.customProgramCacheKey = () => 'outline' + self + !!down + hush; return m;
 }
 
 /** hooks.marks(list of { x, y, front }) after every frame drawn; hooks.lost() when the picture cannot be made. */
 export function createStage(canvas, hooks) {
   const Renderer = globalThis.LS3.WebGLRenderer, gl = new Renderer({ canvas, antialias: true, alpha: true, stencil: false, powerPreference: 'low-power' });                // the page's own renderer (src/portal/main.js): not loaded twice
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.setClearColor(0, 0);
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, .5, 200), hemi = new THREE.HemisphereLight(), key = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(), ground = floor(), back = slab(), turn = new THREE.Group(), black = new THREE.MeshBasicMaterial({ color: '#010203', side: THREE.DoubleSide }), envs = {};
-  cam.layers.enable(1); key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.normalBias = .03; key.shadow.bias = -.0004; key.shadow.radius = 3; scene.add(hemi, key, key.target, rim, rim.target, fill, fill.target, ground, back, turn);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, .5, 200), hemi = new THREE.HemisphereLight(), key = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(), ground = floor(), back = slab(), rear = wall(), turn = new THREE.Group(), black = new THREE.MeshBasicMaterial({ color: '#010203', side: THREE.DoubleSide }), envs = {};
+  cam.layers.enable(1); key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.normalBias = .03; key.shadow.bias = -.0004; key.shadow.radius = 3; scene.add(hemi, key, key.target, rim, rim.target, fill, fill.target, ground, back, rear, turn);
   let now = null, model = null, spec = null, spots = [], yaw = 0, pitch = 0, raf = 0, last = 0, t = 0, turning = false, dirty = false, drag = null, speed = 0, box = null, on = false, frames = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const v = new THREE.Vector3(), w = new THREE.Vector3();
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), turned = new THREE.Matrix4(), down = { value: 0 }, white = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false }); let hull = [], wide = 0, flat = false;
 
-  function clear() { if (!model) return; turn.remove(model); const u = model.userData; if (u.drop) u.drop(); else model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); } }); model = null; spots = []; }
+  function clear() { if (!model) return; turn.remove(model); const u = model.userData; u.dark?.forEach(m => m.dispose()); hull = []; wide = 0; if (u.drop) u.drop(); else model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); } }); model = null; spots = []; }
   /** id: a key of MODELS. side: 'arsenal' | 'foes'. dark: only its outline. Returns false when its file is not there yet. */
   function show(id, side, dark, few) {
     const sign = [id, side, dark].join(); if (sign === now) { dirty = true; wake(); return true; } const S = few && MODELS[id].few ? { ...MODELS[id], ...MODELS[id].few, marks: [] } : MODELS[id]; if (!S.files.every(unpack)) return false; clear(); now = sign; spec = S; model = S.make(); const u = model.userData;
-    if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = u.dark ?? black; if (u.fx) u.fx.visible = false; }
+    if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = black; if (S.slab && !few) { const two = u.body.clone(); const hush = S.hush ? u.body.skeleton.bones.findIndex(b => b.name === S.hush) : -1; u.dark = [outline(u.body.geometry, null, hush), outline(u.body.geometry, down, hush)]; [u.body.material, two.material] = u.dark; two.castShadow = false; u.line = two; u.body.parent.add(two); } if (u.fx) u.fx.visible = false; } if (!few) centre();
     spots = S.marks.map(([bone, x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (u.parts?.[bone] ?? model).add(o); return o; }); turn.add(model); light(side, dark); yaw = S.yaw * RAD; pitch = (S.pitch ?? 15) * RAD; t = 0; speed = 0; turning = !still; dirty = true; place(); wake(); return true;
+  }
+  /** Stands the model on the middle of its own reach, so that it needs the least room to turn, and notes how far out it goes at each height: hull, [height, distance from the axis]. place() keeps all of that clear of the words, whatever side it is seen from. */
+  function centre() {
+    const P = [], light = model.userData.fx; model.updateMatrixWorld(true); model.traverse(o => { if (!o.isMesh || o === light || o === model.userData.line) return; o.skeleton?.update(); const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i++) P.push(o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(turned)); });
+    let x = 0, z = 0; const far = () => P.reduce((a, p) => (Math.hypot(p.x - x, p.z - z) > Math.hypot(a.x - x, a.z - z) ? p : a), P[0]); for (let i = 1; i < 60; i++) { const p = far(); x += (p.x - x) / (i + 1); z += (p.z - z) / (i + 1); }
+    model.position.x -= x; model.position.z -= z; const STEP = Math.max(spec.h, .1) / 24, at = new Map(); for (const p of P) { const k = Math.floor(p.y / STEP), d = Math.hypot(p.x - x, p.z - z); if (d > (at.get(k) ?? 0)) at.set(k, d); } hull = [...at].flatMap(([k, d]) => [[k * STEP, d], [(k + 1) * STEP, d]]); wide = Math.max(...hull.map(p => p[1]));
   }
   /** Nothing to show: the floor alone. */
   function hide(side) { clear(); now = [null, side].join(); spec = BARE; light(side, false); pitch = 15 * RAD; turning = false; speed = 0; dirty = true; place(); wake(); }
   function light(side, dark) {
-    const L = LOOK[side], S = spec, dim = S.dim ?? []; hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * (dim[3] ?? 1); const R = S.r; for (const [i, [l, q]] of [[key, L.key], [rim, L.rim], [fill, L.fill]].entries()) { l.color.set(q[0]); l.intensity = q[1] * (dim[i] ?? 1); l.position.set(...q[2]).multiplyScalar(R / 4); l.position.y += S.y; l.target.position.set(0, S.y, 0); }
-    const c = key.shadow.camera, e = Math.max(R, S.h) * 1.15; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: .1, far: R * 7 }); c.updateProjectionMatrix();
-    scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; const q = ground.userData.own; q.uLine.value.set(L.line); q.uR.value = R; q.uFoe.value = side === 'foes' ? 1 : 0; ground.material.color.set(L.floor[0]); q.uTint.value.set(L.floor[1]); ground.scale.set(R * 5.2, 1, R * 5.2);
-    back.visible = side === 'foes'; back.material.uniforms.uK.value = dark ? 2.6 : dim[4] ?? 1;
+    const L = LOOK[side], S = spec, dim = S.dim ?? []; flat = !!dark; hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * (dim[3] ?? 1); const R = S.r; for (const [i, [l, q]] of [[key, L.key], [rim, L.rim], [fill, L.fill]].entries()) { l.color.set(q[0]); l.intensity = q[1] * (dim[i] ?? 1); l.position.set(...q[2]).multiplyScalar(R / 4); l.position.y += S.y; l.target.position.set(0, S.y, 0); }
+    const c = key.shadow.camera, e = Math.max(R, S.h, wide) * 1.15; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: .1, far: R * 7 }); c.updateProjectionMatrix();
+    scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; const q = ground.userData.own; q.uLine.value.set(L.line); q.uR.value = plot(S); q.uFoe.value = side === 'foes' ? 1 : 0; q.uFlat.value = dark ? 1 : 0; ground.material.color.set(L.floor[0]); q.uTint.value.set(L.floor[1]); ground.scale.set(R * 5.2, 1, R * 5.2);
+    back.visible = side === 'foes' && !dark; rear.visible = flat; back.material.uniforms.uK.value = dim[4] ?? 1;
   }
   /** Where the model may stand on the canvas, in css pixels: w, h of the canvas and the free part of it. */
-  function layout(b) { box = b; const k = Math.min(2, devicePixelRatio || 1, Math.sqrt(PIXELS / (b.w * b.h))); gl.setPixelRatio(k); gl.setSize(b.w, b.h, false); place(); dirty = true; wake(); }
+  // A new size empties the canvas, so it is drawn again at once and not at the next frame: turning the device never shows an empty floor (QA-008).
+  function layout(b) { box = b; const k = Math.min(2, devicePixelRatio || 1, Math.sqrt(PIXELS / (b.w * b.h))); gl.setPixelRatio(k); gl.setSize(b.w, b.h, false); place(); if (on && spec) draw(); dirty = true; wake(); }
+  /** Half the side of the ground that belongs to the model: the frame round it stays under its feet and behind its sides at every turn. */
+  const plot = S => Math.max(S.r, flat ? wide / .72 : 0);
   function place() {
-    if (!box || !spec) return; const px = Math.min(box.fw / (2 * spec.r), box.fh / spec.h), dist = box.h / 2 / Math.tan(FOV / 2 * RAD) / px; cam.aspect = box.w / box.h; cam.near = Math.max(.1, dist * .2); cam.far = dist * 4;
+    if (!box || !spec) return; const px = Math.min(box.fw / (2 * spec.r), box.fh / spec.h), f = box.h / 2 / Math.tan(FOV / 2 * RAD), s = Math.sin(pitch), k = Math.cos(pitch), dist = hull.reduce((d, [y, o]) => Math.max(d, s * (y - spec.y) + Math.hypot(o * f / ((box.reach ?? box.half) - 6), o * k)), f / px); cam.aspect = box.w / box.h; cam.near = Math.max(.1, dist * .2); cam.far = dist * 4;
     cam.setViewOffset(box.w, box.h, box.w / 2 - box.fx, box.h / 2 - box.fy, box.w, box.h); cam.position.set(0, spec.y + Math.sin(pitch) * dist, Math.cos(pitch) * dist); cam.lookAt(0, spec.y, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const q = Math.max(spec.h, spec.r * .8); back.position.set(spec.r * .1, q * .85, -spec.r * 1.9); back.scale.set(q * 5, q * 2.6, 1);
+    if (flat) { const R = plot(spec) * .86, k = gl.getPixelRatio(), to = (x, y, z) => { v.set(x, y, z).project(cam); return [(v.x * .5 + .5) * box.w * k, (v.y * .5 + .5) * box.h * k]; }, l = (box.fx - box.half) * k, r = (box.fx + box.half) * k, seam = Math.round(k); rear.material.uniforms.uBox.value.set(l, r, to(0, 0, -R)[1], Math.round(to(R * .5, 0, -R)[0]) + (seam % 2) / 2, 0); rear.material.uniforms.uThin.value = seam; ground.userData.own.uClip.value.set(l, r); }
   }
   function draw() {
-    turn.rotation.y = yaw + (turning ? ease(clamp(t / TURN, 0, 1)) * Math.PI * 2 : 0); FX.uniforms.uT.value = 1; gl.shadowMap.needsUpdate = true; gl.render(scene, cam); frames++; dirty = false;
+    turn.rotation.y = yaw + (turning ? ease(clamp(t / TURN, 0, 1)) * Math.PI * 2 : 0); FX.uniforms.uT.value = 1; down.value = 2.6 / box.h; gl.shadowMap.needsUpdate = true; gl.render(scene, cam); frames++; dirty = false;
     hooks.marks(spots.map((o, i) => { o.getWorldPosition(v); w.set(v.x, 0, v.z); const front = spec.marks[i][6] || w.lengthSq() < .04 ? 1 : w.normalize().z; v.project(cam); return { x: (v.x * .5 + .5) * box.w, y: (.5 - v.y * .5) * box.h, front, side: spec.marks[i][4], v: spec.marks[i][5] }; }));
   }
   function frame(ms) {
@@ -92,7 +122,9 @@ export function createStage(canvas, hooks) {
     /** For pictures and tests: rest where the model comes to rest, or at a yaw and pitch in degrees. */
     rest(y, p) { stopTurn(); speed = 0; if (spec) { yaw = (y ?? spec.yaw) * RAD; pitch = (p ?? spec.pitch ?? 15) * RAD; place(); } dirty = true; if (on && spec && box) draw(); }, spin() { t = 0; turning = true; wake(); },
     /** The outline of a model as a small picture, for the row of buttons (shapes.mjs). */
-    mask(id, side, w, h, y, p) { show(id, side, true, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h }; gl.setPixelRatio(1); gl.setSize(w, h, false); ground.visible = back.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
+    mask(id, side, w, h, y, p) { show(id, side, true, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h, half: w / 2 }; gl.setPixelRatio(1); gl.setSize(w, h, false); ground.visible = back.visible = rear.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
+    /** For tests: the outline painted white, to find its edge in a picture; or gone (null), to see what is behind it. */
+    paint(on) { const u = model.userData; turn.visible = on !== null; if (u.line) u.line.visible = !on; u.body.material = on ? white : u.dark?.[0] ?? black; draw(); },
     info: () => ({ model: now, frames, moving: !!raf, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, w: canvas.width, h: canvas.height, yaw: turn.rotation.y / RAD }),
     /** For whoever places a leader line: the part of the model at a point of the canvas, and the place on it. */
     probe(x, y) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / box.w * 2 - 1, 1 - y / box.h * 2), cam); const m = model.userData.body, h = r.intersectObject(m, false)[0]; if (!h) return null; const g = m.geometry.attributes, p = h.point.clone(); if (!g.skinIndex) return { bone: '', at: model.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; const b = m.skeleton.bones[g.skinIndex.getX(h.face.a)]; return { bone: b.name, at: b.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; },

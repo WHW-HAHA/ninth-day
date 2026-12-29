@@ -1,5 +1,6 @@
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
+import { glare } from './beast-kit.js';
 
 const S = [-1, 1];
 /* ================= brute: a pale hunched slab dragging two enormous forearms ================= */
@@ -14,6 +15,6 @@ export default function makeBrute() {
       ['fore' + a, [s * 1.12 * q, .38, .72], [s * 1.08 * q, .34, .82], .28 * q, .26 * q]); for (let i = 0; i < 3; i++) pr.push(['fore' + a, [s * (.9 + i * .2) * q, .32, .98], [s * (.9 + i * .2) * q, .16, .92], .13, .12, { k: .05 }]);
     pr.push(['thigh' + a, [s * .28, 1.0, -.22], [s * .42, .58, .02], .27, .19], ['shin' + a, [s * .42, .52, .0], [s * .44, .16, -.16], .18, .13], ['shin' + a, [s * .44, .1, -.14], [s * .5, .08, .22], .13, .11]); }
   k.sculpt(pr, { cell: .115, tris: 540, k: .1, soft: .06, paint: (p, n, b) => { const leg = /hips|thigh|shin/.test(b) && p.y > .26 && p.y < 1.25, hand = b.startsWith('fore') && p.y < .5; return [leg ? cloth : hand ? C.bruteFist : p.z < -.3 && Math.abs(p.x) < .28 ? C.bruteBack : skin, leg ? [.8, 0, .04, 0] : [.42, 0, .09, 0]]; } });
-  k.on('head'); for (const s of S) { k.cbox('eye', C.bruteEye, s * .085, 1.915, 1.1, .04, .03, .04, 0); k.push(s * .07, 1.7, 1.17).lathe('bone', C.bruteTooth, [[.03, 0], [0, .1]], 4).pop(); } k.cbox('hide', C.maw, 0, 1.68, 1.1, .24, .07, .1, 0);
+  k.on('head'); for (const s of S) { { const n = k.a.s.length; k.cbox('eye', C.beastEye, s * .085, 1.915, 1.1, .04, .03, .04, 0); glare(k, n); } k.push(s * .07, 1.7, 1.17).lathe('bone', C.bruteTooth, [[.03, 0], [0, .1]], 4).pop(); } k.cbox('hide', C.maw, 0, 1.68, 1.1, .24, .07, .1, 0);
   return k.done('brute');
 }

@@ -10,6 +10,7 @@ import { groundY, roofAt } from './world.js';
 import { DAY } from './day.js';
 import { PREMUL } from './pool.js';
 import { RING } from './guides.js';
+import { createOverview } from './overview.js';
 
 const S = [-1, 1], WHITE = '#dfeaf2', BLUE = '#3e7fa6', STEEL = '#4a5257', DARK = '#24292c', LAMP = '#eef6ff', TUBE = '#ffd9a6', { sin, cos, hypot, PI, max, min } = Math;
 function crate(k, x, y, z, sx, sy, sz, ry, col) { k.push(x, y, z, ry); k.cbox('paint', col, 0, 0, 0, sx, sy, sz, 0.05); k.cbox('dark', DARK, 0, sy * 0.42, 0, sx + 0.03, sy * 0.12, sz + 0.03, 0); for (const s of S) k.cbox('metal', STEEL, s * sx * 0.32, 0, 0, 0.08, sy + 0.03, sz + 0.04, 0); k.pop(); }
@@ -43,7 +44,7 @@ function lights(fly) {
 function beside(d) { let m = 1e9, a = 0; for (const r of L.roads) r.pts.forEach((p, i) => { const q = r.pts[i + 1]; if (!q) return; const x = q[0] - p[0], z = q[1] - p[1], t = max(0, Math.min(1, ((d.x - p[0]) * x + (d.z - p[1]) * z) / (x * x + z * z || 1))), u = d.x - p[0] - x * t, v = d.z - p[1] - z * t, l = Math.hypot(u, v) - r.half; if (l < m) { m = l; a = Math.atan2(x, z); if (u * Math.cos(a) - v * Math.sin(a) < 0) a += PI; } }); return a; }
 
 export function createDepots(scene, { fx }) {
-  const D = L.depots, root = new THREE.Group(), protos = [ground(), air(), lights(false), lights(true)]; scene.add(root);
+  const D = L.depots, root = new THREE.Group(), view = createOverview(scene), protos = [ground(), air(), lights(false), lights(true)]; scene.add(root);
   const sites = D.map((d, i) => {
     const y = d.air ? max(groundY(d.x, d.z), roofAt(d.x, d.z)) : groundY(d.x, d.z), along = Math.abs(d.x) < 12 ? 0 : i === 0 ? 0.6 : PI / 2, out = along === 0 ? Math.sign(d.x) : Math.sign(d.z);          // out: which side of the street the houses are on
     const G = stamp(protos[d.air ? 1 : 0]), lit = stamp(protos[d.air ? 3 : 2]), o = new THREE.Group(); o.add(G, lit); o.position.set(d.x, y, d.z); o.rotation.y = d.air || i === 0 ? along * (d.air ? 0 : 1) : L.free ? beside(d) : along + (out > 0 === (along === 0) ? 0 : PI); o.traverse(q => { q.castShadow = false; }); o.visible = false; root.add(o); return { d, o, lit, y, on: true, t: -9, lx: 0, lz: 0 };
@@ -65,6 +66,7 @@ export function createDepots(scene, { fx }) {
   cols.frustumCulled = false; cols.layers.set(1); cols.renderOrder = 4; cols.name = 'depots'; scene.add(cols);
   return {
     frame(dt, t, state, units, me, focus, R) {
+      view.frame(t, state, units, me, fx.far.d);
       uT.value = t; uPx.value = fx.uPx.value; let any = false, dirty = false; const far = fx.whole(), mine = state.players[me], low = !mine.down && ((mine.kind === 'wick' && loadOf(mine) < 0.5) || mine.hp < mine.maxHp * 0.5 || mine.supply > 0), fly = mine.kind === 'owl'; any = far;
       sites.forEach((s, i) => { const st = state.depots?.[i], on = st?.on ?? true, near = Math.abs(s.d.x - focus.x) < R * 1.9 + 14 && Math.abs(s.d.z - focus.z) < R * 1.5 + 14; if (on !== s.on) { s.on = on; s.t = t; } const q = t - s.t, lit = on ? q > 0.5 || sin(q * 50) > 0.2 : q < 0.7 && sin(q * 43) > 0; s.o.visible = near && !far; s.lit.visible = lit; any ||= near;
         if (b[i * 4] !== +on || b[i * 4 + 2] !== +(st?.serving > 0)) { b[i * 4] = +on; b[i * 4 + 2] = +(st?.serving > 0); dirty = true; } { const j = i * 4, can = !!s.d.air === fly, k = on ? (q < 1.2 ? max(0, q / 1.2) : 1) : max(0, 1 - q * 2), st = can ? 1 : 0, wa = can && low && on ? 1 : 0; e[j] += (st - e[j]) * min(1, dt * 4); e[j + 1] += (wa - e[j + 1]) * min(1, dt * 4); e[j + 2] = k * (can ? 1 : 0.2); } if (near && lit && !DAY && !far) fx.hold(s.d.x + (s.d.air ? 6 : 0), s.y + 6.2, s.d.z - (s.d.air ? 5 : 0), 15, 42, 1, 0.80, 0.52); });
@@ -72,6 +74,6 @@ export function createDepots(scene, { fx }) {
       // the band of light: up and down once every one and a half seconds, seen by everybody
       units.forEach((u, i) => { if (state.players[i].supply !== 1 || state.players[i].down || !u.shown || far) return; const w = (t * 0.7 + i * 0.13) % 1, h = u.kind === 'wick' ? 2 : 3.6, r = u.kind === 'wick' ? 3 : u.kind === 'owl' ? 3.6 : 3.4, y = u.y + 0.3 + h * (1 - Math.abs(w * 2 - 1)); fx.guides.show(RING, u.x, u.z, r, 0.2, [1.1, 0.62, 0.16], { k: 0.95, y }); fx.guides.show(RING, u.x, u.z, r, 0.55, [1.1, 0.5, 0.1], { k: 0.16, y: y - 0.25 }); });
     },
-    reset() { for (const s of sites) { s.on = true; s.t = -9; } }, sites, root,
+    reset() { for (const s of sites) { s.on = true; s.t = -9; } }, sites, root, view,
   };
 }

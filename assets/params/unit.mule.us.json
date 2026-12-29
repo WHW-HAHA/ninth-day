@@ -1,0 +1,30 @@
+{
+  "id": "unit.mule.us",
+  "note": "驮马 · 美系：C-099 的临时模型，三个体系共用一个形体，只换颜色和车号。",
+  "params": {
+    "hull": {"name": "厚板朝上的面", "color": "vehUs"},
+    "hullDark": {"name": "甲板和侧面", "color": "vehUsDark"},
+    "edge": {"name": "磨亮的棱边", "color": "vehUsEdge"},
+    "deep": {"name": "板缝和车底", "color": "arsUsDeep"},
+    "gun": {"name": "枪炮管、轮毂的裸钢", "color": "vehGun"},
+    "dark": {"name": "支架、保险杠", "color": "gunmetal"},
+    "steel": {"name": "磨亮的裸钢", "color": "steel"},
+    "crate": {"name": "弹药箱的顶面", "color": "vehMark"},
+    "crateDark": {"name": "弹药箱的侧面", "color": "vehLog"},
+    "id": {"name": "识别色：整块的面板", "color": "arsIdUs"},
+    "idDark": {"name": "识别色：侧面一档", "color": "arsIdUsDark"},
+    "ash": {"name": "车体下面一截的烟灰", "color": "vehAsh"},
+    "bone": {"name": "模板车号", "color": "vehMark"},
+    "lamp": {"name": "车灯和探照灯", "color": "headlight"},
+    "tail": {"name": "尾灯", "color": "tailRed"},
+    "no": {"name": "车号（三位数）", "v": 412, "min": 0, "max": 999, "step": 1},
+    "size": {"name": "整车大小", "v": 1, "min": 0.8, "max": 1.2, "step": 0.01},
+    "ashK": {"name": "烟灰最浓处盖住几成", "v": 0.7, "min": 0, "max": 1, "step": 0.01},
+    "mark": {"name": "车号大小", "v": 1, "min": 0.6, "max": 1.15, "step": 0.01},
+    "teamArea": {"name": "识别带宽度", "v": 1, "min": 0.5, "max": 1.4, "step": 0.01},
+    "gunThick": {"name": "枪炮管粗细", "v": 1.1, "min": 0.7, "max": 1.8, "step": 0.01},
+    "lampHalo": {"name": "车灯光晕亮度", "v": 0.5, "min": 0, "max": 2, "step": 0.01},
+    "lampThrow": {"name": "车灯照地亮度", "v": 0.28, "min": 0, "max": 1, "step": 0.01},
+    "tailPool": {"name": "尾灯照地亮度", "v": 0.02, "min": 0, "max": 0.5, "step": 0.01}
+  }
+}

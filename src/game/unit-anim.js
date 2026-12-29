@@ -4,9 +4,9 @@ import { RESPAWN, UNITS } from '../shared/constants.js';
 import { SQUAD, bend } from './models.js';
 import { look } from './look.js';
 import { groundY, roofAt } from './world.js';
-import { FLASH, SPARK, SMOKE, DUST, EMPTY, PLUS } from './fx.js';
+import { FLASH, SPARK, SMOKE, DUST, EMPTY, HEAL } from './fx.js';
 import { fly, makeFlight, pool, LAMP } from './drone.js';
-import { TORCH, HEAD, SEARCH, NEAR, CONE, DISC } from './squad-light.js';
+import { TORCH, HEAD, LANCE, SEARCH, NEAR, CONE, DISC } from './squad-light.js';
 import { PUFF, FLAME, CHUNK, RING, DROP } from './unit-fx.js';
 import { POOL } from './guides.js';
 
@@ -65,7 +65,7 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     if (r.downT >= 0) { const q = t - r.downT; ch = min(1, 0.4 + q * 2); em = q < 0.3 ? q / 0.3 : max(0.25, 1 - q / 7); lamp = q < 0.3 && sin(q * 70) > 0 ? 0.8 : 0; if (u.kind === 'wick') { ch = 0.2; em = 0; } }
     par[0] = ch; par[1] = em; par[2] = lamp; par[3] = since < 0.55 ? 0.38 * (1 - since / 0.55) ** 2 : 0; u.model.scale.setScalar(since < 0.35 ? 1 + 0.07 * sin(since / 0.35 * PI) : 1);
   }
-  const VENT = { anvil: [0.5, 1.7, -2.7], rain: [0.6, 2.2, 1.7], owl: [0, 0.8, -1.2], wick: [0, 1.7, 0] };      // where a model does not say it itself (at.vent)
+  const VENT = { anvil: [0.5, 1.7, -2.7], rain: [0.6, 2.2, 1.7], mule: [0.2, 1.5, 1.9], herd: [0.9, 2.05, 2], owl: [0, 0.8, -1.2], wick: [0, 1.7, 0] };      // where a model does not say it itself (at.vent)
   function hurt(u, hp, a, dt) {
     if (hp >= 0.6 || far) return; const v = u.model.userData.at.vent ?? VENT[u.kind], dark = hp < 0.3, men = u.kind === 'wick', k = men ? 0.6 : 1; at(u, a, v[0] + rnd(0.6), v[2] + rnd(0.5));
     if (often(dark ? 7.5 : 2.5 + (0.6 - hp) * 9, dt)) smoke(wx, u.y + v[1], wz, dark, k); if (dark && !men && !low && often(9, dt)) flame(wx, u.y + v[1] - 0.15, wz, 0.62 + random() * 0.3);
@@ -117,6 +117,20 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     r.aimed = P.launcher.rotation.y = wrap(u.aim - u.ry); P.launcher.rotation.x = P.launcher.rotation.z = 0;
     const sal = t - r.salvoT, up = u.reload > 0 || u.supply === 1 ? 0.05 : sal < 1.3 ? 0.80 : armed || t - u.shotT < 5 ? 0.52 : 0.2; if (S[RACK] === 0) S[RACK] = up; B.rotation.x = -clamp(spring(S, RACK, up, sal < 1.3 ? 19 : 9, 0.55, dt), 0.05, 0.98); B.position.copy(B.userData.p0);
     u.model.position.y = u.y + lands(u, r); spray(u, r, d.half, d.rear, 11, 0.8);
+  }
+  /** The jeep: light on soft springs, it leans into every bend and squats when it starts; the gun and the searchlight beside it turn on the roof. */
+  function mule(u, r, d, P, dt, p, own) {
+    const S = r.S, H = P.hull, T = P.turret, q = t - r.downT; d.crates(p.charges);
+    if (r.downT >= 0) {                                          // on its side, the wheels splayed
+      const w = smooth(q / 0.6), b = q < 0.6 ? 0 : 0.05 * Math.exp(-(q - 0.6) * 5) * sin((q - 0.6) * 20), m = r.twist > 0 ? 1 : -1; H.position.y = H.userData.p0.y + 0.75 * w; H.rotation.set(spring(S, PITCH, 0.05, 10, 0.32, dt), 0, m * (1.25 * w + b)); T.rotation.set(0, r.aimed + r.twist * w, 0);
+      for (let i = 0; i < 4; i++) d.wheels[i].rotation.z = (i % 2 ? -0.35 : 0.35) * w; u.model.position.y = u.y - sink(q); return;
+    }
+    drive(u, r, dt); const fast = clamp(abs(r.fwd) / 12, 0, 1); r.steer = ease(r.steer, clamp(Math.atan(d.base * r.yaw / max(abs(r.fwd), 3)), -0.55, 0.55), dt, 14); d.roll(r.trk, r.steer);
+    spring(S, PITCH, -r.acc * 0.006, 11, 0.3, dt); spring(S, ROLL, r.yaw * r.fwd * 0.0075, 9, 0.32, dt); spring(S, HEAVE, 0, 14, 0.3, dt);
+    H.rotation.set(clamp(S[PITCH], -0.12, 0.12) + fast * 0.008 * sin(r.trk * 0.9), 0, clamp(S[ROLL], -0.17, 0.17) + fast * 0.009 * sin(r.trk * 0.6)); H.position.y = H.userData.p0.y + clamp(S[HEAVE], -0.14, 0.14) + fast * 0.02 * sin(r.trk * 1.3);
+    r.aimed = T.rotation.y = wrap(u.aim - u.ry); T.rotation.x = T.rotation.z = 0; d.fire(t - u.fire[0]); r.dip = ease(r.dip, u.reload > 0.05 ? 1 : 0, dt, 7); P.gun.rotation.x = -0.35 * r.dip;      // a new belt: the barrel goes up
+    u.model.position.y = u.y + lands(u, r); spray(u, r, d.half, d.rear, 13, 0.8);
+    if (own && !DAY) { d.lamp.updateWorldMatrix(true, false); const e = d.lamp.matrixWorld.elements; beams.set(0, e[12], e[13], e[14], sin(u.aim) * 22, -1.9, cos(u.aim) * 22, 3.05, 0.05 * r.lit); }      // the only searchlight whose ray one sees is one's own
   }
   /** One rocket leaves: the rack rocks, the truck squats a little, hot exhaust comes out behind and hits the road. */
   function rocketOff(u, x, y, z, k) {
@@ -174,21 +188,21 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     if (gat && !r.was) r.upAt = t; r.was = gat; if (down) return r.tube; const up = t - r.upAt < TUBE.draw + (r.boomT > r.upAt ? 0 : 0.35) || t - r.boomT < 0.16; r.tube = clamp(r.tube + (up ? dt / (TUBE.draw - 0.08) : -dt / TUBE.stow), 0, 1); d.launcher.load(r.boomT > r.upAt - 1 && t - r.boomT < 5 ? 0 : 1); return smooth(r.tube);
   }
   const CARE = { x: 0, z: 0, px: 0, pz: 0 };
-  /** The medic: whom he kneels beside, and the small pale plus signs that rise from that man, never more than two at once. A squad of its own first, otherwise he turns to the neighbours he helps. Returns whether he is at it. */
+  /** The medic: whom he kneels beside, and the three short strokes that rise from that man and fade, warm and never still (ART-104), two or three lots at once. A squad of its own first, otherwise he turns to the neighbours he helps. Returns whether he is at it. */
   function tends(u, r, bad, dt, own) {
     const to = u.tend > 0 && r.downT < 0 ? all?.[u.tend - 1] : null; r.care = clamp(r.care + (to ? dt * 2.5 : -dt * 1.2), 0, 1); const at = r.care > 0.5, m = r.men[3], fighting = t - m.fireT < 1.1 || u.gat > 0 || t - u.shotT < 0.9; r.stow = clamp(r.stow + (at && !fighting && u.speed < 0.8 ? dt : -dt) / 0.4, 0, 1); if (!at) return false;
     const w = to ?? u, home = w === u, q = w.rig?.men[2]; if (!q || q.x > 1e8) return false; CARE.px = q.x; CARE.pz = q.z;
     if (home) { const K = SQUAD[3], s = sin(r.form), c = cos(r.form), dx = u.x + K[0] * c + K[1] * s - q.x, dz = u.z - K[0] * s + K[1] * c - q.z, l = max(0.3, hypot(dx, dz)); CARE.x = q.x + dx / l * 1.35; CARE.z = q.z + dz / l * 1.35; } else { const dx = w.x - u.x, dz = w.z - u.z, l = max(1, hypot(dx, dz)), k = min(4, max(0, l - 4)); CARE.x = u.x + dx / l * k; CARE.z = u.z + dz / l * k; }
     if (far || !to || !home && to.tend === to.slot + 1) return true;      // they have a medic of their own at it: one lot of signs is enough
-    if ((r.plus -= dt) <= 0) { r.plus = own ? 1.3 : 2.6; const k = (own ? 1 : 0.5) * (DAY ? 1 : 0.62); fx.ranked(own ? 3 : 0, () => fx.put(PLUS, q.x + rnd(0.7), w.y + 1.7 + random() * 0.3, q.z + rnd(0.5), 0, 0.85, 0, 1.7, 0.34, 0.3, 0.82 * k, 0.9 * k, 0.84 * k)); } return true;
+    if ((r.plus -= dt) <= 0) { r.plus = own ? 0.9 : 1.6; const k = (own ? 1 : u.team === 'mate' ? 0.62 : 0.5) * (DAY ? 1 : 0.62); fx.ranked(own ? 3 : u.team === 'mate' ? 2 : 0, () => fx.put(HEAL, q.x + rnd(0.7), w.y + 1.7 + random() * 0.3, q.z + rnd(0.5), 0, 0.875, 0, 1.6, 0.45, 0.45, 0.871 * k, 0.680 * k, 0.381 * k)); } return true;
   }
   /** Lamps of other units are fainter than ours, and fainter still the more of them stand together, or thirty would bleach the street. One that stands alone is always a light. */
   function shareOf(u, own) { if (own) return 1; let n = 0; for (const o of all) if (o.shown && abs(o.x - u.x) < 26 && abs(o.z - u.z) < 26) n++; return 0.2 / max(1, n / 4); }
-  /** What every unit lights up besides (squad-light.js), as far as the rules let it see: the ground right round it, and the headlights of the two vehicles, which follow the aim like the gun does. By day only in the dust of a fallen block. */
+  /** What every unit lights up besides (squad-light.js), as far as the rules let it see: the ground right round it, and the headlights of the vehicles (on the jeep a searchlight), which follow the aim like the gun does. By day only in the dust of a fallen block. */
   function shine(u, r, dt, dark, own) {
     const share = shareOf(u, own), on = r.downT < 0 && (dark || !DAY && u.kind !== 'wick') ? 1 : 0; r.lit += (on - r.lit) * min(1, dt * 5); r.glow += ((r.downT < 0 ? dark ? 1 : 1.5 : 0) - r.glow) * min(1, dt * 5);
     if (!DAY && r.glow > 0.02) fx.disc(u.x, (u.kind === 'owl' ? u.floor ?? 0 : u.y) + 6, u.z, NEAR * DISC, GLOW * r.glow * (own ? 1 : min(1, share * 6)), 1, 0.86, 0.66);
-    if ((u.kind === 'anvil' || u.kind === 'rain') && r.lit > 0.02) fx.cone(u.x, u.y + 2, u.z, HEAD.reach * CONE, HEAD.half, u.aim, HEADK * (dark ? 1 : 0.6) * r.lit * share, 1, 0.9, 0.72);
+    const H = u.kind === 'mule' ? LANCE : HEAD; if (u.kind !== 'wick' && u.kind !== 'owl' && r.lit > 0.02) fx.cone(u.x, u.y + 2, u.z, H.reach * CONE, H.half, u.aim, HEADK * (dark ? 1 : 0.6) * r.lit * share, 1, 0.9, 0.72);
   }
   /** The drone, its light, and the torches on the rifles (squad-light.js). All of it goes into the one map of moving light, so thirty squads cost no more to draw than one. */
   function drone(u, r, d, dt, dark, own) {
@@ -196,7 +210,7 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     const p = pool(u, f, dt, dark, r.downT >= 0), k = p.k, g = groundY(p.x, p.z), w = p.w, share = shareOf(u, own);
     if (k > 0.02 && (own || dark)) { const l = max(1, hypot(p.x - f.x, p.z - f.z)), b = (1 - w) / l; fx.hold(p.x + (f.x - p.x) * b, g + LAMP.y + (LAMP.wide.y - LAMP.y) * w, p.z + (f.z - p.z) * b, LAMP.r + (LAMP.wide.r - LAMP.r) * w, (LAMP.k + (LAMP.wide.k - LAMP.k) * w) * k * share, LAMP.rgb[0], LAMP.rgb[1], LAMP.rgb[2], true); }
     // the light leaves the drone at a slant and lands ahead of the squad. While the drone circles only the pool stays: a ray that turns round the squad would tire the eye
-    if (own && !DAY) { const ax = f.x + sin(f.yaw) * 0.45, az = f.z + cos(f.yaw) * 0.45, ay = f.y - 0.2; beams.set(4, ax, ay, az, p.x - ax, g + 0.1 - ay, p.z - az, 4.6, 0.12 * smooth((k * (1 - f.k) - 0.03) / 0.6)); }
+    if (own && !DAY) { const ax = f.x + sin(f.yaw) * 0.45, az = f.z + cos(f.yaw) * 0.45, ay = f.y - 0.2; beams.set(4, ax, ay, az, p.x - ax, g + 0.1 - ay, p.z - az, 2.8, 0.07 * smooth((k * (1 - f.k) - 0.03) / 0.6)); }
     // torches: they follow the aim a little late, like hands do, and sink to the ground ahead at a sprint
     const on = r.downT < 0 && (!DAY || dark), ran = run_, to = u.aim, q = 1 - Math.exp(-dt * 11); if (f.tr === 0) { f.ta = to; f.tr = TORCH.reach; } f.ta = wrap(f.ta + wrap(to - f.ta) * q); f.tr += ((ran ? TORCH.run : TORCH.reach) - f.tr) * min(1, dt * 4); f.tk += ((on ? 1 : 0) - f.tk) * min(1, dt * 5);
     if (f.tk > 0.02) fx.cone(u.x, u.y + 2.6, u.z, f.tr * CONE, TORCH.half, f.ta, BEAM * (dark ? 1 : 0.7) * f.tk * share, 1, 0.93, 0.8);
@@ -224,7 +238,7 @@ export function createUnitAnim(fx, ufx, tier, beams) {
   }
   /** No rounds left for the main gun: a red blinking sign over the unit, for everybody to see. */
   function emptyMark(u, r, p) {
-    const dry = u.kind === 'rain' ? p.ammo < 1 && p.spare < 1 : p.ammo < 1 && !(p.gat > 0); if (!dry || far || t - r.empty < 0.8) return; r.empty = t; const y = u.y + { anvil: 5.6, rain: 5.8, wick: 4.2, owl: 4 }[u.kind];
+    const dry = u.kind === 'rain' ? p.ammo < 1 && p.spare < 1 : p.ammo < 1 && !(p.gat > 0); if (!dry || far || t - r.empty < 0.8) return; r.empty = t; const y = u.y + { anvil: 5.6, rain: 5.8, wick: 4.2, owl: 4, mule: 4.6, herd: 5 }[u.kind];
     fx.ranked(3, () => fx.put(EMPTY, u.x + u.vx * 0.2, y, u.z + u.vz * 0.2, u.vx * 0.8, 0, u.vz * 0.8, 0.52, 1.05, 1.05, 1.5, 0.2, 0.12));
   }
 
@@ -262,7 +276,7 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     /** dark: the street lamps where it stands are out. own: the player's. */
     pose(u, p, dt, armed, dark = false, own = false) {
       const m = u.model, d = m.userData, P = d.parts, r = u.rig, hp = p.hp / p.maxHp, down = r.downT >= 0; dt_ = dt; run_ = !!p.run && u.speed > 1.5; u.reload = p.reload; u.gat = p.gat; u.changing = p.changing; u.supply = p.supply; u.tend = p.tend;
-      if (u.kind === 'owl') owl(u, r, d, P, dt, hp, p); else if (u.kind === 'wick') wick(u, r, d, dt, hp, own); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'anvil' ? anvil(u, r, d, P, dt) : rain(u, r, d, P, dt, armed); }
+      if (u.kind === 'owl') owl(u, r, d, P, dt, hp, p); else if (u.kind === 'wick') wick(u, r, d, dt, hp, own); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'rain' ? rain(u, r, d, P, dt, armed) : u.kind === 'mule' ? mule(u, r, d, P, dt, p, own) : anvil(u, r, d, P, dt); }
       if (!down) { sprint(u, r, dt); emptyMark(u, r, p); } wear(u, r, hp, dt); shine(u, r, dt, dark, own); if (u.kind === 'wick') drone(u, r, d, dt, dark, own); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, t - r.downT, (u.kind === 'owl' ? u.floor ?? 0 : u.y) - sink(t - r.downT), dt);
     },
     clear() { ufx.clear(); },

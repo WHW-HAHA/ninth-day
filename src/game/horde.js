@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { walkerGeometry, walkerMaterial, walkerShadowMaterial } from './walker.js';
 import { createCrowdSim, TABLE, EVENTS, HOLES, FOLK } from './crowd-sim.js';
 import { UNITS, HORDE, BULLET } from '../shared/constants.js';
-import { createCarpet } from './swarm.js';
+import { createCarpet, FLOOR, soak } from './swarm.js';
+import { seaTable } from './sea-map.js';
 import { DAY } from './day.js';
 import { GATES, GRID } from '../shared/layout.js';
 
@@ -23,8 +24,8 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), hash = x => { const s = 
 
 /* ---------- metres to the nearest wall, once per map ---------- */
 let wallOf = null;
-function wallTexture(walk, blocked, houses, groundY) {
-  if (wallOf?.walk === walk) return wallOf.tex; const S = N * CELL, d = new Float32Array(S * S), out = new Uint8Array(S * S * 2), D = 1, E = Math.SQRT2;
+function wallTexture(walk, key, blocked, houses, groundY) {
+  if (wallOf?.key === key) return wallOf.tex; const S = N * CELL, d = new Float32Array(S * S), out = new Uint8Array(S * S * 2), D = 1, E = Math.SQRT2;
   const solid = new Uint8Array(S * S); for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) solid[z * S + x] = (walk && !walk[(z >> 2) * N + (x >> 2)]) || (blocked && blocked(x + ORG + 0.5, z + ORG + 0.5)) ? 1 : 0;
   for (const b of houses) for (let z = Math.floor(b.z0 - ORG); z < b.z1 - ORG; z++) for (let x = Math.floor(b.x0 - ORG); x < b.x1 - ORG; x++) if (!b.f || Math.abs((x + ORG + 0.5 - b.x) * b.f[1] - (z + ORG + 0.5 - b.z) * b.f[0]) < b.w / 2 && Math.abs((x + ORG + 0.5 - b.x) * b.f[0] + (z + ORG + 0.5 - b.z) * b.f[1]) < b.d / 2) solid[z * S + x] = 1;
   const sweep = want => { for (let i = 0; i < d.length; i++) d[i] = solid[i] === want ? 0 : 99; const at = (z, x) => (z < 0 || x < 0 || z >= S || x >= S ? 99 : d[z * S + x]);
@@ -32,7 +33,7 @@ function wallTexture(walk, blocked, houses, groundY) {
     for (let z = S - 1; z >= 0; z--) for (let x = S - 1; x >= 0; x--) { const i = z * S + x; if (d[i]) d[i] = Math.min(d[i], at(z, x + 1) + D, at(z + 1, x) + D, at(z + 1, x + 1) + E, at(z + 1, x - 1) + E); } };
   const signed = new Float32Array(S * S); sweep(1); for (let i = 0; i < d.length; i++) signed[i] = d[i] - 0.5; sweep(0); for (let i = 0; i < d.length; i++) if (solid[i]) signed[i] = 0.5 - d[i];
   for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const i = z * S + x; out[i * 2] = clamp((signed[i] + 2) / 8, 0, 1) * 255; out[i * 2 + 1] = groundY ? clamp(groundY(x + ORG + 0.5, z + ORG + 0.5) / 8, 0, 1) * 255 : 0; }
-  const tex = new THREE.DataTexture(out, S, S, THREE.RGFormat); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; wallOf = { walk, tex, signed, out }; return tex;
+  const tex = new THREE.DataTexture(out, S, S, THREE.RGFormat); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; wallOf = { key, tex, signed, out }; return tex;
 }
 /** Kept up to date where houses fall (ruin-walls.js). */
 export const wallMap = () => wallOf;
@@ -40,13 +41,14 @@ export const wallMap = () => wallOf;
 /**
  * opts: renderer, scene, materials { horde }, tier
  *   walk        Uint8Array(160*160), 1 = zombies may stand here (layout.grid.walk)
+ *   land        the same for the sea outside the wall (seaMap() in src/sim/sea.js); null where there is none
  *   blocked     (x, z) => bool, finer than cells: wrecks. Read once.  houses: [{ x0, x1, z0, z1 }]
  *   groundY     (x, z) => height, e.g. pavements
  *   gore        blood (gore.js); outlives the crowd, which is built again when the quality changes
  *   speed       { walker, runner } metres per second, must match the simulation
  */
-export function createHorde({ renderer, scene, materials, tier = 'high', walk, blocked = null, houses = [], groundY = null, speed = { walker: 1.2, runner: 3 }, cap = 10, seed = 1, gore = null }) {
-  const T = TIERS[tier] ?? TIERS.low, MAX = T.max, X = T.x; let rs = seed >>> 0;
+export function createHorde({ renderer, scene, materials, tier = 'high', walk: streets, land = null, home = null, blocked = null, houses = [], groundY = null, speed = { walker: 1.2, runner: 3 }, cap = 10, seed = 1, gore = null }) {
+  const T = TIERS[tier] ?? TIERS.low, MAX = T.max, X = T.x, walk = streets.slice(); let rs = seed >>> 0; const ground = () => { for (let c = 0; c < C; c++) walk[c] = streets[c] || land?.[c] ? 1 : 0; }; ground();       // walk: streets and sea
   const rnd = () => { rs = (rs + 0x6D2B79F5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
   /* ---------- textures the graphics card reads ---------- */
@@ -54,14 +56,15 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   const a0 = new Uint8Array(C * 4), a1 = new Uint8Array(C * 4), a2 = new Uint8Array(C * 4), table = new Uint16Array(TABLE).fill(65535), HW = 128, heapTex = new Float32Array(HW * Math.ceil(T.heap * 2 / HW) * 4);
   const f0 = tex(a0, N, N, THREE.RGBAFormat, THREE.LinearFilter), f1 = tex(a1, N, N, THREE.RGBAFormat, THREE.LinearFilter), f2 = tex(a2, N, N, THREE.RGBAFormat, THREE.LinearFilter), tTable = tex(table, 64, 64, THREE.RedIntegerFormat, THREE.NearestFilter, THREE.UnsignedShortType), tHeap = tex(heapTex, HW, heapTex.length / HW / 4, THREE.RGBAFormat, THREE.NearestFilter, THREE.FloatType);
   f0.minFilter = THREE.LinearMipmapNearestFilter; f0.generateMipmaps = true;                                                                                     // f0: wanted bodies / 64, share of runners, jam, pace / 3 (level 1 is the 8 m average)
-  const wallTex = wallTexture(walk, blocked, houses, groundY), signed = wallOf.signed, U = { f0: { value: f0 }, f1: { value: f1 }, f2: { value: f2 }, tWall: { value: wallTex }, tTable: { value: tTable } };   // f1: way to go. f2: height of the fallen, density in the rules, closed (.5 barricade or vehicle, 1 wall), front row
+  const wallTex = wallTexture(walk, streets, blocked, houses, groundY), signed = wallOf.signed, U = { f0: { value: f0 }, f1: { value: f1 }, f2: { value: f2 }, tWall: { value: wallTex }, tTable: { value: tTable } };   // f1: way to go. f2: height of the fallen, root of the density in the rules, closed (.5 barricade or vehicle, 1 wall), front row
   const sim = createCrowdSim(renderer, { size: MAX, den: T.den, fields: U, speed }), S = sim.uniforms; gore?.attach(S, tHeap, MAX + heapTex.length / 8, tier);
 
   /* ---------- drawing ---------- */
   const own = { ...S, f0: U.f0, f2: U.f2, tHeap: { value: tHeap }, uLive: { value: 0 }, uT: { value: 0 }, uGrow: { value: 1 }, uSky: { value: 0.85 } }, uMap = { value: 0 }, group = new THREE.Group(), mat = walkerMaterial(materials.horde, own), geo = [0, 1, 2, 3].map(walkerGeometry), cost = geo.map(g => g.userData.tris), body = new THREE.Mesh(geo[1], mat);
   body.receiveShadow = true; body.frustumCulled = false; body.name = 'crowd'; group.name = 'crowd'; group.add(body);
   let cast = null; if (DAY && T.den > 320) { cast = new THREE.Mesh(geo[2], walkerShadowMaterial(own)); cast.frustumCulled = false; cast.layers.set(4); group.add(cast); }      // seen only by the moving-shadow camera in day-scene.js
-  const carpet = createCarpet(materials.horde, { ...S, f1: U.f1, f2: U.f2, uMap, uT: own.uT, uFill: { value: X < 2 ? 2 : X < 3 ? 1.3 : 1 } }, { cast: DAY && !cast }); group.add(carpet.mesh); scene.add(group);
+  const sea2 = land && home ? seaTable() : null, seaTex = new Uint8Array(sea2 ? sea2.Q * sea2.Q * 4 : 4), tSea = tex(seaTex, sea2?.Q ?? 1, sea2?.Q ?? 1, THREE.RGBAFormat, THREE.LinearFilter), uSea = { value: new THREE.Vector4(0, 1.15, 0, FLOOR) }; if (sea2) sea2.cover.forEach((v, q) => { seaTex[q * 4 + 1] = v * 255; });
+  soak(mat, { tSea: { value: tSea }, uSea }); const uLack = { value: 0 }, uHint = { value: 0 }, carpet = createCarpet(materials.horde, { ...S, f1: U.f1, f2: U.f2, uMap, uT: own.uT, uLack, uHint, uSea, tSea: { value: tSea }, uDens: { value: cap * X / 16 }, uFill: { value: X < 2 ? 2 : X < 3 ? 1.3 : 1 } }, { cast: DAY && !cast }); group.add(carpet.mesh); scene.add(group);
 
   /* ---------- view ---------- */
   const PL = new Float32Array(24), frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), cam = new THREE.Vector3(), last = new THREE.Vector3(1e9, 0, 0), ray = new THREE.Vector3(), win = [ORG, ORG, N * CELL], box = [0, 0, 0, 0]; let pxm = 10, lod = 1; const FAR = 2500;
@@ -76,7 +79,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
 
   /* ---------- how far a cell can share its bodies to both sides: the walkable run through it, east-west and north-south ---------- */
   const REACH = 5, runX = new Uint8Array(C * 2), runZ = new Uint8Array(C * 2), grain = new Float32Array(C), even = new Float32Array(C); for (let c = 0; c < C; c++) grain[c] = even[c] = 0.65 + 0.7 * hash(c * 0.37 + 1);
-  const runs = () => { runX.fill(0); runZ.fill(0); for (let c = 0; c < C; c++) if (walk[c]) { const x = c % N, z = (c / N) | 0; let k = 0; while (k < REACH && x - k > 0 && walk[c - k - 1]) k++; runX[c * 2] = k; k = 0; while (k < REACH && x + k < N - 1 && walk[c + k + 1]) k++; runX[c * 2 + 1] = k; k = 0; while (k < REACH && z - k > 0 && walk[c - (k + 1) * N]) k++; runZ[c * 2] = k; k = 0; while (k < REACH && z + k < N - 1 && walk[c + (k + 1) * N]) k++; runZ[c * 2 + 1] = k; } }; runs();
+  const runs = () => { runX.fill(0); runZ.fill(0); for (let c = 0; c < C; c++) if (streets[c]) { const walk = streets, x = c % N, z = (c / N) | 0; let k = 0; while (k < REACH && x - k > 0 && walk[c - k - 1]) k++; runX[c * 2] = k; k = 0; while (k < REACH && x + k < N - 1 && walk[c + k + 1]) k++; runX[c * 2 + 1] = k; k = 0; while (k < REACH && z - k > 0 && walk[c - (k + 1) * N]) k++; runZ[c * 2] = k; k = 0; while (k < REACH && z + k < N - 1 && walk[c + (k + 1) * N]) k++; runZ[c * 2 + 1] = k; } }; runs();
   // The rules send everyone down the shortest line. Seen from above that is a thread, so directions are evened out across the street.
   let flowSum = NaN; function layFlow(flow) {
     let q = 0; for (let c = 7; c < C * 2; c += 61) q = (q * 31 + flow[c] + 128) % 1000003; if (q === flowSum) return; flowSum = q; bent.length = 0;
@@ -98,11 +101,18 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   const bend = new Uint8Array(C * 2), disc = (x, z, r, fn) => { const i0 = Math.max(0, Math.floor((x - r - ORG) / 4)), i1 = Math.min(N - 1, Math.floor((x + r - ORG) / 4)), j0 = Math.max(0, Math.floor((z - r - ORG) / 4)), j1 = Math.min(N - 1, Math.floor((z + r - ORG) / 4)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * N + i, d = Math.hypot(ORG + i * 4 + 2 - x, ORG + j * 4 + 2 - z); if (d < r && walk[c]) fn(c, d); } };
 
   /* ---------- the field, ten times a second ---------- */
+  /** The sea as the ground shows it, from the table it shares with the small map: ground to be drawn wherever it can lie, in one piece a square. Returns how many pieces. */
+  function laySea(F, cl) {
+    if (turn & 1 || !sea2.laid) { sea2.lay(F); tSea.needsUpdate = true; } const { Q, level, cover, up } = sea2; let n = 0;
+    for (let q = 0; q < Q * Q; q++) { seaTex[q * 4] = Math.sqrt(Math.min(1, level[q] / 16)) * 255; seaTex[q * 4 + 2] = up[q] * 255; if (!(cover[q] > 0.004)) { const e = q % Q; if (!((e && cover[q - 1] > 0.004) || (e < Q - 1 && cover[q + 1] > 0.004) || cover[q - Q] > 0.004 || cover[q + Q] > 0.004)) continue; }
+      const i = q % Q * 4, j = ((q / Q) | 0) * 4; if (!inside(ORG + i * 4 + 8, 1, ORG + j * 4 + 8, 12)) continue; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) stamp[(j + b) * N + i + a] = -turn; cl[n * 4] = i; cl[n * 4 + 1] = j; cl[n++ * 4 + 2] = 4; }
+    return n;
+  }
   const sp = new Float32Array(C), sr = new Float32Array(C), jam = new Float32Array(C), front = new Uint8Array(C), want = new Float32Array(C), stamp = new Int32Array(C), base2 = new Uint8Array(C); for (let c = 0; c < C; c++) base2[c] = walk[c] ? 0 : 255;
-  const live = [], shown = [], mound = new Float32Array(C), SPREAD = 0.86; let turn = 0, share = 1, total = 0, inView = 0, dying = 0;
+  const SHARE = 0.4, live = [], shown = [], mound = new Float32Array(C), SPREAD = 0.86; let turn = 0, share = 1, total = 0, out = 1, lack = 0, inView = 0, dying = 0;
   function encode(F) {
     const { walkers: W, runners: R, flow, shut } = F; layFlow(flow); layNear(F); turn++;
-    for (const c of live) { sp[c] = sr[c] = want[c] = front[c] = 0; a0[c * 4] = a2[c * 4 + 1] = a2[c * 4 + 3] = 0; } live.length = shown.length = 0;
+    for (const c of live) { sp[c] = sr[c] = want[c] = front[c] = 0; a0[c * 4] = a2[c * 4 + 1] = a2[c * 4 + 3] = 0; } live.length = shown.length = 0; let sea = 0;
     const i0 = Math.max(0, Math.floor((box[0] - ORG) / 4) - REACH), i1 = Math.min(N - 1, Math.floor((box[2] - ORG) / 4) + REACH), j0 = Math.max(0, Math.floor((box[1] - ORG) / 4) - REACH), j1 = Math.min(N - 1, Math.floor((box[3] - ORG) / 4) + REACH);
     const add = (c, n, r) => { if (stamp[c] !== turn) { stamp[c] = turn; live.push(c); } sp[c] += n; sr[c] += r; };
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -122,15 +132,16 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
       jam[c] += clamp(q - jam[c], -0.5, 0.34); front[c] = e === 1 ? 1 : 0; a2[c * 4 + 3] = e * 255;
       if (e === 1 && sp[c] > 0.5) { const m = sp[c] * 0.3; if (stamp[t] !== turn) { stamp[t] = turn; live.push(t); } sp[t] += m; sr[t] += sr[c] * 0.3; sp[c] -= m; sr[c] *= 0.7; jam[t] = 1; front[t] = 0; a2[t * 4 + 3] = 255; a2[t * 4] = Math.max(a2[t * 4], a2[c * 4]); }   // the front row leans into the barricade
     }
-    for (const c of live) { const x = ORG + (c % N) * 4 + 2, z = ORG + ((c / N) | 0) * 4 + 2; if (sp[c] < 0.02 || x < win[0] + 4 || z < win[1] + 4 || x > win[0] + win[2] - 4 || z > win[1] + win[2] - 4 || !inside(x, 1, z, 15)) continue; shown.push(c); total += sp[c]; }
-    const room = MAX * 0.96 - heapN - Math.min(dying, MAX * 0.2); share = Math.min(1, room / Math.max(1, total * X)); inView = 0;
-    const step = TABLE / Math.max(0.5, total); let acc = rnd(), o = 0, cells = 0; const cl = carpet.cells, room4 = carpet.max;
+    for (const c of live) { const x = ORG + (c % N) * 4 + 2, z = ORG + ((c / N) | 0) * 4 + 2; if (sp[c] < 0.02 || x < win[0] + 4 || z < win[1] + 4 || x > win[0] + win[2] - 4 || z > win[1] + win[2] - 4 || !inside(x, 1, z, 15)) continue; shown.push(c); if (land?.[c]) sea += sp[c]; else total += sp[c]; }
+    // Whoever is in the streets is drawn first; the sea gets what is left, and SHARE of the places at least. Those who find none are in the ground (swarm.js): lack is how many in a hundred.
+    const room = MAX * 0.96 - heapN - Math.min(dying, MAX * 0.2); out = sea ? Math.min(1, Math.max(room * SHARE, room - total * X) / (sea * X)) : 1; const all = total + sea; total += sea * out; share = Math.min(1, room / Math.max(1, total * X)); lack = all ? 1 - total * share / all : 0; inView = 0;
+    const step = TABLE / Math.max(0.5, total); let acc = rnd(), o = 0; const cl = carpet.cells; let cells = sea2 ? laySea(F, cl) : 0; const room4 = carpet.max, g = shown.length > 4500 ? 4 : shown.length > 2000 ? 2 : 1;        // g: cells along one side of a piece of the ground; larger ones when much of the map is in sight, so the list never runs over
     for (const c of shown) {
-      const n = sp[c], w = want[c] = Math.min(62, n * X * share), x = c % N, z = (c / N) | 0; inView += n; a0[c * 4] = Math.max(1, Math.round(w / FULL * 255)); a0[c * 4 + 1] = clamp(sr[c] / n, 0, 1) * 255; a0[c * 4 + 2] = jam[c] * 255; a0[c * 4 + 3] = clamp((a1[c * 4 + 3] ? HORDE.hunt.pace : 1) * (F.zoneDark?.[c] ? 1.25 : 1) * (F.pace ? F.pace[c] : 1) / 3, 0, 1) * 255; a2[c * 4 + 1] = clamp(n / cap, 0, 1) * 255;
-      for (acc += n * step; acc >= 1 && o < TABLE; acc--) table[o++] = c;
-      for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const t = c + p + q * N; if (stamp[t] === -turn || t < 0 || t >= C || cells >= room4) continue; stamp[t] = -turn; cl[cells * 4] = x + p; cl[cells * 4 + 1] = z + q; cells++; }
+      const n = sp[c], m = land?.[c] ? n * out : n, w = want[c] = Math.min(62, m * X * share), x = c % N, z = (c / N) | 0; inView += n; a0[c * 4] = Math.max(1, Math.round(w / FULL * 255)); a0[c * 4 + 1] = clamp(sr[c] / n, 0, 1) * 255; a0[c * 4 + 2] = jam[c] * 255; a0[c * 4 + 3] = clamp((a1[c * 4 + 3] ? HORDE.hunt.pace : 1) * (F.zoneDark?.[c] ? 1.25 : 1) * (F.pace ? F.pace[c] : 1) / 3, 0, 1) * 255; a2[c * 4 + 1] = Math.sqrt(clamp(n / cap, 0, 1)) * 255;
+      for (acc += m * step; acc >= 1 && o < TABLE; acc--) table[o++] = c;
+      for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const u = x + p, v = z + q; if (u < 0 || v < 0 || u >= N || v >= N) continue; const a = u - u % g, b = v - v % g, t = b * N + a; if (stamp[t] === -turn || cells >= room4) continue; stamp[t] = -turn; cl[cells * 4] = a; cl[cells * 4 + 1] = b; cl[cells * 4 + 2] = g; cells++; }
     }
-    table.fill(o ? table[0] : 65535, o); for (let c = 0; c < C; c++) a2[c * 4 + 2] = shut?.[c] && walk[c] ? 128 : base2[c]; carpet.set(cells); f0.needsUpdate = f2.needsUpdate = tTable.needsUpdate = true;
+    table.fill(o ? table[0] : 65535, o); for (let c = 0; c < C; c++) a2[c * 4 + 2] = shut?.[c] && walk[c] ? 128 : base2[c]; carpet.set(cells); uLack.value = lack * cap * X / 16; f0.needsUpdate = f2.needsUpdate = tTable.needsUpdate = true;
   }
 
   /* ---------- hits ---------- */
@@ -143,10 +154,10 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
     E0[ev].set(x, z, r, p); E1[ev].set(power, dx, dz, how); ev++; const m = p * have * real; dying += m; dead[deadT | 0] += m; if (real === 1) bury(x, z, r, m); return m;         // real: below 1 for effects, whose dead are counted by the kills that come with them
   }
   // How people die goes by the weapon, never by the size of the circle: only explosions throw bodies. Anything not listed is a bullet or has no cause: they drop where they stand.
-  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, bazooka: 1.1, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1 }, shells = [], ways = [];
+  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, bazooka: 1.1, missile: 1.2, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1 }, shells = [], ways = [];
   /* Whoever is inside when a rocket, a shell or a strike goes off is dead, however many they are; `n` of the event is not asked. The hole stays: evening the crowd out across the street must not pour it full again,
      and nobody rises in it (crowd-sim.js). It closes from its edge as fast as people walk. */
-  const ALL = new Set(['rocket', 'bazooka', 'strike', 'cannon', 'canister']), WIDE = UNITS.anvil.main.half + 0.3, holes = [], dents = []; let dented = 0;
+  const ALL = new Set(['rocket', 'bazooka', 'missile', 'strike', 'cannon', 'canister']), WIDE = UNITS.anvil.main.half + 0.3, holes = [], dents = []; let dented = 0;
   function wipe(e, how) {
     const line = how === LINE, r = e.r ?? 1.5; if (ev >= EVENTS || !inside(e.x, 1, e.z, r + 14)) return 0; const push = line || how === DROP ? 1 : 0, dx = (e.dx ?? 0), dz = (e.dz ?? 0);
     const m = line ? along(e.x, e.z, dx, dz, r, WIDE) : around(e.x, e.z, r); E0[ev].set(e.x, e.z, line ? r + 0.2 : r, line ? WIDE : 1); E1[ev].set(line ? 1 : FORCE[e.w], dx * push, dz * push, line ? 5 : BLAST); ev++;
@@ -217,7 +228,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   /* ---------- every frame ---------- */
   /* late: bullet dead that never found anybody to fall */ const stats = { alive: 0, corpses: 0, particles: 0, drawn: [0, 0, 0, 0], tris: 0, inView: 0, share: 1, passes: 2, ms: 0, late: 0 }; let wait = 1, A = 0, B = 0, peak = 0, calm = 0;
   function update(dt, input) {
-    feed = input; const t0 = performance.now(), height = input.height ?? 1080; dt = Math.min(dt, 0.1); now = input.time ?? now + dt; look(input.camera, height); own.uT.value = now % 3600; uMap.value = input.map ?? 0;
+    feed = input; const t0 = performance.now(), height = input.height ?? 1080; dt = Math.min(dt, 0.1); now = input.time ?? now + dt; look(input.camera, height); own.uT.value = now % 3600; uMap.value = input.map ?? 0; uHint.value = DAY ? 0 : clamp((9.5 - pxm) / 4.5, 0, 1); { const k = clamp((pxm - 2.7) / 2.8, 0, 1); uSea.value.set(k * k * (3 - 2 * k), Math.max(1.15, 3.2 / pxm), clamp((9.5 - pxm) / 4.5, 0, 1), DAY ? 0 : uSea.value.w); }      // two pixels a head: 2.7 pixels a metre
     const cut = cam.distanceTo(last) > 25; last.copy(cam); ev = 0; if (cut) doors.length = 0; if (input.events) for (const e of input.events) if (e.type === 'kills' && e.n > 0) strike(e); for (const f of flung.splice(0)) Array.isArray(f) ? fling(...f) : strike(f); for (const e of climbs.splice(0)) climb(e); const struck = ev; serve(); layHoles();
     if ((deadT += dt * (dying > MAX * 0.15 ? 5 : 3)) >= 24) deadT = 0; { const k = (deadT + 1) % 24 | 0; dying -= dead[k]; dead[k] = 0; }                                                       // a fallen body leaves the list after about eight seconds
     if ((wait += dt) >= 0.095 || cut || struck) { wait = 0; if (cut) { jam.fill(1); for (let k = 0; k < 5; k++) encode(input); } encode(input); }
@@ -232,8 +243,8 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
     stats.particles = all; stats.corpses = heapN; stats.alive = Math.round(total * X * share); stats.drawn.fill(0); stats.drawn[lod] = all; stats.tris = all * cost[lod]; stats.inView = inView; stats.share = share; stats.ms = performance.now() - t0;
   }
   const flung = [];
-  function dispose() { scene.remove(group); for (const g of geo) g.dispose(); mat.dispose(); cast?.material.dispose(); carpet.dispose(); sim.dispose(); for (const t of [f0, f1, f2, tTable, tHeap]) t.dispose(); }
+  function dispose() { scene.remove(group); for (const g of geo) g.dispose(); mat.dispose(); cast?.material.dispose(); carpet.dispose(); sim.dispose(); for (const t of [f0, f1, f2, tTable, tHeap, tSea]) t.dispose(); }
   /** `walk` has changed under it: a house has come down (ruin.js). */
-  const reshape = () => { runs(); flowSum = NaN; for (let c = 0; c < C; c++) base2[c] = walk[c] ? 0 : 255; };
-  return { update, brief, reshape, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { sim: sim.move, read: () => sim.read(), strike: e => { flung.push(e); }, want, jam, sp, heaps: H, uniforms: own } };
+  const reshape = () => { ground(); runs(); flowSum = NaN; for (let c = 0; c < C; c++) base2[c] = walk[c] ? 0 : 255; };
+  return { update, brief, reshape, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { sim: sim.move, read: () => sim.read(), strike: e => { flung.push(e); }, want, jam, sp, heaps: H, uniforms: own, sea: uSea } };
 }

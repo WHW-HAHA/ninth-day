@@ -24,6 +24,8 @@ export const band = (v, roads) => { let k = 0; while (k < roads.length && v >= r
 export const gate = (x, z, dx, dz, half, side) => ({ x, z, d: [dx, dz], half, side });
 export const numbered = list => list.map((g, i) => ({ id: i + 1, ...g }));
 
+/** In the cities the ground before a gate opens like a funnel (GDD C.37): from `from` metres out it gets `wide` metres wider to each side a metre, never wider than the ground without ruins there: half the gate + room + clear a metre (city-world.js). Block 8 has houses beside its roads. */
+export const FLARE = { from: 14, wide: 0.42, room: 11, clear: 0.25 };
 export const LANE = 4;                                                // pavement beside an approach road that the horde also fills
 
 /**
@@ -45,6 +47,12 @@ export function bakeLayout({ ground, size = 640, reach: far = { edge: EDGE, line
     for (let i = 0; i < outer; i++) { const g = GATES[i], f = (x - g.x) * g.d[0] + (z - g.z) * g.d[1], s = Math.abs((x - g.x) * g.d[1] - (z - g.z) * g.d[0]); if (f > 0 && s <= g.half + LANE) return i; }
     return -1;
   }
+  /** The gate whose funnel holds cell c, the road itself left out, or -1. Dry ground only, and a cell of nobody's between two funnels: else people would walk over to the gate next door. */
+  const fan = new Int8Array(N * N).fill(-1); if (plan.free && FLARE.wide) {
+    for (let c = 0; c < N * N; c++) { const x = cellX(c), z = cellZ(c); if (ours(x, z, 0) || inSolid(x, z, 0)) continue; let by = 1e9; for (let i = 0; i < outer; i++) { const g = GATES[i], f = (x - g.x) * g.d[0] + (z - g.z) * g.d[1], s = Math.abs((x - g.x) * g.d[1] - (z - g.z) * g.d[0]) - g.half; if (f > FLARE.from && f <= SPAWN_DEPTH[1] && s <= Math.min(LANE + (f - FLARE.from) * FLARE.wide, FLARE.room + f * FLARE.clear) && s < by) { by = s; fan[c] = i; } } }
+    const wet = c => (plan.water ?? []).some(w => { let y = false; const p = w.pts, x = cellX(c), z = cellZ(c); for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) y = !y; return y; });
+    const drop = []; for (let c = N + 1; c < N * N - N - 1; c++) if (fan[c] >= 0 && approachAt(cellX(c), cellZ(c)) < 0 && ([1, -1, N, -N, N + 1, N - 1, 1 - N, -N - 1].some(d => fan[c + d] >= 0 && fan[c + d] !== fan[c]) || [0, 1, -1, N, -N].some(d => wet(c + d)))) drop.push(c); for (const c of drop) fan[c] = -1;
+  }
   /** Can the horde stand here: streets, pavements, plaza, park, lots, bridges and the approach roads outside the gates. */
   function walkable(x, z) {
     if (approachAt(x, z) < 0 && !ours(x, z, 0)) return false;
@@ -62,8 +70,8 @@ export function bakeLayout({ ground, size = 640, reach: far = { edge: EDGE, line
   /** Barricade cells, the row of cells the horde gnaws from, and the approach cells, per gate. */
   const gateCells = GATES.map(() => ({ wall: [], front: [], approach: [], spawn: [] })), thick = GATES.map(g => 4 * (Math.abs(g.d[0]) + Math.abs(g.d[1])));      // of a barricade: one that stands askew is as deep as it takes for its cells to touch side by side, or people would slip through between two corners
   for (let c = 0; c < N * N; c++) {
-    const x = cellX(c), z = cellZ(c), g = approachAt(x, z);
-    grid.walk[c] = walkable(x, z) ? 1 : 0; grid.zone[c] = zoneAt(x, z);
+    const x = cellX(c), z = cellZ(c), road = approachAt(x, z), g = road < 0 ? fan[c] : road;
+    grid.walk[c] = walkable(x, z) || (road < 0 && g >= 0) ? 1 : 0; grid.zone[c] = zoneAt(x, z);
     grid.solid[c] = inSolid(x, z, 0) || Math.hypot(x - TOWER.x, z - TOWER.z) < TOWER.r ? 1 : 0;
     grid.nav[c] = unitFree(x, z, 2.5) ? 1 : 0;
     if (g >= 0 && grid.walk[c]) {

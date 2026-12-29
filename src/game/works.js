@@ -10,6 +10,7 @@ import { groundY } from './world.js';
 import { DAY } from './day.js';
 import { DUST, FLASH, MOTE, SMOKE } from './fx.js';
 import { T } from './text.js';
+import { inside, wire } from './cards.js';
 
 const KEY = 6, SOON = 24, { ceil, floor, hypot, max, random } = Math, fmt = n => Math.round(n).toLocaleString('en-US'), OURS = DAY ? [0.95, 0.42, 0.05] : [1.1, 0.55, 0.14], price = { seal: LINES.reseal, block: LINES.post.price }, CLOSE = 45;      // SOON: from so many metres the card is about the fallen barricade; CLOSE: from so far the marks of a heap or of somebody at work are shown
 /** 48 x 48. seal: a barricade with its lamp lit again. block: plates across a street, propped up. */
@@ -24,20 +25,20 @@ export function sealing(s, me, u) {
 }
 
 export function createWorks({ stage, input, fx, say, click, chime, moved, near }) {
-  const box = document.getElementById('calls'), was = {}, put = (e, k, v) => { const id = (e.id || e.className.baseVal || e.className) + k; if (was[id] === v) return; was[id] = v; if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k === 'display') e.style.display = v; else e.setAttribute(k, v); };
-  const e = document.createElement('div'); e.id = 'fort'; e.setAttribute('role', 'button'); e.innerHTML = `<svg class="pic" viewBox="0 0 48 48" fill="currentColor"></svg><kbd class="k">${KEY}</kbd><span class="s"></span><span class="p"></span><span class="y"></span>`; box.append(e); const [pic, , name, cost, note] = e.children;
+  const box = document.getElementById('calls'), was = {}, put = (e, k, v) => { const id = (e.id || names.get(e) || e.className.baseVal || e.className) + k; if (was[id] === v) return; was[id] = v; if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k === 'display') e.style.display = v; else e.setAttribute(k, v); };
+  const e = document.createElement('div'); e.id = 'fort'; e.innerHTML = inside('<svg class="pic" viewBox="0 0 48 48" fill="currentColor"></svg>', KEY, '', '', ''); box.append(e); const [pic, name, role, cost, note] = ['.pic', '.tip b', '.tip i', '.p', '.y'].map(q => e.querySelector(q)), names = new Map([[name, 'name'], [role, 'role']]);
   const heaps = createHeaps(stage.scene); let s = null, p = null, u = null, me = 0, t = 0, clock = -9, what = 'block', why = 'merit', at = -1, over = false, told = new Map(), spark = 0, plan = null;
   const live = () => s && p && !p.bot && !p.down && document.body.classList.contains('play'), short = () => fmt(ceil(price[what] * CROWD_X) - floor(p.merit * CROWD_X)), once = (k, sec) => { if (t - (told.get(k) ?? -99) < sec) return false; told.set(k, t); return true; };
   const refuse = (w, y) => { const f = T.works.no[w][y] ?? T.works.no[y]; if (f) say(f(at >= 0 ? T.gate(at + 1) : '', short())); };
   function press() { if (!live()) return; click(); read(); if (what === 'seal' && s.gates[at]?.seal === me + 1) { input.tap.fort = 'seal'; return; } if (why) { refuse(what, why); return; } input.tap.fort = what; }
-  e.addEventListener('pointerdown', v => { v.preventDefault(); v.stopPropagation(); if (!v.button) press(); }); e.addEventListener('pointerenter', v => { over = v.pointerType === 'mouse'; }); e.addEventListener('pointerleave', () => { over = false; });
+  wire(e, press, KEY); e.addEventListener('pointerenter', v => { over = v.pointerType === 'mouse'; }); e.addEventListener('pointerleave', () => { over = false; });
 
   /** Ten times a second: what the card is about, and may he. */
   function read() {
     const end = s.phase === 'dawn' || s.phase === 'lost', here = { ...p, x: u.x, z: u.z }; at = p.kind === 'owl' ? -1 : sealAt(s, L, here, SOON); what = at >= 0 ? 'seal' : 'block'; plan = what === 'block' && p.kind === 'wick' && !p.down ? strip(s, L, here) : null; why = what === 'seal' ? sealWhy(s, L, here, at) : blockWhy(s, L, here, plan); const mine = at >= 0 && s.gates[at].seal === me + 1;
-    const label = T.works.name[what]; put(e, 'display', end ? 'none' : ''); put(e, 'class', 'c f' + (!why || mine ? ' can' : '') + (mine ? ' go' : '') + (what === 'seal' && !mine ? ' near' : '')); put(e, 'data-k', what); put(e, 'title', `${label} · ${T.works.role[what]}`); put(e, 'aria-label', `${label} · ${T.works.role[what]}`); put(pic, 'html', PICTURE[what]); put(name, 'text', label); put(cost, 'text', fmt(price[what] * CROWD_X));
+    const label = T.works.name[what]; put(e, 'display', end ? 'none' : ''); put(e, 'class', 'c f' + (!why || mine ? ' can' : '') + (mine ? ' go' : '') + (what === 'seal' && !mine ? ' near' : '')); put(e, 'data-k', what); put(role, 'text', T.works.role[what]); put(e, 'aria-label', `${label} · ${T.works.role[what]}`); put(pic, 'html', PICTURE[what]); put(name, 'text', label); put(cost, 'text', fmt(price[what] * CROWD_X));
     put(note, 'text', mine ? T.works.going : why === 'merit' ? T.callin.short(short()) : T.works.note[why] ?? T.works.note['']);
-    if (what === 'seal' && !why && !mine && once('can' + at, 25)) say(T.works.can(T.gate(at + 1), KEY, input.touch), 'ok');
+    if (what === 'seal' && !why && !mine && once('can' + at, 25)) { const n = at; say(T.works.can(T.gate(n + 1), KEY, input.touch), 'ok', '', q => !q.gates[n].broken); }
   }
   return {
     press, get state() { return { what, why, at }; }, heaps,
@@ -46,7 +47,7 @@ export function createWorks({ stage, input, fx, say, click, chime, moved, near }
     take(list, slot) {
       for (const o of list) {
         if (o.t === 'gateRepaired' && o.slot !== undefined && s) { const g = L.GATES[o.gate], left = toGo(s, g.line), near = u && hypot(g.x - u.x, g.z - u.z) < 220; if (near || o.slot === slot) say(T.works.done(T.gate(o.gate + 1), left ? T.line[g.line] : '', left), 'ok', 'gate:' + o.gate); if (o.slot === slot) chime(); lit(g); }
-        else if (o.t === 'sealStop' && o.slot === slot && T.works.stop[o.why]) say(T.works.stop[o.why](T.gate(o.gate + 1)), 'hot');
+        else if (o.t === 'sealStop' && o.slot === slot && T.works.stop[o.why]) say(T.works.stop[o.why](T.gate(o.gate + 1)), o.why === 'left' ? '' : 'hot');
         else if (o.t === 'denied' && o.slot === slot && p) { if (o.what === 'seal') at = max(at, sealAt(s, L, p, 60)); refuse(o.what, o.why); }
         else if (o.t === 'post') { if (o.slot === slot) say(T.works.up, 'ok'); dust(o, 0.9); } else if (o.t === 'postBreak') { if (o.slot === slot || u && hypot(o.x - u.x, o.z - u.z) < 90) say(T.works.gone, 'hot'); dust(o, 1.6); }
       }

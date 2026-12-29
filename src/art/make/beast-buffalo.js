@@ -17,8 +17,8 @@ export default function makeBuffalo(p) {
   const from = k.a.p.length / 3; k.sculpt(pr, { cell: .07, tris: p.tris, k: .1, soft: .08, paint: hide({ fur: p.fur, top: p.furTop, skin: p.skin, dark: p.hoof, mange: p.mange, f: 1.9, ribs: [-.5, .5, .85, 1.7, 5], sock: .8 }) });
   // one level cut from the withers to the loin, and in it three slabs of one size, one distance apart
   const y = 1.78; slice(k, from, [0, y, 0], [0, 1, -.06], { max: 11, grow: 1.05, lift: .045 });
-  for (let i = 0; i < 3; i++) { k.on(i < 2 ? 'chest' : 'hips'); slab(k, [0, y - .02, .58 - i * .64], .7 * p.slabs, .64 * p.slabs, .15, { line: .05 }); }
-  k.on('head'); slab(k, [0, 1.06, 1.98], .56, .64, .1, { rx: -.42, line: .05 });                                                                              // the ram: a flat plate over the brow
+  for (let i = 0; i < 3; i++) { k.on(i < 2 ? 'chest' : 'hips'); slab(k, [0, y - .02, .58 - i * .64], .7 * p.slabs, .64 * p.slabs, .15, { line: .05, faint: true }); }
+  k.on('head'); slab(k, [0, 1.06, 1.98], .56, .64, .1, { rx: -.42, line: .05, faint: true });                                                                              // the ram: a flat plate over the brow
   for (const s of S) {
     horn(k, 'bone', p.horn, [[s * .16, 1.56, 1.5, .15], [s * .62 * W, 1.62, 1.36, .13], [s * 1.06 * W, 1.86, 1.06, .09], [s * 1.12 * W, 2.26, .74, 0]]);  // out, back, and up at the tip: a crescent open to the rear
     eye(k, p.eye, s * .3, 1.3, 1.72, .05 * p.eyes, [s * .8, .55, .3]); }

@@ -96,8 +96,10 @@ export class Ruin {
   height(c) { return this.high[c] / 10; }
 
   /* ---------- damage ---------- */
-  /** Something of kind w goes off at x, y, z. dx, dz: the way it was flying, if that matters. by: whose it was. Returns how many bays felt it. */
-  hit(w, x, y, z, by = 255, dx = 0, dz = 0) {
+  /** Something of kind w goes off at x, y, z. dx, dz: the way it was flying, if that matters. by: whose it was. Returns how many bays felt it.
+   * blast: metres its blast carries over open ground, for one that goes off in the street: a house within that distance feels it at its nearest wall, less the further off, and not through another house (C-100). Left out: only what stands within the reach of the weapon itself. */
+  hit(w, x, y, z, by = 255, dx = 0, dz = 0, blast = 0) {
+    if (blast > (WEAPON[w]?.r ?? 1e9)) return this.burst(w, x, y, z, by, dx, dz, blast);
     const W = WEAPON[w], { houses, bays } = this.plan; let n = 0; if (!W) return 0;
     const X = x, Z = z, DX = dx, DZ = dz; for (const h of houses) { const b = h.b; if (X < b.x0 - W.r || X > b.x1 + W.r || Z < b.z0 - W.r || Z > b.z1 + W.r) continue; [x, z] = toHouse(h, X, Z); [dx, dz] = inHouse(h, DX, DZ);
       let best = -1, near = 1e9; for (let i = h.first; i < h.first + h.count; i++) { const q = bays[i], ex = max(q.x0 - x, 0, x - q.x1), ez = max(q.z0 - z, 0, z - q.z1), d = sqrt(ex * ex + ez * ez); if (this.left[i] > 0 && d < near) { near = d; best = i; } }
@@ -105,6 +107,18 @@ export class Ruin {
         if (!this.left[i]) continue; const q = bays[i], ex = max(q.x0 - x, 0, x - q.x1), ez = max(q.z0 - z, 0, z - q.z1), ey = max(0, y - this.left[i] * FLOOR), d = sqrt(ex * ex + ez * ez + ey * ey); if (d >= W.r) continue;
         const k = min(this.left[i] - 1, max(0, floor(y / FLOOR))), full = i === best ? 1 : 0.55, dmg = round(W.dmg * full * (d < 0.8 ? 1 : 1 - (d - 0.8) / W.r)); if (dmg > 0) { n++; this.hurt(q, k, dmg, by, x, z, dx, dz, W.hole && i === best); }
       } }
+    return n;
+  }
+  burst(w, X, y, Z, by, DX, DZ, blast) {
+    const W = WEAPON[w], { houses, bays } = this.plan, near = []; let n = 0;
+    for (const h of houses) { const b = h.b; if (X < b.x0 - blast || X > b.x1 + blast || Z < b.z0 - blast || Z > b.z1 + blast) continue; const [x, z] = toHouse(h, X, Z); let best = -1, gap = blast, px = 0, pz = 0; for (let i = h.first; i < h.first + h.count; i++) { if (!this.left[i]) continue; const q = bays[i], u = max(q.x0, min(q.x1, x)), v = max(q.z0, min(q.z1, z)), d = sqrt((u - x) * (u - x) + (v - z) * (v - z)); if (d < gap) { gap = d; best = i; px = u; pz = v; } } if (best >= 0) near.push({ h, best, gap, px, pz }); }
+    for (const o of near) {
+      const { h, best, gap, px, pz } = o, [ax, az] = toMap(h, px, pz), steps = ceil(gap / 1.5); let hid = false;
+      for (let k = 1; k < steps && !hid; k++) { const mx = X + (ax - X) * k / steps, mz = Z + (az - Z) * k / steps; hid = near.some(q => { if (q === o) return false; const [u, v] = toHouse(q.h, mx, mz); if (u <= q.h.x0 || u >= q.h.x1 || v <= q.h.z0 || v >= q.h.z1) return false; for (let i = q.h.first; i < q.h.first + q.h.count; i++) if (this.left[i] && u >= bays[i].x0 && u <= bays[i].x1 && v >= bays[i].z0 && v <= bays[i].z1) return true; return false; }); } if (hid) continue;
+      const far = gap < 0.8 ? 1 : 1 - (gap - 0.8) / blast, [dx, dz] = inHouse(h, DX, DZ), ex0 = px, ez0 = pz;                              // so much of it is left at the wall; from there on it works its way into the house like any other
+      for (let i = h.first; i < h.first + h.count; i++) { if (!this.left[i]) continue; const q = bays[i], ex = max(q.x0 - ex0, 0, ex0 - q.x1), ez = max(q.z0 - ez0, 0, ez0 - q.z1), ey = max(0, y - this.left[i] * FLOOR), d = sqrt(ex * ex + ez * ez + ey * ey); if (d >= W.r) continue;
+        const dmg = round(W.dmg * far * (i === best ? 1 : 0.55) * (d < 0.8 ? 1 : 1 - (d - 0.8) / W.r)); if (dmg > 0) { n++; this.hurt(q, min(this.left[i] - 1, max(0, floor(y / FLOOR))), dmg, by, px, pz, dx, dz, W.hole && i === best && far > 0.4); } }
+    }
     return n;
   }
   /** x, z, dx, dz in the directions of the house. */
@@ -210,11 +224,11 @@ export function pace(kind, dm) {
   if (!dm) return 1; switch (kind) {
     case 'horde': return dm < 8 ? 1 + dm * 0.04 : dm < 25 ? 3.3 : min(9, 6 + (dm - 25) * 0.1);
     case 'wick': return dm < 8 ? 1 + dm * 0.03 : dm < 25 ? 2.5 : min(8, 5 + (dm - 25) * 0.1);
-    case 'anvil': return dm < 8 ? 1 + dm * 0.01 : dm < 25 ? 5 : Infinity;
-    case 'rain': return dm < 8 ? 1 + dm * 0.04 : Infinity;
+    case 'herd': case 'anvil': return dm < 8 ? 1 + dm * 0.01 : dm < 25 ? 5 : Infinity;
+    case 'mule': case 'rain': return dm < 8 ? 1 + dm * 0.04 : Infinity;
     default: return 1; }                                               // whoever flies
 }
-const VEHICLE = { anvil: true, rain: true };
+const VEHICLE = { anvil: true, rain: true, mule: true, herd: true };
 /** Cost of a cell for a kind of mover. A cell where a house has come down altogether can be crossed like any heap. */
 export function cost(ruin, kind, c) { const { cellBay, L } = ruin.plan, b = cellBay[c]; if (b >= 0) { if (ruin.left[b] > 0) return Infinity; } else if (!L.grid.walk[c]) return Infinity; else if (VEHICLE[kind] && !L.grid.nav[c] && !beside(ruin, c)) return Infinity; return pace(kind, ruin.high[c]); }
 /** A cell next to a wall is too tight for a vehicle unless that wall is gone. */

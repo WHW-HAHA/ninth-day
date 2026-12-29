@@ -62,15 +62,16 @@ export function ribs(b, col, a, c, n, y0, y1, o = {}) {
  * 一栋堡垒楼，原点在占地中心的街面，占地 w（x 向）× d（z 向），高 h。全部在占地以内。
  * P：{ walls: [..]（墙色，取一个）, plinth, plinthTop, rib, band, cap, capIn, deck }；R：随机数。
  * o.kind：'slab' 板楼（长边排扶壁）、'keep' 碉楼（四角墩子，四面扶壁，顶上再退一层）、'bunker' 库房（斜墙，矮）、'step' 退台楼（两三层退台）。
+ * o.tight：游戏里的第八街区用（C-105）。墙贴着占地走、不切角、不退台：被打掉几层的楼，断面是按占地整块画的（src/ruin），墙退进去就会露出一圈楼板。
  * 返回 { roofY, roof: [x0, z0, x1, z1]（屋面上空着、能写号的长方形，本地坐标）, tris }。
  */
 export function fortBlock(b, P, R, w, d, h, o = {}) {
-  const kind = o.kind ?? 'slab', col = o.col ?? R.pick(P.walls), before = count(b), FL = 3.2, hp = Math.min(FL + 0.8, h * 0.5), full = rectPoly(w, d), foot = rectPoly(w - 0.7, d - 0.7);
+  const tight = !!o.tight, kind = tight && o.kind === 'step' ? 'slab' : o.kind ?? 'slab', col = o.col ?? R.pick(P.walls), before = count(b), FL = 3.2, hp = Math.min(FL + 0.8, h * 0.5), full = rectPoly(w, d), foot = rectPoly(w - 0.7, d - 0.7);
   let roofY, roof;
   if (kind === 'bunker') {
-    const s = Math.min(1.5, h * 0.14), top = rectPoly(w - 2 * s, d - 2 * s); prism(b, 'fort', col, full, 0, h, { poly1: top, top: false });
+    const s = tight ? 0.3 : Math.min(1.5, h * 0.14), top = rectPoly(w - 2 * s, d - 2 * s); prism(b, 'fort', col, full, 0, h, { poly1: top, top: false });
     roofY = parapet(b, P, w - 2 * s, d - 2 * s, 0, h, { up: 0.6, t: 0.9, drop: 0.45 }); roof = [-w / 2 + s + 0.9, -d / 2 + s + 0.9, w / 2 - s - 0.9, d / 2 - s - 0.9];
-    for (const [a, c, n] of [[[-w / 2, d / 2], [w / 2, d / 2], [0, 1]], [[-w / 2, -d / 2], [w / 2, -d / 2], [0, -1]], [[w / 2, -d / 2], [w / 2, d / 2], [1, 0]], [[-w / 2, -d / 2], [-w / 2, d / 2], [-1, 0]]]) if (Math.hypot(c[0] - a[0], c[1] - a[1]) > 17) ribs(b, shade(col, 1.06), [a[0] - n[0] * s, a[1] - n[1] * s], [c[0] - n[0] * s, c[1] - n[1] * s], n, 0, h + 0.6, { step: 9, wide: 1.8, foot: s, head: 0.2, ends: 3 });
+    for (const [a, c, n] of [[[-w / 2, d / 2], [w / 2, d / 2], [0, 1]], [[-w / 2, -d / 2], [w / 2, -d / 2], [0, -1]], [[w / 2, -d / 2], [w / 2, d / 2], [1, 0]], [[-w / 2, -d / 2], [-w / 2, d / 2], [-1, 0]]]) if (Math.hypot(c[0] - a[0], c[1] - a[1]) > 17) ribs(b, shade(col, 1.06), [a[0] - n[0] * s, a[1] - n[1] * s], [c[0] - n[0] * s, c[1] - n[1] * s], n, 0, h + 0.6, { step: 9, wide: 1.8, foot: Math.max(s, 0.6), head: 0.2, ends: 3 });
   } else if (kind === 'step') {
     const s1 = 0.8, s2 = Math.min(3, Math.min(w, d) * 0.16), h1 = Math.max(hp + FL, Math.round(h * 0.58 / FL) * FL), c1 = Math.min(1.8, Math.min(w, d) * 0.1), low = rectPoly(w - 2 * s1, d - 2 * s1, c1);
     prism(b, 'fort', shade(col, 0.8), full, 0, hp, { poly1: foot, top: false }); ledge(b, 'wall', P.plinthTop, foot, rectPoly(w - 2 * s1, d - 2 * s1), hp); prism(b, 'fort', col, low, hp, h1, { top: false });
@@ -78,11 +79,11 @@ export function fortBlock(b, P, R, w, d, h, o = {}) {
     prism(b, 'fort', shade(col, 0.94), up, h1 + 0.8, h, { top: false }); roofY = parapet(b, P, W2, D2, c1, h); roof = [-W2 / 2 + 0.8, -D2 / 2 + 0.8, W2 / 2 - 0.8, D2 / 2 - 0.8];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) rib(b, P.rib, [sx * (W2 / 2 - c1 * 0.5), sz * (D2 / 2 - c1 * 0.5)], [sx * 0.7071, sz * 0.7071], h1 + 0.8, h + 1.6, 1.5, s2 * 0.9, 0.25);
   } else {
-    const keep = kind === 'keep', s = keep ? 1.1 : 0.9, c = keep ? 0 : Math.min(2.4, Math.min(w, d) * 0.12), W = w - 2 * s, D = d - 2 * s, body = rectPoly(W, D, c);
-    prism(b, 'fort', shade(col, 0.8), full, 0, hp, { poly1: foot, top: false }); ledge(b, 'wall', P.plinthTop, foot, rectPoly(W, D), hp);
-    const crown = keep && h > 8 * FL ? 2 * FL : 0, hb = h - crown; prism(b, 'fort', col, body, hp, hb, { top: false });
+    const keep = kind === 'keep', s = tight ? 0.2 : keep ? 1.1 : 0.9, c = keep || tight ? 0 : Math.min(2.4, Math.min(w, d) * 0.12), W = w - 2 * s, D = d - 2 * s, body = rectPoly(W, D, c);
+    prism(b, 'fort', shade(col, 0.8), full, 0, hp, { poly1: tight ? body : foot, top: false }); if (!tight) ledge(b, 'wall', P.plinthTop, foot, rectPoly(W, D), hp);
+    const crown = keep && !tight && h > 8 * FL ? 2 * FL : 0, hb = h - crown; prism(b, 'fort', col, body, hp, hb, { top: false });
     const sides = [[[-W / 2, D / 2], [W / 2, D / 2], [0, 1]], [[-W / 2, -D / 2], [W / 2, -D / 2], [0, -1]], [[W / 2, -D / 2], [W / 2, D / 2], [1, 0]], [[-W / 2, -D / 2], [-W / 2, D / 2], [-1, 0]]];
-    for (const [a, e, n] of sides) { const len = Math.hypot(e[0] - a[0], e[1] - a[1]), long = n[0] ? d >= w : w >= d; if (keep || long || len > 20) ribs(b, P.rib, a, e, n, hp, hb + (crown ? 0.8 : 1.5), { wide: 1.2, foot: s - 0.35, head: keep ? 0.4 : 0.25, ends: c + (keep ? 3 : 1.4) }); }
+    for (const [a, e, n] of sides) { const len = Math.hypot(e[0] - a[0], e[1] - a[1]), long = n[0] ? d >= w : w >= d; if (keep || long || len > 20) ribs(b, P.rib, a, e, n, hp, hb + (crown ? 0.8 : 1.5), { wide: 1.2, foot: tight ? 0.5 : s - 0.35, head: keep ? 0.4 : 0.25, ends: c + (keep ? 3 : 1.4) }); }
     if (keep) for (const sx of [-1, 1]) for (const sz of [-1, 1]) prism(b, 'wall', P.rib, rectPoly(2.6, 2.6, 0, sx * (w / 2 - 1.3), sz * (d / 2 - 1.3)), hp, hb + (crown ? 1.4 : 2.4), { top: shade(P.rib, 1.08), skip: i => false });
     if (crown) {
       const s2 = 1.6, W2 = W - 2 * s2, D2 = D - 2 * s2; prism(b, 'wall', P.band, body, hb, hb + 0.8, { top: false }); ledge(b, 'wall', P.cap, body, rectPoly(W - 1.1, D - 1.1), hb + 0.8); ledge(b, 'wall', P.deck, rectPoly(W - 1.1, D - 1.1), rectPoly(W2, D2), hb + 0.8);
@@ -118,7 +119,19 @@ const GROUND = (steel, brick, slat) => `float op=RECT(0.,1.42,1.22,1.34),k=s1;
       else if(k<.86){float dg=min(abs(f.x*1.1-(f.y-1.42)),abs(f.x*1.1+(f.y-1.42)));g=${steel}*(.8+.35*n)*(1.-.4*(1.-smoothstep(.04,.12,dg))*far);g=mix(g,vec3(.17,.08,.04),smoothstep(.55,.7,fbm(vWP*2.3+4.))*.5);}
       else op=0.;
       diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.3*(RECT(0.,1.42,1.34,1.46)-op)),g,op);`;
+/* C-105：干净版，给游戏里的第八街区用。和两座城的墙同一种说法（look.js 的 CLEAN）：板缝、脚下一道暗，没有污水痕和剥落；窗开得比上面两版大，拉远了还读得出一排排黑窗。 */
+const CLEAN_WALL = night => HEAD.replace('n=fbm(vWP*.9),m2=fbm(vWP*.21+3.)', 'n=vn(vWP*.83)') + `diffuseColor.rgb*=mix(.95,1.05,n);vec3 fEm=vec3(0.);
+  if(side>.5){` + GRID + `
+    vec2 pq=abs(fract(vec2(U/6.,vWP.y/3.2))-.5),pf=vec2(aa.x/6.,aa.y/3.2);diffuseColor.rgb*=(1.-.26*max(smoothstep(.490-pf.x,.495,pq.x),smoothstep(.484-pf.y,.492,pq.y))*(1.-smoothstep(.1,.4,max(pf.x,pf.y))))*(.95+.10*h31(vec3(floor(U/6.),cell.y,pn)));
+    if(cell.y>.5){
+      float has=step(.12,s3)*step(.10,h31(vec3(cell.x,pn,3.)))*(1.-isB),gl=RECT(0.,1.72,.92,.74)*has,board=step(.80,s2);
+      vec3 w=mix(${night ? 'vec3(.010,.013,.017)' : 'vec3(.020,.027,.034)+vec3(.030,.036,.044)*step(.55,s1)*smoothstep(-.4,.9,f.y-1.4+f.x*.5)'},diffuseColor.rgb*.42,board);w*=1.-.5*RECT(0.,1.72,.04,.74)*(1.-board);
+      diffuseColor.rgb=mix(diffuseColor.rgb,w,gl);${night ? 'float on=step(.84,s1)*(1.-board);fEm=mix(vec3(1.,.50,.16),vec3(1.,.70,.36),s2)*on*gl*(1.-.5*RECT(0.,1.72,.04,.74))*.8;' : ''}
+    }else{` + (night ? GROUND('vec3(.105,.11,.115)', 'vec3(.17,.12,.10)', 'vec3(.085,.095,.10)') : GROUND('vec3(.17,.18,.19)', 'vec3(.30,.17,.12)', 'vec3(.10,.11,.12)')) + `}
+    diffuseColor.rgb*=1.-.34*(1.-smoothstep(0.,2.6,vWP.y));
+  }`;
 export const FORT = {
+  clean: { day: { color: CLEAN_WALL(false) }, night: { color: CLEAN_WALL(true), emit: 'totalEmissiveRadiance+=fEm*vPow;' } },
   night: {
     color: HEAD + `diffuseColor.rgb*=mix(.6,1.16,n)*mix(.86,1.1,m2);float st=fbm(vec3(vWP.x*2.6,vWP.y*.16,vWP.z*2.6));diffuseColor.rgb*=mix(1.,smoothstep(.2,.62,st)*.6+.46,side);diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,2.4,vWP.y));
   vec3 fEm=vec3(0.);

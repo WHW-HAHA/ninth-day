@@ -85,7 +85,7 @@ export function below(S, p, range, dir = p.aim, far = p.aimR) {
  * clear. Returns where the last of them ended, { x, z, c }, or null when there was nobody.
  */
 function burst(S, p, find, half, n, w) {
-  let end = null; for (let k = 0; k < 5; k++) { const h = find(); if (!h || h.at < 0) break; const { c } = h; end = { x: h.x, z: h.z, c }; n -= into(S, p, h, half, n, w) / S.field.toll; if (n < 0.05 || S.field.walkers[c] + S.field.runners[c] > BULLET.blocks) break; } return end;
+  let end = null; for (let k = 0; k < 5; k++) { const h = find(); if (!h || h.at < 0) break; const { c } = h; end = { x: h.x, z: h.z, c }; S.field.spent = 0; into(S, p, h, half, n, w); n -= S.field.spent; if (n < 0.05 || S.field.walkers[c] + S.field.runners[c] > BULLET.blocks) break; } return end;
 }
 const edge = (L, v) => { const m = L.size / 2 - 1; return Math.max(-m, Math.min(m, v)); };                    // the end of the map, and of what the wire can name
 const shot = (S, p, w, tx, tz, ft = 0) => S.ev({ t: 'shot', slot: p.slot, w, x: p.x, z: p.z, y: p.y, tx: edge(S.L, tx), tz: edge(S.L, tz), ft });
@@ -117,7 +117,7 @@ const MAIN = {
     S.ev({ t: 'shot', slot: p.slot, w: 'cannon', x: p.x, z: p.z, y: p.y, tx, tz, ft: 0, from: s.at }); S.ev({ t: 'blast', x: tx, z: tz, r: M.r, w: 'cannon' });
     const hits = []; for (let d = 0; d < len - 0.1; d += bit) hits.push({ x: x + dx * d, z: z + dz * d, dx, dz, len: bit, half: M.half }); hits.push({ x: tx, z: tz, r: M.r }); S.wipe(hits, p.slot, 'cannon');
     for (const o of S.state.foes) { const fx = o.x - x, fz = o.z - z, t = fx * dx + fz * dz, r = FOES[o.type].r; if ((t > -r && t < len + r && Math.abs(fx * dz - fz * dx) < r + M.half) || Math.hypot(o.x - tx, o.z - tz) < r + M.r * 0.6) S.hitFoe(o, foe, p.slot); }
-    S.ruin.shell(tx, tz, dx, dz, p.slot); p.ammo--; p.reload = M.period * S.up(p, 'period'); return 0;
+    S.ruin.shell(tx, tz, dx, dz, p.slot, M.r); p.ammo--; p.reload = M.period * S.up(p, 'period'); return 0;
   },
   /** Takes the thickest spot near the aim and sends a rocket there (`count` of them, `every` seconds apart). */
   rain(S, p, q, M) {
@@ -139,7 +139,24 @@ const MAIN = {
     shot(S, p, 'gun', h[0], h[1]); S.kill(h[0], h[1], M.r, M.n * S.up(p, 'n'), p.slot, 'gun', c => spies(S, p, S.L.cellX(c), S.L.cellZ(c))); S.hitFoes(h[0], h[1], 2, M.foe * S.up(p, 'foe'), p.slot, f => marks(S, p, f), 'gun');      // nor anybody round the corner of a house
     p.ammo = Math.max(0, p.ammo - M.use); p.heat += M.heat * S.up(p, 'heat') / q.pace; if (p.heat >= 1) { p.heat = 1; p.hot = true; } return M.period;
   },
+  /** The machine gun on the jeep's roof: bullets like everybody's, stopped by the first body; one belt after the other. */
+  mule(S, p, q, M) {
+    if (p.reload > 0 || p.ammo < 1) return 0; const f = foeInCone(S, p, M.range, p.bot ? 0.35 : AUTO.cone), h = burst(S, p, () => firstHit(S, p, M.range), M.r, M.n * S.up(p, 'n') * (f ? 0.5 : 1), M.w); if (!f && !h) return 0;
+    shot(S, p, M.w, f ? f.x : h.x, f ? f.z : h.z); if (f) S.hitFoe(f, M.foe * S.up(p, 'foe'), p.slot, M.w); belt(p, M); return M.period * S.up(p, 'period');
+  },
+  /** The autocannon: its shells go through the first body and burst a few metres on. Everybody in that strip is dead, and any elite in it is hurt. */
+  herd(S, p, q, M) {
+    if (p.reload > 0 || p.ammo < 1) return 0; const f = foeInCone(S, p, M.range, p.bot ? 0.35 : AUTO.cone), h = f ? null : firstHit(S, p, M.range); if (!f && !h) return 0;
+    let x, z, dx, dz, len = M.pierce; if (f) { const d = Math.hypot(f.x - p.x, f.z - p.z) || 1, o = stop(S, p.x, p.z, Math.atan2(f.x - p.x, f.z - p.z), d); dx = (f.x - p.x) / d; dz = (f.z - p.z) / d; const at = o.at >= 0 ? Math.min(o.at, d) : Math.max(0, d - 1); x = p.x + dx * at; z = p.z + dz * at; len = Math.min(len, Math.max(1, o.wall - at)); }        // on its way to an elite that stands taller than the crowd it still takes the first few of them
+    else { ({ x, z, dx, dz } = h); len = Math.min(len, Math.max(1, stop(S, x, z, Math.atan2(dx, dz), len, Infinity).wall)); }
+    shot(S, p, M.w, x + dx * len, z + dz * len); const n = S.wipe([{ x, z, dx, dz, len, half: M.half }], p.slot, M.w); if (h && n < M.n) burst(S, p, () => firstHit(S, p, M.range), M.half, M.n - n, M.w);       // at least M.n men a shell, also where they come one by one
+    const foe = M.foe * S.up(p, 'foe'); if (f) S.hitFoe(f, foe, p.slot, M.w);
+    for (const o of S.state.foes) { if (o === f || FOES[o.type].soft) continue; const fx = o.x - x, fz = o.z - z, t = fx * dx + fz * dz, r = FOES[o.type].r; if (t > -r && t < len + r && Math.abs(fx * dz - fz * dx) < r + M.half) S.hitFoe(o, foe, p.slot, M.w); }
+    belt(p, M); return M.period * S.up(p, 'period');
+  },
 };
+/** So many rounds are gone; a belt or a magazine that is empty is changed, as long as there is another. */
+function belt(p, M) { const was = Math.ceil(p.ammo / M.mag); p.ammo = Math.max(0, p.ammo - M.use); if (p.ammo > 0 && Math.ceil(p.ammo / M.mag) < was) p.reload = M.change; }
 /** What is worth a rocket within 15 m of a place: an elite, else the thickest cell if there are enough people around it. [x, z] or null. Lit or not if the player points there. */
 export function spot(S, p, x, z) {
   const M = UNITS.rain.main, F = S.field, see = c => p.aimed || S.sees(p, c); let best = 1, tx = 0, tz = 0;
@@ -220,11 +237,17 @@ function drone(S, p, q) {
   list.sort((a, b) => a[0] - b[0]); let n = D.n * S.up(p, 'an'), to = null, tries = 0;
   for (const [, c, f] of list) {
     if (f ? !sees(L, p.x, D.y, p.z, f.x, FOES[f.type].chest, f.z) : !see(c)) continue; const x = f ? f.x : L.cellX(c), z = f ? f.z : L.cellZ(c); to ??= [x, z];
-    if (f) { S.hitFoe(f, D.foe, p.slot, D.w); break; } n -= S.kill(x, z, D.r, n, p.slot, D.w, see) / F.toll; if (n < 0.05 || ++tries > 4) break;
+    if (f) { S.hitFoe(f, D.foe, p.slot, D.w); break; } F.spent = 0; S.kill(x, z, D.r, n, p.slot, D.w, see); n -= F.spent; if (n < 0.05 || ++tries > 4) break;
   }
   if (to) S.ev({ t: 'shot', w: D.w, slot: p.slot, tx: edge(S.L, to[0]), tz: edge(S.L, to[1]), n: D.rounds });
 }
 
+/** Where a carrier's missile goes: { x, z, f }. The elite pointed at; else the nearest one in reach that some lamp shows; else the place pointed at, or the wall before it. */
+export function lock(S, p, A = UNITS.herd.ability) {
+  const list = S.state.foes.filter(f => f.hp > 0 && !FOES[f.type].soft).map(f => ({ f, d: Math.hypot(f.x - p.x, f.z - p.z), off: Math.abs(wrap(Math.atan2(f.x - p.x, f.z - p.z) - p.aim)) })).filter(o => o.d >= A.min && o.d <= A.range && clear(S.L, p.x, p.z, o.f.x, o.f.z));
+  const near = list.filter(o => o.off <= A.cone && (p.aimed || S.spots(p, o.f))).sort((a, b) => a.off * a.d - b.off * b.d)[0] ?? list.filter(o => S.spots(p, o.f)).sort((a, b) => a.d - b.d)[0]; if (near) return { x: near.f.x, z: near.f.z, f: near.f };
+  const far = Math.max(A.min, Math.min(A.range, p.aimR)), at = wall(S, p, p.aim, far); return { x: p.x + Math.sin(p.aim) * at, z: p.z + Math.cos(p.aim) * at, f: null };
+}
 /** Returns false when there is nothing to fire it with. */
 export function ability(S, p) {
   const U = UNITS[p.kind], A = U.ability, sx = Math.sin(p.aim), sz = Math.cos(p.aim), q = S.priv[p.slot];
@@ -237,6 +260,9 @@ export function ability(S, p) {
   } else if (p.kind === 'rain') {                                      // everything left in the pod, in one go
     const [x, z] = mark(p, U.main), d = Math.hypot(x - p.x, z - p.z); q.ripple = { x, z, n: p.ammo, every: A.every, t: 0, skill: true };
     S.ev({ t: 'salvo', slot: p.slot, tx: edge(S.L, x), tz: edge(S.L, z), r: (U.main.spread + U.main.scatter * S.up(p, 'scatter') * d) * A.wide + U.main.r * S.up(p, 'r') * S.up(p, 'ar'), n: p.ammo, ft: U.main.flight + d / U.main.velocity });
+  } else if (p.kind === 'mule') S.crates.put(p);
+  else if (p.kind === 'herd') {                                        // one missile, over people's heads but not through houses
+    const o = lock(S, p, A), d = Math.hypot(o.x - p.x, o.z - p.z), ft = d / A.velocity; shot(S, p, A.w, o.x, o.z, ft); S.blasts.push({ t: ft, x: o.x, z: o.z, r: A.r, foe: A.foe * S.up(p, 'an'), slot: p.slot, w: A.w, prey: o.f });
   } else if (p.kind === 'wick') { p.gat = A.time * S.up(p, 'time') + A.draw; q.t2 = A.draw; q.sweep = 0; q.t3 = A.draw + DT; q.tube = A.rocket.draw; S.ev({ t: 'gatling', slot: p.slot, on: true }); }
   else {                                                               // left, right, left, right: all to one place
     let [x, z] = strikeMark(p.x, p.z, p.aim, p.aimR); if (!spies(S, p, x, z)) { const o = below(S, p, A.range); if (o && Math.hypot(o[0] - p.x, o[1] - p.z) >= A.min) [x, z] = o; }      // a house in the way: whoever is in sight nearest to it
@@ -250,7 +276,7 @@ export function ability(S, p) {
 export function stepBlasts(S) {
   let k = 0; const list = S.blasts;
   for (const b of list) {
-    b.t -= DT; if (b.t > 0) { list[k++] = b; continue; }
+    b.t -= DT; if (b.prey?.hp > 0) { b.x = b.prey.x; b.z = b.prey.z; } if (b.t > 0) { list[k++] = b; continue; }       // prey: a missile stays with whom it was sent after
     S.ev({ t: 'blast', x: b.x, z: b.z, r: b.r, w: b.w });
     if (b.w === 'acid') { for (const p of S.state.players) if (!p.down && Math.hypot(p.x - b.x, p.z - b.z) < b.r + 1) S.hurt(p, p.y > 5 ? b.dmg * b.air : b.dmg); if (b.gate >= 0) S.hitGate(b.gate, b.gateDmg); if (b.towerDmg) S.hitTower(b.towerDmg); continue; }
     S.ruin.blast(b); if (b.house) continue;                                             // it met a house on its way, high above the street

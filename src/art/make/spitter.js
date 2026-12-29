@@ -1,5 +1,6 @@
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
+import { glare } from './beast-kit.js';
 
 const S = [-1, 1];
 const mix3 = (lo, hi, ny) => lo + (hi - lo) * Math.max(0, ny);  // sacs are darker on top: the fluid settles
@@ -14,7 +15,7 @@ export default function makeSpitter() {
   const T = (part, a, b, r0, r1) => { k.on(part); k.tube('hide', skin, a, b, r0, r1, 5); };
   for (const s of S) { const a = s < 0 ? 'L' : 'R'; k.bone('arm' + a, 'spine', s * .34, 1.84, -.08); k.bone('fore' + a, 'arm' + a, s * .56, 1.34, .0); T('arm' + a, [s * .32, 1.86, -.08], [s * .57, 1.32, .0], .085, .055); T('fore' + a, [s * .56, 1.38, -.02], [s * .64, .78, .3], .062, .042); k.tube('hide', C.spitClaw, [s * .64, .82, .28], [s * .66, .5, .46], .07, .01, 4);
     k.bone('thigh' + a, 'hips', s * .12, 1.04, -.04); k.bone('shin' + a, 'thigh' + a, s * .22, .56, .12); T('thigh' + a, [s * .11, 1.06, -.05], [s * .22, .52, .13], .1, .065); T('shin' + a, [s * .22, .58, .12], [s * .22, .06, -.08], .068, .045); k.cbox('hide', C.spitClaw, s * .2, 0, .04, .12, .08, .3, 0); }
-  k.on('head'); for (const s of S) k.cbox('eye', C.spitEye, s * .06, 2.42, .33, .035, .03, .03, 0);
+  k.on('head'); for (const s of S) { const n = k.a.s.length; k.cbox('eye', C.beastEye, s * .06, 2.42, .33, .035, .03, .03, 0); glare(k, n, 6.5); }
   k.on('spine'); k.halo(C.acid, .13, 0, 1.5, .3, 1.0, .006);
   return k.done('spitter', { at: { muzzle: [0, .5, .3] } });
 }

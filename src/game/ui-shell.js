@@ -1,7 +1,7 @@
 // What the interface needs besides the match itself (C-087): the two packed typefaces, the place the match is in, and the fixed words of the two pages before and after it.
 // Nothing here runs in the game loop. The fonts never hold the start up: the page is laid out in system type first and they are swapped in when decoded (the blocks are anchored, so nothing moves).
 import { SERIF, COND5, COND7 } from '../ui/fonts.js';
-import { T } from './text.js';
+import { T, ZH } from './text.js';
 import { badge, where } from './ui-frame.js';
 
 /** { city, name, sub, no, roman, mark (a colour), arsenal }: city= and arsenal= of the address; block 8 and no arsenal when they are missing. */
@@ -28,3 +28,11 @@ if ($('end')) {
     if (mm?.width && em) { em.width = mm.width; em.height = mm.height; em.getContext('2d').drawImage(mm, 0, 0); }
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
+/* ---------- the way back (QA-004): one quiet link on each of the two pages, none during a match, where a slip of the hand would throw it away. An app on the home screen of a tablet has no back button.
+   Shown when the player came from the portal, or when a portal lies next to this page. The look is that of the day and night switch; at least 44 pixels high under a finger. ---------- */
+function wayBack() {
+  const css = document.createElement('style'); css.textContent = '.home{box-sizing:border-box;display:grid;place-items:center;font:inherit;color:var(--dim);text-decoration:none;white-space:nowrap;padding:0 1.1em;border:1px solid var(--rule);transition:color .2s}.home:hover{color:var(--ink)}.home:focus-visible{outline:2px solid var(--amber);outline-offset:2px}.mob .home{min-height:44px}#end .nx{display:flex;gap:.8em;align-items:stretch;margin-top:1.2em}#end .nx .btn{margin-top:0}@media (max-height:520px){#end .nx{margin-top:.6em}}'; document.head.append(css);
+  const link = () => Object.assign(document.createElement('a'), { className: 'home', href: 'portal.html', textContent: ZH ? '返回主页' : 'Main page' }), go = $('go'), again = $('again'); go?.append(link());
+  if (again) { const row = document.createElement('div'); row.className = 'nx'; again.replaceWith(row); row.append(again, link()); }
+}
+if ($('start')) { if (new URLSearchParams(location.search).get('from') === 'portal') wayBack(); else if (location.protocol.startsWith('http')) fetch('portal.html', { method: 'HEAD' }).then(r => r.ok && wayBack(), () => {}); }      // from a file there is nobody to ask

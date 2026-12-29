@@ -112,7 +112,7 @@ export function createBeasts(S) {
     if (f.state === 'charge') { for (const p of state.players) if (!p.down && p.y < 5 && hypot(p.x - f.x, p.z - f.z) < F.r + 2) { S.hurt(p, F.unit * DT * 4); shove(p, sin(f.ry), cos(f.ry), 1.5); } } else if (f.hitT <= 0 && near(f, F.reach - 1)) { act('hit'); return; }
     const t = roadField(L).next[L.cellOf(f.x, f.z)]; if (t < 0) return; const g = at[t]; if (g < 255 && !state.gates[g].broken) { f.wall = g; act('ram'); return; }
     if (field.shut[t] & 4) { const o = S.fort?.postAt(t); if (o) S.fort.hit(o, 1e9); }
-    const dx = L.cellX(t) - f.x, dz = L.cellZ(t) - f.z, d = hypot(dx, dz) || 1, v = min(d, F.speed * DT * (f.state === 'charge' ? F.rage.pace : 1)); f.x += dx / d * v; f.z += dz / d * v; turn(f, atan2(dx, dz), 0.9);
+    const dx = L.cellX(t) - f.x, dz = L.cellZ(t) - f.z, d = hypot(dx, dz) || 1, v = min(d, F.speed * DT * (f.state === 'charge' ? F.rage.pace : 1)); f.x += dx / d * v; f.z += dz / d * v; turn(f, atan2(dx, dz), 0.9); S.ruin.shoulder(f, F.reach);
   }
 
   return S.beasts = {

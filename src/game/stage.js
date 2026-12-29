@@ -21,7 +21,8 @@ const WHOLE = L.free ? { h: (L.bounds.z1 - L.bounds.z0) * 1.1, w: (L.bounds.x1 -
 
 export function createStage(tierName) {
   let T = TIERS[tierName], scale = 1, W = 1, H = 1;
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.domElement.id = 'view'; document.body.prepend(renderer.domElement); renderer.info.autoReset = false;
+  let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); } catch (e) { dispatchEvent(new Event('nocard')); throw e; }      // gl-lost.js has the page for it
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.domElement.id = 'view'; document.body.prepend(renderer.domElement); renderer.info.autoReset = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 20, 900); camera.layers.enable(1);
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: T.aa })); composer.addPass(new RenderPass(scene, camera));
   const bl = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.6, 1.15), full = bl.setSize.bind(bl); bl.setSize = (w, h) => full(w / 2, h / 2); bl.enabled = T.bloom; composer.addPass(bl);

@@ -9,7 +9,7 @@ import { DAY } from './day.js';
 import { puffs } from './fx.js';
 import { AIR, airUniforms } from './airlight.js';
 import { PREMUL, quad } from './pool.js';
-import { ashU, burns, LOST_N } from './ash-map.js';
+import { ashU, burns, LOST_N, GRID_FULL } from './ash-map.js';
 
 const { sin, cos, hypot, min, max, floor, PI } = Math, clamp = (v, a, b) => min(b, max(a, v));
 
@@ -61,6 +61,7 @@ export function createAsh({ scene, fx, rig, tier, ground }) {
   /* ---------- which places burn ---------- */
   const lost = ashU.tLost.value, ld = lost.image.data, lineOf = new Uint8Array(LOST_N * LOST_N).fill(255), S8 = L.size / LOST_N, fronts = [];   // fronts: lines whose ash is still spreading
   for (let j = 0; j < LOST_N; j++) for (let i = 0; i < LOST_N; i++) { const q = L.zoneAt((i + 0.5) * S8 - L.size / 2, (j + 0.5) * S8 - L.size / 2); if (q !== 255) lineOf[j * LOST_N + i] = L.zones[q].line; }
+  const grid = (k, v) => ashU.uGrid.value.setComponent(k, v);              // the survey grid of a line of defence (ash-map.js: SURVEY): all of it at once for now
   const base = ld.slice(), down = [0, 0, 0], fires = [], smokes = []; let cap = CAP[tier] ?? CAP.low, pick = 0, now = 0;
   let wide = false; const OUT = { x: 0, z: -290 };                         // wide: the picture is taken from a roof (vista.js) and looks north over the wall
   const FAR = 78;                                                          // metres from the middle of the picture; the map view shows them all
@@ -75,14 +76,14 @@ export function createAsh({ scene, fx, rig, tier, ground }) {
     spots, stats: { fires: 0, smokes: 0 },
     quality(n) { cap = CAP[n] ?? CAP.low; for (const o of spots) { o.kf = o.kg = 0; o.seat = o.seat2 = -1; } fires.length = smokes.length = 0; pick = 0; },
     /** Line k has gone (x, z: where the light fell) or has been taken back. Taken back: the fires go out, the ash stays. */
-    lose(k, x, z) { down[k] = 1e-3; fronts.push({ k, x, z }); for (const o of spots) if (o.line === k) { o.fx = x; o.fz = z; } pick = 0; },
-    relight(k) { down[k] = 0; pick = 0; },
+    lose(k, x, z) { grid(k, GRID_FULL); down[k] = 1e-3; fronts.push({ k, x, z }); for (const o of spots) if (o.line === k) { o.fx = x; o.fz = z; } pick = 0; },
+    relight(k) { grid(k, 0); down[k] = 0; pick = 0; },
     /** At the start of a match, or when somebody comes into one: the state as it stands, without a show. */
-    jump(lines) { ld.set(base); fronts.length = 0; down.fill(0); lines?.forEach((q, k) => { if (q?.lost) { down[k] = 1e4; for (let i = 0; i < ld.length; i++) if (lineOf[i] === k) ld[i] = 255; } }); lost.needsUpdate = true; for (const o of spots) { o.kf = o.kg = 0; o.seat = o.seat2 = -1; } fires.length = smokes.length = 0; pick = 0; },
+    jump(lines) { ld.set(base); fronts.length = 0; down.fill(0); ashU.uGrid.value.set(0, 0, 0); lines?.forEach((q, k) => { if (q?.lost) { grid(k, GRID_FULL); down[k] = 1e4; for (let i = 0; i < lineOf.length; i++) if (lineOf[i] === k) ld[i * 4] = 255; } }); lost.needsUpdate = true; for (const o of spots) { o.kf = o.kg = 0; o.seat = o.seat2 = -1; } fires.length = smokes.length = 0; pick = 0; },
     frame(dt, t, me, over, roof = false) {
       if (roof !== wide) { wide = roof; pick = 0; } now += dt; uT.value = t % 1000; uMe.value.set(me.x, over ? 0 : 1, me.z);
       for (let k = 0; k < 3; k++) if (down[k] > 0 && down[k] < 1e4) down[k] += dt * 60;
-      for (let n = fronts.length - 1; n >= 0; n--) { const f = fronts[n]; f.r = (f.r ?? 0) + dt * 60; if (f.at === floor(f.r / 6)) continue; f.at = floor(f.r / 6); let left = 0; for (let j = 0, i = 0; j < LOST_N; j++) for (let e = 0; e < LOST_N; e++, i++) if (lineOf[i] === f.k && ld[i] < 255) { const v = clamp((f.r - hypot((e + 0.5) * S8 - L.size / 2 - f.x, (j + 0.5) * S8 - L.size / 2 - f.z)) / 40, 0, 1) * 255; if (v > ld[i]) ld[i] = v; if (ld[i] < 255) left++; } lost.needsUpdate = true; if (!left) fronts.splice(n, 1); }
+      for (let n = fronts.length - 1; n >= 0; n--) { const f = fronts[n]; f.r = (f.r ?? 0) + dt * 60; if (f.at === floor(f.r / 6)) continue; f.at = floor(f.r / 6); let left = 0; for (let j = 0, i = 0; j < LOST_N; j++) for (let e = 0; e < LOST_N; e++, i++) if (lineOf[i] === f.k && ld[i * 4] < 255) { const v = clamp((f.r - hypot((e + 0.5) * S8 - L.size / 2 - f.x, (j + 0.5) * S8 - L.size / 2 - f.z)) / 40, 0, 1) * 255; if (v > ld[i * 4]) ld[i * 4] = v; if (ld[i * 4] < 255) left++; } lost.needsUpdate = true; if (!left) fronts.splice(n, 1); }
       if ((pick -= dt) <= 0) { pick = 0.35; choose(); }
       const nf = seats(fires, 'kf', 'seat', cap.fires), ns = seats(smokes, 'kg', 'seat2', cap.smokes), P = cap.puffs; let a = 0, b = 0;
       for (let i = 0; i < nf; i++) { const o = fires[i], j = i * 4; if (!o) { fireB[i * 2] = 0; continue; } o.kf = clamp(o.kf + (o.f ? dt / 1.2 : -dt / 0.9), 0, 1); if (!o.kf && !o.f) { fires[i] = null; o.seat = -1; } else a++; fireA[j] = o.x; fireA[j + 1] = o.y; fireA[j + 2] = o.z; fireA[j + 3] = o.s; fireB[i * 2] = o.kf; fireB[i * 2 + 1] = o.seed; }

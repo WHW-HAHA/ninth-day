@@ -21,7 +21,7 @@ const FL = DIM.FL;
 export const TK = day => { const n = k => C['tk' + k + (day ? 'D' : 'N')], c = k => C['tk' + k]; return { day,
   walls: [1, 2, 3, 4, 5, 6, 7].map(i => n('Wall' + i)), base: n('Base'), shutter: n('Shutter'), roof: n('Roof'), roofs: [n('Roof'), n('Roof'), n('Roof2')], trim: n('Trim'), tile: [n('Tile'), n('Tile2')], wood: n('Wood'), plaster: n('Plaster'), brick: [n('Brick'), n('Brick2')], stone: n('Stone'), steel: n('Steel'), ballast: n('Ballast'), rail: n('Rail'),
   train: n('Train'), trainTop: n('TrainTop'), band: p.trainBand, line: c('TrainLine'), copper: n('Copper'), gravel: n('Gravel'), lantStone: n('LantStone'), leaf: [n('Leaf'), n('Leaf2')], pole: n('Pole'), xfmr: n('Xfmr'), asphalt: n('Asphalt'), lane: n('Lane'), side: n('Side'), curb: n('Curb'),
-  capsule: [n('Capsule'), n('Capsule2')], ac: n('AC'), tank: [n('Tank'), n('Tank2')], stair: n('Stair'), torii: n('Torii'), toriiTop: c('ToriiTop'), far: n('Far'), shop: n('Shop'), canopy: n('Canopy'), dark: n('Dark'), glass: n('Glass'), trunk: c('Trunk'), wire: c('Wire'), rope: c('Rope'), towerRed: c('TowerRed'), towerWhite: c('TowerWhite'),
+  capsule: [n('Capsule'), n('Capsule2')], ac: n('AC'), tank: [n('Tank'), n('Tank2')], stair: n('Stair'), torii: n('Torii'), toriiTop: c('ToriiTop'), far: n('Far'), farRim: n('FarRim'), shop: n('Shop'), canopy: n('Canopy'), dark: n('Dark'), glass: n('Glass'), trunk: c('Trunk'), wire: c('Wire'), rope: c('Rope'), towerRed: c('TowerRed'), towerWhite: c('TowerWhite'),
   neon: [c('NeonRed'), c('NeonRed'), c('NeonYellow'), c('NeonYellow'), c('Warm'), c('NeonMint')], lot: n('Lot'), towerDeck: c('TowerDeck'), towerSteel: c('TowerSteel'), conc: n('Conc'), conc2: n('Conc2'), conc3: n('Conc3'), armor: n('Armor'), girder: n('Girder'), deck: n('Deck'), seam: n('Seam'), pit: n('Pit'), lost: n('Lost'), patch: c('Patch'), signGreen: c('SignGreen'), search: c('Search'), roofF: n('RoofF'), caution: c('Caution'), bone: sc(c('Bone'), 0.5), warm: sc(c('Warm'), p.warm), win: sc(c('Warm'), p.warm * 0.2), lantern: sc(c('Lantern'), p.lantern), lanternPale: sc(c('LanternPale'), p.lantern * 0.75), vendGlow: [sc(c('Warm'), 0.6), sc(c('VendGreen'), 0.5)], vend: [c('VendRed'), c('VendBlue'), c('VendPale')],
   brands: [[c('BrandA'), c('BrandA2'), MODE.pale], [c('BrandB'), c('BrandB2'), MODE.pale], [c('BrandC'), c('BrandC2'), MODE.ink]], board: c('Board'), noren: [c('Noren'), c('NorenRed')], holo: [c('HoloA'), c('HoloB')], beacon: c('Beacon'), lamp: c('StreetLamp'), arch: c('Arch'), platform: c('Platform') }; };
 
@@ -192,9 +192,10 @@ export function holoSign(b, P, R, o = {}) {
   for (let i = 0; i < 4; i++) beam(b, 'metal', P.dark, c[i], c[(i + 1) % 4], r, 3); for (const s of [-1, 1]) beam(b, 'metal', P.dark, [x + s * w / 2, y, z], [x + s * w / 2, y + 0.6, z], r * 1.3, 3);
   o.signs?.add(b, o.kind ?? 'v', o.i ?? Math.floor(R() * 20), MODE.holo, o.col ?? R.pick(P.holo), (o.kind ?? 'v') === 'v' ? Math.min(w, h / 3.1) : w, (o.kind ?? 'v') === 'v' ? h - 0.3 : Math.min(h, w / 4), x, y + 0.6 + h / 2, z);
 }
-/** 场地外的楼：一块黑的方碑，朝镜头的一面零星几粒冷白光点（用现有的 eyes 材质：常亮的白，不归任何街坊）。 */
+/** 街上的方块广告牌：深灰绿的箱体，三面平贴一圈支架色的边框（箱体大小不变），朝镜头的一面零星几粒暖灯。黑的方块和冷白的点只给天算（ART-112）。 */
 export function farBlock(b, P, R, w, d, h, o = {}) {
-  box(b, 'soft', P.far, 0, 0, 0, w, h, d); for (let i = 0, n = o.dots ?? Math.floor(R() * 3); i < n; i++) { const x = (R() - 0.5) * (w - 3), y = 6 + R() * (h - 9); box(b, 'eyes', P.far, x, y, d / 2 + 0.05, 0.9, 0.7, 0.05, 's'); }
+  box(b, 'soft', P.far, 0, 0, 0, w, h, d); for (let i = 0, n = o.dots ?? Math.floor(R() * 3); i < n; i++) { const x = (R() - 0.5) * (w - 3), y = 6 + R() * (h - 9); box(b, 'glow', P.lamp, x, y, d / 2 + 0.05, 0.9, 0.7, 0.05, 's'); }
+  const t = 0.5, rim = (f, x, z, l) => { const ns = f === 's', a = (u, y, wu, hu) => box(b, 'soft', P.farRim, ns ? u : x, y, ns ? z : u, ns ? wu : 0.05, hu, ns ? 0.05 : wu, f); a(0, 0, l, t); a(0, h - t, l, t); a(-l / 2 + t / 2, t, t, h - 2 * t); a(l / 2 - t / 2, t, t, h - 2 * t); }; rim('s', 0, d / 2 + 0.03, w); rim('e', w / 2 + 0.03, 0, d); rim('w', -w / 2 - 0.03, 0, d);
 }
 /** 废弃的无人机航道灯架：两根桅杆撑着一个六角环，环上的灯都灭了。架在高架上方，纯景。o: { span 两根桅杆的间距, hgt } */
 export function droneGate(b, P, R, o = {}) {

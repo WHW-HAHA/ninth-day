@@ -1,4 +1,5 @@
-// 第八街区 · 新外观（C-084，STYLE.md §6）：标准的堡垒街区，像教范里的插图。水泥灰和沙色，没有霓虹、没有招牌；只有编号和教范用语。
+// 第八街区 · 新外观（C-084，STYLE.md §6）：标准的堡垒街区，像教范里的插图。没有霓虹、没有招牌；只有编号和教范用语。
+// C-105 接进了游戏（src/game/block-world.js）：颜色换成和上海、东京同一族的浅水泥灰和炭灰，屋顶上的东西和街上的划线由 src/game/city-dress.js 做，和两座城是同一批。
 // 布局一律来自 src/shared/layout.js（86 栋楼、10 个关口、路、医院、公园、补给点），这里只管样子。全部往 Builder 里加形状，由调用的人合并成每类一个网格。
 // 用到的类：ground、water、wall（素水泥）、fort（有门窗的墙，着色器在 style-fort.js 的 FORT）、far（街区外的楼，用 wall 的材质）、tower、metal、glow、soft（树干）、leaf。
 import { C } from '../tokens.js';
@@ -20,26 +21,26 @@ export function palette(day) {
 export function house(b, F, R, q, T, o = {}) {
   const w = q.x1 - q.x0, d = q.z1 - q.z0, m = Math.min(w, d), cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, r = [R(), R(), R(), R()];
   const kind = q.kind === 'hospital' ? 'slab' : q.floors >= 8 ? 'keep' : q.floors <= 3 && m >= 14 && r[0] < 0.75 ? 'bunker' : q.floors >= 5 && m >= 17 && r[0] < 0.45 ? 'step' : 'slab';
-  b.push(cx, 0, cz); const f = fortBlock(b, F, R, w, d, q.h, { kind, col: q.kind === 'hospital' ? F.hospital : kind === 'keep' ? F.walls[6] : kind === 'step' ? F.walls[2] : kind === 'bunker' ? F.walls[5] : r[3] < 0.7 ? F.walls[3] : F.walls[0] }), [x0, z0, x1, z1] = f.roof, rw = x1 - x0, rd = z1 - z0, long = rw >= rd;
+  b.push(cx, 0, cz); const f = fortBlock(b, F, R, w, d, q.h, { kind, tight: o.bare, col: q.kind === 'hospital' ? F.hospital : kind === 'keep' ? F.walls[6] : kind === 'step' ? F.walls[2] : kind === 'bunker' ? F.walls[5] : r[3] < 0.7 ? F.walls[3] : F.walls[0] }), [x0, z0, x1, z1] = f.roof, rw = x1 - x0, rd = z1 - z0, long = rw >= rd;
   // 街坊号占屋面的大半；屋面够长时号靠一头，另一头放一件大东西
   let hn = Math.min(rd * 0.7, rw * 0.62, 16), nx = 0, nz = 0, piece = null; const sx = r[1] < 0.5 ? -1 : 1;
   if (m >= 11 && Math.max(rw, rd) >= m * 1.45 && Math.max(rw, rd) - hn * 1.1 > 7) { const off = (Math.max(rw, rd) - hn * 1.1) / 2 - 0.6; if (long) nx = -sx * off; else nz = -sx * off; piece = [long ? sx * (rw / 2 - 3.4) : 0, long ? 0 : sx * (rd / 2 - 3.4), 1]; }
   else if (m >= 17) { hn *= 0.82; piece = [sx * (rw / 2 - 3), -(rd / 2 - 3), 0.8]; }
-  if (piece) { b.push(piece[0], f.roofY, piece[1], long ? 0 : PI / 2); roofPiece(b, F, ['tank', 'vent', 'array'][Math.floor(r[2] * 3)], piece[2]); b.pop(); }
+  if (piece && !o.bare) { b.push(piece[0], f.roofY, piece[1], long ? 0 : PI / 2); roofPiece(b, F, ['tank', 'vent', 'array'][Math.floor(r[2] * 3)], piece[2]); b.pop(); }
   // 旧砖修补：朝南那面两肋之间一大片砖（每个街坊最多一栋，block8City 定）。颜色偏红，FORT 着色器看到这个颜色就画砖缝、不开窗
-  if (o.brick && kind === 'slab') { const bw = Math.min(w * 0.46, 13), bx = (r[1] - 0.5) * (w - bw - 3), y0 = 4.3, y1 = Math.max(y0 + 3, q.h * 0.72), zf = d / 2 + 0.07; for (const [u0, u1, top] of [[bx - bw / 2, bx + bw * 0.12, y1], [bx + bw * 0.12, bx + bw / 2, y0 + (y1 - y0) * 0.62]]) face(b, 'fort', F.brick, [[u0, y0, zf], [u1, y0, zf], [u1, top, zf], [u0, top, zf]], [0, 0, 1]); }
+  if (o.brick && kind === 'slab') { const bw = Math.min(w * 0.46, 13), bx = (r[1] - 0.5) * (w - bw - 3), y0 = 4.3, y1 = Math.max(y0 + 3, q.h * 0.72), zf = d / 2 + (o.bare ? -0.13 : 0.07); for (const [u0, u1, top] of [[bx - bw / 2, bx + bw * 0.12, y1], [bx + bw * 0.12, bx + bw / 2, y0 + (y1 - y0) * 0.62]]) face(b, 'fort', F.brick, [[u0, y0, zf], [u1, y0, zf], [u1, top, zf], [u0, top, zf]], [0, 0, 1]); }
   // 屋顶角灯的小灯座：放在离塔最近的那个角上
   const lx = (T.x < cx ? x0 + 0.5 : x1 - 0.5), lz = (T.z < cz ? z0 + 0.5 : z1 - 0.5); prism(b, 'wall', F.band, rectPoly(1.0, 1.0, 0, lx, lz), f.roofY, f.roofY + 0.9, { top: shade(F.band, 1.1) }); prism(b, 'wall', F.hood, rectPoly(0.26, 0.26, 0, lx, lz), f.roofY + 0.9, f.roofY + 2.0, { top: false });
   b.pop();
-  return { x: cx, z: cz, y: f.roofY, w: rw, d: rd, num: { x: cx + nx, z: cz + nz, h: hn, big: m >= 13 }, lamp: [cx + lx, f.roofY + 2.15, cz + lz], kind, zone: q.zone, tris: f.tris, q };
+  return { x: cx, z: cz, y: f.roofY, w: rw, d: rd, num: { x: cx + nx, z: cz + nz, h: hn, big: m >= 13 }, rect: [cx + x0, cz + z0, cx + x1, cz + z1], lamp: [cx + lx, f.roofY + 2.15, cz + lz], kind, zone: q.zone, tris: f.tris, q };
 }
 
 /* ---------------- 静默塔 ---------------- */
 /**
  * 静默塔：广播塔改成的干扰塔（WORLD.md「静默」）。八角的三级台基，四片扶壁夹着塔身，三十米处一圈平台托着四面朝外倾的干扰板，上面是长明灯的灯室、灯罩和桅杆。全高 64 米。
- * T：{ x, z, r }。类：tower（夜里被自己的灯洗亮）、glow（灯室）。返回 { beacon: [x, y, z]（长明灯，两道光从这里出）, cable: { x, y, z, r }（电缆出线的一圈）, tris }。
+ * T：{ x, z, r }。类：tower（夜里被自己的灯洗亮）、glow（灯室）。o.low：游戏里用，到灯罩为止（顶 44.8 米，和原来的灯塔一样高），不要桅杆和桅杆脚下的小干扰板。返回 { beacon: [x, y, z]（长明灯，两道光从这里出）, cable: { x, y, z, r }（电缆出线的一圈）, tris }。
  */
-export function spire(b, F, T) {
+export function spire(b, F, T, o = {}) {
   const n0 = count(b), oct = (r, a0 = PI / 8) => Array.from({ length: 8 }, (_, i) => [Math.cos(a0 + i * PI / 4) * r, Math.sin(a0 + i * PI / 4) * r]), cls = 'tower', dk = F.towerDark, st = F.towerSteel, tw = F.tower;
   b.push(T.x, 0, T.z);
   prism(b, cls, dk, oct(T.r, 0), 0.18, 0.8, { top: shade(dk, 0.9) }); prism(b, cls, dk, oct(12.3, 0), 0.8, 2.4, { top: shade(dk, 0.95) });                // 三级台基
@@ -63,10 +64,10 @@ export function spire(b, F, T) {
   prism(b, cls, tw, rectPoly(5.4, 5.4), 32.3, 37.6, { poly1: rectPoly(4.6, 4.6), top: false }); prism(b, cls, dk, oct(3.9), 37.6, 38.5, { top: shade(dk, 0.9) });
   prism(b, 'glow', F.beacon, oct(2.3), 38.5, 42.7, { top: false });                                                       // 长明灯
   for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; prism(b, cls, st, rectPoly(0.5, 0.5, 0, Math.cos(a) * 3.1, Math.sin(a) * 3.1), 38.5, 42.7, { top: false }); }
-  prism(b, cls, st, oct(4.6), 42.7, 43.1, { top: false }); prism(b, cls, st, oct(4.6), 43.1, 46, { poly1: oct(1.5), cols: [st, shade(st, 1.2)], top: shade(st, 1.3) });      // 灯罩
-  baffle(47.2, 1.7, 3.4, 1.5, 2.9, 0.5, 2);                                                                                // 桅杆脚下的第二层小干扰板
-  prism(b, cls, st, rectPoly(1.0, 1.0), 46, 64, { poly1: rectPoly(0.3, 0.3), top: shade(st, 1.3) });                      // 桅杆和四层横担
-  for (const [y, l] of [[52.6, 9.4], [56.2, 6.8], [59.4, 4.6], [62, 2.6]]) { prism(b, cls, st, rectPoly(l, 0.36), y, y + 0.4, { top: shade(st, 1.3) }); prism(b, cls, st, rectPoly(0.36, l * 0.6), y + 0.9, y + 1.3, { top: shade(st, 1.3) }); }
+  prism(b, cls, st, oct(4.6), 42.7, 43.1, { top: false }); prism(b, cls, st, oct(4.6), 43.1, o.low ? 44.8 : 46, { poly1: oct(1.5), cols: [st, shade(st, 1.2)], top: shade(st, 1.3) });      // 灯罩
+  if (!o.low) baffle(47.2, 1.7, 3.4, 1.5, 2.9, 0.5, 2);                                                                                // 桅杆脚下的第二层小干扰板
+  if (!o.low) prism(b, cls, st, rectPoly(1.0, 1.0), 46, 64, { poly1: rectPoly(0.3, 0.3), top: shade(st, 1.3) });                      // 桅杆和四层横担
+  if (!o.low) for (const [y, l] of [[52.6, 9.4], [56.2, 6.8], [59.4, 4.6], [62, 2.6]]) { prism(b, cls, st, rectPoly(l, 0.36), y, y + 0.4, { top: shade(st, 1.3) }); prism(b, cls, st, rectPoly(0.36, l * 0.6), y + 0.9, y + 1.3, { top: shade(st, 1.3) }); }
   b.pop();
   return { beacon: [T.x, 40.6, T.z], cable: { x: T.x, y: 23.1, z: T.z, r: 6.5 }, tris: count(b) - n0 };
 }
@@ -109,16 +110,17 @@ export function ground(b, L, P, F, lamps, zoneOf) {
 /* ---------------- 整座街区 ---------------- */
 /**
  * 把第八街区的静态模型全部加进 b。L：layout；P：游戏的调色板（夜 STYLES.A.pal，昼 DAYPAL）；F：palette(day)；R：随机数；zoneOf(x, z)：这一点归哪条电路（world.js 的 zoneCirc）。
+ * o（游戏里用，C-105）：bare 屋顶不放大件（由 city-dress.js 放）；low 塔不要桅杆；gone(x, z) 街区外的这一块已经烧平了；outside 收下还立着的外面的楼。
  * 返回 { lamps: [{ p, circ, foot? }]（路灯，给 bakeLights / lampCones）, roofs（每栋楼的屋面数据）, beacon, cable（塔上的出线圈）, hubs（杆塔顶）, cars: [{ x, z, ry }], prints（白昼烘地面用的占地）, walls: [{ gate, x, y, z, n, h }]（关口山墙上写字的位置）, tris: { 各部分的三角形数 } }。
  */
-export function block8City(b, L, P, F, R, zoneOf) {
+export function block8City(b, L, P, F, R, zoneOf, o = {}) {
   const { RV, RH, BX, BZ, EDGE, GATES, TOWER: T } = L, lamps = [], cars = [], prints = [], tris = {}, tick = (k, n0) => { tris[k] = (tris[k] ?? 0) + count(b) - n0; return count(b); }; let n = count(b);
   ground(b, L, P, F, lamps, zoneOf); n = tick('ground', n);
   // 关口两侧的山墙：离关口最近、夹着那条路的两栋楼，朝南的那面不排竖肋，留给大字
   const gable = new Map(); for (const g of GATES) for (const s of [-1, 1]) { let best = null, bd = 90; for (const q of L.buildings) { const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, side = (cx - g.x) * -g.d[1] + (cz - g.z) * g.d[0], along = -((cx - g.x) * g.d[0] + (cz - g.z) * g.d[1]), dd = Math.abs(along) + Math.abs(Math.abs(side) - g.half - 12); if (side * s > 0 && Math.abs(side) < g.half + 40 && along > -30 && dd < bd && q.x1 - q.x0 >= 10 && !gable.has(q.id) && !L.buildings.some(o => o !== q && o.x0 < q.x1 - 1 && o.x1 > q.x0 + 1 && o.z0 >= q.z1 - 1 && o.z0 - q.z1 < 16)) { bd = dd; best = q; } } if (best && !gable.has(best.id)) gable.set(best.id, { g, s }); }
-  const bricked = new Set(), roofs = L.buildings.map(q => { prints.push([q.x0, q.x1, q.z0, q.z1]); const brick = !bricked.has(q.zone) && q.kind !== 'hospital' && q.floors > 3 && q.floors < 8 && q.x1 - q.x0 >= 14 && !gable.has(q.id) && R() < 0.5; const r = house(b, F, R, q, T, { brick }); if (brick && r.kind === 'slab') bricked.add(q.zone); return r; }); n = tick('buildings', n);
+  const bricked = new Set(), roofs = L.buildings.map(q => { prints.push([q.x0, q.x1, q.z0, q.z1]); const brick = !bricked.has(q.zone) && q.kind !== 'hospital' && q.floors > 3 && q.floors < 8 && q.x1 - q.x0 >= 14 && !gable.has(q.id) && R() < 0.5; const r = house(b, F, R, q, T, { brick, bare: o.bare }); if (brick && r.kind === 'slab') bricked.add(q.zone); return r; }); n = tick('buildings', n);
   const walls = []; for (const r of roofs) { const gs = gable.get(r.q.id); if (!gs) continue; const g = gs.g; const q = r.q, top = Math.min(q.h, r.kind === 'step' ? q.h * 0.58 : q.h) - 0.4, lo = r.kind === 'bunker' ? 1.2 : 4.4, w = q.x1 - q.x0; walls.push({ gate: g, s: gs.s, x: r.x, y: (top + lo) / 2 + 0.3, z: q.z1 - (r.kind === 'bunker' ? Math.min(1.5, q.h * 0.14) * ((top + lo) / 2 + 0.3) / q.h : r.kind === 'keep' ? 1.1 : r.kind === 'step' ? 0.8 : 0.9) + 0.06, h: Math.min(top - lo - 1, w * 0.5, 10), slope: r.kind === 'bunker' ? Math.min(1.5, q.h * 0.14) / q.h : 0 }); }
-  { const { x, z, r } = L.helipad; b.add('ground', 'cyl', F.day ? '#8d8a80' : '#55585a', x, 0.2, z, r * 2, 0.06, r * 2); }
+  { const { x, z, r } = L.helipad; b.add('ground', 'cyl', P.pad ?? (F.day ? '#8d8a80' : '#55585a'), x, 0.2, z, r * 2, 0.06, r * 2); }
   { let i = 0; for (const p of L.props) if (p.type === 'tree') { const k = i++ % 7; if (k === 0 || k === 3) tree(b, P, F, R, p.x, p.z, p.s ?? 1, k === 3); } }   // 七棵里留一棵枯树、一个树桩 n = tick('trees', n);
   for (const q of L.lots) for (let k = 0; k * 3 + 3 < q.x1 - q.x0; k++) if (R() < 0.8) cars.push({ x: q.x0 + 2 + k * 3, z: (q.z0 + q.z1) / 2 + (k % 2 ? 5 : -5), ry: k % 2 ? 0 : PI });
   for (let i = 0; i < 150 && cars.length < 100; i++) { const v = R() < 0.5, [c, w] = R.pick(v ? RV : RH), t = R.range(-176, v ? 106 : 176), o = R.pick([-1, 1]) * (w - 1.2); if (nearRoad(t, v ? RH : RV, 7) || GATES.some(g => Math.hypot((v ? c : t) - g.x, (v ? t : c) - g.z) < 34)) continue; const x = v ? c + o : t, z = v ? t : c + o; if (Math.hypot(x - T.x, z - T.z) < 30 || cars.some(q => Math.hypot(q.x - x, q.z - z) < 6)) continue; cars.push({ x, z, ry: (v ? 0 : PI / 2) + R.range(-.1, .1) }); }
@@ -127,11 +129,11 @@ export function block8City(b, L, P, F, R, zoneOf) {
   for (const [x0, x1] of cols) for (const [z0, z1] of rows) {
     if (x0 > -EDGE - 1 && x1 < EDGE + 1 && z0 > -EDGE - 1 && z1 < 116) continue; const side = Math.abs((x0 + x1) / 2) > EDGE && z0 > -200 && z0 < 116;
     for (let x = up3(x0); x < x1 - 9;) { let w = 12 + Math.floor(R() * 6) * 3; if (x1 - x - w < 12) w = dn3(x1) - x; const cut = z1 - z0 > 42 && R() < 0.7 ? up3(z0 + (z1 - z0) * R.range(0.35, 0.65)) : 0;
-      for (const [a, c] of cut ? [[up3(z0), cut - 3], [cut + 3, dn3(z1)]] : [[up3(z0), dn3(z1)]]) if (R() < 0.9) { const back = Math.floor(R() * 3) * 3, floors = F.day ? 1 + (R() < 0.3) : z0 > 140 ? 1 + Math.floor(R() * 2) : side ? 1 + Math.floor(R() * 3) : 2 + Math.floor(R() * R() * 7), a2 = a + (R() < 0.5 ? back : 0); if (w >= 6 && c - a2 >= 6) { prism(b, 'far', shade(F.far, 0.8 + R() * 0.4), [[x, a2], [x + w, a2], [x + w, c], [x, c]], 0, floors * 3.2, { top: shade(F.far, 0.7) }); if (F.day) prints.push([x, x + w, a2, c]); } }
+      for (const [a, c] of cut ? [[up3(z0), cut - 3], [cut + 3, dn3(z1)]] : [[up3(z0), dn3(z1)]]) if (R() < 0.9) { const back = Math.floor(R() * 3) * 3, floors = F.day ? 1 + (R() < 0.3) : z0 > 140 ? 1 + Math.floor(R() * 2) : side ? 1 + Math.floor(R() * 3) : 2 + Math.floor(R() * R() * 7), a2 = a + (R() < 0.5 ? back : 0); if (w >= 6 && c - a2 >= 6) { if (o.gone?.(x, c)) continue; o.outside?.push({ x0: x, x1: x + w, z0: a2, z1: c }); prism(b, 'far', shade(F.far, 0.8 + R() * 0.4), [[x, a2], [x + w, a2], [x + w, c], [x, c]], 0, floors * 3.2, { top: shade(F.far, 0.7) }); if (F.day) prints.push([x, x + w, a2, c]); } }
       x += w + (R() < 0.35 ? 6 : 3); } }
   n = tick('far', n);
-  const tower = spire(b, F, T); n = tick('tower', n);
-  const hubs = [[38, 13], [38, -13], [-38, 13], [-38, -13]].map(([dx, dz]) => { pylon(b, F, T.x + dx, T.z + dz, dz > 0 ? 0.33 : -0.33, 16.5); return { x: T.x + dx, y: 16.6, z: T.z + dz }; });
+  const tower = spire(b, F, T, o); n = tick('tower', n);
+  const hubs = o.bare ? [] : [[38, 13], [38, -13], [-38, 13], [-38, -13]].map(([dx, dz]) => { pylon(b, F, T.x + dx, T.z + dz, dz > 0 ? 0.33 : -0.33, 16.5); return { x: T.x + dx, y: 16.6, z: T.z + dz }; });
   for (const p of L.props) if (p.type === 'lamp') { const out = []; lampShrine(b, { post: F.post, hood: F.hood, lamp: P.lamp }, p.x, p.z, p.ry, true, out); lamps.push({ p: out[0], circ: zoneOf(p.x, p.z), foot: [p.x, p.z] }); }
   for (const [x, z, side] of L.BLOCKED) containers(b, F, R, x, z, side); for (const [x0, z0, x1, z1] of L.fences) wallRun(b, F, x0, z0, x1, z1); n = tick('street', n);
   return { lamps, roofs, beacon: tower.beacon, cable: tower.cable, hubs, cars, prints, walls, tris };

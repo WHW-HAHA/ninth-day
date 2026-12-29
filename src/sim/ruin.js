@@ -4,21 +4,23 @@
 // The map itself is shared by every match in the process, so a match never writes on it. `new Ground(layout)` makes a map of its own (`ground.V`): the same object to everybody who asks it, with its own
 // walk, solid and nav grids, its own unitFree(), and a few things only a map with rubble has (see Ground). A page shows one match at a time, so there the shared map is the one that changes: new Ground(layout, true).
 import { planOf, Ruin, pace, FLOOR, toHouse, toMap, touches } from '../ruin/rules.js';
-import { UNITS, HORDE, FOES, DT } from '../shared/constants.js';
-import { spread } from './field.js';
+import { UNITS, HORDE, FOES, DT, MATCH } from '../shared/constants.js';
+import { spread, Ways } from './field.js';
 
 /** What a cell costs the horde on its way, in tenths of open street. In steps, so that a heap that is slowly trodden down does not send everybody looking for another way all the time; and only by its height now, so that whoever joins late finds the same way. */
 const dear = dm => (dm < 8 ? 10 : dm < 25 ? 33 : min(90, 60 + floor((dm - 25) / 5) * 5));
 const { abs, min, max, round, floor, hypot, ceil } = Math;
 export const RULES = {
-  most: 0.15, units: 14000, bots: 0.4,                                 // share of the city's houses, by volume, that can come down in one match, and never more rubble than this (1.6 cubic metres each: what Block 8 comes to); and how much of that computer players may use up
+  most: 0.15, units: 14000, bots: 0.35, open: 0.25, big: 1300, corner: 0.2, bossShare: 0.3, houses: { bots: 6, boss: 4 },                                 // share of the city's houses, by volume, that can come down in one match, and never more rubble than this (1.6 cubic metres each: what Block 8 comes to); how much of that computer players may use up, and which share of theirs they have from the first wave on (the rest comes wave by wave, so that houses fall all through the night and not all in its first minutes); a house of more units than `big` loses no more than a corner (this share of its bays) to them, or two houses would use up all they have; the share of the boss or the siege beast; and how many houses each of them may begin on in a match: a handful to look at, not a city laid flat. What a person brings down is only held to `most` and `units`
   cover: 16, stump: 11,                                                // decimetres of rubble that stop a bullet and a hand lamp; less along the outer wall of a fallen house, where the ground floor is still standing in pieces
-  steep: { anvil: 25, rain: 8 },                                       // decimetres a vehicle does not climb
+  steep: { anvil: 25, rain: 8, herd: 25, mule: 8 },                                       // decimetres a vehicle does not climb
   hurt: { unit: 28, most: 0.5, floor: 0.12, again: 30 },               // what lands on one of ours: damage a unit of rubble (1.6 cubic metres), at most this share of its full strength in `again` steps, and never below this share. It hurts, it does not kill
   foe: 90,                                                             // damage a unit of rubble does to an elite
   feet: 1 / 40, tracks: 3, boss: 20, wear: 12,                         // decimetres a second: a body's feet, a tank, the boss; at most so many cells told at once
+  ram: 8,                                                              // seconds between two houses the boss leans on as it goes by
   lull: 6, hands: 10,                                                  // between waves at most so many cells a step get one decimetre lower, each cell at most once in two seconds; and a squad clears the nearest heap within so many metres
   route: 20,                                                           // the horde looks for its way again at most every so many steps
+  ways: 96,                                                            // and so many ways round the rubble are kept for the computer players, by goal and kind; the one nobody has asked for the longest goes first
 };
 
 /** The map as it was before anything fell, for good: `base` of every map made from it. */
@@ -39,7 +41,7 @@ export class Ground {
   constructor(L, inPlace = false) {
     this.L = L = L.root ?? L; const { C } = this.F = grain(L.grid); this.plan = planOf(L); this.ruin = null; const B = whole(L), P = this.P = { walk: B.grid.walk, solid: B.grid.solid, nav: B.grid.nav, unitFree: B.unitFree }, V = this.V = inPlace ? L : Object.create(B);
     if (!inPlace) V.grid = { ...B.grid, walk: P.walk.slice(), solid: P.solid.slice(), nav: P.nav.slice() }; V.base = B;
-    V.ground = this; V.heavy = new Uint8Array(C).fill(10); V.slow = new Float32Array(C).fill(1); V.stand = L.solids; this.left = Uint8Array.from(this.plan.bays, b => b.floors); this.high = new Uint8Array(C); this.used = P.walk.slice(); this.heaps = []; this.fallen = false; this.changed = -1; this.ways = new Map(); this.age = 0; this.paid = -1;
+    V.ground = this; V.heavy = new Uint8Array(C).fill(10); V.slow = new Float32Array(C).fill(1); V.stand = L.solids; this.left = Uint8Array.from(this.plan.bays, b => b.floors); this.high = new Uint8Array(C); this.used = P.walk.slice(); this.heaps = []; this.fallen = false; this.changed = -1; this.ways = new Ways(RULES.ways); this.age = 0; this.paid = -1;
     this.whole = new Uint8Array(this.plan.houses.length).fill(1); V.unitFree = (x, z, r) => P.unitFree(x, z, r) || (this.fallen && this.#open(x, z, r)); V.rubble = (x, z) => this.#deep(x, z) / 10;
     V.drag = (kind, x, z) => { if (!this.heaps.length || kind === 'owl') return 1; const d = this.#deep(x, z); return d ? max(0.12, 1 / pace(kind, d)) : 1; };
     V.steep = (kind, x, z, a, b) => { const s = RULES.steep[kind]; if (!s || !this.heaps.length) return false; const h = this.#deep(a, b); return h > s && h > this.#deep(x, z) + 1e-6; };
@@ -84,25 +86,32 @@ export class Ground {
   #way(x, z, kind) {
     const { C, X, Z, at } = this.F, c0 = at(x, z), key = kind + c0, tick = this.ruin.tick; let o = this.ways.get(key); if (o?.age === this.age || this.paid === tick) return o?.d ?? null; this.paid = tick; const { nav } = this.V.grid, { high } = this, limit = RULES.steep[kind] ?? 255; let c = c0;
     if (!nav[c]) for (let k = 0, best = Infinity; k < C; k++) if (nav[k]) { const e = hypot(X(k) - X(c0), Z(k) - Z(c0)); if (e < best) { best = e; c = k; } }
-    const cost = this.cost ??= new Uint8Array(C); for (let k = 0; k < C; k++) cost[k] = high[k] > limit ? 200 : min(200, round(pace(kind, high[k]) * 10)); const d = o?.d ?? new Uint16Array(C); spread(nav, [[c, 0]], d, cost); this.ways.set(key, { d, age: this.age }); return d;
+    const cost = this.cost ??= new Uint8Array(C); cost.fill(10); for (const k of this.heaps) cost[k] = high[k] > limit ? 200 : min(200, round(pace(kind, high[k]) * 10)); o ??= this.ways.add(key, C); spread(nav, [[c, 0]], o.d, cost); o.age = this.age; return o.d;
   }
 }
 
 /* ---------------- the side that decides ---------------- */
 /** S.ruin of a match. S.L is the map of a Ground. The pages follow with the bytes of takeNews() and snapshot() (docs/design/TECH.md, 楼塌怎么同步). */
 export function createRuin(S, on = true) {
-  const { L, state, field } = S, ground = L.ground, { plan } = ground, { C, X, Z, at } = ground.F, landed = [], ruin = new Ruin(e => { if (e.t === 'land') landed.push(e); ruin.log?.push(e); }, plan), books = { spent: 0, bots: 0, houses: new Set() }, limit = min(plan.volume * RULES.most, RULES.units), bruise = [], worn = new Float32Array(C); let turn = 0; ground.bind(ruin);
-  const size = h => { let v = 0; for (let i = h.first; i < h.first + h.count; i++) v += plan.bays[i].area * h.b.floors * FLOOR * 0.3 / 1.6; return v; };
-  /** The books of a match: a house counts in full with its first floor. Computer players may bring down their part and no more, so that they do not take the city apart before a person has had a shot. */
-  ruin.may = (b, by) => { if (books.houses.has(b.house)) return true; const v = size(plan.houses[b.house]), bot = state.players[by]?.bot; if (books.spent + v > limit || (bot && books.bots + v > limit * RULES.bots)) return false; books.spent += v; if (bot) books.bots += v; books.houses.add(b.house); return true; };
+  const { L, state, field } = S, ground = L.ground, { plan } = ground, { C, X, Z, at } = ground.F, landed = [], ruin = new Ruin(e => { if (e.t === 'land') landed.push(e); ruin.log?.push(e); }, plan), books = { spent: 0, bots: 0, boss: 0, nBots: 0, nBoss: 0, houses: new Set(), corners: new Map() }, limit = min(plan.volume * RULES.most, RULES.units), bruise = [], worn = new Float32Array(C); let turn = 0; ground.bind(ruin);
+  const units = i => plan.bays[i].area * plan.bays[i].floors * FLOOR * 0.3 / 1.6, size = h => { let v = 0; for (let i = h.first; i < h.first + h.count; i++) v += units(i); return v; };
+  /** The books of a match. A corner of a house, up to RULES.corner of its bays, is paid for bay by bay; whoever goes on pays for the house as a whole, because from there on it can come down at a stroke. Computer players may bring down their part and
+   * no more, so that they do not take the city apart before a person has had a shot, and the boss its own; nobody's part is anybody else's loss. */
+  ruin.may = (b, by) => {
+    if (books.houses.has(b.house)) return true; const h = plan.houses[b.house], whole = size(h), bot = state.players[by]?.bot, boss = by === 255, paid = books.corners.get(h.id) ?? 0; let down = 0, n = 0; for (let i = h.first; i < h.first + h.count; i++) if (i === b.id || ruin.eff(i) < plan.bays[i].floors) { down += units(i); n++; }
+    const all = n > max(1, h.count * RULES.corner), v = (all ? whole : down) - paid; if (v <= 0) return true;
+    const fresh = paid || n > 1 ? 0 : 1, part = min(1, RULES.open + (1 - RULES.open) * state.wave / MATCH.waves);                    // fresh: nobody has begun on this one yet
+    if (books.spent + v > limit || (bot && ((all && whole > RULES.big) || books.bots + v > limit * RULES.bots || books.nBots + fresh > ceil(RULES.houses.bots * part))) || (boss && (books.boss + v > limit * RULES.bossShare || books.nBoss + fresh > RULES.houses.boss))) return false;
+    books.spent += v; if (bot) { books.bots += v; books.nBots += fresh; } if (boss) { books.boss += v; books.nBoss += fresh; } if (all) books.houses.add(h.id); else books.corners.set(h.id, down); return true;
+  };
   const bayAt = (x, z) => { for (const h of plan.houses) { const b = h.b; if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue; for (let i = h.first; i < h.first + h.count; i++) if (ruin.left[i] && !ground.far(plan.bays[i], x, z)) return plan.bays[i]; } return null; };
   const near = (x, z, r) => plan.houses.some(h => { const b = h.b; if (hypot(max(b.x0 - x, 0, x - b.x1), max(b.z0 - z, 0, z - b.z1)) > r) return false; for (let i = h.first; i < h.first + h.count; i++) if (ruin.left[i] && ground.far(plan.bays[i], x, z) <= r) return true; return false; });
-  const chip = (x, z, dm) => { const c = at(x, z); if (c >= 0 && ruin.high[c]) ruin.tread(c, dm); }, AS = { rocket: 'rocket', bazooka: 'bazooka', strike: 'bomb' };
+  const chip = (x, z, dm) => { const c = at(x, z); if (c >= 0 && ruin.high[c]) ruin.tread(c, dm); }, AS = { rocket: 'rocket', bazooka: 'bazooka', missile: 'bazooka', strike: 'bomb' };
 
   /** What came down in this step: everybody in the street under it is dead, elites are hurt, and so are ours, but never to death. Not the boss by the houses it strikes itself: it did itself so much harm that 67 % of the matches were won instead of 57 % (200 each). */
   function bury() {
     const by = new Map(); for (const e of landed) { const k = e.by; let m = by.get(k); if (!m) by.set(k, m = new Map()); m.set(e.cell, (m.get(e.cell) ?? 0) + e.units); } landed.length = 0;
-    for (const [slot, m] of by) { const hits = []; for (const [c, u] of m) { if (field.walkers[c] + field.runners[c] > 0) hits.push({ c, x: X(c), z: Z(c) }); for (const f of state.foes) if (!(slot === 255 && f.type === 'boss') && abs(f.x - X(c)) < 2 + FOES[f.type].r && abs(f.z - Z(c)) < 2 + FOES[f.type].r) S.hitFoe(f, u * RULES.foe, slot, 'rubble');
+    for (const [slot, m] of by) { const hits = []; for (const [c, u] of m) { if (field.walkers[c] + field.runners[c] > 0) hits.push({ c, x: X(c), z: Z(c) }); for (const f of state.foes) if (slot !== 255 && abs(f.x - X(c)) < 2 + FOES[f.type].r && abs(f.z - Z(c)) < 2 + FOES[f.type].r) S.hitFoe(f, u * RULES.foe, slot, 'rubble');
         for (const p of state.players) if (!p.down && p.kind !== 'owl' && abs(p.x - X(c)) < 2.6 && abs(p.z - Z(c)) < 2.6) { const H = RULES.hurt, o = bruise[p.slot] ??= { t: -1e9, sum: 0 }; if (S.tick - o.t > H.again) { o.t = S.tick; o.sum = 0; } const d = min(u * H.unit, p.maxHp * H.most - o.sum, p.hp - p.maxHp * H.floor); if (d > 0) { o.sum += d; S.hurt(p, d); } } }
       if (hits.length) S.wipe(hits, slot, 'rubble'); }
   }
@@ -121,7 +130,7 @@ export function createRuin(S, on = true) {
   return S.ruin = {
     ruin, ground, books, limit, on, near(x, z, r) { return this.on && near(x, z, r); },          // on: false, and no house takes any harm: the match goes bit for bit as it did before houses could fall (tools/ruin-match.mjs)
     /** Every house stands again and the books are empty: the test ground sets its scene anew. */
-    reset() { ruin.reset(); ruin.tick = S.tick; books.spent = books.bots = 0; books.houses.clear(); landed.length = bruise.length = 0; worn.fill(0); const o = ground.bind(ruin); ground.relight(S.sight, o.houses.size ? o.houses : new Set(plan.houses.map(h => h.id))); ruin.log?.push({ t: 'all' }); S.stale = true; },
+    reset() { ruin.reset(); ruin.tick = S.tick; books.spent = books.bots = books.boss = books.nBots = books.nBoss = 0; books.houses.clear(); books.corners.clear(); landed.length = bruise.length = 0; worn.fill(0); const o = ground.bind(ruin); ground.relight(S.sight, o.houses.size ? o.houses : new Set(plan.houses.map(h => h.id))); ruin.log?.push({ t: 'all' }); S.stale = true; },
     /** A place to try it: the middle of a street, a tall house of several bays squarely in front. Read off the map, so every city has one. near: [x, z] to look around. [x, z, angle], or null. */
     stand([x0, z0]) {
       let best = null; for (const h of plan.houses) { if (h.b.floors < 4 || h.count < 4) continue; const mz = (h.z0 + h.z1) / 2, mx = (h.x0 + h.x1) / 2; for (const [u, v, a, b] of [[h.x0, mz, -1, 0], [h.x1, mz, 1, 0], [mx, h.z0, 0, -1], [mx, h.z1, 0, 1]]) { const [wx, wz] = toMap(h, u, v), [px, pz] = toMap(h, u + a * 21, v + b * 21); let free = true; for (let d = 3; d <= 21 && free; d += 3) { const [qx, qz] = toMap(h, u + a * d, v + b * d); free = L.unitFree(qx, qz, 1.5); } if (!free || !L.unitFree(px, pz, UNITS.anvil.r)) continue;
@@ -132,12 +141,14 @@ export function createRuin(S, on = true) {
       ruin.news.length = 0; ruin.levels.clear(); ruin.step(S.tick);                      // what the last step had to say has been sent, or nobody was listening
       if (landed.length) { if (S.done) landed.length = 0; else bury(); } if (!S.done) trample(); settle();
     },
-    /** A tank round at the end of its way: into the wall ahead, or into a heap. */
-    shell(x, z, dx, dz, slot) { if (!this.on) return; for (let d = 0; d <= 3; d += 0.5) if (bayAt(x + dx * d, z + dz * d)) { ruin.hit('shell', x + dx * d, 2, z + dz * d, slot, dx, dz); return; } for (let d = 0; d <= 3; d += 1) { const c = at(x + dx * d, z + dz * d); if (c >= 0 && ruin.high[c]) { ruin.tread(c, 6); return; } } },
-    /** Anything else that goes off. y: how high, when it is known; else on the roof it came down on, or in the street. */
-    blast(b) { const w = AS[b.w]; if (!w || !this.on) return; const q = bayAt(b.x, b.z); ruin.hit(w, b.x, b.y ?? (b.w === 'bazooka' ? 1.5 : q ? ruin.left[q.id] * FLOOR - 0.2 : 0.5), b.z, b.slot); if (!q) chip(b.x, b.z, 3); },
+    /** A tank round at the end of its way: into the wall ahead, or into a heap; and a burst in the street, r metres wide, into the houses beside it. */
+    shell(x, z, dx, dz, slot, r = 0) { if (!this.on) return; for (let d = 0; d <= 3; d += 0.5) if (bayAt(x + dx * d, z + dz * d)) { ruin.hit('shell', x + dx * d, 2, z + dz * d, slot, dx, dz); return; } for (let d = 0; d <= 3; d += 1) { const c = at(x + dx * d, z + dz * d); if (c >= 0 && ruin.high[c]) { ruin.tread(c, 6); break; } } if (r) ruin.hit('shell', x, 2, z, slot, dx, dz, r); },
+    /** Anything else that goes off. y: how high, when it is known; else on the roof it came down on, or in the street. r: as far as it kills it also shakes the houses (C-100): nobody has to aim at one. */
+    blast(b) { const w = AS[b.w]; if (!w || !this.on) return; const q = bayAt(b.x, b.z); ruin.hit(w, b.x, b.y ?? (w === 'bazooka' ? 1.5 : q ? ruin.left[q.id] * FLOOR - 0.2 : 0.5), b.z, b.slot, 0, 0, q || b.house ? 0 : b.r ?? 0); if (!q) chip(b.x, b.z, 3); },
     /** Something huge strikes at x, z: every wall within `reach` metres shakes. slot 255: nobody of ours. */
     stomp(x, z, reach) { if (this.on) for (const h of plan.houses) { const [u, v] = toHouse(h, x, z), a = max(h.x0, min(h.x1, u)), b = max(h.z0, min(h.z1, v)); if (hypot(a - u, b - v) >= reach) continue; const [X1, Z1] = toMap(h, a, b); ruin.hit('boss', X1, 1, Z1, 255, X1 - x, Z1 - z); } },
+    /** The boss or the siege beast on its way down a street puts its shoulder into the houses it passes, every RULES.ram seconds and only where one is within reach. Nobody is hurt but the wall; whoever stands under what falls is another matter. */
+    shoulder(f, r) { if (!this.on || S.tick < (f.ram ?? 0)) return; f.ram = S.tick + 10; if (!near(f.x, f.z, r + 3)) return; f.ram = S.tick + RULES.ram / DT; this.stomp(f.x, f.z, r + 3); S.ev({ t: 'blast', x: f.x + Math.sin(f.ry) * 3, z: f.z + Math.cos(f.ry) * 3, r, w: 'stomp' }); },
     /** For somebody who points at a house or a heap and not at people: what his gun would hit there, { at, wall, a, house }, or null. */
     wall(p, range) { if (!this.on) return null; const dx = Math.sin(p.aim), dz = Math.cos(p.aim); for (let d = 3; d < range; d++) { const x = p.x + dx * d, z = p.z + dz * d, c = at(x, z); if (c < 0) return null; const heap = L.grid.solid[c] === 2; if (heap || bayAt(x, z)) return p.aimR < d - 6 ? null : { at: max(2, d - 1.5), wall: d - 0.5, a: p.aim, house: true }; if (L.grid.solid[c] && !(plan.cellBay[c] >= 0 && !ground.whole[plan.bays[plan.cellBay[c]].house])) return null; } return null; },   // a cell can lie half in a bay that is gone
     /** How fast an elite gets on where it stands: it climbs what the horde climbs. The boss walks on through what it has brought down itself. */

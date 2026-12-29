@@ -1,13 +1,14 @@
 // What stands on the floor of the two showrooms. Every shape is the game's own; this file only says which files it needs, how it stands, how big it is and where the leader lines end.
 // marks: [bone (a part of the model, '' = the model itself), x, y, z in metres from that bone, side of the picture its label is on, height of the label 0..1, 1 = on top, in sight from every side]. The words are in text.js, in the same order.
 import * as THREE from 'three';
-import { anvil, rain, wick, owl, brute, spitter, boss, TEAM } from '../../game/models.js';
+import * as X from '../../game/models.js';
 import { MAT, stamp } from '../../game/kit.js';
 import { beast } from '../../art/make/beast-pack.js';
 import { resolve } from '../../art/tokens.js';
 import { proto } from './stand-ins.js';
 import { crowd } from './crowd.js'; import { pack } from './pack.js';
 import { MODELS as FILES } from './files.js';
+const { anvil, rain, wick, owl, brute, spitter, boss, TEAM } = X;                         // 牧犬 and 驮马 are taken as X.herd, X.mule: a copy of the game that does not have them yet still builds
 import pSh from '../../../assets/params/foe.packsh.json'; import pTk from '../../../assets/params/foe.packtk.json';
 
 const big = (id, state = 'stand', t = 0, o = {}) => { const G = beast(stamp(proto(id)), MAT.brute); G.userData.pose(t, state, o); return G; };
@@ -21,7 +22,7 @@ const homeward = () => plain(crowd(Array.from({ length: 34 }, (_, i) => { const 
 /** For the small outline on the button: three of a crowd, with air between them. A whole crowd is a smudge at that size. */
 const threeWalkers = () => plain(crowd([[-1.25, .15, 2.1], [0, .62, 4.4], [1.3, .3, 7.7]].map(([x, ph, sd], i) => ({ x, z: 0, ry: -.5, sd, ph, run: i === 2 ? 1 : 0 })))), threeDogs = (p, city) => () => plain(pack(resolve(p), city, [[-1.95, 'trot', .08], [0, 'stand', 0], [1.95, 'trot', .3]].map(([x, state, t], i) => ({ x, z: 0, ry: 1.25, kind: i === 1 ? 0 : i >> 1, state, t, seed: .3 + i * .29 }))));
 
-/** few: what the small outline shows instead (shapes.mjs), with the size it needs. r, h: half width and height in metres that have to fit. y: height of the middle. dim: [key, rim, fill, sky, slab] times the room's light. yaw: how it faces when it has come to rest (degrees; 0 = straight at you). */
+/** slab: it carries one, and an outline of it keeps the line along the slab's upper edge. hush: the bone whose cold faces do not. few: what the small outline shows instead (shapes.mjs), with the size it needs. r, h: half width and height in metres that have to fit. y: height of the middle. dim: [key, rim, fill, sky, slab] times the room's light. yaw: how it faces when it has come to rest (degrees; 0 = straight at you). */
 export const MODELS = {
   'anvil.cn': { make: () => anvil(TEAM.me, 'cn'), r: 5.2, h: 3.4, y: 1.3, yaw: -38, marks: [['turret', -0.13, 0.94, -1.46, 1, 0.06, 1], ['turret', 1.18, 0.43, 1.71, -1, 0.2], ['hull', 1.05, -0.01, 4, -1, 0.84]] },
   'anvil.us': { make: () => anvil(TEAM.me, 'us'), r: 5.2, h: 3.4, y: 1.3, yaw: -38, marks: [['turret', -0.12, 0.93, -2.62, -1, 0.06, 1], ['turret', 2.55, 0.7, -0.32, 1, 0.12], ['hull', 0.02, 0.19, 3.52, -1, 0.84]] },
@@ -39,11 +40,16 @@ export const MODELS = {
   brute: { make: brute, r: 2.25, h: 3.1, y: 1.15, yaw: -28, marks: [['foreR', 0.32, -0.11, 0.16, 1, 0.8], ['spine', 0.8, 1.05, 0.51, 1, 0, 1]] },
   spitter: { make: spitter, r: 1.6, h: 2.6, y: 1.05, yaw: -28, marks: [['spine', 0.12, 0.13, 0.53, -1, 0.5], ['head', 0.01, 0.34, 0.31, 1, 0.08]] },
   boss: { make: boss, r: 15.5, h: 26, y: 10, yaw: -30, marks: [['chest', -0.34, -1.33, 7.27, -1, 0.6], ['lamps2chest', 7.72, 9.07, 3.78, 1, 0.02, 1]] },
-  'dog.shanghai': { make: () => dogs(pSh, 'shanghai'), few: { make: threeDogs(pSh, 'shanghai'), r: 3, h: 2.2, y: .8 }, r: 3, h: 2, y: .7, yaw: -26, marks: [['', 0.04, 1.39, 1.89, -1, 0.04], ['', 2.07, 1.03, -0.3, 1, 0.1]] },
-  'dog.tokyo': { make: () => dogs(pTk, 'tokyo'), few: { make: threeDogs(pTk, 'tokyo'), r: 3, h: 2.2, y: .8 }, r: 3, h: 2, y: .7, yaw: -26, marks: [['', -0.01, 1.37, 1.82, -1, 0.04], ['', 1.85, 1.08, -0.32, 1, 0.1]] },
-  'charger.shanghai': { make: () => big('foe.buffalo'), r: 2.6, h: 2.9, y: 1.1, yaw: -40, marks: [['chest', 0.06, 0.75, 0.35, 1, 0.02, 1], ['head', 0.05, 0.07, 0.38, -1, 0.7]] },
-  'charger.tokyo': { make: () => big('foe.boar'), r: 2, h: 2.2, y: .85, yaw: -40, marks: [['chest', 0.04, 0.87, 0.58, 1, 0.02, 1], ['head', -0.47, 0.02, 0.59, -1, 0.6]] },
-  'siege.shanghai': { make: () => big('foe.elephant'), r: 6.5, h: 8.4, y: 3.4, yaw: -40, marks: [['chest', -0.02, 3.15, -0.21, 1, 0.02, 1], ['head', 0.85, -1.44, 2.85, -1, 0.78]] },
-  'siege.tokyo': { make: () => big('foe.bear'), r: 5, h: 6, y: 2.2, yaw: -40, marks: [['chest', 0.05, 2.35, 0.37, 1, 0.02, 1], ['foreR', 0.34, -0.26, 0.4, 1, 0.76]] },
+  'dog.shanghai': { slab: true, make: () => dogs(pSh, 'shanghai'), few: { make: threeDogs(pSh, 'shanghai'), r: 3, h: 2.2, y: .8 }, r: 3, h: 2, y: .7, yaw: -26, marks: [['', 0.04, 1.39, 1.89, -1, 0.04], ['', 2.07, 1.03, -0.3, 1, 0.1]] },
+  'dog.tokyo': { slab: true, make: () => dogs(pTk, 'tokyo'), few: { make: threeDogs(pTk, 'tokyo'), r: 3, h: 2.2, y: .8 }, r: 3, h: 2, y: .7, yaw: -26, marks: [['', -0.01, 1.37, 1.82, -1, 0.04], ['', 1.85, 1.08, -0.32, 1, 0.1]] },
+  'charger.shanghai': { slab: true, hush: 'head', make: () => big('foe.buffalo'), r: 2.6, h: 2.9, y: 1.1, yaw: -40, marks: [['chest', 0.06, 0.75, 0.35, 1, 0.02, 1], ['head', 0.05, 0.07, 0.38, -1, 0.7]] },
+  'charger.tokyo': { slab: true, make: () => big('foe.boar'), r: 2, h: 2.2, y: .85, yaw: -40, marks: [['chest', 0.04, 0.87, 0.58, 1, 0.02, 1], ['head', -0.47, 0.02, 0.59, -1, 0.6]] },
+  'siege.shanghai': { slab: true, make: () => big('foe.elephant'), r: 6.5, h: 8.4, y: 3.4, yaw: -40, marks: [['chest', -0.02, 3.15, -0.21, 1, 0.02, 1], ['head', 0.85, -1.44, 2.85, -1, 0.78]] },
+  'siege.tokyo': { slab: true, make: () => big('foe.bear'), r: 5, h: 6, y: 2.2, yaw: -40, marks: [['chest', 0.05, 2.35, 0.37, 1, 0.02, 1], ['foreR', 0.34, -0.26, 0.4, 1, 0.76]] },
 };
+// 牧犬 and 驮马 stand here only when they are in service (../service.js); their shapes are stand-ins (src/art/make/cars.js), alike in all three federations but for the colours
+if (FILES['herd.cn']) for (const s of ['cn', 'us', 'ru']) {
+  MODELS['herd.' + s] = { make: () => X.herd(TEAM.me, s), r: 4.4, h: 3.6, y: 1.3, yaw: -38, marks: [['turret', -1.3, .7, .4, -1, .06, 1], ['gun', 0, .1, 2.4, -1, .3], ['hull', 1.8, 0, .4, 1, .84]] };
+  MODELS['mule.' + s] = { make: () => X.mule(TEAM.me, s), r: 3.6, h: 3.2, y: 1.2, yaw: -38, marks: [['gun', 0, .06, 1.2, -1, .12, 1], ['crate1', .2, .5, 0, 1, .06, 1], ['hull', 0, .5, -3.1, 1, .8]] };
+}
 for (const [k, m] of Object.entries(MODELS)) m.files = FILES[k].files;

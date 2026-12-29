@@ -1,17 +1,20 @@
 // Decides what comes, when and where. Knows the whole state; never touches units.
-import { MATCH, WAVES, CITY, LINES, DT, HORDE } from '../shared/constants.js';
+import { MATCH, WAVES, SEA, CITY, LINES, DT, HORDE } from '../shared/constants.js';
 import { spawnFoe } from './foes.js';
+import { createSea, seaLevel } from './sea.js';
+
+const AHEAD = 15;                                                     // seconds before the end of a wave from which on it shows where the next one goes
 
 export function createDirector(S) {
   const { L, state, rand, field } = S, G = L.outer, hotCount = new Array(G).fill(0), lastHot = new Array(G).fill(-9), pending = new Float32Array(G), here = CITY[L.id] ?? {}, ALL = WAVES.flow * (here.flow ?? 1), WAVE = here.wave ?? MATCH.wave, LULL = here.lull ?? MATCH.lull;
-  let plan = null, next = null, lost = 0;
+  let plan = null, next = null, lost = 0, soon = null, boss = 0;       // soon: the gates of the wave after next, picked early. Nobody gathers there yet: outside the wall it is only ever thick where the next wave goes (GD-059)
 
   function pickHot(n, wave) {                                          // the least attacked gates first, so nobody sits a match out
     const list = [...Array(G).keys()].map(i => ({ i, v: hotCount[i] * 3 + (lastHot[i] === wave - 1 ? 2.5 : 0) + rand() * 2 + (state.gates[i].broken ? 4 : 0) })).sort((a, b) => a.v - b.v).slice(0, n).map(o => o.i);
     for (const i of list) { hotCount[i]++; lastHot[i] = wave; } return list;
   }
   function planWave(w) {
-    const k = Math.min(w, MATCH.waves) - 1, hot = pickHot((here.hot ?? WAVES.hot)[k], w), foes = [];
+    const k = Math.min(w, MATCH.waves) - 1, hot = soon?.wave === w ? soon.hot : pickHot((here.hot ?? WAVES.hot)[k], w), foes = []; soon = null;
     for (const [type, list] of [['brute', WAVES.brutes], ['spitter', WAVES.spitters]]) { const n = Math.round(list[k] * Math.sqrt(state.difficulty)); for (let q = 0; q < n; q++) foes.push({ type, gate: hot[(q + (type === 'brute' ? 0 : 1)) % hot.length], at: 4 + (WAVES.surge - 8) * (q + rand()) / n }); }
     const later = here.beasts ? beasts(k, hot) : null;
     foes.sort((a, b) => a.at - b.at);
@@ -39,6 +42,20 @@ export function createDirector(S) {
     let r = p.hot.includes(i) ? p.rate : p.trickle; if (!L.lines) return r; if (p.hot.includes(i) && state.gates[i].firm) r *= 1 - LINES.hold.turn;
     for (const k of p.hot) if (state.gates[k].firm && beside[k].find(o => !p.hot.includes(o)) === i) r += p.rate * LINES.hold.turn; return r;
   }
+  const body = (p, x) => { const [a, b] = WAVES.swell, T = p.len, t = Math.max(0, Math.min(T, x)); return a * (T - t) + b * T / Math.PI * (Math.cos(t / T * Math.PI) + 1); };       // seconds' worth of the full rate that a plan still has before it at the time x
+  /** What the sea holds ready for gate i: the rest of what is on its way. */
+  function load(i) {
+    const of = p => share(p, i) * ALL * (here.gates?.[i] ?? 1) * state.difficulty * (state.gates[i].broken ? WAVES.spent : 1); let n = 0; for (const p of [plan, next]) if (p && p.t < p.len) n += of(p) * body(p, p.t);
+    return n * Math.max(WAVES.mood[1], WAVES.mood[0] - lost * WAVES.mood[2]);
+  }
+  /** Thickest when a wave is called, thinnest when it is over; it fills up again through the lull. */
+  const tide = () => { const k = Math.min(1, state.phaseT / state.phaseLen); return state.phase === 'wave' ? 1 - k : state.phase === 'lull' ? k : 1; };
+  const sea = createSea(S, { load, level: () => seaLevel({ flow: ALL * (here.by?.[Math.max(0, Math.min(state.wave, MATCH.waves) - 1)] ?? 1), wave: state.wave, difficulty: state.difficulty, boss, tide: tide() }) });
+  /** Before the wave after next is planned: which gates. Always at the same moment, because it draws lots. And how far along the gathering for the boss is. */
+  function gather(left) {
+    if (!sea.on) return; if (state.phase === 'boss' || (state.wave >= MATCH.waves && left < SEA.soon)) boss = Math.min(1, boss + DT / SEA.soon); const w = state.wave + 2, until = state.phase === 'wave' ? left + LULL : left; if (state.phase === 'boss' || !next || w > MATCH.waves || until > SEA.soon) return;
+    if (!soon) { const k = w - 1, by = here.by?.[k] ?? 1; soon = { wave: w, hot: pickHot((here.hot ?? WAVES.hot)[k], w), rate: WAVES.rate[k] * by, trickle: WAVES.trickle[k] * by, len: WAVES.surge }; }
+  }
   function feed(p) {
     if (!p) return; p.t += DT; while (p.later?.length && p.later[0].at <= p.t) { const f = p.later.shift(); S.beasts[f.type === 'dog' ? 'pack' : 'herd'](f.gate, f.n); }
     if (p.t > p.len) return;
@@ -46,10 +63,10 @@ export function createDirector(S) {
     const mood = Math.max(WAVES.mood[1], WAVES.mood[0] - lost * WAVES.mood[2]);
     const swell = WAVES.swell[0] + WAVES.swell[1] * Math.sin(Math.min(1, p.t / p.len) * Math.PI);          // each wave builds up and ebbs
     for (let i = 0; i < G; i++) {
-      const r = share(p, i) * ALL * (here.gates?.[i] ?? 1) * state.difficulty * swell * mood * (state.gates[i].broken ? WAVES.spent : 1); pending[i] = Math.min(WAVES.pendingMax, pending[i] + r * DT);
+      const r = share(p, i) * ALL * (here.gates?.[i] ?? 1) * state.difficulty * swell * mood * (state.gates[i].broken ? WAVES.spent : 1); pending[i] = Math.min(WAVES.pendingMax, pending[i] + sea.settle(i, r * DT));
       const burst = Math.sin(p.t * 0.42 + i) > 0.2 ? 1.65 : 0.12, run = pending[i] * Math.min(1, p.runners * burst);                // runners come in packs, not as an even mix
-      if (state.stats.alive >= WAVES.most) continue;
-      pending[i] = add(L.gateCells[i].spawn, run, true) + add(L.gateCells[i].spawn, pending[i] - run, false);
+      if (state.stats.alive - sea.total >= WAVES.most) continue; const had = pending[i];
+      pending[i] = add(L.gateCells[i].spawn, run, true) + add(L.gateCells[i].spawn, pending[i] - run, false); sea.left(i, had - pending[i]);
     }
     while (p.foes?.length && p.foes[0].at <= p.t) { const f = p.foes.shift(); spawnFoe(S, f.type, f.gate); }
   }
@@ -77,13 +94,15 @@ export function createDirector(S) {
     hotCount,
     /** The gates the next wave goes for, once that is settled; null before. */
     coming: () => (next?.hot.length ? next.hot : null),
+    /** The same as soon as it may show, that is from the last AHEAD seconds of a wave on: { gates, k }, k: 0 to 1 how far, 1 from the first step of the pause; else null. The crowd outside gathers by it (sea.js), and a page that wants to point at those gates lights up by it (GD-060), so that both speak of the same gates from the same moment. */
+    ahead() { const { phase, phaseT, phaseLen } = state, k = phase === 'lull' || phase === 'muster' ? 1 : phase === 'wave' ? Math.min(1, 1 - (phaseLen - phaseT) / AHEAD) : 0; return k > 0 && next?.hot.length ? { gates: next.hot, k } : null; },
     step() {
       state.phaseT += DT; weigh(); const left = state.phaseLen - state.phaseT, last = state.wave >= MATCH.waves;
-      if (state.phase === 'boss') { if (plan && plan.t > plan.len) { bossPlan(state.stats.bossGate, WAVES.boss); } feed(plan); return; }
+      if (state.phase === 'boss') { gather(left); if (plan && plan.t > plan.len) { bossPlan(state.stats.bossGate, WAVES.boss); } feed(plan); return; }
       // set out early enough to be at the gates when the wave is called
       const until = state.phase === 'wave' && !last ? left + LULL : left; if (!next && !last && until <= WAVES.lead) next = planWave(state.wave + 1);
       if (state.phase === 'wave' && last && until <= WAVES.lead && !next) next = { wave: 9, hot: [], rate: 0, trickle: 3, runners: 0, foes: [], t: 0, len: WAVES.lead };                       // a thin stream until the boss
-      feed(plan); feed(next);
+      gather(left); feed(plan); feed(next);
       if (left > 0) return;
       if (state.phase === 'muster') startWave();
       else if (state.phase === 'wave') { S.ev({ t: 'waveEnd', wave: state.wave }); if (last) { startBoss(); return; } enter('lull', LULL); state.gates.forEach(g => { g.hot = false; }); if (MATCH.offerAfter.includes(state.wave)) S.offer(MATCH.offerAfter.indexOf(state.wave)); }

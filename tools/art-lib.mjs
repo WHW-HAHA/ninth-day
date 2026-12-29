@@ -3,6 +3,8 @@ import { build } from 'esbuild'; import { createHash } from 'node:crypto'; impor
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), at = p => resolve(ROOT, p), read = p => readFileSync(at(p), 'utf8');
 export const sha = (...xs) => { const h = createHash('sha1'); for (const x of xs) h.update(x); return h.digest('hex').slice(0, 12); };
 export const VIEWS = { night: '夜战游戏大小', day: '白昼游戏大小', near: '近景', black: '剪影', map: '全图视角' };
+/** 素材实际出现在哪座城（标准图在那座城里拍）：tk 东京、sh 上海，其余第八街区；变异兽和犬群按它出没的城。 */
+export const cityOfAsset = id => /\.tk-|tokyo|^foe\.(boar|bear|packtk)$/.test(id) ? 'tokyo' : /\.sh-|shanghai|^foe\.(buffalo|elephant|packsh)$/.test(id) ? 'shanghai' : 'block8';
 /** 开一个真实显卡的浏览器（和 tools/play.mjs 同一套），临时文件放 E 盘。 */
 export async function browser() { process.env.TEMP = process.env.TMP = at('.tmp'); const { createRequire } = await import('node:module'); const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'); return chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); }
 
