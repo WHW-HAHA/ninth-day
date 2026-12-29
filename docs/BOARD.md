@@ -63,13 +63,14 @@
 | 谁 | 哪件活 | 占着哪个 skill | 占着哪些文件 | 几点派的 |
 |---|---|---|---|---|
 | 开发 agent（Opus） | F11 第一批：夜数、莫斯科、首页的数、旗（C-159） | nd-ui | `src/shared/night.js`、`src/portal/`（`globe.js`、`make/` 除外）、`tools/portal-*.mjs` | 22:57 |
+| 美术评审（Fable，只读） | 看主界面第一批、值班室、「楼不动」的成品图 | — | 只读 | 23:27 |
+| 开发 agent（Opus） | S2 联网并进主脚本（C-168） | — | `src/game/session.js`、`src/net/client.js`、`docs/play/index.html`、`tools/serve.mjs`、`build.mjs` 几行 | 23:27 |
 | 开发 agent（Opus） | F12-E 特效等级表（C-161） | nd-fx-audio | `src/game/fx-level.js`、`cues.js`、`fx.js`、`omen.js`、`omen-light.js`、`main.js` 五处 | 22:58 |
 | 拍摄 agent（Sonnet） | 补拍现役单位和敌人的动作 | — | `tools/film.mjs`、`docs/play/draft/film/` | 22:58 |
 | 开发 agent（Opus） | F7 车和直升机不插进楼里（C-164），在副本里做，交补丁 | — | `.tmp/f7/` | 23:12 |
 | 开发 agent（Opus） | F12-B1 载具涂装（C-166） | nd-human-units | `assets/params/unit.*`、`src/art/make/` 载具几个、`src/game/jets.js` | 23:14 |
 | 开发 agent（Opus） | F12-C 尸潮近黑（C-167） | nd-creatures | `src/game/walker.js`、`day.js`、`swarm.js` | 23:14 |
 | 开发 agent（Opus） | F5 中间出生（C-162） | — | `src/sim/sim.js`、`src/net/room.js`、`tools/sim-test.mjs`、`GDD.md` | 23:04 |
-| 开发 agent（Opus） | F6 楼不动，平滑半透明（C-163） | nd-city | `src/game/look.js`、`lower.js`、`block-world.js`、`city-world.js` | 23:04 |
 | 查错 agent（Opus） | F4 尸海耗时，只写方案和补丁 | — | `.tmp/f4/` | 22:55 |
 | 开发 agent（Opus） | F15 Blender 流水线（工具和灯光台） | — | `src/portal/make/`、`tools/blender.mjs` | 22:55 |
 
@@ -80,11 +81,10 @@
 - 落弹圈改橙、队友色换骨白：等「主界面第一批」交回
 - 步兵换军绿：排在载具后面
 - 血压暗：等用户定（72）
-- 第八街区小样（黄昏、灰楼、一个新关口、一段斜装甲墙）：评审过了，等「楼不动」交回就派
+- 第八街区小样（黄昏、灰楼、一个新关口、一段斜装甲墙）：「楼不动」交了，机器一空就派
 - 第八街区教学规则和步骤提示：设计评审过了，方案改好就派，排在「中间出生」后面
 - 主界面第二批（新文案、地球上的方碑）：等第一批交回；封面灰模等 Blender 工具
-- 下载瘦身：评审过了。联网并进主脚本先做；路障出包等载具涂装交回
-- 值班室的新样子送美术评审
+- 下载瘦身第二刀（路障不进模型包）：等载具涂装交回
 - 尸海提速：等补丁
 
 ## 效率表（每小时记一行）
