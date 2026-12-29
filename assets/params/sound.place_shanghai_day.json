@@ -1,0 +1,20 @@
+{
+  "id": "place_shanghai_day",
+  "name": "上海 · 白天",
+  "group": "城市的底噪",
+  "note": "江边，没有雨：水拍得更清楚，船上的铁环在风里叮当。",
+  "version": 1,
+  "level": 0.3,
+  "length": 16,
+  "rate": 16000,
+  "loop": true,
+  "place": "shanghai",
+  "tail": {"mix": 0.15, "time": 0.8, "low": 1800},
+  "layers": [
+    { "name": "拍岸，慢的一组", "type": "noise", "filter": "lowpass", "f0": 360, "gain": 0.65, "am": {"rate": 0.3125, "depth": 0.9, "sharp": 2} },
+    { "name": "拍岸，散开的水花", "type": "noise", "filter": "bandpass", "f0": 1250, "gain": 0.34, "q": 0.7, "am": {"rate": 0.4375, "depth": 0.95, "sharp": 3} },
+    { "name": "江面", "type": "noise", "filter": "lowpass", "f0": 140, "gain": 0.2, "am": {"rate": 0.125, "depth": 0.5} },
+    { "name": "缆绳上的铁环", "type": "grains", "count": 26, "span": 16, "f0": 1800, "f1": 2900, "short": 0.05, "long": 0.14, "ping": true, "gain": 0.24 },
+    { "name": "滴进水里", "type": "grains", "count": 14, "span": 16, "f0": 480, "f1": 1050, "short": 0.03, "long": 0.07, "ping": true, "gain": 0.14 }
+  ]
+}

@@ -14,3 +14,9 @@ export function battle(seconds = 10, seed = 7, kind = 'anvil') {
   put(7, 'roar'); for (let k = 0; k < 3; k++) put(7.6 + k * 0.8, 'bossStep', 60 - 8 * k, 0.4);
   return E.sort((a, b) => a[0] - b[0]);
 }
+/** The same ten seconds with everything C-107 added: two jeeps and two carriers in the thick of it and two of each further off, the city and the hum of the tower under it all. The most that can go on at once. */
+export function crowd(seconds = 10, city = 'shanghai', day = false, hp = 1) {
+  const R = rng(19), E = battle(seconds), put = (t, name, ...a) => { if (t >= 0 && t < seconds) E.push([t, name, a]); };
+  for (let i = 0; i < 8; i++) { const w = i % 2 ? 'chain' : 'hmg', gap = i % 2 ? 0.4 : 0.3, d = i < 4 ? 12 + 20 * R() : 60 + 120 * R(), p = R() * 1.6 - 0.8; for (let t = R() * gap; t < seconds; t += gap) put(t, 'shot', w, d, false, p); }
+  put(0, 'place', city, day); for (let t = 0; t < seconds; t += 0.1) put(t, 'tower', typeof hp === 'function' ? hp(t) : hp, 120); return E.sort((a, b) => a[0] - b[0]);
+}

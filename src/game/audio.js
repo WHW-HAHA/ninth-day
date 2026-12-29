@@ -1,27 +1,28 @@
 // The sound of the game, for the browser. What it sounds like: assets/params/sound.*.json. How it is made and mixed: src/audio/. How to call it: docs/design/AUDIO.md.
-import { SOUNDS } from '../audio/bank.js';
+import { SOUNDS, placeSounds } from '../audio/bank.js';
 import { takes, tidy } from '../audio/synth.js';
 import { createMixer } from '../audio/mixer.js';
 import { createDirector } from '../audio/director.js';
 import { DAY } from './day.js';
+import { layout as L } from '../shared/layout.js';
 
 const SOON = ['click', 'rain', 'wind', 'rifle', 'gun', 'cannon', 'mg', 'rocket', 'blast_m', 'blast_l', 'alarm'], LATE = ['boss_roar', 'boss_step', 'tower_hit', 'dawn', 'lost', 'flare', 'jet_pass', 'jet_gun', 'shell_in', 'blast_xl']; // the order of baking: what the first minute needs, the rest, what only the end needs
 const rank = p => (SOON.includes(p.id) ? SOON.indexOf(p.id) : LATE.includes(p.id) ? 99 : 50);
-const EVENTS = ['shot', 'round', 'blast', 'incoming', 'jets', 'gatling', 'reload', 'empty', 'supply', 'rotor', 'sprint', 'hordeBed', 'bossStep', 'towerHit', 'roar', 'crash', 'ruin', 'alarm', 'lightOn', 'lightOff', 'click', 'ping', 'lost', 'still'];
+const EVENTS = ['shot', 'round', 'blast', 'incoming', 'jets', 'gatling', 'reload', 'empty', 'supply', 'rotor', 'sprint', 'hordeBed', 'bossStep', 'towerHit', 'roar', 'crash', 'ruin', 'alarm', 'lightOn', 'lightOff', 'click', 'ping', 'lost', 'still', 'engine', 'tower'];
 
 export function createAudio() {
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
   const tier = new URLSearchParams(location.search).get('tier'); let light = tier ? tier === 'low' || tier === 'pad' : matchMedia('(pointer: coarse)').matches;
   let ac = null, mix = null, dir = null, muted = keep('ls.mute') === '1', level = +(keep('ls.vol') ?? 1), born = 0, sky = true, baked = 0, spent = 0; if (!(level >= 0 && level <= 1)) level = 1;
-  const bank = new Map(), sorted = [...SOUNDS].sort((a, b) => rank(a) - rank(b)), vol = () => (muted ? 0 : level * level);
+  const bank = new Map(), sorted = [...SOUNDS, ...placeSounds(L.city, DAY)].sort((a, b) => rank(a) - rank(b)), vol = () => (muted ? 0 : level * level);
 
   // The layers are put together once, off-line, while the page loads; it needs no touch and runs on the browser's own audio thread.
   const ready = (async () => {
     if (!(window.OfflineAudioContext || window.webkitOfflineAudioContext)) return;
-    for (const p of sorted) { try { bank.set(p.id, { p, takes: await takes(p, light ? (p.length > 0.9 ? 2 : 3) : 9) }); baked++; } catch (e) { console.warn('sound', p.id, e); } if (p.id === 'rain' || p.id === 'wind') weather(); await new Promise(r => setTimeout(r)); }
+    for (const p of sorted) { try { bank.set(p.id, { p, takes: await takes(p, light ? (p.length > 0.9 ? 2 : 3) : 9) }); baked++; } catch (e) { console.warn('sound', p.id, e); } if (p.id === 'rain' || p.id === 'wind' || p.id.startsWith('place_')) weather(); await new Promise(r => setTimeout(r)); }
     tidy();
   })();
-  const weather = () => { if (dir && sky) dir.weather(DAY ? 'wind' : 'rain', true, 2); };
+  const weather = () => { if (dir && sky) { dir.weather(DAY ? 'wind' : 'rain', true, 2); dir.place(L.city, DAY); } };
 
   function start() {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
@@ -43,12 +44,12 @@ export function createAudio() {
     volume(v) { if (v === undefined) return level; level = Math.max(0, Math.min(1, +v || 0)); keep('ls.vol', String(level)); mix?.volume(vol()); return level; },
     /** 'low' and 'pad' use the smaller voice limits. */
     tier(name) { light = name === 'low' || name === 'pad'; mix?.setPad(light); },
-    dawn() { if (!ac) return; sky = false; dir.hush(); dir.weather(DAY ? 'wind' : 'rain', false, 6); if (live()) dir.dawn(); },
+    dawn() { if (!ac) return; sky = false; dir.hush(); dir.weather(DAY ? 'wind' : 'rain', false, 6); dir.place(null, DAY, false, 6); if (live()) dir.dawn(); },
     reset() { sky = true; if (!ac) return; dir.hush(); weather(); },
     stats: () => ({ baked, of: sorted.length, scriptMs: spent, state: ac?.state ?? 'none', light, ...(mix ? { nodes: mix.nodes(), now: mix.voices(), ...mix.stats } : {}) }),
   };
   // on/off sounds must be able to end while muted; the rest is simply not played
-  const ENDS = { gatling: a => !a[0], rotor: a => !a[0], sprint: a => !a[0], hordeBed: a => !a[0] };
+  const ENDS = { gatling: a => !a[0], rotor: a => !a[0], sprint: a => !a[0], hordeBed: a => !a[0], engine: a => !a[0], tower: a => !(a[0] > 0) };
   for (const name of EVENTS) api[name] = (...a) => { if (!dir || !(live() || ENDS[name]?.(a))) return; const t = performance.now(); try { dir[name](...a); } catch (e) { console.warn('sound', name, e); } spent += performance.now() - t; };
   window.__sound = api;                                                // for tools, like __info
   return api;

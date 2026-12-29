@@ -1,0 +1,17 @@
+{
+  "id": "chain",
+  "name": "牧犬机炮",
+  "group": "己方武器",
+  "note": "25 毫米机炮单发的真实录音（装甲车在雪地里打靶，公有领域，见 assets/samples/README.md），放慢一成半，低频加倍。每 0.4 秒一发，像用大锤敲钢门。",
+  "version": 1,
+  "level": 0.9,
+  "length": 0.7,
+  "variants": 5,
+  "pitch": 0.02,
+  "carry": 85,
+  "tail": {"mix": 0.16, "time": 0.6, "low": 1300, "echoes": [[0.09, 0.45], [0.17, 0.3]]},
+  "demo": {"repeat": 6, "every": 0.4},
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "chain", "vary": 0.02, "gain": 1 }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "tower_hum",
+  "name": "静默塔的低鸣",
+  "group": "城市的底噪",
+  "note": "塔里那台干扰机在转：低、稳、不带旋律，听几秒就忘。塔受伤以后它会一下一下断，越断越密，音往下掉；塔没了它就停。两组差一点点的音叠在一起，所以有很慢的一起一伏。",
+  "version": 1,
+  "level": 0.36,
+  "length": 5,
+  "rate": 16000,
+  "loop": true,
+  "carry": 120,
+  "layers": [
+    { "name": "机器", "type": "hum", "f0": 50, "harmonics": 9, "fall": 0.3, "gain": 0.6 },
+    { "name": "另一组线圈", "type": "hum", "f0": 50.2, "harmonics": 8, "fall": 0.45, "gain": 0.35 },
+    { "name": "机房的风", "type": "noise", "filter": "bandpass", "f0": 330, "gain": 0.12, "q": 1.2 }
+  ]
+}

@@ -7,11 +7,30 @@
 | `pistol-0..3.wav` | 手枪：柯尔特 1911（.45）单发，近处的脆响后面紧跟着远处麦克风的枪身和回声，不切低频 | 同上，`1911/A_42P.wav`、`A_34P.wav` | 同上，CC0 |
 | `gun-0..3.wav` | 游隼机炮：莫辛纳甘步枪单发，放慢到三分之二，再垫一层三分之一速度的低频 | 同上，`Mosin Nagant/M_21P.wav`、`M_26P.wav` | 同上，CC0 |
 | `gatling-0.wav` | 加特林：1.6 秒的循环，80 发，每发从 22 个近处单发和 10 个远处单发里挑，音高、轻重、间隔各不相同 | 同上，`AK-47/C_28P.wav`、`C_31P.wav`，`SKS/U_14P.wav`、`U_19P.wav`，`AR-15/D_32P.wav` | 同上，CC0 |
+| `hmg-0..3.wav` | 驮马车顶重机枪：M2 重机枪（.50）四次点射各自的第一发，放慢到 0.74，再垫一层半速的低频 | 美国国防部影像 DVIDS 914247，Markus Rauchenberger 摄，U.S. Army，经 <https://commons.wikimedia.org/wiki/File:M2_browning.webm>；剪出的片段在 `source/m2-a..d.flac` | 公有领域（美国联邦政府作品），2026-12-29 核对过页面 |
+| `chain-0..2.wav` | 牧犬机关炮：LAV-25 上的 25 毫米机关炮，同一次点射里的三发，叠上更近两发的头 20 毫秒让它更脆，放慢到 0.82，再垫一层低频 | DVIDS 450583，Lucas Hopkins 摄，U.S. Marine Corps，<https://www.dvidshub.net/video/450583>；片段在 `source/lav25-a..d.flac` | 公有领域（页面标明 PUBLIC DOMAIN），2026-12-29 核对过页面 |
+| `mule-0.wav` | 驮马的发动机：M1301 步兵班组车在土路上开，2.172 秒的循环 | DVIDS 963537，Sgt. Kelvin Johnson Jr. 摄，U.S. Army，经 <https://commons.wikimedia.org/wiki/File:M1301_ISV.webm>；片段在 `source/isv-engine.flac` | 公有领域，2026-12-29 核对过页面 |
+| `carrier-0.wav` | 牧犬的发动机：M2 布雷德利战车开过，2.316 秒的循环 | DVIDS 795849，Sgt. Alexandra Shea 摄，U.S. Army，<https://www.dvidshub.net/video/795849>（文件经 Wikimedia Commons 取得）；片段在 `source/bradley-engine.flac` | 公有领域，2026-12-29 核对过页面 |
 
 剪哪一段、怎么叠，都写在 `tools/make-samples.py` 里，每种枪一个函数。
 
-- 重新剪一种：`python -I tools/make-samples.py <解开的素材库> mg`（不写名字就全部重剪），再 `node build.mjs`。
+- 重新剪旧的五种：`python -I tools/make-samples.py <解开的素材库> mg`，再 `node build.mjs`。
+- 重新剪新的四种：`python -I tools/make-samples.py assets/samples/source hmg chain mule carrier`，再 `node build.mjs`。
 - 换素材：替换同名 wav，跑 `python -I tools/make-samples.py --pack`，再 `node build.mjs`。
-- `gatling-0.wav` 首尾相接，换了长度要同时改 `assets/params/sound.gatling_fire.json` 的 `length`。
+- `gatling-0.wav`、`mule-0.wav`、`carrier-0.wav` 首尾相接，换了长度要同时改对应参数文件（`sound.gatling_fire`、`sound.engine_mule`、`sound.engine_herd`）的 `length`。
 - 步枪（`rifle-*`）用户已经通过，不要重剪。
-- 全部录音打包后 292 KB，上限约 320 KB。
+- 打包：8 位录音先做无损压缩再写成文字，解出来和压缩前一模一样，`sums.json` 是每一条的校验和，`tools/audio-check.mjs` 会核对。
+- 全部录音打包后 259 KB（`src/audio/samples.js` 整个文件），上限约 320 KB。
+
+## 署名和声明
+
+公有领域的影像不要求署名，做视频或写鸣谢时可以照这样写：
+
+- M2 重机枪：U.S. Army video by Markus Rauchenberger（DVIDS 914247）
+- LAV-25：U.S. Marine Corps video by Lucas Hopkins（DVIDS 450583）
+- M1301 步兵班组车：U.S. Army video by Sgt. Kelvin Johnson Jr.（DVIDS 963537）
+- M2 布雷德利战车：U.S. Army video by Sgt. Alexandra Shea（DVIDS 795849）
+
+DVIDS 要求不得暗示美国军方为作品背书，商业使用时请附上这句：The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.
+
+下载过、没有用的（原件和来源页在本机 `.tmp/c107/dl/`）：DVIDS 830339（两栖战车）、895185（斯特瑞克）、554183 和 781856（这两段带配乐，不能用）。

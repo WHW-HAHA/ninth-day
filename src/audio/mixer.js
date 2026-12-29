@@ -6,7 +6,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** What distance does to a sound that carries `carry` metres: loudness, low-pass corner (hertz), seconds late. */
 export function heard(d, carry = 60, D = MIX.distance) { return { g: 1 / (1 + (d / carry) ** D.fall), fc: D.open / (1 + (d / D.dullAt) ** D.dull), late: Math.min(D.latest, d / D.speed) }; }
 
-/** bank: Map id -> { p, takes: [AudioBuffer] }. opt.clock replaces the context's own clock when rendering off-line. */
+/** opt.raw leaves out limiter and ceiling (to measure one thing against another, never to listen). bank: Map id -> { p, takes: [AudioBuffer] }. opt.clock replaces the context's own clock when rendering off-line. */
 export function createMixer(ctx, bank, opt = {}) {
   const now = opt.clock ?? (() => ctx.currentTime), rand = opt.random ?? Math.random, stats = { made: 0, voices: 0, dropped: 0, cut: 0, played: 0, automation: 0 };
   let caps = opt.pad ? MIX.capsPad : MIX.caps, pad = !!opt.pad;
@@ -15,7 +15,7 @@ export function createMixer(ctx, bank, opt = {}) {
   const LM = MIX.limiter, bus = {}, duck = gain(1), pre = gain(LM.pre), vol = gain(opt.volume ?? 1), comp = node('comp', ctx.createDynamicsCompressor()), top = node('shaper', ctx.createWaveShaper());
   for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) comp[k].value = LM[k];
   const c = new Float32Array(2049), soft = 0.75; for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); c[i] = Math.sign(x) * LM.ceiling * (a < soft ? a : soft + (1 - soft) * Math.tanh((a - soft) / (1 - soft) * 1.6) / Math.tanh(1.6)); } top.curve = c; // straight up to three quarters, then rounded; what comes in above 1 stays at the ceiling
-  for (const [k, v] of Object.entries(MIX.buses)) { bus[k] = gain(v); bus[k].connect(k === 'other' || k === 'amb' ? duck : pre); } duck.connect(pre); pre.connect(comp); comp.connect(top); top.connect(vol); vol.connect(opt.out ?? ctx.destination);
+  for (const [k, v] of Object.entries(MIX.buses)) { bus[k] = gain(v); bus[k].connect(k === 'other' || k === 'amb' ? duck : pre); } duck.connect(pre); if (opt.raw) pre.connect(vol); else { pre.connect(comp); comp.connect(top); top.connect(vol); }  vol.connect(opt.out ?? ctx.destination);
 
   const active = { self: [], alert: [], blast: [], other: [] }, loops = new Map();
   const sweep = (list, t) => { let k = 0; for (const v of list) if (v.end > t) list[k++] = v; else if (opt.clock) release(v); list.length = k; };
@@ -44,6 +44,9 @@ export function createMixer(ctx, bank, opt = {}) {
   /** Pushes the background down for a moment: k 0..1. */
   function dip(k) { const D = MIX.duck, t = now(); if (k <= 0.05) return; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1 - (1 - D.to) * Math.min(1, k), t, 0.012); duck.gain.setTargetAtTime(1, t + D.hold, D.back); }
 
+  /** Makes room for a warning: for s seconds everybody else's weapons, the background and explosions step back; one's own weapon does not. Its own handle, so that a dip in between does not undo it. */
+  let open = 0; function clear(s) { const t = now(), C = MIX.clear; if (t + s <= open) return; open = t + s; for (const k of ['other', 'amb', 'blast']) { const g = bus[k].gain, v = MIX.buses[k]; g.cancelScheduledValues(t); g.setTargetAtTime(v * C[k], t, 0.02); g.setTargetAtTime(v, t + s, C.back); } }
+
   /** Not a sound for s seconds, whatever is playing; then everything again, at once. */
   function still(s) { const g = pre.gain, t = now(); g.cancelScheduledValues(t); g.setValueAtTime(LM.pre, t); g.linearRampToValueAtTime(0, t + 0.09); g.setValueAtTime(0, t + s); g.linearRampToValueAtTime(LM.pre, t + s + 0.04); }
 
@@ -62,7 +65,7 @@ export function createMixer(ctx, bank, opt = {}) {
     if (opt.clock) release(o); else o.q.onended = () => release(o);
   }
   return {
-    play, loop, endLoop, dip, still, stats, now, get caps() { return caps; }, get pad() { return pad; }, loops,
+    play, loop, endLoop, dip, clear, still, stats, now, get caps() { return caps; }, get pad() { return pad; }, loops,
     volume(v, tau = 0.03) { vol.gain.setTargetAtTime(v, now(), tau); },
     close() { vol.disconnect(); },
     setPad(on) { pad = on; caps = on ? MIX.capsPad : MIX.caps; },

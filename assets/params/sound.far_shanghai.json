@@ -1,0 +1,18 @@
+{
+  "id": "far_shanghai",
+  "name": "上海：江上的汽笛",
+  "group": "城市的底噪",
+  "note": "很远的一条船，拉一声低的长笛，在江面上散开。隔半分钟到一分钟才有一次。",
+  "version": 1,
+  "level": 0.4,
+  "length": 5,
+  "variants": 2,
+  "carry": 150,
+  "pitch": 0.03,
+  "tail": {"mix": 0.6, "time": 2.4, "low": 900, "echoes": [[0.4, 0.5], [0.9, 0.4]]},
+  "layers": [
+    { "name": "笛", "type": "tone", "wave": "sawtooth", "f0": 123, "f1": 119, "sweep": 1.6, "attack": 0.3, "hold": 1.3, "decay": 0.7, "gain": 0.6, "vary": 0.03, "filter": {"type": "lowpass", "f0": 620} },
+    { "name": "笛，差一点的另一根管", "type": "tone", "wave": "sawtooth", "f0": 164, "f1": 160, "sweep": 1.6, "attack": 0.36, "hold": 1.2, "decay": 0.7, "gain": 0.35, "vary": 0.02, "filter": {"type": "lowpass", "f0": 700} },
+    { "name": "气", "type": "noise", "filter": "bandpass", "f0": 500, "gain": 0.1, "q": 0.8, "attack": 0.25, "hold": 1.4, "decay": 0.6 }
+  ]
+}

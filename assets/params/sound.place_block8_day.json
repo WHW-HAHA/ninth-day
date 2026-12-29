@@ -1,0 +1,19 @@
+{
+  "id": "place_block8_day",
+  "name": "第八街区 · 白天",
+  "group": "城市的底噪",
+  "note": "空的居民区：干风从楼缝里过，纸和塑料袋贴着地走，松了的铁皮轻轻磕。",
+  "version": 1,
+  "level": 0.3,
+  "length": 16,
+  "rate": 16000,
+  "loop": true,
+  "place": "block8",
+  "tail": {"mix": 0.12, "time": 0.4, "low": 2000},
+  "layers": [
+    { "name": "楼缝里的风", "type": "noise", "filter": "bandpass", "f0": 640, "gain": 0.4, "q": 3.2, "am": {"rate": 0.1875, "depth": 0.85, "sharp": 1.4} },
+    { "name": "纸和塑料袋", "type": "grains", "count": 130, "span": 16, "f0": 2200, "f1": 6000, "short": 0.02, "long": 0.07, "gain": 0.24 },
+    { "name": "贴地的灰", "type": "noise", "filter": "bandpass", "f0": 2600, "gain": 0.12, "q": 0.8, "am": {"rate": 0.125, "depth": 0.95, "sharp": 3} },
+    { "name": "松了的铁皮", "type": "grains", "count": 16, "span": 16, "f0": 520, "f1": 1300, "short": 0.04, "long": 0.09, "ping": true, "gain": 0.18 }
+  ]
+}

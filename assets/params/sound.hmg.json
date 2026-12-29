@@ -1,0 +1,18 @@
+{
+  "id": "hmg",
+  "name": "驮马车顶重机枪",
+  "group": "己方武器",
+  "note": "M2 点五零重机枪的真实录音（美军训练录像，公有领域，见 assets/samples/README.md），放慢两成，垫一层半速的低频。比坦克上的机枪沉、慢，一秒不到七发，一发是一发。",
+  "version": 1,
+  "level": 0.46,
+  "length": 0.5,
+  "variants": 6,
+  "pitch": 0.02,
+  "carry": 60,
+  "burst": {"n": 2, "gap": 0.15, "loose": 0.03},
+  "tail": {"mix": 0.14, "time": 0.45, "low": 1700, "echoes": [[0.08, 0.4]]},
+  "demo": {"repeat": 6, "every": 0.3},
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "hmg", "vary": 0.02, "gain": 1 }
+  ]
+}

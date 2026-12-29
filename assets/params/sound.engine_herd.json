@@ -1,0 +1,15 @@
+{
+  "id": "engine_herd",
+  "name": "牧犬的发动机",
+  "group": "氛围和移动",
+  "note": "布雷德利步兵战车开过的真实录音（公有领域），循环：柴油机、履带、齿轮的啸叫。比驮马沉得多。一圈的长度要和录音文件一样。",
+  "version": 1,
+  "level": 0.42,
+  "length": 2.3155833333333335,
+  "rate": 24000,
+  "loop": true,
+  "carry": 30,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "carrier", "gain": 1 }
+  ]
+}

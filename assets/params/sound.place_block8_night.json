@@ -1,0 +1,19 @@
+{
+  "id": "place_block8_night",
+  "name": "第八街区 · 夜",
+  "group": "城市的底噪",
+  "note": "居民区的雨：落水管咕噜咕噜，雨点打在铁皮雨棚上。",
+  "version": 1,
+  "level": 0.3,
+  "length": 16,
+  "rate": 16000,
+  "loop": true,
+  "place": "block8",
+  "tail": {"mix": 0.12, "time": 0.35, "low": 2200},
+  "layers": [
+    { "name": "落水管", "type": "pulses", "rate": 7, "f0": 520, "decay": 0.05, "grit": 0.2, "wobble": 0.95, "uneven": 0.9, "vary": 0.8, "gain": 0.4 },
+    { "name": "管子里的水", "type": "noise", "filter": "bandpass", "f0": 720, "gain": 0.22, "q": 3, "am": {"rate": 0.25, "depth": 0.6} },
+    { "name": "铁皮雨棚", "type": "grains", "count": 300, "span": 16, "f0": 2100, "f1": 4300, "short": 0.006, "long": 0.018, "ping": true, "gain": 0.3 },
+    { "name": "楼缝里的风", "type": "noise", "filter": "lowpass", "f0": 200, "gain": 0.3, "am": {"rate": 0.125, "depth": 0.7} }
+  ]
+}

@@ -5,5 +5,6 @@
   "capsPad": { "alert": 4, "blast": 6, "other": 6, "amb": 4, "gatling": 1 },
   "distance": { "speed": 340, "latest": 0.6, "fall": 1.6, "dullAt": 35, "dull": 1.55, "open": 20000, "least": 0.012, "side": 0.8 },
   "duck": { "to": 0.32, "hold": 0.1, "back": 0.11, "from": 0.45 },
+  "clear": { "other": 0.4, "amb": 0.4, "blast": 0.6, "back": 0.2 },
   "limiter": { "pre": 0.8, "threshold": -3, "knee": 3, "ratio": 8, "attack": 0.003, "release": 0.12, "ceiling": 0.97 }
 }
