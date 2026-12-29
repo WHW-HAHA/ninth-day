@@ -65,6 +65,8 @@
 | 开发 agent（Opus） | F11 第一批：夜数、莫斯科、首页的数、旗（C-159） | nd-ui | `src/shared/night.js`、`src/portal/`（`globe.js`、`make/` 除外）、`tools/portal-*.mjs` | 22:57 |
 | 美术评审（Fable，只读） | 看主界面第一批、值班室、「楼不动」的成品图 | — | 只读 | 23:27 |
 | 开发 agent（Opus） | S2 联网并进主脚本（C-168） | — | `src/game/session.js`、`src/net/client.js`、`docs/play/index.html`、`tools/serve.mjs`、`build.mjs` 几行 | 23:27 |
+| 美术 agent（Fable） | 第八街区小样：黄昏、灰楼、一个新关口、一段斜装甲墙（C-169） | nd-city、nd-env-light | `src/game/look.js`、`block-world.js`、第八街区的布置和颜色文件 | 23:31 |
+| 技术评审（Opus，只读） | 查已交的三件代码：联网走向、iPad 连点、楼不动 | — | 只读 | 23:31 |
 | 开发 agent（Opus） | F12-E 特效等级表（C-161） | nd-fx-audio | `src/game/fx-level.js`、`cues.js`、`fx.js`、`omen.js`、`omen-light.js`、`main.js` 五处 | 22:58 |
 | 拍摄 agent（Sonnet） | 补拍现役单位和敌人的动作 | — | `tools/film.mjs`、`docs/play/draft/film/` | 22:58 |
 | 开发 agent（Opus） | F7 车和直升机不插进楼里（C-164），在副本里做，交补丁 | — | `.tmp/f7/` | 23:12 |
@@ -80,8 +82,7 @@
 - 兽身上只留一道红线、眼睛不发光：等载具交回（都要重新烘焙模型）
 - 落弹圈改橙、队友色换骨白：等「主界面第一批」交回
 - 步兵换军绿：排在载具后面
-- 血压暗：等用户定（72）
-- 第八街区小样（黄昏、灰楼、一个新关口、一段斜装甲墙）：「楼不动」交了，机器一空就派
+- 血压暗到近黑的褐：按推荐做（72），等「特效等级表」交回
 - 第八街区教学规则和步骤提示：设计评审过了，方案改好就派，排在「中间出生」后面
 - 主界面第二批（新文案、地球上的方碑）：等第一批交回；封面灰模等 Blender 工具
 - 下载瘦身第二刀（路障不进模型包）：等载具涂装交回
