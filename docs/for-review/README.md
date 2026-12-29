@@ -35,12 +35,12 @@
 
 ## 常驻 reviewer 和主会话怎么协作（用户 2026-12-29 定）
 
-用户要主会话和常驻 reviewer 不断自迭代。角色定义在 `roles/`：
+用户要主会话和常驻 reviewer 不断自迭代。角色定义在 `roles/`，完整的评审制度（什么时候请谁、十步流程、裁决规则）在 `REVIEW-SYSTEM.md`：
 
 | 角色 | 定义 | 状态 |
 |---|---|---|
 | 游戏设计总监 | `roles/game-design-reviewer.md` | 已建 |
-| 美术和故事 | 等用户写定义 | 未建 |
+| 美术总监（含故事的呈现） | `roles/art-director-reviewer.md` | 已建 |
 
 一轮是这样走的：
 
