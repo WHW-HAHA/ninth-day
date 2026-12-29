@@ -64,7 +64,6 @@
 |---|---|---|---|---|
 | 技术评审（Opus） | 看「联网并进主脚本」（C-168，固定补丁 `.tmp/s2/c168.patch`，TECH-100 起） | — | 只读 | 00:08 |
 | 开发 agent（Opus） | 城市数据分开下载（S3，C-178） | — | `build.mjs`、`docs/play/index.html`、`tools/release.mjs`、`tools/alone-check.mjs`、新 `tools/city-pack.mjs`、`TECH.md` 两节 | 00:08 |
-| 设计评审（Opus） | 看「车不插进楼里」的结果（C-164，补丁 `.tmp/f7/f7.patch`，GD-174 起） | — | 只读 | 00:03 |
 | 技术评审（Opus） | 看同一份补丁（TECH-089 起） | — | 只读 | 00:03 |
 | 开发 agent（Opus） | 黑处能叫战机和舰炮、修三处呼叫错误（C-176） | ls-combat | `src/sim/support.js`、`src/game/` 的 `support-aim`、`callin`、`cards`、`text`、`GDD.md`、`sim-test`、`call-check` | 23:55 |
 | 设计评审（Opus） | 看教学规则的结果（C-177，补丁 `.tmp/teach/c177.patch`，GD-190 起） | — | 只读 | 00:16 |
@@ -94,6 +93,8 @@
 - 补拍：小队贴着高楼站，昼夜各一张
 - 下载瘦身第二刀（路障不进模型包）：等载具涂装交回
 - 尸海提速：补丁好了，玩法不变；等「中间出生」和「不穿模」合并后打进去
+- 步兵队形贴墙时收拢（GD-175，只改画面）：等 C-164 合并
+- 上海、东京各 40 对平衡局（GD-176）：等 C-164 合并
 - 「城市没有下载完」提示页（C-168）没送美术评审：等用户放开美术；图 `docs/play/draft/c168/v1_notice_zh.png`
 
 ## 效率表（每小时记一行）
