@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>第九日 · 值班室</title>
+<style>
+/* The duty room. docs/design/ninth-day/ART.md 4, 5, 8, 12: black ground, bone letters, orange for what matters, red for trouble only; a fortress cut open, a lamp burns over whoever is at work. */
+:root { --ink:#0b0e12; --room:#161b20; --room2:#1d2328; --bone:#e8e3d5; --soft:#aaa79b; --faint:#747b80; --line:#2b3137; --orange:#f58a32; --amber:#ffb65c; --red:#e53620; --armor:#c9c4b4; --armor2:#a39f92; --armor3:#77756c; --deck:#3a3f43;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","SimSun",serif; --cond:"Bahnschrift","Arial Narrow","Roboto Condensed",sans-serif; --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+* { box-sizing:border-box; margin:0 } html { background:var(--ink) } body { color:var(--bone); font:14px/1.5 var(--sans); min-height:100vh; background:linear-gradient(#1a2129 0,#0f1318 260px,var(--ink) 520px) }
+button { font:inherit; color:inherit; background:none; border:0; text-align:inherit; cursor:pointer } button:focus-visible { outline:2px solid var(--orange); outline-offset:-2px }
+.num { font-family:var(--cond); font-stretch:condensed; font-variant-numeric:tabular-nums; letter-spacing:.02em }
+header { display:flex; flex-wrap:wrap; gap:18px 48px; align-items:flex-end; padding:30px clamp(16px,4vw,64px) 22px }
+h1 { font:600 clamp(30px,4vw,52px)/1.1 var(--serif); letter-spacing:.06em } header p { color:var(--soft); margin-top:8px }
+header .night { color:var(--orange); font-size:15px; letter-spacing:.08em; margin-bottom:8px }
+.tally { display:flex; flex-wrap:wrap; gap:12px 34px; margin-left:auto } .tally div { min-width:58px } .tally b { display:block; font:600 34px/1 var(--cond); font-stretch:condensed; font-variant-numeric:tabular-nums } .tally span { color:var(--soft); font-size:12.5px } .tally .hot b { color:var(--red) }
+.load i { display:block; height:5px; margin-top:5px; background:var(--line); position:relative } .load i::before { content:""; position:absolute; inset:0 auto 0 0; width:var(--l,0%); background:var(--c,var(--bone)) } .load { width:118px }
+/* the fortress */
+.fort { margin:0 clamp(10px,3vw,48px); position:relative }
+.top { height:46px; display:block; width:100% }
+#floors { display:flex; flex-wrap:wrap } .floor { flex:var(--n,1) 1 calc(158px + 214px*min(var(--n,1),4)); min-width:0; display:grid; grid-template-columns:132px 1fr 26px; border-bottom:9px solid var(--deck); background:var(--room) }
+.plate { background:linear-gradient(100deg,var(--armor) 0 62%,var(--armor2) 62% 100%); color:#20242a; padding:16px 12px 14px 16px; position:relative; overflow:hidden; display:flex; flex-direction:column }
+.plate::after { content:""; position:absolute; left:0; right:0; bottom:0; height:12px; background:repeating-linear-gradient(-55deg,#d9752a 0 11px,#23272c 11px 22px) }
+.plate .num { font-size:46px; line-height:.95; font-weight:700 } .plate strong { font:600 19px/1.25 var(--serif); margin-top:6px } .plate small { margin-top:3px; color:#4b4d4c; font-size:12.5px }
+.wall { background:linear-gradient(90deg,var(--armor2),var(--armor3)); clip-path:polygon(38% 0,100% 0,100% 100%,0 100%) }
+.people { display:grid; grid-template-columns:repeat(auto-fill,minmax(214px,1fr)) }
+.one { display:block; position:relative; min-width:0; padding:0 0 16px; box-shadow:inset -1px 0 0 #23292f; background:linear-gradient(var(--room2) 0 176px,transparent 176px) }
+.one svg { display:block; width:100%; height:190px } .one:hover { background:linear-gradient(#262d33 0 176px,#1b2025 176px) } .one[aria-expanded=true] { box-shadow:inset 0 0 0 2px var(--orange) }
+.txt { padding:10px 14px 0 } .who { display:flex; align-items:baseline; gap:8px } .who b { font:600 20px/1.2 var(--serif); white-space:nowrap } .who span { color:var(--soft); font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.task { margin-top:5px; line-height:1.45; min-height:2.9em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.now { margin-top:7px; color:var(--amber); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .now em { font-style:normal; font-weight:600; margin-right:7px }
+.bar { display:flex; align-items:center; gap:3px; margin-top:8px; color:var(--soft); font-size:13px } .bar i { flex:1; height:6px; background:var(--line) } .bar i.on { background:var(--bone) } .bar i.over { background:var(--red) } .bar span { margin-left:7px; white-space:nowrap }
+.wait .now { color:var(--soft) } .stuck .now, .late .bar span { color:#ff7a66 } .idle .now { color:var(--soft) }
+.done .task, .done .who b { color:var(--soft) } .done .now { color:var(--soft) } .done .bar { visibility:hidden }
+/* lamp and figure */
+.cone, .pool, .glow { opacity:0; transition:opacity .6s } .work .cone, .work .pool, .work .glow { opacity:1 } .wait .cone, .wait .pool { opacity:.28 } .wait .glow, .idle .glow { opacity:.6 } .idle .cone, .idle .pool { opacity:.42 }
+.man { transition:filter .6s } .wait .man { filter:brightness(.62) } .done .man { filter:brightness(.3) saturate(.5) } .idle .man { filter:brightness(.75) } .stuck .man { filter:brightness(.5) } .alarm { opacity:0 } .stuck .alarm { opacity:1; animation:blink 1.6s steps(2) infinite }
+.stamp { opacity:0 } .done .stamp { opacity:1 }
+  .work .arm { animation:busy 2.6s var(--d,0s) steps(3,jump-none) infinite alternate; transform-box:view-box } @keyframes busy { to { transform:rotate(-7deg) } } @keyframes blink { 50% { opacity:.15 } }
+@media (prefers-reduced-motion:reduce) { .arm, .alarm { animation:none !important } }
+/* detail */
+.more { grid-column:1/-1; background:#101418; border-top:2px solid var(--orange); padding:18px 20px 20px; display:grid; grid-template-columns:minmax(200px,1fr) 2fr; gap:8px 36px } .more h3 { font:600 21px/1.35 var(--serif) } .more dl { display:grid; grid-template-columns:auto 1fr; gap:3px 14px; margin-top:10px; color:var(--soft) } .more dd { margin:0; color:var(--bone) }
+.more ol { list-style:none; padding:0 } .more li { display:flex; gap:14px; padding:4px 0; border-bottom:1px solid #1f252a } .more li time { color:var(--faint) } .more li:first-child { color:var(--amber) }
+/* below ground */
+.below { display:grid; grid-template-columns:1fr 1fr; gap:30px 56px; padding:34px clamp(16px,4vw,64px) 60px } h2 { font:600 22px/1.3 var(--serif); margin-bottom:10px } .below ul { list-style:none; padding:0 } .below li { padding:8px 0; border-top:1px solid var(--line); display:flex; gap:14px; line-height:1.5 } .below li time { color:var(--faint); flex:none; width:44px } .below li b { font-weight:500; flex:none; width:42px } .below li span { color:var(--soft); min-width:0 } .none { color:var(--faint) }
+.lost { position:sticky; top:0; z-index:5; background:var(--red); color:#fff; padding:9px clamp(16px,4vw,64px); display:none } .cut .lost { display:block } .cut .fort { opacity:.45 }
+@media (max-width:760px) { .floor { flex-basis:100%;  grid-template-columns:1fr } .plate { flex-direction:row; align-items:center; gap:12px; padding:10px 16px 20px } .plate .num { font-size:32px } .wall { display:none } .people { grid-template-columns:repeat(auto-fill,minmax(168px,1fr)) } .tally { margin-left:0; gap:12px 26px } .below, .more { grid-template-columns:1fr } }
+</style></head>
+<body>
+<div class="lost" role="status">和值班室断开了，下面是最后一次看到的样子。重新双击 tools\crew.cmd 就能接上。</div>
+<header><div><div class="night num" id="night"></div><h1>值班室</h1><p>亮着灯的，是正在干活的人。点一个人，看他刚才做了什么。</p></div>
+<div class="tally"><div><b id="n-work">–</b><span>在干活</span></div><div><b id="n-wait">–</b><span>排队等机器</span></div><div id="box-stuck"><b id="n-stuck">–</b><span>要去看看</span></div><div><b id="n-done">–</b><span>今天交了</span></div><div class="load"><b id="load">–</b><span>处理器占用</span><i id="bar"></i></div></div></header>
+<main class="fort" id="fort"><svg class="top" viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path fill="#c9c4b4" d="M0 46 26 14H300L318 26H560L578 8H760L778 26H1010L1028 14H1176L1200 46Z"/><path fill="#a39f92" d="M0 46 26 14H60L40 46ZM578 8H600L588 46H560ZM1028 14H1050L1040 46H1012Z"/><path fill="#77756c" d="M0 46V40H1200V46Z"/></svg><div id="floors"></div></main>
+<section class="below"><div><h2>排着队的活</h2><ul id="next"></ul></div><div><h2>今天交了的</h2><ul id="log"></ul></div></section>
+<script src="figures.js"></script>
+<script>
+const $ = id => document.getElementById(id), hm = t => new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }, put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const SAY = { work: '在干', wait: '在等', stuck: '要看看', done: '交了', idle: '在岗' }, KEEP = 4 * 60000;      // someone who has handed in stays in the room for a few minutes, with the lamp out; then only the list below has them
+const seats = new Map(), rooms = new Map(); let open = null, last = null;
+const seat = p => {
+  const b = el('button', 'one'); b.type = 'button'; b.innerHTML = figure(p) + '<div class="txt"><div class="who"><b></b><span></span></div><div class="task"></div><div class="now"><em></em><span></span></div><div class="bar num">' + '<i></i>'.repeat(12) + '<span></span></div></div>';
+  b.onclick = () => { open = open === p.id ? null : p.id; draw(last); }; return b;
+};
+const fill = (b, p, s) => {
+  const min = Math.max(0, Math.floor((s.now - p.start) / 60000)), cls = `one ${p.status}${p.late ? ' late' : ''}`; if (b.className !== cls) b.className = cls; b.setAttribute('aria-expanded', String(open === p.id));
+  put(b.querySelector('.who b'), p.name); put(b.querySelector('.who span'), p.role + (p.model ? ` · ${p.model}` : '')); put(b.querySelector('.task'), p.task); put(b.querySelector('.now em'), SAY[p.status]); put(b.querySelector('.now span'), p.status === 'done' ? `${hm(p.end)}，用了 ${Math.max(1, Math.round((p.end - p.start) / 60000))} 分钟` : p.text);
+  const bar = b.querySelector('.bar'); bar.style.display = p.start ? '' : 'none'; [...bar.querySelectorAll('i')].forEach((i, k) => { i.className = min >= s.limit ? 'over' : min >= k * s.limit / 12 ? 'on' : ''; }); put(bar.querySelector('span'), min >= s.limit ? `${min} 分，超时` : `${min} 分`);
+};
+const detail = (p, s) => {
+  const d = el('div', 'more'), a = el('div'), dl = el('dl'); a.append(el('h3', '', p.task)); const row = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
+  row('谁', `${p.name}，${p.role}`); if (p.model) row('模型', p.model); if (p.start) { row('几点开始', hm(p.start)); row('动手次数', `${p.tools} 次`); } a.append(dl); const ol = el('ol'); for (const x of p.acts) { const li = el('li'), t = el('time', 'num', hm(x.at)); li.append(t, el('span', '', x.text)); ol.append(li); } if (!p.acts.length) ol.append(el('li', '', '刚到岗，还没动手')); d.append(a, ol); return d;
+};
+const draw = s => {
+  if (!s) return; last = s; const n = k => s.people.filter(p => p.status === k && p.id !== 'chief').length;
+  put($('night'), `第九日 · 第 ${s.night} 夜　${hm(s.now)}`); for (const k of ['work', 'wait', 'stuck', 'done']) put($('n-' + k), String(n(k))); $('box-stuck').className = n('stuck') ? 'hot' : '';
+  put($('load'), `${s.load}%`); $('bar').style.setProperty('--l', `${s.load}%`); $('bar').style.setProperty('--c', s.load > 90 ? 'var(--red)' : s.load >= 70 ? 'var(--orange)' : 'var(--bone)');
+  let k = 0; const live = new Set();
+  for (const [g, title] of s.groups) {
+    const here = s.people.filter(p => p.group === g && (p.status !== 'done' || s.now - p.end < KEEP || p.id === open)).sort((a, b) => (a.status === 'done') - (b.status === 'done') || a.start - b.start); let r = rooms.get(g);
+    if (!here.length) { if (r) { r.remove(); rooms.delete(g); } continue; }
+    if (!r) { r = el('section', 'floor'); const pl = el('div', 'plate'), w = el('div'); w.append(el('strong', '', title)); w.firstChild.style.display = 'block'; w.append(el('small')); pl.append(el('span', 'num'), w); r.append(pl, el('div', 'people'), el('div', 'wall')); rooms.set(g, r); }
+    r.style.setProperty('--n', here.length); r.style.order = k; put(r.querySelector('.num'), String(++k).padStart(2, '0')); const on = here.filter(p => p.status !== 'done').length; put(r.querySelector('small'), g === 'chief' ? '管所有人' : on ? `${on} 人在岗` : '都交了');
+    const box = r.querySelector('.people'), want = []; for (const p of here) { let b = seats.get(p.id); if (!b) seats.set(p.id, b = seat(p)); fill(b, p, s); live.add(p.id); want.push(b); if (p.id === open) want.push(detail(p, s)); }
+    const had = [...box.children]; if (open || had.length !== want.length || had.some((e, i) => e !== want[i])) { const f = document.activeElement; box.replaceChildren(...want); if (f && want.includes(f)) f.focus({ preventScroll: true }); }
+    if (!r.parentNode) $('floors').append(r);
+  }
+  const order = [...rooms.values()].sort((a, b) => a.style.order - b.style.order); if (order.some((r, i) => $('floors').children[i] !== r)) $('floors').replaceChildren(...order);
+  for (const id of [...seats.keys()]) if (!live.has(id)) seats.delete(id);
+  const key = JSON.stringify([s.next, s.people.filter(p => p.status === 'done').map(p => p.id)]); if (draw.key === key) return; draw.key = key;
+  $('next').replaceChildren(...(s.next.length ? s.next.map(t => { const li = el('li'); li.append(el('span', '', t)); return li; }) : [el('li', 'none', '没有排队的活')]));
+  const out = s.people.filter(p => p.status === 'done').sort((a, b) => b.end - a.end).slice(0, 14); $('log').replaceChildren(...(out.length ? out.map(p => { const li = el('li'); li.append(el('time', 'num', hm(p.end)), el('b', '', p.name), el('span', '', p.task)); return li; }) : [el('li', 'none', '今天还没有人交')]));
+};
+let miss = 0; const tick = async () => { try { const r = await fetch('/state'); if (!r.ok) throw 0; draw(await r.json()); miss = 0; } catch { miss++; } document.body.classList.toggle('cut', miss > 1); setTimeout(tick, document.hidden ? 15000 : 3000); }; tick();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && last) fetch('/state').then(r => r.json()).then(draw).catch(() => {}); });
+</script></body></html>
