@@ -65,6 +65,18 @@
 | 连枷 | `reload` 从 0 变成正数时 `reload('rain')`；回到 0 时 `reload('rain_done')` |
 | 游隼 | 可选：过热恢复的那一刻 `reload('owl')` |
 
+### 引擎、塔声、城市底噪
+
+| 方法 | 谁调、什么时候 | 参数 | 什么时候停 |
+|---|---|---|---|
+| `engine(kind, v)` | `src/game/cues.js` 每帧 | `kind`：自己开的兵种；只有 `mule`、`herd` 有这条引擎声。`v`：车速除以该兵种正常速度，超出 0..1 会夹住；每次调用只向目标靠近 12%，所以要一直调。自己倒地或在观看时传 `null` | `kind` 传 `null` 或没有引擎声的兵种（0.4 秒淡出）；`dawn()`、`reset()`。加速时的高转速由 `sprint(on, kind)` 给 |
+| `tower(hp, d)` | `src/game/cues.js` 每帧（每秒十次就够）。静默塔的声音，叫「**塔声**」 | `hp`：塔剩的耐久 0..1（默认 1）。`d`：自己到塔几米。耐久好时低而平；大约 78% 以下开始时断时续，越少断得越多、越长，音高往下掉，高频变少 | `hp` 到 0：半秒内停。`lost()` 里会调 `tower(0)`。`hush()` 不停它 |
+| `place(id, day, on, fade)` | 不在 `audio.*` 里。`src/game/audio.js` 自己调：声音启动时、底噪备好时、`reset()` 时放；`dawn()` 时停 | `id`：城市（`shanghai`、`tokyo`、`block8`）。`day`：白天版。`on`：默认 `true`。`fade`：淡入淡出秒数，默认 4 | `on = false` 或 `id` 为空。放着的时候 `hordeBed()` 顺带每 24–58 秒放一声远处的动静（第一声 6–14 秒后） |
+| `mix.clear(s)` | 在 `mixer.js` 里，`director.js` 内部调，页面不直接调 | `s`：让几秒 | 到时间自己恢复 |
+
+- **叫法**：静默塔的声音叫「塔声」，不叫「低鸣」。`WORLD.md` 里「低鸣」专指方碑的声音。
+- **通用规则：预警一响，别的声音让开约一秒。** 别人的武器和氛围压到四成，爆炸压到六成；自己的武器和警报不压（`sound.mix.json` 的 `clear`）。现在的触发：`alarm()` 1.1 秒、`jets('warn')` 1 秒、`lightOff()` 1 秒、25 米内的 `incoming()` 0.65 秒。以后新加的预警照办。
+
 ### 事件对照（接 TECH.md §8.4）
 
 ```js
@@ -83,7 +95,7 @@ case 'gatling': audio.gatling(e.on, dist(p.x, p.z), e.slot === me, pan(p.x, p.z)
 | `what` | 什么时候 | 声音 | 来源 |
 |---|---|---|---|
 | `flare` | 信号弹出手 | `sound.flare` | 项目里的手枪真录音（CC0）放慢一半多，加合成的嘶嘶声。**待换** |
-| `warn` | 自己站在红线里 | 现有的警报 | |
+| `warn` | 自己站在落弹范围（黑黄警示条）里 | 现有的警报 | |
 | `pass` | 两架过顶前约 1 秒 | `sound.jet_pass` | 合成。**待换** |
 | `gun` | 通场扫射 | `sound.jet_gun` | 项目里的加特林真录音（CC0）放快一半，垫一层慢的 |
 | `shell` | 每发炮弹落地前 1.3 秒 | `sound.shell_in` | 合成。**待换** |
