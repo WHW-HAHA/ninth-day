@@ -333,7 +333,7 @@ CITY[x].day：白昼来量的倍数（R8 校准，先写 1）
   m = 10 米内没倒下的医护步兵，离得最近的
   有 m：p.lift += DT；m 从开始拉起掉血超过 35% 上限 → 中断，p.lift = 0
   没有 m：p.lift = 0
-  25 米内有医护，且 p.waited < 12 秒：respawnT 不走，p.waited += DT
+  25 米内有医护且他正在靠近（到倒下处的距离在缩短，或已在 10 米内；GD-051），且 p.waited < 12 秒：respawnT 不走，p.waited += DT
   p.lift ≥ 3 → 原地起来，hp = 0.5 × maxHp，guard = 1.5 秒；m 得 20 战功
              playerUp 事件带 by: m.slot
 开着重装备倒下的人：起来是步兵（和现在的重生一样）
