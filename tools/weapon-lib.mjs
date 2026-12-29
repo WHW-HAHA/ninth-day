@@ -15,7 +15,7 @@ export async function launch() {
   return { browser, async open(url, query, { w = 1920, h = 1080, dpr = 1, touch = false } = {}) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch, locale: 'zh-CN' }), page = await ctx.newPage(); page.errors = [];
     page.on('pageerror', e => { page.errors.push(e.message); console.error('pageerror:', e.message, (e.stack ?? '').slice(0, 700)); }); page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/ERR_FILE_NOT_FOUND/.test(m.text())) { page.errors.push(m.text().slice(0, 300)); console.error(m.type(), m.text().slice(0, 1500)); } });
-    await page.goto(`${url}?${query}`); await page.waitForFunction(() => window.__ready, null, { timeout: 300000 }); return page;
+    await page.goto(`${url}?${query}`, { timeout: 180000 }); await page.waitForFunction(() => window.__ready, null, { timeout: 300000 }); return page;
   } };
 }
 /** 停住时钟、记下所有事件、备好摆场景用的小函数：__fill(关口, 每格几只)、__at(slot, {x,z,...})、__until(条件, 最多几步)。 */
