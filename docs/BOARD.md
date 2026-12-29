@@ -62,16 +62,16 @@
 
 | 谁 | 哪件活 | 占着哪个 skill | 占着哪些文件 | 几点派的 |
 |---|---|---|---|---|
-| 技术评审（Opus） | 看「联网并进主脚本」（C-168，固定补丁 `.tmp/s2/c168.patch`，TECH-100 起） | — | 只读 | 00:08 |
-| 开发 agent（Opus） | 城市数据分开下载（S3，C-178） | — | `build.mjs`、`docs/play/index.html`、`tools/release.mjs`、`tools/alone-check.mjs`、新 `tools/city-pack.mjs`、`TECH.md` 两节 | 00:08 |
-| 开发 agent（Opus） | 车不插进楼里，返工一版（C-164，在副本 `.tmp/f7/tree/`，出 `f7-v2.patch`） | — | 副本 | 00:16 |
-| 开发 agent（Opus） | 黑处能叫战机和舰炮、修三处呼叫错误（C-176） | ls-combat | `src/sim/support.js`、`src/game/` 的 `support-aim`、`callin`、`cards`、`text`、`GDD.md`、`sim-test`、`call-check` | 23:55 |
-| 设计评审（Opus） | 看教学规则的结果（C-177，补丁 `.tmp/teach/c177.patch`，GD-190 起） | — | 只读 | 00:16 |
-| 美术（Fable） | 第八街区小样（C-169），只剩写报告 | nd-city、nd-env-light | `src/game/b8-dusk.js`、`look.js`、`block-world.js` 等 | 00:15 恢复 |
-| 美术（Fable） | 主界面第二批（C-172），收尾 | nd-ui | `src/portal/`、`src/forge/` | 00:15 恢复 |
 | 美术（Fable） | 血压暗（C-171），在副本里 | nd-fx-audio | 副本 `.tmp/blood/` | 00:15 恢复 |
 | 美术（Fable） | Blender 样车返工（C-174） | nd-human-units | `src/portal/make/` | 00:20 恢复 |
 | 美术（Fable） | 兽身上只留一道红线（C-175） | nd-creatures | 兽的参数和模型 | 00:20 恢复 |
+| 美术（Fable） | 补给点三个方向小样（C-179） | nd-city | 原型在 `.tmp/depot/` | 00:21 |
+| 美术（Fable） | 第八街区小样返工一版，只改光（C-169 v2） | nd-env-light | `src/game/b8-dusk.js`、`look.js`、`src/art/tokens.js` | 00:35 |
+| 美术（Fable） | 乌云压地球，两张小样（C-180，PENDING 75） | nd-ui | `src/portal/globe.js`、`main.js`、新 `globe-*` | 00:28 |
+| 开发（Opus） | 联网合并加城市数据，返工一版（C-168、C-178） | — | `src/net/protocol.js`、`build.mjs`、`docs/play/index.html`、`tools/release.mjs`、`alone-check`、`takeover-check`、`city-pack` | 00:28 |
+| 开发（Opus） | 教学规则照评审收尾（C-177 v2） | — | 副本 `.tmp/teach/tree/` | 00:28 |
+| 美术评审（Fable） | 主界面第二批、提示页、值班室（ART-340 起） | — | 只读 | 00:28 |
+| 设计评审（Opus） | 黑处呼叫的结果、主页左栏（GD-200 起） | — | 只读 | 00:28 |
 
 ## 用户叫停过的（12-29 23:58 停，12-30 放开）
 
@@ -79,11 +79,11 @@
 
 ## 排队（因为占用或负载没派出去的）
 
-- **补给点重新设计**（`specs/city/depot-brief-v1.md`）：等第八街区小样交回就派（同一个 skill）
 - 落弹圈改橙、队友色换骨白：等「主界面第一批」交回
+- 第八街区铺满全图：等小样返工交回、补给点小样交回（同一个 skill）；条件见 ART-321、322
+- 第二批合并：C-160、162、164、166、167、172、176 已就绪，等 C-168、177、178 返工交回一起合，合完跑整套检查
 - 步兵换军绿：等样车和兽都交回（同一个 skill，也都要重新烘焙模型）
 - 第八街区的步骤条、呼叫卡只留一张、游戏页里的旧名换新名：等「黑处呼叫」和「教学规则」交回
-- 地球压乌云、方碑：等「主界面第二批」交回
 - 封面大图的灰模（Blender）：等第八街区小样交回（同一个 skill）
 - 载具涂装和尸潮近黑过了美术评审，和颜色表（C-160）一起进第二批合并；合并后在一波的高峰补拍一张全图（ART-314）
 - 闸口外的泛光加深到 40 米（`block-world.js` 加一盏灯）：并进第八街区全图那件
@@ -92,7 +92,6 @@
 - 尸海提速：补丁好了，玩法不变；等「中间出生」和「不穿模」合并后打进去
 - 步兵队形贴墙时收拢（GD-175，只改画面）：等 C-164 合并
 - 上海、东京各 40 对平衡局（GD-176）：等 C-164 合并
-- 「城市没有下载完」提示页（C-168）没送美术评审：等用户放开美术；图 `docs/play/draft/c168/v1_notice_zh.png`
 
 ## 效率表（每小时记一行）
 

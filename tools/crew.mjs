@@ -2,6 +2,7 @@
 //   node tools/crew.mjs            serves http://127.0.0.1:4390 on this computer only; Ctrl+C stops it
 //   node tools/crew.mjs --state    prints what the page would show, once
 // Read-only. It reads the work logs Claude Code keeps for this project, the queue of tools/heavy.mjs and docs/BOARD.md. Nothing is typed in by hand, so it cannot go out of date.
+// Tokens: every reply in those logs says what it used; they are added up per person, kind of job and model, and kept in docs/crew/tokens.json, because the logs themselves are cleared after some weeks.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), HEAVY = path.join(ROOT, '.tmp', 'heavy'), PORT = Number(process.env.PORT ?? 4390);
 const LOGS = path.join(os.homedir(), '.claude', 'projects', ROOT.replace(/[\\/]+$/, '').replace(/[^A-Za-z0-9]/g, '-')), DAY = 864e5;
@@ -36,7 +37,7 @@ const doing = (name, i = {}) => {
 const seen = new Map();
 const follow = (file, from = 0) => {
   const st = fs.statSync(file); let s = seen.get(file);
-  if (!s || st.size < s.at) seen.set(file, s = { at: Math.max(0, st.size - (from || st.size)), rest: Buffer.alloc(0), first: 0, last: 0, open: new Map(), acts: [], tools: 0 });
+  if (!s || st.size < s.at) seen.set(file, s = { at: Math.max(0, st.size - (from || st.size)), rest: Buffer.alloc(0), first: 0, last: 0, open: new Map(), acts: [], tools: 0, use: {} });
   if (st.size === s.at) return s;
   const fd = fs.openSync(file, 'r'); let buf = Buffer.alloc(st.size - s.at); buf = buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, s.at)); fs.closeSync(fd); s.at += buf.length;
   buf = Buffer.concat([s.rest, buf]); let a = 0;
@@ -45,12 +46,32 @@ const follow = (file, from = 0) => {
 };
 const line = (s, b) => {
   const ends = b.length > 6e5 ? b.subarray(0, 3000).toString() + b.subarray(-3000).toString() : b.toString(), at = Date.parse((ends.match(/"timestamp":"([^"]+)"/g) ?? []).pop()?.slice(13, -1) ?? '');
+  if (/"type":"user"/.test(ends) && !ends.includes('"tool_result"')) { if (ends.includes('[Request interrupted by user')) s.over = true; else if (at && s.over) { s.round = at; s.over = false; } }      // sent back for another go: the hour starts again, the wait in between was nobody's work
   if (at) { if (!s.first && /"type":"user"/.test(ends)) s.first = at; s.last = Math.max(s.last, at); }      // the lines before the brief are copies of older ones
+  if (ends.includes('"usage":{"input_tokens"')) spend(s, ends);
   if (ends.includes('"tool_result"')) for (const m of ends.matchAll(/"tool_use_id":"([^"]+)"/g)) s.open.delete(m[1]);
   if (b.length > 6e5 || !ends.includes('"tool_use"')) return;
   let o; try { o = JSON.parse(ends); } catch { return; }
   if (o.message?.role !== 'assistant' || !Array.isArray(o.message.content)) return;
-  for (const c of o.message.content) if (c.type === 'tool_use') { const act = { at: at || Date.now(), text: doing(c.name, c.input), cmd: /Bash|PowerShell/.test(c.name) ? String(c.input?.command ?? '') : '' }; s.open.set(c.id, act); s.acts.push(act); s.tools++; if (s.acts.length > 12) s.acts.shift(); }
+  for (const c of o.message.content) if (c.type === 'tool_use') { const act = { at: at || Date.now(), text: doing(c.name, c.input), cmd: /Bash|PowerShell/.test(c.name) ? String(c.input?.command ?? '') : '' }; if (/Handback/.test(c.name)) s.over = true; s.open.set(c.id, act); s.acts.push(act); s.tools++; if (s.acts.length > 12) s.acts.shift(); }
+};
+
+// ---- tokens. One reply is several lines with the same id, each with the whole sum so far; a fork's log begins with copies of its parent's lines. So: one id counts once, for the log that had it first
+const paid = new Map(), MODEL = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' }, modelOf = m => MODEL[(String(m ?? '').match(/fable|opus|sonnet|haiku/) ?? [])[0]] ?? '';
+const spend = (s, ends) => {
+  const id = ends.match(/"id":"(msg_[^"]+)"/)?.[1], model = modelOf(ends.match(/"model":"([^"]+)"/)?.[1]), u = ends.slice(ends.lastIndexOf('"usage":{"input_tokens"')); if (!id || !model) return;
+  const n = k => Number(u.match(new RegExp(`"${k}":(\\d+)`))?.[1] ?? 0), now = [n('input_tokens') + n('cache_creation_input_tokens'), n('output_tokens'), n('cache_read_input_tokens')], had = paid.get(id); if (had && had.s !== s) return;
+  const sum = s.use[model] ??= [0, 0, 0], best = now.map((v, i) => Math.max(v, had?.now[i] ?? 0)); best.forEach((v, i) => { sum[i] += v - (had?.now[i] ?? 0); }); paid.set(id, { s, now: best });
+};
+const BOOK = path.join(ROOT, 'docs', 'crew', 'tokens.json'); let book = {}, wrote = 0; try { book = JSON.parse(fs.readFileSync(BOOK, 'utf8')); } catch { /* first day */ }
+const add = (a, b) => a.map((v, i) => v + b[i]), total = use => Object.values(use).reduce(add, [0, 0, 0]);
+const keep = rows => {       // rows: [id, { kind, task, start, end, use }]
+  let changed = false; for (const [id, r] of rows) if (total(r.use)[1] && JSON.stringify(book[id]) !== JSON.stringify(r)) { book[id] = r; changed = true; }
+  if (changed && Date.now() - wrote > 6e4) { wrote = Date.now(); fs.mkdirSync(path.dirname(BOOK), { recursive: true }); fs.writeFileSync(BOOK + '.new', JSON.stringify(book, null, 1)); fs.renameSync(BOOK + '.new', BOOK); }
+  const kinds = {}, models = {}, all = Object.values(book);
+  for (const r of all) { const k = kinds[r.kind] ??= { n: 0, use: [0, 0, 0] }; k.n++; k.use = add(k.use, total(r.use)); for (const [m, v] of Object.entries(r.use)) { const x = models[m] ??= { n: 0, use: [0, 0, 0] }; x.n++; x.use = add(x.use, v); } }
+  const rank = o => Object.entries(o).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.use[0] + b.use[1] - a.use[0] - a.use[1]);
+  return { since: Math.min(...all.map(r => r.start).filter(Boolean)), sum: all.reduce((s, r) => add(s, total(r.use)), [0, 0, 0]), kinds: rank(kinds), models: rank(models) };
 };
 
 // ---- the machine: load, and who holds a place in the queue for heavy work
@@ -69,22 +90,33 @@ const nights = () => 4391 + Math.floor(Date.now() / DAY) - Math.floor(Date.UTC(2
 
 export const state = () => {
   measure(); const now = Date.now(), run = running(), line = waiting(), min = t => Math.floor((now - t) / 60000);
+  const main = list(LOGS).filter(f => f.endsWith('.jsonl')).map(f => path.join(LOGS, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0], own = main ? follow(main) : null;       // first, so that what a fork copied from it counts for it
   const people = logs().map(f => ({ f, meta: json(f.replace(/\.jsonl$/, '.meta.json')) })).filter(x => x.meta?.description).map(({ f, meta }) => {
     const s = follow(f), task = meta.description.trim().replace(/（[^）]*）$/, '').replace(/^F\d+\s*/, ''), group = groupOf(task), act = [...s.open.values()].pop(), quiet = (now - Math.max(s.last, fs.statSync(f).mtimeMs)) / 60000;
     let status = 'work', text = act ? act.text : '在想下一步';
     if (meta.finished) { status = 'done'; text = '交了'; }
     else if (quiet > STILL) { status = 'stuck'; text = `${Math.round(quiet)} 分钟没动静`; }
     else if (act?.cmd.includes('heavy.mjs') && !/heavy\.mjs --status/.test(act.cmd) && !run.some(j => plain(act.cmd).includes(plain(j.cmd))) && queued(act.cmd, line)) { status = 'wait'; text = act.text; }
-    return { id: path.basename(f, '.jsonl').slice(6), task, group, role: roleOf(group, task), model: { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' }[(String(meta.model ?? '').match(/fable|opus|sonnet|haiku/) ?? [])[0]] ?? '', status, text, start: s.first, end: s.last, late: status !== 'done' && min(s.first) >= LATE, tools: s.tools, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) };
+    return { id: path.basename(f, '.jsonl').slice(6), task, group, role: roleOf(group, task), model: modelOf(meta.model) || Object.keys(s.use)[0] || '', use: s.use, status, text, start: s.first, round: s.round || s.first, again: !!s.round, end: s.last, late: status !== 'done' && min(s.round || s.first) >= LATE, tools: s.tools, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) };
   }).filter(p => p.start).sort((a, b) => a.start - b.start);
   let fresh = 0; for (const p of people) { if (!called[p.id]) { const pool = NAMES[p.group].split(' '), taken = new Map(); for (const q of people) if (called[q.id]) taken.set(called[q.id], Math.max(taken.get(called[q.id]) ?? 0, q.status === 'done' ? q.end : Infinity)); called[p.id] = pool.find(n => !taken.has(n)) ?? pool.reduce((a, b) => taken.get(b) < taken.get(a) ? b : a); fresh++; } p.name = called[p.id]; }
   if (fresh) { fs.mkdirSync(path.dirname(CALLED), { recursive: true }); fs.writeFileSync(CALLED, JSON.stringify(called, null, 1)); }
-  const main = list(LOGS).filter(f => f.endsWith('.jsonl')).map(f => path.join(LOGS, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
-  if (main) { const s = follow(main, 4e6), act = [...s.open.values()].filter(a => now - a.at < 6e5).pop(), rest = now - fs.statSync(main).mtimeMs > 9e4 && !act; people.unshift({ id: 'chief', name: '值班长', task: '派活、验收、回你的话', group: 'chief', role: '主会话', model: '', status: rest ? 'idle' : 'work', text: rest ? '等交付，等你说话' : act?.text ?? '在想下一步', start: 0, end: s.last, late: false, tools: 0, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) }); }
-  return { now, night: nights(), load, jobs: run.map(j => ({ cmd: j.cmd, at: j.at })), line: line.size, limit: LATE, groups: GROUPS, people, ...board() };
+  const spent = keep([...people.map(p => [p.id, { kind: p.role, task: p.task, start: p.start, end: p.end, use: p.use }]), ...(own ? [[`chief ${path.basename(main, '.jsonl').slice(0, 8)}`, { kind: '主会话', task: '派活、验收、回话', start: own.first, end: own.last, use: own.use }]] : [])]);
+  if (main) { const s = own, act = [...s.open.values()].filter(a => now - a.at < 6e5).pop(), rest = now - fs.statSync(main).mtimeMs > 9e4 && !act; people.unshift({ id: 'chief', name: '值班长', task: '派活、验收、回你的话', group: 'chief', role: '主会话', model: '', use: s.use, status: rest ? 'idle' : 'work', text: rest ? '等交付，等你说话' : act?.text ?? '在想下一步', start: 0, end: s.last, late: false, tools: 0, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) }); }
+  return { now, night: nights(), load, jobs: run.map(j => ({ cmd: j.cmd, at: j.at })), line: line.size, limit: LATE, groups: GROUPS, spent, people: people.map(p => ({ ...p, use: total(p.use) })), ...board() };
 };
 
-if (process.argv.includes('--state')) { state(); setTimeout(() => console.log(JSON.stringify(state(), null, 1)), 800); }
+// the bell: sleeps beside the main session and ends, which wakes it, as soon as somebody is past the hour or has gone quiet. Each round rings once, then again every half hour; it gives up by itself after four hours
+const TOLD = path.join(ROOT, '.tmp', 'crew', 'told.json');
+const bell = until => {
+  let told = {}; try { told = JSON.parse(fs.readFileSync(TOLD, 'utf8')); } catch { /* nobody yet */ }
+  const now = Date.now(), who = state().people.filter(p => p.id !== 'chief' && (p.late || p.status === 'stuck') && now - (told[`${p.id} ${p.round}`] ?? 0) > 18e5);
+  if (who.length) { for (const p of who) { told[`${p.id} ${p.round}`] = now; console.log(`该去查：${p.name}（${p.id}）「${p.task}」这一轮 ${Math.floor((now - p.round) / 60000)} 分钟，${p.text}`); } fs.mkdirSync(path.dirname(TOLD), { recursive: true }); fs.writeFileSync(TOLD, JSON.stringify(told)); process.exit(0); }
+  if (now > until) { console.log('四小时到了，没有人超时。还有人在干活就再开一次'); process.exit(0); }
+  setTimeout(bell, 60000, until);
+};
+if (process.argv.includes('--watch')) { state(); setTimeout(bell, 1500, Date.now() + 4 * 36e5); }
+else if (process.argv.includes('--state')) { state(); setTimeout(() => console.log(JSON.stringify(state(), null, 1)), 800); }
 else {
   const page = path.join(ROOT, 'tools', 'crew'), TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
   state();
@@ -93,6 +125,7 @@ else {
     if (!own) { r.writeHead(403); return r.end(); }
     try {
       if (u === '/state') { const b = JSON.stringify(state()); r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return r.end(b); }
+      if (u === '/spent') { state(); r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return r.end(JSON.stringify(Object.values(book))); }       // every job by itself, for the ledger
       const f = path.join(page, u === '/' ? 'index.html' : path.basename(u)); const b = fs.readFileSync(f); r.writeHead(200, { 'content-type': TYPE[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); r.end(b);
     } catch (e) { r.writeHead(u === '/state' ? 500 : 404); r.end(String(u === '/state' ? e.message : 'not here')); }
   }).on('error', e => { console.error(e.code === 'EADDRINUSE' ? `已经开着了：http://127.0.0.1:${PORT}` : e.message); process.exit(1); }).listen(PORT, '127.0.0.1', () => console.log(`值班室：http://127.0.0.1:${PORT}`));
