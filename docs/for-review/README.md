@@ -39,8 +39,10 @@
 
 | 角色 | 定义 | 状态 |
 |---|---|---|
-| 游戏设计总监 | `roles/game-design-reviewer.md` | 已建 |
-| 美术总监（含故事的呈现） | `roles/art-director-reviewer.md` | 已建 |
+| 三位共同的规矩 | `roles/common.md` | 12-29 启用 |
+| 游戏设计评审 | `roles/game-design-reviewer.md` | 12-29 启用 |
+| 美术评审（含故事的呈现） | `roles/art-reviewer.md` | 12-29 启用 |
+| 技术评审（常驻，三个固定关口） | `roles/technical-reviewer.md` | 12-29 启用 |
 
 一轮是这样走的：
 

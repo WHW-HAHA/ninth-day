@@ -1,5 +1,7 @@
 # 评审制度
 
+**第九日（用户 2026-12-29）**：角色文件换成 `roles/common.md`、`art-reviewer.md`、`game-design-reviewer.md`、`technical-reviewer.md`；旧的三份在 `roles/archive-2026-12-29/`。和下文不一样、以这里为准的：只有 P0（确实不行）返工，最多一版，第二版只看 P0 解决没有；P1 到 P3 进 `docs/DETAILS.md`。技术评审常驻，三个固定关口。流程全文在 `docs/design/ninth-day/PROCESS.md`。
+
 用户 2026-12-29 定。原文在分隔线之后。主会话提了四处调整，用户还没逐条答复，先按下面执行，用户可以改：
 
 1. 原文「只有主会话可以改项目文件」按实际做法执行为：reviewer 只读；项目文件由主会话和它派出的开发 agent 改；提交和发布只由主会话做。
