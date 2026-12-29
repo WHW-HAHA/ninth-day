@@ -1,7 +1,7 @@
 // PLAYWRIGHT_BROWSERS_PATH=E:/last-street/.tmp/pw node tools/webkit-test.mjs — opens the game in WebKit with an iPad's window and touch, plays into a fight at night and by day, and fails on any script or shader error.
 // This is WebKit for Windows: it finds things Safari's language, page layout and shader checks would refuse. It is not an iPad: nothing here says anything about speed, sound, or how iOS treats touches.
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= 'E:\\last-street\\.tmp\\pw'; process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
-import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { serve } from './serve.mjs';
+import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { serve } from './serve.mjs'; import { housesStandStill } from './house-check.mjs';
 const { webkit } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), OUT = 'E:/last-street/docs/play/draft/pad'; mkdirSync(OUT, { recursive: true });
 const site = await serve(0, '127.0.0.1'), browser = await webkit.launch(); let bad = 0; console.log('WebKit', browser.version());
 const check = (ok, what) => { console.log(ok ? '  ok  ' : '  FAIL', what); if (!ok) bad++; };
@@ -21,6 +21,7 @@ for (const time of (process.env.TIMES ?? 'night,day').split(',')) {
     const glError = await p.evaluate(() => { const g = document.querySelector('#view').getContext('webgl2'); return [g.getError(), g.isContextLost()]; }); check(glError[0] === 0 && !glError[1], `no graphics error (${glError})`);
     const shaders = await p.evaluate(() => window.__shaders?.() ?? null); check(shaders && !shaders.failed.length, `every shader compiled and linked (${shaders?.count})${shaders?.failed.length ? ' ' + shaders.failed.join(' | ') : ''}`);
     const lit = await p.evaluate(() => { window.__step(1 / 30, 1); const c = document.createElement('canvas'); c.width = 64; c.height = 42; const g = c.getContext('2d'); g.drawImage(document.querySelector('#view'), 0, 0, 64, 42); const d = g.getImageData(0, 0, 64, 42).data; let s = 0, n = new Set(); for (let i = 0; i < d.length; i += 4) { s += d[i] + d[i + 1] + d[i + 2]; n.add(d[i] >> 3 << 10 | d[i + 1] >> 3 << 5 | d[i + 2] >> 3); } return { mean: s / d.length, colours: n.size }; }); check(lit.mean > 3 && lit.colours > 40, `the picture is not blank (mean ${lit.mean.toFixed(0)}, ${lit.colours} colours)`);
+    const still = await p.evaluate(housesStandStill); check(!still.bad.length, `houses keep their shape while the squad walks, and give way to the street (REVIEW C7; ${still.parts} parts)${still.bad.length ? ': ' + still.bad.slice(0, 5).join(' | ') : ''}`);
   }
   check(!errors.length, 'no script, shader or loading errors' + (errors.length ? ':\n        ' + [...new Set(errors)].slice(0, 12).join('\n        ') : '')); await ctx.close();
 }

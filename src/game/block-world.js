@@ -11,7 +11,6 @@ import { shade } from '../art/make/style-fort.js';
 import { Marks, loadMarkFonts, flat, flatTo, onWall, LAYER } from '../art/make/style-marks.js';
 import * as dress from './city-dress.js';
 import { M, G, GATE0, C_TOWER, C_OFF, CIRCUITS, bakeLights, lampCones, streaks, surface, onlyNear, onlyFar, QUIET } from './look.js';
-import { unit, numbers, tint, watch, letters, WIRE } from './lower.js';
 import { farBank } from './world-far.js';
 import * as X from './models.js';
 import { DAY } from './day.js';
@@ -44,11 +43,9 @@ function cables(b, city) {
   for (const { a, b: c, zones } of plan.spans) { const dx = c[0] - a[0], dz = c[2] - a[2], l = hypot(dx, dz) || 1, n = max(2, min(6, Math.round(l / 8))), sag = min(l * 0.09, 2.6), wires = zones.length < 3 ? 1 : zones.length < 7 ? 2 : 3, v = [];
     for (let w = 0; w < wires; w++) { const off = (w - (wires - 1) / 2) * 0.55, nx = -dz / l, nz = dx / l, at = (t, e) => [a[0] + dx * t + nx * (off + e), a[1] + (c[1] - a[1]) * t - sag * (1 + w * 0.18) * 4 * t * (1 - t), a[2] + dz * t + nz * (off + e)]; for (let i = 0; i < n; i++) { const p = at(i / n, -0.15), q = at((i + 1) / n, -0.15), r = at((i + 1) / n, 0.15), o = at(i / n, 0.15); v.push(...p, ...q, ...r, ...p, ...r, ...o); } } sheet(b, 'metal', K.slot, v, [0, -99, 0]); }
 }
-/** 会挡住街道的每一栋楼，给 lower.js：整栋降下去，不从楼中间切开。每个角都带着楼的编号；电缆认颜色，它们归 M.metal，压在小队上面时退成淡墨色。 */
-function giveWay(meshes) {
-  const slot = new THREE.Color(K.slot), near = (c, i) => abs(c[i] / 65535 - slot.r) + abs(c[i + 1] / 65535 - slot.g) + abs(c[i + 2] / 65535 - slot.b) < 0.003, skip = new Set([M.ground, M.water, M.leaf]);
-  for (const m of meshes) { if (!m.isMesh) continue; if (m.material === M.ground) watch(m); if (skip.has(m.material)) continue; const g = m.geometry, p = g.attributes.position.array, c = g.attributes.color.array, h = numbers(p); if (m.material === M.metal) for (let i = 0; i < h.length; i++) if (!h[i] && p[i * 3 + 1] > 5 && near(c, i * 4)) h[i] = WIRE;
-    if (m.material === M.wall || m.material === M.facade) tint(p, c, 4, h, 1 / 65535); g.setAttribute('aH', new THREE.BufferAttribute(h, 1)); g.attributes.aH.onUpload(function () { this.array = null; }); }
+/** 电缆的角 alpha 记 0：look.js 靠它知道这是电缆，压在小队上面的整段让开（XCUT.high）。认颜色：M.metal 里高过 5 米又是这种黑的只有它。 */
+function cableAlpha(meshes) {
+  const slot = new THREE.Color(K.slot); for (const m of meshes) { if (m.material !== M.metal) continue; const p = m.geometry.attributes.position.array, c = m.geometry.attributes.color.array; for (let i = 0; i < p.length / 3; i++) if (p[i * 3 + 1] > 5 && abs(c[i * 4] / 65535 - slot.r) + abs(c[i * 4 + 1] / 65535 - slot.g) + abs(c[i * 4 + 2] / 65535 - slot.b) < 0.003) c[i * 4 + 3] = 0; }
 }
 
 /** 街区的地面到 400 米为止，全图的上面两个角会露出背景色，是一条斜的直边（ART-117）。这一圈把路面、运河和岸接到 1500 米外，只在全图画，多一次绘制。 */
@@ -87,8 +84,7 @@ export function* blockSteps(scene, { createCars, addTiles, zoneCirc, groundY }) 
     dress.roof(b, roll, { x: (x0 + x1) / 2, y: r.y + 0.02, z: (z0 + z1) / 2, w: x1 - x0 - 1.4, d: z1 - z0 - 1.4, a: 0 }, K, T, late, name, r.q.floors > 6); if (r.kind === 'slab' && !signed.has(r.x + '/' + r.z)) dress.front(b, R3, H(r.q), K, late, R3() < 0.5 ? name : null, 0.2); }
   cables(b, city); if (DAY) { pyres(b); stains(b, rng(7011)); } yield;
   for (const k of ['far', 'fort']) { const to = k === 'far' ? 'wall' : 'facade', q = b.parts[k]; if (!q) continue; const a = (b.parts[to] ??= { p: [], n: [], c: [] }); for (const v of ['p', 'n', 'c']) a[v] = a[v].concat(q[v]); delete b.parts[k]; }      // 街区外的楼归素水泥，有窗的墙归 M.facade：房子塌了露出的断面、碎块的颜色都从这两种材质认
-  for (const q of L.buildings) unit([{ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, w: q.x1 - q.x0, d: q.z1 - q.z0, f: [0, 1], y0: 0, y1: q.h + 2 }], { house: true }); unit([{ x: T.x, z: T.z, w: 22, d: 22, f: [0, 1], y0: 0.9, y1: 80 }], { shy: true }); const were = scene.children.length;
-  const tris = addTiles(scene, b, (cls, x, y, z) => cls === 'tower' ? C_TOWER : hypot(x - T.x, z - T.z) < 8 && y > 30 ? C_TOWER : inside(x, z) ? zoneCirc(x, z) : C_OFF); b.parts = {}; giveWay(scene.children.slice(were)); scene.add(apron()); yield;
+  const were = scene.children.length, tris = addTiles(scene, b, (cls, x, y, z) => cls === 'tower' ? C_TOWER : hypot(x - T.x, z - T.z) < 8 && y > 30 ? C_TOWER : inside(x, z) ? zoneCirc(x, z) : C_OFF); b.parts = {}; cableAlpha(scene.children.slice(were)); scene.add(apron()); yield;
 
   /* ---------- 大字和划线：一个材质，一次绘制 ---------- */
   for (let i = 0; i < 400 && !fonts; i++) yield;
@@ -102,7 +98,7 @@ export function* blockSteps(scene, { createCars, addTiles, zoneCirc, groundY }) 
   for (const [x, z, side] of L.BLOCKED) { const s = Math.sign(side ? x : z) * -1; mk.hazard(side ? [x + s * 5.4, 0.06, z] : [x, 0.06, z + s * 5.4], 17, 1.3, 1.1, { ...flatTo(side ? 1 : 0, side ? 0 : 1), layer: LAYER.road, tint: K.hazard, wear: 0.25 }); }      // 封死的路口：集装箱前面一道斜纹
   for (const z of L.zones) { const [x, zz] = z.relay, sx = x > (z.rect[0] + z.rect[2]) / 2 ? -1 : 1, at = [x + sx * 3.6, groundY(x, zz) + 0.04, zz]; mk.text(p2(z.id + 1), at, { ...flatN, h: 1.9, num: 1, wear: 0.2 }).frame(at, 4.2, 2.9, 0.16, { ...flatN, wear: 0.2 }); }
   { const { x, z, r } = L.helipad, y = 0.3; mk.text('H', [x, y, z], { ...flatN, h: r * 0.9, num: 1, wear: 0.25 }).frame([x, y, z], r * 1.3, r * 1.3, 0.4, { ...flatN, tint: K.hazard, wear: 0.25 }); }
-  const marks = mk.build((m, b, o) => surface(m, { ...b, color: b.color + QUIET }, { ...o, xray: false, low: 'ink' }), DAY ? { glow: [0, 0, 0], k: [0.8, 0.5, 0.9] } : { glow: [0.02, 0.05, 0.10], k: [0.7, 0.8, 0.9] }); letters(marks); M.marks = marks.material; scene.add(marks); yield;
+  const marks = mk.build((m, b, o) => surface(m, { ...b, color: b.color + QUIET }, o), DAY ? { glow: [0, 0, 0], k: [0.8, 0.5, 0.9] } : { glow: [0.02, 0.05, 0.10], k: [0.7, 0.8, 0.9] }); M.marks = marks.material; scene.add(marks); yield;
 
   /* ---------- 灯：位置和强度和以前一样，关口的探照灯改成我们的暖色（冷白留给天算，STYLE.md 0） ---------- */
   const flood = '#ffc78a', baked = lamps.map(({ p, circ }) => ({ p, circ, c: '#ff9d45', k: p[1] > 5 ? 275 : 90, r: 34, ...(p[1] > 5 ? { to: [p[0], 0, p[2]], ang: 1.35, pen: 0.733 } : {}) }));

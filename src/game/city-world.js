@@ -1,11 +1,10 @@
 // The two cities as the match draws them (C-090): Shanghai and Tokyo built from their map (src/shared/city) with the approved kits of src/art/make. Same handles as worldSteps() in world.js, which calls this for every free map.
-// How it stays cheap. Everything a house or a wall is made of goes into one material (M.wall), lit windows and rims too: their corners carry alpha 0, "this shines". Towers have their own (M.hi) because src/ruin never breaks them. Every corner knows its house, so a house in the way goes down as a whole (lower.js).
+// How it stays cheap. Everything a house or a wall is made of goes into one material (M.wall), lit windows and rims too: their corners carry alpha 0, "this shines". Towers have their own (M.hi) because src/ruin never breaks them. What stands in the way of the street is left out pixel by pixel (look.js: XCUT).
 // So a tile of 160 m costs one or two draws, however much stands on it; ground, water, letters and street furniture are one mesh each.
 import * as THREE from 'three';
 import { Builder, rng } from '../builder.js';
 import { layout as L } from '../shared/layout.js';
 import { M, VOL, G, GATE0, C_TOWER, C_ON, C_OFF, CIRCUITS, bakeLights, lampCones, streaks, surface, onlyNear, QUIET } from './look.js';
-import { unit, together, numbers, tint, watch, letters, WIRE } from './lower.js';
 import * as X from './models.js';
 import { createBank, turned } from './bank.js';
 import { shared, farBank } from './world-far.js';
@@ -59,7 +58,7 @@ const beyond = (x, z) => { const i = max(0, min(OUT_N - 1, floor((x + H2) / 4)))
 
 /* ---------- from shapes to meshes ---------- */
 const TILE = 160, FORT = { ground: 'wall', metal: 'wall', glass: 'wall', soft: 'wall', cloth: 'wall', tower: 'wall', facade: 'wall', water: 'wall', leaf: 'wall', wall: 'wall', glow: 'wall' }, SHINE = { glow: 1 };
-/** parts: [{ b: Builder, to: material of everything in it or null (each class its own), circ: circuit or (x, z) => circuit, at: [x, z] of a tower, wire: a cable over the street }] */
+/** parts: [{ b: Builder, to: material of everything in it or null (each class its own), circ: circuit or (x, z) => circuit, at: [x, z] of a tower, wire: a cable over the street, its corners carry alpha 0 (look.js: XCUT.high) }] */
 function emit(scene, parts) {
   const bins = new Map(); let tris = 0;
   for (const q of parts) for (const cls in q.b.parts) {
@@ -69,13 +68,13 @@ function emit(scene, parts) {
   // houses and walls of one material lie behind one another in one set of arrays, a tile is a stretch of it (world-far.js); everything else is a mesh of its own
   const all = [...bins.values()], sets = ['wall', 'hi'].map(k => all.filter(a => a.to === k)).filter(l => l.length).concat(all.filter(a => a.to !== 'wall' && a.to !== 'hi').map(a => [a]));
   for (const set of sets) {
-    const { to } = set[0], V = set.reduce((s, a) => s + a.n * 3, 0), gp = new Float32Array(V * 3), gn = new Int8Array(V * 4), gc = new Uint16Array(V * 4), gz = to === 'ground' || to === 'water' || to === 'leaf' || to === 'soft' || to === 'metal' ? null : new Uint8Array(V), wires = [], pieces = []; let v = 0;
-    for (const { l, n, shade } of set) { pieces.push({ from: v, count: n * 3, shade, name: 'city-' + to }); tris += n; for (const { q, cls, t: list } of l) { if (q.wire) wires.push([v, v + list.length * 3]); const { p, n: nn, c } = q.b.parts[cls], shine = to !== 'glow' && SHINE[cls] ? 0 : 65535;
+    const { to } = set[0], V = set.reduce((s, a) => s + a.n * 3, 0), gp = new Float32Array(V * 3), gn = new Int8Array(V * 4), gc = new Uint16Array(V * 4), gz = to === 'ground' || to === 'water' || to === 'leaf' || to === 'soft' || to === 'metal' ? null : new Uint8Array(V), pieces = []; let v = 0;
+    for (const { l, n, shade } of set) { pieces.push({ from: v, count: n * 3, shade, name: 'city-' + to }); tris += n; for (const { q, cls, t: list } of l) { const { p, n: nn, c } = q.b.parts[cls], shine = q.wire || to !== 'glow' && SHINE[cls] ? 0 : 65535;
       for (const t of list) { const z = gz ? typeof q.circ === 'function' ? q.circ((p[t] + p[t + 3] + p[t + 6]) / 3, (p[t + 2] + p[t + 5] + p[t + 8]) / 3) : q.circ ?? C_ON : 0;
         for (let k = 0; k < 3; k++, v++) { const s = t + k * 3; for (let e = 0; e < 3; e++) { gp[v * 3 + e] = p[s + e]; gn[v * 4 + e] = round(nn[s + e] * 127); gc[v * 4 + e] = min(1, c[s + e]) * 65535; } gc[v * 4 + 3] = shine; if (gz) gz[v] = z; } } } }
-    const A = { position: new THREE.BufferAttribute(gp, 3), normal: new THREE.BufferAttribute(gn, 4, true), color: new THREE.BufferAttribute(gc, 4, true) }; if (gz) A.aZ = new THREE.BufferAttribute(gz, 1); if (to !== 'ground' && to !== 'water' && to !== 'leaf') { const h = numbers(gp); for (const [i, k] of wires) h.fill(WIRE, i, k); A.aH = new THREE.BufferAttribute(h, 1); if (to === 'wall' || to === 'hi') tint(gp, gc, 4, h, 1 / 65535); }
+    const A = { position: new THREE.BufferAttribute(gp, 3), normal: new THREE.BufferAttribute(gn, 4, true), color: new THREE.BufferAttribute(gc, 4, true) }; if (gz) A.aZ = new THREE.BufferAttribute(gz, 1);
     if (to === 'wall' || to === 'hi') { shared(scene, M[to], A, pieces); continue; }
-    const g = new THREE.BufferGeometry(); for (const k in A) g.setAttribute(k, A[k]); const m = new THREE.Mesh(g, M[to]); m.name = 'city-' + to; m.castShadow = set[0].shade && (to === 'tower' || to === 'leaf'); m.receiveShadow = true; if (to === 'ground') watch(m); m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); g.computeBoundingSphere(); for (const a of Object.values(g.attributes)) a.onUpload(function () { this.array = null; });
+    const g = new THREE.BufferGeometry(); for (const k in A) g.setAttribute(k, A[k]); const m = new THREE.Mesh(g, M[to]); m.name = 'city-' + to; m.castShadow = set[0].shade && (to === 'tower' || to === 'leaf'); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); g.computeBoundingSphere(); for (const a of Object.values(g.attributes)) a.onUpload(function () { this.array = null; });
   }
   return tris;
 }
@@ -172,14 +171,6 @@ function gate(b, g, no, say) {
   box(b, K.body, 0, cl, 0, half * 2, h - cl, D - 2, big ? K.slot : K.roof); for (const e of [-1, 1]) { slabless(b, 'glow', K.edge, 0, h + 0.02, e * (D / 2 - 0.9), half * 2, 0.3, 0.3); if (big) { const n = 2 * round(half); for (let k = 0; k < n; k += 2) deck(b, 'wall', K.hazard, -half + (k + 0.5) * half * 2 / n + 0.4, h + 0.05, e * (D / 2 - 2.2), half * 2 / n, 1.2); } }
   b.pop(); say.push({ t: name, x: g.x, y: h + 0.1, z: g.z, h: big ? 5.4 : g.line === 1 ? 4 : 2.6, roof: 1, turn: abs(g.d[0]) > 0.8 });
 }
-/** Everything that can stand between the camera and the street, for lower.js: houses, walls, the two piers and the lintel of a gate, what hangs between two houses. */
-function units() {
-  for (const h of L.buildings) unit([{ x: h.x, z: h.z, w: h.w, d: h.d, f: h.f, y0: 0, y1: h.h + 2 }], { house: true }); for (const w of L.walls) unit([{ x: w.x, z: w.z, w: w.w, d: w.d, f: w.f, y0: 0, y1: w.h + 1 }]);
-  for (const g of L.GATES) { const big = g.line === 0, h = g.door.h + (big ? 6 : 1), cl = g.line === 2 ? 7.4 : h - 7, half = g.half + 0.7, pw = max(2.4, (g.door.w - half * 2) / 2 + (big ? 2.4 : 0)), D = big ? 15 : g.line === 2 ? 5 : 11, l = hypot(g.d[0], g.d[1]), f = [g.d[0] / l, g.d[1] / l]; together(...[-1, 1].map(s => unit([{ x: g.x + s * (half + pw / 2) * f[1], z: g.z - s * (half + pw / 2) * f[0], w: pw, d: D + 1.6, f, y0: 0, y1: h + 4 }])), unit([{ x: g.x, z: g.z, w: half * 2, d: D, f, y0: cl, y1: h + 1 }])); }
-  for (const s of L.spans) if (s.kind === 'gatehouse' || s.kind === 'skybridge') { const [a, c] = s.pts, l = hypot(c[0] - a[0], c[1] - a[1]) || 1; unit([{ x: (a[0] + c[0]) / 2, z: (a[1] + c[1]) / 2, w: s.w, d: l, f: [(c[0] - a[0]) / l, (c[1] - a[1]) / l], y0: s.y, y1: s.y + s.h + 1 }]); }
-  for (const m of L.landmarks) if (m.type === 'torii' || m.type === 'archgate') unit([{ x: m.x, z: m.z, w: m.w + 6, d: 3, f: m.d, y0: 3.6, y1: 14 }]); else if (m.type === 'pillars') unit([{ x: m.x, z: m.z, w: m.w, d: m.len, f: [0, 1], y0: m.h - 2, y1: m.h + 1 }]);
-  unit([{ x: T.x, z: T.z, w: 26, d: 26, f: [0, 1], y0: 0.9, y1: 110 }], { shy: true });
-}
 /** Things in the air that join two houses: a slab with one dark line of glass, at the height the map gives. */
 function spanOf(b, s) { const [a, c] = s.pts, l = hypot(c[0] - a[0], c[1] - a[1]) + (s.kind === 'skybridge' ? 1 : 0); b.push((a[0] + c[0]) / 2, 0, (a[1] + c[1]) / 2, atan2(c[0] - a[0], c[1] - a[1])); S.ring(b, 'wall', K.body, 0, s.y, 0, s.w, l, s.y + s.h); deck(b, 'wall', s.kind === 'gatehouse' ? K.roof : K.body, 0, s.y + s.h, 0, s.w, l); if (s.kind !== 'gatehouse') deck(b, 'wall', K.slot, 0, s.y + s.h + 0.04, 0, s.w * 0.24, l * 0.94); for (const e of [-1, 1]) { b.push(0, 0, 0, e * PI / 2); S.pane(b, 'wall', K.slot, 0, s.y + s.h * 0.34, s.w / 2 + 0.04, l * 0.86, s.h * 0.28); if (s.kind === 'gatehouse') S.pane(b, 'glow', K.win, l * 0.1 * e, s.y + s.h * 0.38, s.w / 2 + 0.08, l * 0.22, s.h * 0.16); b.pop(); } b.pop(); }
 
@@ -187,7 +178,7 @@ function spanOf(b, s) { const [a, c] = s.pts, l = hypot(c[0] - a[0], c[1] - a[1]
 export function* citySteps(scene, tools) {
   const { createCars } = tools, R = rng(30303), R2 = rng(4242), R3 = rng(777), parts = [], say = [], late = [], lamps = [], cars = []; let fonts = false; loadMarkFonts().then(() => { fonts = true; }); outTexture(); cityY(0, 0); yield;
   const add = (to, circ, at, shade = true) => { const b = NB(); parts.push({ b, to, circ, at, shade }); return b; }, gr = add(null), city = add('wall', (x, z) => beyond(x, z) < 2 ? zoneCirc(x, z) : C_ON), st = add(null, (x, z) => beyond(x, z) < 6 ? zoneCirc(x, z) : C_OFF);
-  ground(gr, gr); yield; yield* bakeAsh(beyond, wet); units(); yield;
+  ground(gr, gr); yield; yield* bakeAsh(beyond, wet); yield;
 
   /* houses */
   const step = (h, e) => dress.roof(NB(), R3, { x: h.x, y: 29.64, z: h.z, w: h.w - e - 0.6, d: h.d - e - 0.6, a: h.ry }, K, T, [], code(h), false, true);     // until C-114 a tower stepped down to a deck of its own; the dice are still thrown, so that every other roof stays what it was
@@ -252,7 +243,7 @@ export function* citySteps(scene, tools) {
   for (const g of L.GATES) if (g.line) { const n = g.line === 1 ? 12 : 9; mk.text((SH ? ['', '中闸', '塔闸'] : ['', '中関', '塔関'])[g.line] + '-' + p2(g.no), [g.x - g.d[0] * n, 0.09, g.z - g.d[1] * n], { h: g.line === 1 ? 2.8 : 2.2, wear: 0.45, ...flat(0) }); }
   for (const g of outer) { const x = g.x - g.d[0] * 21, z = g.z - g.d[1] * 21; mk.text((SH ? '外闸-' : '外関-') + p2(g.no), [x, 0.09, z], { h: 4, wear: 0.5, ...flat(0) }); for (const r of [20, 40, 60]) mk.text(r + 'm'.slice(1), [g.x + g.d[0] * r - g.d[1] * (g.half + 1.6), 0.09, g.z + g.d[1] * r + g.d[0] * (g.half + 1.6)], { h: 2.2, wear: 0.9, ...flat(0) }); const w = g.half * 2; mk.line([g.x + g.d[0] * 20 - g.d[1] * w / 2, 0.08, g.z + g.d[1] * 20 + g.d[0] * w / 2], [g.x + g.d[0] * 20 + g.d[1] * w / 2, 0.08, g.z + g.d[1] * 20 - g.d[0] * w / 2], 0.35, { wear: 0.9 }); }
   for (const f of late) f(mk); yield; dress.streets(mk, L, K, SH, { beyond, yOf: cityY, wet, R: R3 }); yield;
-  const marks = mk.build((m, b, o) => surface(m, { ...b, color: b.color + ASH_PAINT + QUIET }, { ...o, xray: false, low: 'ink' }), DAY ? { glow: [0, 0, 0], k: [0.8, 0.5, 0.9] } : { glow: [0.02, 0.05, 0.10], k: [0.7, 0.8, 0.9] }); letters(marks); M.marks = marks.material; scene.add(marks); yield;
+  const marks = mk.build((m, b, o) => surface(m, { ...b, color: b.color + ASH_PAINT + QUIET }, o), DAY ? { glow: [0, 0, 0], k: [0.8, 0.5, 0.9] } : { glow: [0.02, 0.05, 0.10], k: [0.7, 0.8, 0.9] }); M.marks = marks.material; scene.add(marks); yield;
   const count = emit(scene, parts) + mk.quads * 2; for (const q of parts) q.b.parts = {}; yield;
 
   /* light */

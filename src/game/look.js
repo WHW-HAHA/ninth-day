@@ -7,7 +7,6 @@ import { layout as L } from '../shared/layout.js';
 import { FORT } from '../art/make/style-fort.js';
 import { SURVEY, ashU, ASH_LEAF, ASH_PARS, ASH_GROUND, ASH_WALL, ASH_EMIT } from './ash-map.js';
 import { omenU, OMEN_PARS, OMEN_LIGHT } from './omen-light.js';
-import { LOWU, LOW_PARS, LOW_V, LOW_SUN, LOW_FPARS, LOW_F, LOW_N, LOW_COLOR, LOW_EMIT, LOW_END, LOW_INK, keeper } from './lower.js';
 import { DAY, DU, DAY_PARS, DAY_FIRST, DAY_LOST, DAY_FADE, DAY_LIGHT, DAY_AIR, DAY_BODY, DAY_FUNCS, BEAM, OUTSIDE, CITY_STAIN, BLOOD_FAR } from './day.js';
 
 export { N3, vol, VOL };
@@ -24,7 +23,7 @@ export const G = {
   uBeam: { value: new THREE.Vector4(0, 1, 0, -1) }, uBeamK: { value: new THREE.Vector2(0, 0) }, uTw: { value: new THREE.Vector2(2, 0) }, tDyn: { value: tiny(0, 0, 0) }, tDynD: { value: tiny(0, 0, 0) }, uDB: { value: new THREE.Vector4(0, 0, 1, 1) },
   uXr: { value: new THREE.Vector4(0, 0, 50, 0) }, tWalk: { value: tiny(0, 0, 0) }, tBlood: { value: tiny(0, 0, 0) }, tSeen: { value: tiny(255, 255, 255) }, tOut: { value: tiny(0, 0, 0) },            // tBlood: gore.js. tSeen: sight-view.js
 };
-Object.assign(G, LOWU); if (L.free) Object.assign(G, ashU, omenU);                                      // a city burns (ash-map.js); Block 8 does not know these
+if (L.free) Object.assign(G, ashU, omenU);                                      // a city burns (ash-map.js); Block 8 does not know these
 const CITY_PARS = L.free ? ASH_PARS + OMEN_PARS : '', CITY_LIGHT = L.free ? '{' + OMEN_LIGHT(DAY) + '}' : '';
 /** How well somebody sees this spot, 0..1 (GDD C.28). Bodies set it before the shared patch runs; everything else is drawn as it is. SEEN_AT: read from the map at a place on the ground. */
 export const SEEN = 'uniform sampler2D tSeen;\n#define SEEN_AT(p) textureLod(tSeen,((p)+' + SIZE / 2 + '.)/' + SIZE + '.,0.).r\n';
@@ -59,14 +58,27 @@ const LIGHT = (spec, crowd) => `{
     vec2 bq=vWP.xz-uTw;float bk=beamAt(vWP.xz);if(bk>.001)reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.5,.45,.35)*bk*max(dot(wn,normalize(vec3(-bq.x,38.-vWP.y,-bq.y)))*.8+.2,0.);
   }}`;
 
-// Buildings south of a street would cover it from this camera: lower.js takes them down, house by house. Only the crown of a tree is still left out pixel by pixel, where the player stands under it.
-const XR_PARS = '\nuniform vec4 uXr;uniform sampler2D tWalk;';
-// xCov: how much of the pixel is left standing, handed to the samples of the picture (alphaToCoverage), so that the edge is smooth instead of a saw.
-const XCUT = { near: `float xCov=1.;{vec3 xr=vWP-cameraPosition;vec2 xg=vWP.xz+xr.xz*((.8-vWP.y)/xr.y);float xk=texture2D(tWalk,xg/${SIZE}.+.5).r*(1.-smoothstep(8.6,12.,distance(xg,uXr.xy)))*uXr.w,xw=fwidth(xk)+1e-4;if(uXr.w>0.&&vWP.y>1.6){xCov=clamp((.47-xk)/xw+.5,0.,1.);if(xCov<=.02)discard;}}`,
-  // 'high': a wire that crosses the street over the squad (lower.js: WIRE) is thin ink, a third of it, never a pale line (ART-122)
-  high: 'float xCov=1.;if(vLow.a>1.5)xCov=1.-.7*(1.-smoothstep(34.,44.,distance(vWP.xz,uXr.xy)))*uXr.w;' }, XR_END = 'diffuseColor.a=xCov;\n';
-/** What keeps the houses out of the way (fx.js puts it into the scene). It draws nothing. */
-export const ghosts = () => keeper(G);
+// Buildings south of a street would cover it from this camera. Nothing moves (C-163): the part of a house that stands between the eye and a street near the player is left out, and an even dark tint takes its place (ghosts).
+// INK: colour of the tint; how dense it is along the cut and next to the player.
+const XR_PARS = '\nuniform vec4 uXr;uniform sampler2D tWalk;', TILT = L.free, INK = DAY ? TILT ? ['vec3(.030,.044,.085)', '.26', '.10'] : ['vec3(.075,.056,.040)', '.34', '.14'] : ['vec3(.0045,.0075,.013)', ...(TILT ? ['.40', '.16'] : ['.46', '.20'])];
+// How far from the player, metres. Square, so that the far edge of the cut runs along the houses and not in a bow across them (TECH-069). ?cut=round shows the circle.
+const ROUND = /[?&]cut=round\b/.test(globalThis.location?.search ?? ''), FAR = (p, round = ROUND) => (round ? `length(${p})` : `max(abs(${p}.x),abs(${p}.y))`);
+/** xk: how much of the street behind this spot has to be seen, 1 on a street within 45 m of the player, 0 from 62 m on. The cut is where it passes .47. xw: how much it changes in a pixel. Walls and tint both ask this. */
+const XK = (reach, round) => `vec3 xr=vWP-cameraPosition;vec2 xg=vWP.xz+xr.xz*((.8-vWP.y)/xr.y),xd=xg-uXr.xy;float xm=${reach},xk=textureLod(tWalk,xg/${SIZE}.+.5,0.).r*(1.-smoothstep(xm*.72,xm,${FAR('xd', round)}))*uXr.w,xw=fwidth(xk)+1e-4;`;
+/** from: what is lower stays. xCov: how much of the pixel is left standing, handed to the samples of the picture (alphaToCoverage), so that the edge is smooth without grains. xInk: the last 0.3 m before the cut take on the colour of the tint. src/ruin/skins.js looks for "if(uXr.w>0.&&" and turns the cut off for pieces of a broken house. The lighthouse only gives way when you stand right behind it. */
+const XR = (from, reach, ink = true, round) => `float xCov=1.,xInk=0.;{${XK(reach, round)}if(uXr.w>0.&&vWP.y>${from}){xCov=clamp((.47-xk)/xw+.5,0.,1.);if(xCov<=.02)discard;${ink ? `xInk=smoothstep(.16,.46,xk)*${INK[1]};` : ''}}}`, REACH = `distance(vWP.xz,uTw)<${L.free ? '19.' : '14.'}?15.:uXr.z`;
+/** true: houses. high: what stands in the street stays, what hangs over it gives way: from 9 m up, a cable (its corners carry alpha 0) from 3 m, because it sags to there and would lie across the squad as a black line. near: the crown of a tree, only right over the player. */
+const XCUT = { true: XR('1.6', REACH), high: '#ifdef USE_COLOR_ALPHA\n#define XWIRE vColor.a\n#else\n#define XWIRE 1.\n#endif\n' + XR('(XWIRE<.5?3.:9.)', REACH), near: XR('1.6', '12.', false, true) };
+// Opaque: alpha is coverage and nothing else (in a city a corner with alpha 0 shines). Letters keep the alpha of their shape.
+const XR_END = m => `outgoingLight=mix(outgoingLight,${INK[0]},xInk);diffuseColor.a${m.transparent ? '*' : ''}=xCov;\n`;
+/** The houses that were cut open, as one even dark tint over what stands behind them: densest along the cut, thinner towards the player. As high as the house and a metre more, or a view through its top would be a bright hole. One draw. houses: { x0, x1, z0, z1, h }, in a city { x, z, w, d, f, h }. src/ruin finds it by its name. */
+export function ghosts(houses) {
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), g = new THREE.InstancedBufferGeometry(), put = (k, f, n) => g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(houses.flatMap(f)), n)); g.setIndex([...box.index.array].filter((_, i) => i / 6 < 3 || (i / 6 | 0) === 4 || TILT && i / 6 >= 5)); g.setAttribute('position', box.attributes.position); g.instanceCount = houses.length;      // without the floor, and without the north side where all houses stand square: the camera looks north
+  put('at', b => (TILT ? [b.x, b.z, b.w, b.d] : [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.x1 - b.x0, b.z1 - b.z0]), 4); put('high', b => [b.h + 1, ...(TILT ? b.f : [0, 1])], 3);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uXr: G.uXr, tWalk: G.tWalk }, vertexShader: 'attribute vec4 at;attribute vec3 high;varying vec3 vWP;void main(){vec2 f=high.yz,q=position.xz*at.zw;vWP=vec3(at.x+f.y*q.x+f.x*q.y,position.y*high.x,at.y-f.x*q.x+f.y*q.y);gl_Position=projectionMatrix*viewMatrix*vec4(vWP,1.);}',
+    fragmentShader: `varying vec3 vWP;${XR_PARS}void main(){${XK('uXr.z')}float a=clamp((xk-.47)/xw+1.,0.,1.)*mix(${INK[1]},${INK[2]},smoothstep(.55,1.,xk));if(uXr.w<=0.||vWP.y<1.6||a<.01)discard;gl_FragColor=vec4(${INK[0]},a);}` }));
+  m.frustumCulled = false; m.layers.set(1); m.renderOrder = 2; m.name = 'ghosts'; return m;
+}
 const POW_V = '\nattribute float aZ;uniform sampler2D tCirc;varying float vPow;', POW_VM = '\nvPow=texelFetch(tCirc,ivec2(int(aZ+.5),0),0).r*2.;';
 
 // A tablet reads 16 textures in one material and not one more. three looks up a small table (dfgLUT) for the gloss of every surface; the fit by Karis, which three itself used before, says nearly the same without a texture, so every material here has one to spare.
@@ -74,53 +86,52 @@ const DFG = /texture2D\( dfgLUT, vec2\( (.+?), (dotNV\w*) \) \)\.rg/, noTable = 
 const DFG_PARS = noTable(THREE.ShaderChunk.lights_physical_pars_fragment).replace('uniform sampler2D dfgLUT;', 'vec2 dfgFit(float r,float v){vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);return vec2(-1.04,1.04)*(min(q.x*q.x,exp2(-9.28*v))*q.x+q.y)+q.zw;}'), DFG_BEGIN = noTable(THREE.ShaderChunk.lights_fragment_begin);
 const lean = s => s.replace('#include <lights_physical_pars_fragment>', () => DFG_PARS).replace('#include <lights_fragment_begin>', () => (/lights_physical_pars|dfgFit/.test(s) ? DFG_BEGIN : '#include <lights_fragment_begin>'));
 
-export function surface(mat, { color = '', rough = '', emit = '' }, { xray = false, power = false, dusk = true, thin = false, survey = false, low = xray === true ? 'place' : '' } = {}) {      // low: goes down when it is in the way (lower.js). own: its corners know whose they are, ink: the same for letters, place: looked up on the map
-  if (xray === true) xray = false; const VP = low ? LOW_PARS(low) : '', VM = low ? LOW_V(low) : '', FP = low ? LOW_FPARS : '', FM = low ? LOW_F + LOW_N : '', FC = low ? (low === 'ink' ? LOW_INK : LOW_COLOR) : '', FE = low ? LOW_EMIT : '', FO = low ? LOW_END : '', sunny = low ? LOW_SUN : '#include <shadowmap_vertex>';
+export function surface(mat, { color = '', rough = '', emit = '' }, { xray = false, power = false, dusk = true, thin = false, survey = false } = {}) {      // xray: gives way to the street behind it, see XCUT
   if (xray && !mat.transparent) mat.alphaToCoverage = true;
-  if (DAY) return daySurface(mat, { color, rough, emit }, { xray, thin, survey, low, VP, VM, FP, FM, FC, FE, FO, sunny });
+  if (DAY) return daySurface(mat, { color, rough, emit }, { xray, thin, survey });
   mat.onBeforeCompile = sh => {
     sh.uniforms.tN3 = { value: N3 }; Object.assign(sh.uniforms, vol, G);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + VP + (power ? POW_V : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + (power ? POW_V : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wq=vec4(position,1.);vec3 wn=normal;
       #ifdef USE_INSTANCING
       wq=instanceMatrix*wq;wn=mat3(instanceMatrix)*wn;
       #endif
-      vWP=(modelMatrix*wq).xyz;vWN=wn;${VM}` + (power ? POW_VM : '')).replace('#include <shadowmap_vertex>', sunny);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + (power ? 'varying float vPow;' : '') + VOL_PARS + PARS + NOISE_LITE + (xray ? XR_PARS : '') + FP)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FM + (xray ? XCUT[xray] : ''))
+      vWP=(modelMatrix*wq).xyz;vWN=wn;` + (power ? POW_VM : ''));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + (power ? 'varying float vPow;' : '') + VOL_PARS + PARS + NOISE_LITE + (xray ? XR_PARS : ''))
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (xray ? XCUT[xray] : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + color + '\n' + FC)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emit + FE)
-      .replace('#include <opaque_fragment>', (dusk ? `outgoingLight=mix(outgoingLight,${DUSK},smoothstep(35.,165.,outside(vWP.xz))*.96*(1.-uDay));\n` : '') + (xray ? XR_END : '') + FO + '#include <opaque_fragment>')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emit)
+      .replace('#include <opaque_fragment>', (dusk ? `outgoingLight=mix(outgoingLight,${DUSK},smoothstep(35.,165.,outside(vWP.xz))*.96*(1.-uDay));\n` : '') + (xray ? XR_END(mat) : '') + '#include <opaque_fragment>')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHT(mat.isMeshStandardMaterial, !dusk) + CITY_LIGHT); sh.fragmentShader = lean(sh.fragmentShader);
   };
-  mat.customProgramCacheKey = () => 'game' + color + rough + emit + xray + power + dusk + low + mat.transparent;
+  mat.customProgramCacheKey = () => 'game' + color + rough + emit + xray + power + dusk + mat.transparent;
   return mat;
 }
 // The same patch for daylight: no baked street light, instead dust per neighbourhood, moving shadows and haze (src/game/day.js).
 const DAY_GROUND = /tl\(/;
 /** Names, numbers, frames and stripes on the roofs are for the view of the city: over the street they step back, all to the same small distance from the roof they stand on, and come up as the camera rises (ART-052, ART-123). Names on the ground step back a little too while one looks at a street. Letters step back, fields do not: the black field under a number is part of the house, without it a white city has only one colour left. mL 1: roofs. */
 export const QUIET = `{float ink=max(vColor.r,max(vColor.g,vColor.b));bool field=vMk.x>.985&&vMk.y>.985&&ink<.06;float up=smoothstep(175.,360.,cameraPosition.y);if(mL>.5&&mL<1.5&&!field)diffuseColor.a*=mix(ink>.3?.20:.58,1.,up);if(mL<.5&&vMk.x<.985)diffuseColor.a*=mix(mix(.35,.5,smoothstep(40.,105.,cameraPosition.y)),1.,smoothstep(135.,175.,cameraPosition.y));}`;
-function daySurface(mat, { color, rough, emit }, { xray, thin, survey, low, VP, VM, FP, FM, FC, FE, FO, sunny }) {
+function daySurface(mat, { color, rough, emit }, { xray, thin, survey }) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.tN3 = { value: N3 }; Object.assign(sh.uniforms, G, DU);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + VP).replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wq=vec4(position,1.);vec3 wn=normal;
       #ifdef USE_INSTANCING
       wq=instanceMatrix*wq;wn=mat3(instanceMatrix)*wn;
       #endif
-      vWP=(modelMatrix*wq).xyz;vWN=wn;${VM}`).replace('#include <shadowmap_vertex>', sunny);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + SEEN_ANY + DAY_PARS + CITY_PARS + NOISE_LITE + (DAY_GROUND.test(color) ? DAY_FUNCS : '') + (xray ? XR_PARS : thin ? '' : '\nuniform vec4 uXr;') + (thin ? '' : SEEN) + FP)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FM + (xray ? XCUT[xray] : '') + DAY_FIRST + (thin ? '' : DAY_LOST(survey)))
+      vWP=(modelMatrix*wq).xyz;vWN=wn;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + SEEN_ANY + DAY_PARS + CITY_PARS + NOISE_LITE + (DAY_GROUND.test(color) ? DAY_FUNCS : '') + (xray ? XR_PARS : thin ? '' : '\nuniform vec4 uXr;') + (thin ? '' : SEEN))
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (xray ? XCUT[xray] : '') + DAY_FIRST + (thin ? '' : DAY_LOST(survey)))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + color + '\n' + FC)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DAY_FADE + emit + FE)
-      .replace('#include <opaque_fragment>', FO + DAY_AIR(thin, survey) + '\n' + (xray ? XR_END : '') + '#include <opaque_fragment>')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DAY_FADE + emit)
+      .replace('#include <opaque_fragment>', DAY_AIR(thin, survey) + '\n' + (xray ? XR_END(mat) : '') + '#include <opaque_fragment>')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DAY_LIGHT(thin === 2 ? '1.45' : '1.') + CITY_LIGHT); sh.fragmentShader = lean(sh.fragmentShader);
   };
-  mat.customProgramCacheKey = () => 'day' + color + rough + emit + xray + thin + low + survey + mat.transparent; return mat;
+  mat.customProgramCacheKey = () => 'day' + color + rough + emit + xray + thin + survey + mat.transparent; return mat;
 }
-const X = { low: 'own' }, HIGH = { xray: 'high', low: 'own' }, std = (o, body, opt) => surface(new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), body, opt);
+const X = { xray: true }, HIGH = { xray: 'high' }, std = (o, body, opt) => surface(new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), body, opt);
 
 /* ---------- the approved surfaces (src/night.js), wired to the switchable light ---------- */
 const GRIME = `float side=1.-abs(normalize(vWN).y);float n=fbm(vWP*.9);float st=fbm(vec3(vWP.x*2.6,vWP.y*.16,vWP.z*2.6));
@@ -151,9 +162,9 @@ const FACADE = rate => GRIME + `
 const unit = k => `totalEmissiveRadiance+=diffuseColor.rgb*${k}+vec3(.35,.5,.7)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.)*${k};`;
 const wet = 'roughnessFactor*=.55+.6*fbm(vWP*1.3);';
 // Lamps, signs, lit glass: bright while their circuit is on, dead glass when it is off.
-const glow = (k, opt) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, G);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + POW_V + LOW_PARS('own')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;' + LOW_V('own') + POW_VM);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying float vPow;uniform vec2 uTw;' + LOW_FPARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + LOW_F).replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb*=max(vPow*${k.toFixed(2)},.03)*(1.-(vLow.a<1.5?min(1.,max(0.,vLow.a)*2.):0.)*step(5.,vWP.y));if(lowQ>.5)discard;`); };
+const glow = (k, opt) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, alphaToCoverage: true }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, G);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + POW_V).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;' + POW_VM);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying float vPow;uniform vec2 uTw;' + XR_PARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + XCUT.high).replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb*=max(vPow*${k.toFixed(2)},.03);`).replace('#include <opaque_fragment>', XR_END(m) + '#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'gameglow' + k; return m; };
 // Blood on the wet street (the map is made in gore.js): r what has gathered, g how wet, a single stains. Noise breaks the edges and leaves bare patches, so a street that has seen eight waves is still a street.
 // Only albedo and gloss: it is red where a lamp, a fire or the beam falls on it, and black where nothing does.
@@ -163,12 +174,12 @@ const BLOOD = `if(bl.r+bl.a>.012){vec2 bp=vWP.xz;float q=fbm(vec3(bp.x*1.9,dot(b
   vec3 film=diffuseColor.rgb*vec3(.52,.058,.052)+vec3(.010,.0,.0);bk=max(pool,old*.82);diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(film,vec3(.050,.0032,.0036),max(deep*.92,old*.45)),vec3(.010,.0012,.0013),${BLOOD_FAR}*(1.-smoothstep(.72,.95,bl.g))),bk);}`;
 const NIGHT_M = () => ({
   wall: std({ roughness: 0.92 }, { color: GRIME }, X),
-  facade: std({ roughness: 0.9 }, { color: FACADE(0.15), emit: 'totalEmissiveRadiance+=fEm*vPow;' }, { low: 'own', power: true }),
+  facade: std({ roughness: 0.9 }, { color: FACADE(0.15), emit: 'totalEmissiveRadiance+=fEm*vPow;' }, { xray: true, power: true }),
   ground: std({ roughness: 0.62 }, { color: BLOOD_READ + 'float n=fbm(vWP*vec3(.5,1.,.5));diffuseColor.rgb*=mix(.4,1.35,n)*(.82+.36*vn(vWP*7.))*mix(.7,1.2,vn(vWP*.11+3.));float ck=abs(fbm(vWP*.33+5.)-.5);diffuseColor.rgb*=mix(.5,1.,smoothstep(.0,.012,ck));' + BLOOD, rough: 'roughnessFactor=mix(.34,.85,smoothstep(.3,.72,fbm(vWP*vec3(.33,1.,.33)+20.)));roughnessFactor=mix(roughnessFactor,mix(.42,.20,bl.g),bk);' }),
   metal: std({ roughness: 0.42, metalness: 0.35 }, { color: 'float n=fbm(vWP*2.2);diffuseColor.rgb*=mix(.5,1.2,n);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.075,.035),smoothstep(.62,.74,fbm(vWP*3.1+4.))*.6);', rough: wet }, HIGH),
   soft: std({ roughness: 0.75 }, { color: 'diffuseColor.rgb*=mix(.55,1.2,fbm(vWP*3.));', rough: wet }),
   leaf: std({ roughness: 0.6, flatShading: true }, { color: 'diffuseColor.rgb*=mix(.35,1.5,fbm(vWP*4.));' }, { xray: 'near' }),
-  tower: std({ roughness: 0.8 }, { color: 'diffuseColor.rgb*=mix(.7,1.1,fbm(vec3(vWP.x*1.6,vWP.y*.3,vWP.z*1.6)));', emit: 'totalEmissiveRadiance+=vPow*diffuseColor.rgb*vec3(1.,.82,.58)*mix(.62,.30,smoothstep(10.,38.,vWP.y))*(.55+.45*abs(normal.z));' }, { low: 'own', power: true }),
+  tower: std({ roughness: 0.8 }, { color: 'diffuseColor.rgb*=mix(.7,1.1,fbm(vec3(vWP.x*1.6,vWP.y*.3,vWP.z*1.6)));', emit: 'totalEmissiveRadiance+=vPow*diffuseColor.rgb*vec3(1.,.82,.58)*mix(.62,.30,smoothstep(10.,38.,vWP.y))*(.55+.45*abs(normal.z));' }, { xray: true, power: true }),
   cloth: std({ roughness: 0.7, side: THREE.DoubleSide }, { color: 'diffuseColor.rgb*=mix(.5,1.1,fbm(vWP*2.));' }, X),
   glass: std({ roughness: 0.12, metalness: 0.3 }, {}),
   water: std({ roughness: 0.16, metalness: 0.2 }, { color: 'diffuseColor.rgb*=.6+.7*fbm(vWP*vec3(.5,1.,1.4)+vec3(uClk*.12,0.,uClk*.05));', rough: 'roughnessFactor=mix(.12,.4,fbm(vWP*vec3(.8,1.,2.)+vec3(0.,uClk*.5,uClk*.16)));' }),
@@ -196,13 +207,13 @@ const SLABS = `{float oz=outside(vWP.xz);vec2 pj=vWP.xz/6.,pq=abs(fract(pj)-.5),
 const WETNESS = 'roughnessFactor=mix(.42,.88,smoothstep(.3,.72,fbm(vWP*vec3(.33,1.,.33)+20.)));roughnessFactor=mix(roughnessFactor,mix(.42,.20,bl.g),bk);';
 /** Water, metal and loose things: the same everywhere. */
 const PLAIN = () => ({ ...(DAY ? { water: std({ roughness: 0.35, metalness: 0.1 }, { color: 'diffuseColor.rgb*=.80+.40*fbm(vec3(vWP.x*.10,uClk*.05,vWP.z*.16));' }) } : {}), metal: std({ roughness: 0.55, metalness: 0.2 }, { color: 'diffuseColor.rgb*=mix(.84,1.10,vn(vWP*2.2));' }, HIGH), soft: std({ roughness: 0.85 }, { color: 'diffuseColor.rgb*=mix(.80,1.12,fbm(vWP*3.));' }) });
-const CITY_M = o => { const body = { color: CLEAN, emit: LIT }, opt = { low: 'own', power: true }, wash = 'totalEmissiveRadiance+=vPow*diffuseColor.rgb*(1.-cE)*vec3(1.,.80,.55)*mix(.50,.10,smoothstep(8.,70.,vWP.y))*(.55+.45*abs(normal.z));';
+const CITY_M = o => { const body = { color: CLEAN, emit: LIT }, opt = { xray: true, power: true }, wash = 'totalEmissiveRadiance+=vPow*diffuseColor.rgb*(1.-cE)*vec3(1.,.80,.55)*mix(.50,.10,smoothstep(8.,70.,vWP.y))*(.55+.45*abs(normal.z));';
   return Object.assign(o, { wall: std({ roughness: 0.9 }, body, opt), hi: std({ roughness: 0.9 }, body, opt), tower: std({ roughness: 0.8 }, DAY ? body : { color: CLEAN, emit: LIT + wash }, opt), ...(DAY ? { facade: std({ roughness: 0.9 }, body, opt) } : {}),
     ground: std({ roughness: 0.8 }, DAY ? { color: 'vec2 P=vWP.xz;' + SLABS + ASH_GROUND(DAY) + CITY_STAIN, emit: ASH_EMIT(DAY) } : { color: BLOOD_READ + SLABS + ASH_GROUND(DAY) + BLOOD, emit: ASH_EMIT(DAY) + SURVEY + 'totalEmissiveRadiance+=vec3(.74,.90,1.)*.017*dGrid*(1.-smoothstep(0.,.2,uDay));', rough: WETNESS }, { survey: true }), ...PLAIN(),
     leaf: std({ roughness: 0.75, flatShading: true }, { color: 'diffuseColor.rgb*=mix(.6,1.3,fbm(vWP*2.4));' + ASH_LEAF }, { xray: 'near' }) }); };
 /** Block 8 (C-105): the same clean surfaces without the ash and the omens of a city. Houses keep a material of their own, windows and shutters drawn on the walls (style-fort.js), because src/ruin cuts them bay by bay. */
 const BLOCK_M = o => { const wall = CLEAN_OF(''), wash = 'totalEmissiveRadiance+=vPow*diffuseColor.rgb*vec3(1.,.80,.55)*mix(.62,.26,smoothstep(8.,40.,vWP.y))*(.55+.45*abs(normal.z));';
-  return Object.assign(o, { wall: std({ roughness: 0.9 }, { color: wall }, X), facade: std({ roughness: 0.9 }, DAY ? FORT.clean.day : FORT.clean.night, { low: 'own', power: true }), tower: std({ roughness: 0.8 }, DAY ? { color: wall } : { color: wall, emit: wash }, { low: 'own', power: true }), ...PLAIN(),
+  return Object.assign(o, { wall: std({ roughness: 0.9 }, { color: wall }, X), facade: std({ roughness: 0.9 }, DAY ? FORT.clean.day : FORT.clean.night, { xray: true, power: true }), tower: std({ roughness: 0.8 }, DAY ? { color: wall } : { color: wall, emit: wash }, { xray: true, power: true }), ...PLAIN(),
     ground: std({ roughness: 0.8 }, DAY ? { color: 'vec2 P=vWP.xz;' + SLABS + CITY_STAIN } : { color: BLOOD_READ + SLABS + BLOOD, rough: WETNESS }, { survey: true }), leaf: std({ roughness: 0.75, flatShading: true }, { color: 'diffuseColor.rgb*=mix(.6,1.3,fbm(vWP*2.4));' }, { xray: 'near' }) }); };
 export const M = (L.free ? CITY_M : BLOCK_M)(DAY ? DAY_M() : NIGHT_M());
 if (L.free) for (const k of ['wall', 'hi', 'tower']) M[k].shadowSide = THREE.DoubleSide;      // the backs of the houses are left out of a city (bank.js: turned), and three draws shadows from the backs
