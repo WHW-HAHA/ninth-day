@@ -2,9 +2,10 @@
 // While nothing is damaged the question is one comparison with a uniform, and the picture is the one without this file. Houses may stand askew: everything is worked out in the directions of the house (toHouse in rules.js).
 import * as THREE from 'three';
 import { M } from '../game/look.js';
+import { layout } from '../shared/layout.js';
 import { FLOOR, toHouse } from './rules.js';
 
-const S = 832, HALF = 208, OUT = 2.2, W = 64;                           // who: half metres; a balcony or a sign up to so far from the wall belongs to the house; bays in a row of the state texture
+const HALF = layout.grid.n * 2 - 112, S = HALF * 4, OUT = 2.2, W = 64;                           // who: half metres; a balcony or a sign up to so far from the wall belongs to the house; bays in a row of the state texture
 const none = (type, format) => { const t = new THREE.DataTexture(type === THREE.FloatType ? new Float32Array(4) : type === THREE.UnsignedShortType ? new Uint16Array(1) : new Uint8Array(4), 1, 1, format, type); t.needsUpdate = true; return t; };
 /** tWho: number of the house + 1 at a place, 0 none. tHouse, four texels each: middle and x direction; corner, bays each way; cuts along x and the first bay; cuts along z. tBay: r sixteenths of a floor still standing, 255 whole; g floor + 1 of a hole, side in the upper half; b cracks; a which window the hole is, +16 its house is damaged, +32 its lights are out. */
 export const U = { tWho: { value: none(THREE.UnsignedShortType, THREE.RedIntegerFormat) }, tHouse: { value: none(THREE.FloatType, THREE.RGBAFormat) }, tBay: { value: none(THREE.UnsignedByteType, THREE.RGBAFormat) }, uRuin: { value: 0 } };
@@ -39,7 +40,7 @@ vec2 rIn(vec4 h,vec2 p){vec2 d=p-h.xy;return h.xy+vec2(dot(d,h.zw),dot(d,vec2(-h
 const PARS = `float rCrk=0.,rOff=0.,rEdge=9.,rSoot=0.;${RAG}${LOOK}
 bool ruinCut(vec3 w,vec3 n0){
   bool up=abs(n0.y)>.5;int id=rWho(w.xz-(up?vec2(0.):n0.xz*.3));if(id<0)return false;vec4 h=texelFetch(tHouse,ivec2(0,id),0),c=texelFetch(tHouse,ivec2(1,id),0),kx=texelFetch(tHouse,ivec2(2,id),0),kz=texelFetch(tHouse,ivec2(3,id),0);
-  vec2 p=rIn(h,w.xz),n=vec2(dot(n0.xz,h.zw),dot(n0.xz,vec2(-h.w,h.z)));bool xw=abs(n.x)>abs(n.y);if(w.y<2.6){vec2 e=c.xy+vec2(kx.x*c.z+kx.z,kz.x*c.w+kz.z);if(any(lessThan(p,c.xy-.45))||any(greaterThan(p,e+.45)))return false;}vec4 t=rBay(p,c,kx,kz);int a=int(t.a+.5);if((a&16)==0)return false;if((a&32)!=0)rOff=1.;
+  vec2 p=rIn(h,w.xz),n=vec2(dot(n0.xz,h.zw),dot(n0.xz,vec2(-h.w,h.z)));bool xw=abs(n.x)>abs(n.y);if(w.y<2.6){vec2 e=c.xy+vec2(kx.x*c.z+kx.z,kz.x*c.w+kz.z);float o=w.y>1.85?1.7:.45;if(any(lessThan(p,c.xy-o))||any(greaterThan(p,e+o)))return false;}vec4 t=rBay(p,c,kx,kz);int a=int(t.a+.5);if((a&16)==0)return false;if((a&32)!=0)rOff=1.;
   int sd=xw?(n.x>0.?0:1):(n.y>0.?2:3);rCrk=t.b/255.;int g=int(t.g+.5);
   if(g>0&&!up&&(g>>4)==sd){vec3 k=xw?kz.xyz:kx.xyz;float al=xw?p.y-c.y:p.x-c.x,i=float(rPart(al,k,xw?c.w:c.z)),lo=i*k.x+(i>k.y?k.z:0.),len=k.x+(i==k.y?k.z:0.),m=max(1.,floor(len/3.+.5)),du=al-lo-(float(a&15)+.5)*len/m,dv=w.y-(float((g&15)-1)*${FLOOR.toFixed(1)}+1.55),an=atan(dv,du);float r=length(vec2(du/1.32,dv/1.45))+(rl(an*3.2+9.,al-du)-.5)*.42;if(r<.9)return true;rSoot=1.-smoothstep(.9,1.75,r);rEdge=(r-.9)*1.6;}
   float s=(rl(w.y*1.4,floor((xw?p.x:p.y)/3.+.5))-.45)*1.7;vec2 q=p;if(up)q+=vec2(rl(p.y*1.3,3.)-.5,rl(p.x*1.3,5.)-.5)*.9;else if(xw)q.y+=s;else q.x+=s;
@@ -48,7 +49,7 @@ const SHADE = lum => `if(uRuin>.5&&rCrk+rSoot>0.){float rk=fbm(vWP*vec3(.62,.38,
   line*=smoothstep(.40,.56,fbm(vWP*.33+3.)+.16*rCrk);diffuseColor.rgb*=1.-.78*line;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(${lum}),diffuseColor.rgb*.75,.4)*(.45+.8*rj),max(smoothstep(.42,.06,rEdge+(rj-.5)*.5)*.85,${lum[1] === '3' ? '.12' : '.04'}*rCrk));diffuseColor.rgb*=1.-.72*rSoot*(.6+.6*rj);}`;
 
 /** Never part of a house. Every other material of look.js can be on one, also those a city brings along. */
-export const WHOLE = new Set(['ground', 'water', 'leaf', 'tower', 'uMetal', 'horde', 'eyes']);
+export const WHOLE = new Set(['ground', 'water', 'leaf', 'tower', 'hi', 'uMetal', 'horde', 'eyes']);
 let done = false;
 /** Has to run before the first picture is drawn. day: which look is on. */
 export function patchCity(day) {

@@ -6,7 +6,7 @@ import { Sight } from '../shared/sight.js';
 import { G } from './look.js';
 import { DAY } from './day.js';
 
-const N = 160, C = N * N, FADE = 0.3, BEAT = 0.05, { min, max, floor, ceil } = Math;       // FADE: seconds from dark to clear. BEAT: how often the light is worked out anew
+const N = L.grid.n, S = L.size, C = N * N, FADE = 0.3, BEAT = 0.05, { min, max, floor, ceil } = Math;       // FADE: seconds from dark to clear. BEAT: how often the light is worked out anew
 const map = () => { const t = new THREE.DataTexture(new Uint8Array(C), N, N, THREE.RedFormat); t.unpackAlignment = 1; return t; };
 
 export function createSightView(scene) {
@@ -32,7 +32,7 @@ export function createSightView(scene) {
       if (rig.map > 0.7) { cut = true; return; } const t0 = performance.now(); due -= dt;
       if (due <= 0 || cut) {
         due = BEAT; for (let i = 0; i < state.players.length; i++) { const p = state.players[i], u = drawn[i], q = units[i] ??= {}; q.kind = p.kind; q.gat = p.gat; q.run = p.run; q.down = p.down; q.x = u.x; q.z = u.z; q.aim = u.aim; q.aimR = p === own && me.live ? me.aimR : p.aimR; } units.length = state.players.length; sight.update(state, units);
-        const X = (rig.focus.x + 320) / 4, Z = (rig.focus.z + 320) / 4, w = rig.radius * 2.6 / 4, h = rig.radius * 2.2 / 4; aimFor(max(1, floor(X - w)), min(N - 2, ceil(X + w)), max(1, floor(Z - h)), min(N - 2, ceil(Z + h))); band?.paint(sight);
+        const X = (rig.focus.x + S / 2) / 4, Z = (rig.focus.z + S / 2) / 4, w = rig.radius * 2.6 / 4, h = rig.radius * 2.2 / 4; aimFor(max(1, floor(X - w)), min(N - 2, ceil(X + w)), max(1, floor(Z - h)), min(N - 2, ceil(Z + h))); band?.paint(sight);
       }
       if (busy) { const step = dt / FADE; busy = false; for (let j = j0; j <= j1; j++) for (let c = j * N + i0, e = j * N + i1; c <= e; c++) { const d = goal[c] - now[c]; if (d === 0) continue; const v = now[c] += max(-step, min(step, d)); if (v !== goal[c]) busy = true; out[c] = v * 255; } tex.needsUpdate = true; }
       ms += performance.now() - t0; worked++;
@@ -44,8 +44,8 @@ export function createSightView(scene) {
 
 function overlay() {
   const t = map(), a = t.image.data, { solid } = L.grid; t.magFilter = t.minFilter = THREE.NearestFilter;
-  const g = new THREE.PlaneGeometry(640, 640).rotateX(-Math.PI / 2), mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: t } }, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*viewMatrix*vec4(position.x,.32,position.z,1.);}',
-    fragmentShader: `varying vec2 p;uniform sampler2D t;void main(){vec2 u=(p+320.)/640.;float v=texture2D(t,u).r;if(v<.1)discard;vec2 f=abs(fract(p*.25)-.5),e=fract(p*.25)-.5,s=sign(e)/160.;float n=min(texture2D(t,u+vec2(s.x,0.)).r,1.),m=min(texture2D(t,u+vec2(0.,s.y)).r,1.);
+  const g = new THREE.PlaneGeometry(S, S).rotateX(-Math.PI / 2), mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: t } }, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*viewMatrix*vec4(position.x,.32,position.z,1.);}',
+    fragmentShader: `varying vec2 p;uniform sampler2D t;void main(){vec2 u=(p+${S / 2}.)/${S}.;float v=texture2D(t,u).r;if(v<.1)discard;vec2 f=abs(fract(p*.25)-.5),e=fract(p*.25)-.5,s=sign(e)/${N}.;float n=min(texture2D(t,u+vec2(s.x,0.)).r,1.),m=min(texture2D(t,u+vec2(0.,s.y)).r,1.);
       float rim=max(step(.46,f.x)*step(n,.1),step(.46,f.y)*step(m,.1)),grid=step(.485,max(f.x,f.y));gl_FragColor=vec4(${DAY ? '.0,.32,.42' : '.05,.42,.5'},(rim*.7+grid*.05+.035)*v);}` }));
   mesh.frustumCulled = false; mesh.layers.set(1); mesh.renderOrder = 1; mesh.name = 'sight-cells';
   return { mesh, paint({ seen, sky }) { for (let c = 0; c < C; c++) a[c] = solid[c] === 1 ? 0 : seen[c] ? 255 : DAY && sky[c] ? 60 : 0; t.needsUpdate = true; } };

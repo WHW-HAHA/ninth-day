@@ -9,6 +9,7 @@ import { layout as L } from '../shared/layout.js';
 import { groundY } from '../game/world.js';
 import { M, look } from '../game/look.js';
 import { DUST } from '../game/fx.js';
+import { createSmoulder } from './ash.js';
 import { rng } from '../builder.js';
 import { planOf, touches, FLOOR, DIR, Ruin, panes, toHouse, toMap } from './rules.js';
 import { matterOf } from './matter.js';
@@ -17,13 +18,13 @@ import { SHAPES, PANELS, ROCKS, NOISE, pieceGeometry, litterGeometry, roomGeomet
 import { createSkins, pieceShadow, HU } from './skins.js';
 import { U, patchCity, patchGhosts, setBay, setupCut, shadowMaterial, whoAt, WHOLE } from './cut.js';
 
-/** act: pieces moving at once. still: pieces that lie about. room: draw the small parts of rooms. litter: draw the small stones. puff: share of the dust. */
-export const RUIN_TIERS = { high: { act: 400, still: 2400, fine: true, puff: 1 }, mid: { act: 260, still: 1400, fine: true, puff: 0.7 }, pad: { act: 150, still: 600, fine: false, puff: 0.42 }, low: { act: 90, still: 300, fine: false, puff: 0.3 } };
+/** act: pieces moving at once. still: pieces that lie about. room: draw the small parts of rooms. litter: draw the small stones. puff: share of the dust. threads: heaps that smoke at once. */
+export const RUIN_TIERS = { high: { act: 400, still: 2400, fine: true, puff: 1, threads: 5 }, mid: { act: 260, still: 1400, fine: true, puff: 0.7, threads: 4 }, pad: { act: 150, still: 600, fine: false, puff: 0.42, threads: 3 }, low: { act: 90, still: 300, fine: false, puff: 0.3, threads: 1 } };
 const P = planOf(L), { houses, bays, BAYS } = P, MATTER = houses.map(h => matterOf(h.b)), TURN = houses.map(h => Math.atan2(-h.az, h.ax) / 2), QH = TURN.map(a => [Math.sin(a), Math.cos(a)]);      // QH: the turn of each house, as the y and w of a quaternion
 const THICK = [0.62, 0.34, 0.55, 0.6];                                  // metres: outer wall, inner wall, slab, block. Thicker than life: from 60 m up a true 25 cm wall is a sheet of paper
-const N = L.grid.n, C = N * N, W = 20, { min, max, abs, floor, sqrt, round, hypot } = Math, DAY = look.time === 'day', half = THREE.DataUtils.toHalfFloat, SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const N = L.grid.n, HF = N * 2, EH = HF - 116, C = N * N, W = 20, { min, max, abs, floor, sqrt, round, hypot } = Math, DAY = look.time === 'day', half = THREE.DataUtils.toHalfFloat, SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const QUAT = [[0, 0.70711, 0, 0.70711], [0, -0.70711, 0, 0.70711], [0, 0, 0, 1], [0, 1, 0, 0], [-0.70711, 0, 0, 0.70711]], AX = [[0, 0, -1], [0, 0, 1], [1, 0, 0], [-1, 0, 0], [1, 0, 0]], AY = [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 0, -1]];   // the five ways a piece can sit in a house, and where its width and height point then
-const DR = DAY ? [0.40, 0.335, 0.25] : [0.235, 0.225, 0.21];
+const DR = DAY ? [0.40, 0.395, 0.39] : [0.205, 0.215, 0.225];
 
 /** Call it when the city stands and before it is drawn for the first time (it reads the wall colours, which the city gives away with the first picture). onMoved(now): the fixed shadows are out of date; now: something is letting go this moment, and would hang in its own old shadow. */
 export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = () => {} }) {
@@ -40,10 +41,10 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
   /* ---------------- the height of the rubble as it is drawn: follows the rules within half a second ---------------- */
   const goal = new Float32Array(C), top = new Float32Array(C), deep = new Float32Array(C), base = new Float32Array(C), heapTex = new Uint16Array(C * 2), tHeap = new THREE.DataTexture(heapTex, N, N, THREE.RGFormat, THREE.HalfFloatType); tHeap.magFilter = tHeap.minFilter = THREE.LinearFilter; HU.tHeap.value = tHeap;
   const HIDE = -0.35, busy = new Int32Array(C), isBusy = new Uint8Array(C), cells = new Int32Array(C), inCells = new Uint8Array(C); let nb = 0, nc = 0; for (let c = 0; c < C; c++) base[c] = groundY(L.cellX(c), L.cellZ(c)); HU.tMat.value = matterMap(wallColour);
-  const SN = 408, stand = new Float32Array(SN * SN); let ruin = null;                                       // stand: top of what still stands, 1 m squares, -1 none
-  const wall = (x, z) => { const i = floor(x + 204), j = floor(z + 204); return i < 0 || j < 0 || i >= SN || j >= SN ? -1 : stand[j * SN + i]; };
+  const SN = EH * 2, stand = new Float32Array(SN * SN); let ruin = null;                                       // stand: top of what still stands, 1 m squares, -1 none
+  const wall = (x, z) => { const i = floor(x + EH), j = floor(z + EH); return i < 0 || j < 0 || i >= SN || j >= SN ? -1 : stand[j * SN + i]; };
   /* the squares of every bay, one after the other: bay b has squares[from[b]] to squares[from[b + 1]] */
-  const texBay = new Int16Array(SN * SN).fill(-1), from = new Int32Array(BAYS + 1), squares = (() => { const l = []; for (const b of bays) { from[b.id] = l.length; const h = houses[b.house], m = hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 1; for (let j = max(0, floor(b.mz - m + 204)); j < min(SN, b.mz + m + 204); j++) for (let i = max(0, floor(b.mx - m + 204)); i < min(SN, b.mx + m + 204); i++) { const [x, z] = toHouse(h, i - 203.5, j - 203.5); if (x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1) { texBay[j * SN + i] = b.id; l.push(j * SN + i); } } } from[BAYS] = l.length; return Int32Array.from(l); })();
+  const texBay = new Int16Array(SN * SN).fill(-1), from = new Int32Array(BAYS + 1), squares = (() => { const l = []; for (const b of bays) { from[b.id] = l.length; const h = houses[b.house], m = hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 1; for (let j = max(0, floor(b.mz - m + EH)); j < min(SN, b.mz + m + EH); j++) for (let i = max(0, floor(b.mx - m + EH)); i < min(SN, b.mx + m + EH); i++) { const [x, z] = toHouse(h, i - EH + 0.5, j - EH + 0.5); if (x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1) { texBay[j * SN + i] = b.id; l.push(j * SN + i); } } } from[BAYS] = l.length; return Int32Array.from(l); })();
   const level = (b, y) => { for (let k = from[b.id]; k < from[b.id + 1]; k++) stand[squares[k]] = y; };
   function ground(x, z) {
     const s = wall(x, z); return s >= 0 ? s : surf(x, z);
@@ -53,9 +54,9 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
   }
   const write = c => { heapTex[c * 2] = half(top[c]); heapTex[c * 2 + 1] = half(deep[c]); };
   /* the same surface as in the vertex shader (hv in skins.js), every metre: pieces and feet touch exactly what is drawn */
-  const FN = 640, kerb = new Float32Array(FN * FN), fine = new Float32Array(FN * FN), step01 = v => (v = v < 0 ? 0 : v > 1 ? 1 : v, v * v * (3 - 2 * v));
-  function surf(x, z) { const u = x + 320, v = z + 320, a = floor(u), b = floor(v); if (a < 0 || b < 0 || a >= FN - 1 || b >= FN - 1) return 0; const o = b * FN + a, f = u - a, k = v - b; return (fine[o] * (1 - f) + fine[o + 1] * f) * (1 - k) + (fine[o + FN] * (1 - f) + fine[o + FN + 1] * f) * k; }
-  for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) kerb[j * FN + i] = groundY(i - 320, j - 320);
+  const FN = N * 4, kerb = new Float32Array(FN * FN), fine = new Float32Array(FN * FN), step01 = v => (v = v < 0 ? 0 : v > 1 ? 1 : v, v * v * (3 - 2 * v));
+  function surf(x, z) { const u = x + HF, v = z + HF, a = floor(u), b = floor(v); if (a < 0 || b < 0 || a >= FN - 1 || b >= FN - 1) return 0; const o = b * FN + a, f = u - a, k = v - b; return (fine[o] * (1 - f) + fine[o + 1] * f) * (1 - k) + (fine[o + FN] * (1 - f) + fine[o + FN + 1] * f) * k; }
+  for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) kerb[j * FN + i] = groundY(i - HF, j - HF);
   function shapeCell(c) { const ci = c % N, cj = (c - ci) / N, X0 = ci * 4 + 2, Z0 = cj * 4 + 2; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const px = X0 + i, pz = Z0 + j; if (px < 0 || pz < 0 || px >= FN || pz >= FN) continue; const u = (px - 2) / 4, v = (pz - 2) / 4, a = max(0, min(N - 2, floor(u))), b = max(0, min(N - 2, floor(v))), o = b * N + a, f = u - a, k = v - b, w0 = (1 - f) * (1 - k), w1 = f * (1 - k), w2 = (1 - f) * k, w3 = f * k, t = top[o] * w0 + top[o + 1] * w1 + top[o + N] * w2 + top[o + N + 1] * w3, d = deep[o] * w0 + deep[o + 1] * w1 + deep[o + N] * w2 + deep[o + N + 1] * w3, n = NOISE[(pz & 63) * 64 + (px & 63)] / 255, n2 = NOISE[(pz + 17 & 63) * 64 + (px + 17 & 63)] / 255; const o1 = pz * FN + px, y = t - (1 - step01((d - 0.2) / 1.3)) * n * 0.95 + (n2 - 0.5) * 0.5 * step01((d - 0.3) / 0.9); fine[o1] = y > kerb[o1] ? y : kerb[o1]; } }
   function rise(dt) {
     if (!nb) return; const k = 1 - Math.exp(-dt * 5); let m = 0; for (let i = 0; i < nb; i++) { const c = busy[i], d = goal[c] - top[c], q = d * k, lim = dt * 7; top[c] += abs(d) < 0.01 ? d : q > lim ? lim : q < -lim ? -lim : q; deep[c] = max(0, top[c] - (goal[c] === HIDE ? HIDE : base[c])); write(c); if (top[c] !== goal[c]) busy[m++] = c; else isBusy[c] = 0; shapeCell(c); } nb = m; tHeap.needsUpdate = true;
@@ -64,7 +65,7 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
   /* ---------------- pieces ---------------- */
   const X = new Float32Array(400 * 16), bayOf = new Int16Array(400), keep = new Uint8Array(400);           // X: shape, w, h, t, kind, rest x, y, z, orient, r, g, b, own number
   const still = new Float32Array(2400 * W), stillBay = new Int16Array(2400).fill(-1), stillOn = new Uint8Array(2400), stumpLoad = new Uint8Array(BAYS); let nStill = 0, atStill = 0, hitsLeft = 0, waiting = 0;
-  const body = new Solid(400, { F: fine, S: stand }, impact, settle);
+  const body = new Solid(400, { F: fine, S: stand, half: HF, edge: EH }, impact, settle);
   /** x, y, z: where it was, in the directions of its house. Give it its speed in those directions too and then call loose(). */
   function piece(shape, x, y, z, ori, w, h, t, kind, col, bay, own = R()) {
     if (body.n >= T.act) return -1; const i = body.add(); if (i < 0) return -1; const S = SHAPES[shape], a = i * 3, o = i * 16, b4 = i * 4, q = QUAT[ori], H = houses[bays[bay].house], u = x - H.cx, v = z - H.cz, [hs, hc] = QH[H.id]; body.p[a] = H.cx + u * H.ax - v * H.az; body.p[a + 1] = y; body.p[a + 2] = H.cz + u * H.az + v * H.ax; body.v[a] = body.v[a + 1] = body.v[a + 2] = body.w[a] = body.w[a + 1] = body.w[a + 2] = 0; body.q[b4] = hc * q[0] + hs * q[2]; body.q[b4 + 1] = hc * q[1] + hs * q[3]; body.q[b4 + 2] = hc * q[2] - hs * q[0]; body.q[b4 + 3] = hc * q[3] - hs * q[1];
@@ -76,7 +77,7 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
   function impact(i, speed) {
     const a = i * 3, o = i * 16, p = body.p, r = body.r[i], x = p[a], y = p[a + 1], z = p[a + 2], S = SHAPES[X[o]], first = !body.hits[i]; body.hits[i] = min(9, body.hits[i] + 1);
     if (first && hitsLeft > 0 && r > 0.35) { hitsLeft--; const n = r > 1.6 ? 2 : 1; for (let k = 0; k < n; k++) { const g = R() * 6.283, s = 1.2 + R() * 2.6; puff(x + Math.cos(g) * r * 0.6, y - r * 0.2 + 0.4, z + Math.sin(g) * r * 0.6, Math.cos(g) * s, 0.5 + R() * 0.9, Math.sin(g) * s, 0.8 + R() * 0.8, r * 0.45 + 0.3, 1.1 + r * 0.95, 1.9); } }
-    if (speed < 5 || !S.kids.length || body.n + S.kids.length - 1 > T.act) return; const q = o, w = X[q + 1], h = X[q + 2], b = i * 4, qx = body.q[b], qy = body.q[b + 1], qz = body.q[b + 2], qs = body.q[b + 3], ori = X[q + 8], col = tint, vx = body.v[a], vy = body.v[a + 1], vz = body.v[a + 2], wx = body.w[a], wy = body.w[a + 1], wz = body.w[a + 2], rx = X[q + 5], ry = X[q + 6], rz = X[q + 7], t = X[q + 3], kind = X[q + 4], own = X[q + 12], bay = bayOf[i], ox = body.out[i * 2], oz = body.out[i * 2 + 1]; tint[0] = X[q + 9]; tint[1] = X[q + 10]; tint[2] = X[q + 11]; body.remove(i);
+    if (speed < 5 || !S.kids.length || r < 1.5 || body.n + S.kids.length - 1 > T.act || (r < 2.6 && X[o + 12] * 7.3 % 1 < 0.6)) return;      /* most of what is of a size to lie on stays whole: a heap is slabs first, and gravel only between them */ const q = o, w = X[q + 1], h = X[q + 2], b = i * 4, qx = body.q[b], qy = body.q[b + 1], qz = body.q[b + 2], qs = body.q[b + 3], ori = X[q + 8], col = tint, vx = body.v[a], vy = body.v[a + 1], vz = body.v[a + 2], wx = body.w[a], wy = body.w[a + 1], wz = body.w[a + 2], rx = X[q + 5], ry = X[q + 6], rz = X[q + 7], t = X[q + 3], kind = X[q + 4], own = X[q + 12], bay = bayOf[i], ox = body.out[i * 2], oz = body.out[i * 2 + 1]; tint[0] = X[q + 9]; tint[1] = X[q + 10]; tint[2] = X[q + 11]; body.remove(i);
     for (const s of S.kids) { const c = SHAPES[s], u = c.cx * w, v = c.cy * h, tx = 2 * (qy * 0 - qz * v), ty = 2 * (qz * u - qx * 0), tz = 2 * (qx * v - qy * u), dx = u + qs * tx + qy * tz - qz * ty, dy = v + qs * ty + qz * tx - qx * tz, dz = qs * tz + qx * ty - qy * tx, E = AX[ori], F = AY[ori];
       const k = piece(s, rx + E[0] * u + F[0] * v, ry + E[1] * u + F[1] * v, rz + E[2] * u + F[2] * v, ori, w, h, t, kind, col, bay, own % 16 + 16); if (k < 0) return; const e = k * 3, f = k * 4; p[e] = x + dx; p[e + 1] = y + dy; p[e + 2] = z + dz; body.q[f] = qx; body.q[f + 1] = qy; body.q[f + 2] = qz; body.q[f + 3] = qs; body.age[k] = 0.4; body.hits[k] = 1; body.out[k * 2] = ox; body.out[k * 2 + 1] = oz;
       const sp = 0.6 + R() * 1.1; body.v[e] = (vx + wy * dz - wz * dy) * 0.75 + dx * sp; body.v[e + 1] = vy * 0.5 + (wz * dx - wx * dz) * 0.5 + R() * 0.8; body.v[e + 2] = (vz + wx * dy - wy * dx) * 0.75 + dz * sp; body.w[e] = wx * 0.6 + (R() - 0.5) * 2.6; body.w[e + 1] = wy * 0.6 + (R() - 0.5) * 1.6; body.w[e + 2] = wz * 0.6 + (R() - 0.5) * 2.6; }
@@ -87,10 +88,26 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
   /** A piece has stopped: from now on it is part of the rubble, and is lifted and lowered with it. */
   function settle(i) {
     const x = body.p[i * 3], z = body.p[i * 3 + 2], b = wall(x, z) >= 0 ? bayAt(x, z) : -1, c = L.cellOf(x, z), onHeap = b < 0 && deep[c] > 0.05; if (!onHeap && b < 0 && ruin.high[c] > 0 && body.age[i] < 5) return;     // the heap under it is still on its way up: ride it first
-    let k = -1; for (let n = 0; n < T.still; n++) { const q = (atStill + n) % T.still; if (!stillOn[q]) { k = q; break; } } if (k < 0) { k = atStill; for (let n = 0; n < 40; n++) { const q = (atStill + n) % T.still; if (!seen(still[q * W], still[q * W + 2])) { k = q; break; } } } atStill = (k + 1) % T.still; const fresh = !stillOn[k];
-    record(i, still, k * W, onHeap ? fine[floor(z + 320.5) * FN + floor(x + 320.5)] : 0, onHeap ? 8 : 0); stillBay[k] = b; stillOn[k] = 1; nStill = max(nStill, k + 1); body.remove(i); if (fresh && rest.count < 2400) { rest.a.set(still.subarray(k * W, k * W + W), rest.count * W); send(rest, rest.count, rest.count + 1); rest.count++; } else listed = false;
+    put(i, b, onHeap);
   }
-  const bayAt = (x, z) => { const i = floor(x + 204), j = floor(z + 204); return i < 0 || j < 0 || i >= SN || j >= SN ? -1 : texBay[j * SN + i]; };
+  function put(i, b, onHeap) {
+    const x = body.p[i * 3], z = body.p[i * 3 + 2]; let k = -1; for (let n = 0; n < T.still; n++) { const q = (atStill + n) % T.still; if (!stillOn[q]) { k = q; break; } } if (k < 0) { k = atStill; for (let n = 0; n < 40; n++) { const q = (atStill + n) % T.still; if (!seen(still[q * W], still[q * W + 2])) { k = q; break; } } } atStill = (k + 1) % T.still; const fresh = !stillOn[k];
+    record(i, still, k * W, onHeap ? fine[floor(z + HF + 0.5) * FN + floor(x + HF + 0.5)] : 0, onHeap ? 8 : 0); stillBay[k] = b; stillOn[k] = 1; nStill = max(nStill, k + 1); body.remove(i); if (fresh && rest.count < 2400) { rest.a.set(still.subarray(k * W, k * W + W), rest.count * W); send(rest, rest.count, rest.count + 1); rest.count++; } else listed = false;
+  }
+  /** What a bay that came down unseen left behind (a page that joins late, a house beyond the picture): some of its walls and floors, lying on the heap as if they had fallen. n: how many. */
+  function strew(b, n) {
+    const H = houses[b.house], cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, away = SIDE.map((d, s) => s).filter(s => b.nb[s] < 0 || ruin.left[b.nb[s]] < ruin.left[b.id] + 1);
+    for (let k = 0; k < n; k++) {
+      let x = b.x0 + R() * (b.x1 - b.x0), z = b.z0 + R() * (b.z1 - b.z0); if (away.length && (ruin.left[b.id] || R() < 0.6)) { const s = away[floor(R() * away.length)], d = 0.4 + R() * R() * 6.5; if (s < 2) x = s ? b.x0 - d : b.x1 + d; else z = s === 3 ? b.z0 - d : b.z1 + d; }
+      const [X1, Z1] = toMap(H, x, z), c = L.cellOf(X1, Z1); if (c < 0 || ruin.high[c] < 4 || wall(X1, Z1) >= 0) continue;
+      const g = R(), slab = g > 0.5 && g < 0.86, rock = g >= 0.86, big = R() < 0.35 ? 3.4 : 1.8, w = rock ? 0.8 + R() * 0.7 : big * (0.7 + R() * 0.7), h = rock ? 0.7 + R() * 0.6 : big * (0.6 + R() * 0.6), t = rock ? THICK[3] : slab ? THICK[2] : THICK[0];
+      const i = piece(rock ? ROCKS[floor(R() * 7)] : PANELS[floor(R() * 7)], x, 1 + R() * b.floors * FLOOR, z, slab ? 4 : floor(R() * 4), w, h, t, rock ? 2 : slab ? 1 : 0, wallColour[b.house], b.id, 16 + R() * 7); if (i < 0) return;
+      const yaw = R() * Math.PI, lean = (R() - 0.5) * (R() < 0.12 ? 2.2 : 0.8), a = (-Math.PI / 2 + lean) / 2 + (R() < 0.5 ? Math.PI / 2 : 0), sy = Math.sin(yaw), cy = Math.cos(yaw), sx = Math.sin(a), ca = Math.cos(a), q = i * 4; body.q[q] = cy * sx; body.q[q + 1] = sy * ca; body.q[q + 2] = -sy * sx; body.q[q + 3] = cy * ca;
+      body.p[i * 3] = X1; body.p[i * 3 + 2] = Z1; body.p[i * 3 + 1] = fine[floor(Z1 + HF + 0.5) * FN + floor(X1 + HF + 0.5)] + t * 0.3 + abs(Math.sin(lean)) * h * 0.3; put(i, -1, true);
+    }
+  }
+  const later = [];                                                       // bay, how many, seconds until all of it lies there
+  const bayAt = (x, z) => { const i = floor(x + EH), j = floor(z + EH); return i < 0 || j < 0 || i >= SN || j >= SN ? -1 : texBay[j * SN + i]; };
 
   /* ---------------- dust: thick at the start, thin after two seconds, never brighter than the street it hangs in ---------------- */
   const puff = (x, y, z, vx, vy, vz, life, s0, s1, drag = 1.4, delay = 0, k = 1) => { if (!mute) fx.put(DUST, x, y, z, vx, vy, vz, life, s0, s1, DR[0] * k, DR[1] * k, DR[2] * k, 0, drag, delay); };
@@ -124,9 +141,10 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
   function fall(e) {
     const b = bays[e.bay], H = houses[b.house]; harm(b.house); if (!out[b.house]) { out[b.house] = 1; for (let i = H.first; i < H.first + H.count; i++) tell(i); } for (const s of [0, 1, 2, 3]) if (b.nb[s] >= 0) crackTo[b.nb[s]] = max(crackTo[b.nb[s]], 0.42); crackTo[b.id] = crack[b.id] = max(0.45, crackTo[b.id] * 0.5); cracking = true; const was = lev[b.id]; lev[b.id] = ruin.left[b.id]; tell(b.id); dirtyRooms = true; shadowT = 0.01;
     const up = e.to * FLOOR + (ruin.held[b.id] ? 0.25 : 0); level(b, e.to ? up : -1); if (!e.to) { const c = L.cellOf(b.mx, b.mz); for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) aim(c + j * N + i); }
+    if (!e.to && !mute) { smoulder.light(b.house); if (seen(b.mx, b.mz)) for (let s = 0; s < 4; s++) if (b.nb[s] < 0 && R() < 0.4) { const [dx, dz] = SIDE[s], d = 3 + R() * 5, [X1, Z1] = toMap(H, (b.x0 + b.x1) / 2 + dx * (d + (b.x1 - b.x0) / 2) + dz * (R() - 0.5) * 6, (b.z0 + b.z1) / 2 + dz * (d + (b.z1 - b.z0) / 2) + dx * (R() - 0.5) * 6); fx.marks?.scorch(X1, Z1, 2.6 + R() * 2.4); } }      // burnt ground round the heap
     // what lay on top of it goes down with it
     for (let k = 0; k < nStill; k++) if (stillOn[k] && stillBay[k] === b.id) { stillOn[k] = 0; listed = false; const o = k * W, i = piece(still[o + 3], still[o + 12], still[o + 13], still[o + 14], still[o + 15] % 8, still[o + 8], still[o + 9], still[o + 10], still[o + 11], still.subarray(o + 16, o + 19), b.id, still[o + 19]); if (i >= 0) { body.p.set(still.subarray(o, o + 3), i * 3); body.q.set(still.subarray(o + 4, o + 8), i * 4); body.age[i] = 1; } }
-    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, inSight = seen(b.mx, b.mz), floors = e.from - e.to, col = wallColour[b.house], [mx, mz] = DIR[e.dir], lx = mx * H.ax + mz * H.az, lz = mz * H.ax - mx * H.az, whole = ruin.gone[b.house] === 1; if (!inSight) return;
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, inSight = seen(b.mx, b.mz), floors = e.from - e.to, col = wallColour[b.house], [mx, mz] = DIR[e.dir], lx = mx * H.ax + mz * H.az, lz = mz * H.ax - mx * H.az, whole = ruin.gone[b.house] === 1; if (!inSight) { if (!mute) later.push(b.id, round(floors * 6 * T.still / 2400) + 1, 4); return; }
     /* how big the pieces have to be to stay inside the limit: everything else of this house that is about to come down wants its share too */
     let due = 1; for (let i = 0; i < BAYS; i++) if (ruin.doom[i] < ruin.left[i] && harmed[bays[i].house] && seen(bays[i].mx, bays[i].mz)) due++; const free = max(0, T.act - body.n), mine = max(5, free / due * (due > 1 ? 0.92 : 0.6)); let faces = 0; for (let s = 0; s < 4; s++) if (b.nb[s] < 0 || ruin.left[b.nb[s]] < e.from) faces += (s < 2 ? b.z1 - b.z0 : b.x1 - b.x0) / 3;
     const least = Math.ceil(floors / 2) * (faces / 2 + 1); if (mine < least * 0.8) { lev[b.id] = max(e.to, min(was, e.from) - 1); const old = sinking.find(s => s.i === b.id); if (old) old.v = max(old.v, 0.5); else sinking.push({ i: b.id, h: e.from, v: 0.5 }); tell(b.id); }
@@ -146,11 +164,12 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
     for (let k = 0, n = some(2 + floors); k < n; k++) puffH(H, cx + (R() - 0.5) * 6, up + 1 + R() * floors * FLOOR * 0.6, cz + (R() - 0.5) * 6, (R() - 0.5) * 2, 0.6 + R() * 1.4, (R() - 0.5) * 2, 1.3 + R() * 1.2, 2.4, 5.2 + R() * 2.2, 0.8, 0.1 + R() * 0.6, 0.85); thin = 1;
   }
 
+  const smoulder = createSmoulder({ fx, houses, height: (x, z) => deep[max(0, L.cellOf(x, z))], floorAt: surf });
   /* ---------------- which of all that is near the camera: worked out again only when the camera has moved or something has changed ---------------- */
   const list = { x: 1e9, z: 1e9, d: 0 }; let force = true, mute = false;
   function gather(rig) {
     const m = max(12, rig.d * 0.07); if (listed && !dirtyRooms && !force && abs(rig.focus.x - list.x) < m && abs(rig.focus.z - list.z) < m && abs(rig.d - list.d) < rig.d * 0.12) return; const moved = !listed || force || list.x !== rig.focus.x || list.z !== rig.focus.z; list.x = rig.focus.x; list.z = rig.focus.z; list.d = rig.d; force = false; listed = true;
-    const w = rig.radius * 1.9 + m + 6, h = rig.radius * 1.35 + m + 22; seenBox.x = list.x; seenBox.z = list.z - 6; seenBox.w = w; seenBox.h = h; 
+    const w = rig.radius * innerWidth / innerHeight + m + 6, h = rig.radius * 1.35 + m + 22; seenBox.x = list.x; seenBox.z = list.z - 6; seenBox.w = w; seenBox.h = h; 
     if (moved) { let n = 0; for (let k = 0; k < nStill; k++) if (stillOn[k] && abs(still[k * W] - list.x) < w && abs(still[k * W + 2] - list.z) < h) { const o = k * W, q = n++ * W; for (let j = 0; j < W; j++) rest.a[q + j] = still[o + j]; } rest.count = n; send(rest, 0, n);
       n = 0; let k = 0; for (let i = 0; i < nc; i++) { const c = cells[i]; if (goal[c] === HIDE && top[c] <= HIDE) { inCells[c] = 0; continue; } cells[k++] = c; const x = L.cellX(c), z = L.cellZ(c); if (n >= 2600 || abs(x - list.x) > w || abs(z - list.z) > h) continue; heap.a[n * 2] = x; heap.a[n * 2 + 1] = z; litter.a[n * 4] = x; litter.a[n * 4 + 1] = z; litter.a[n * 4 + 2] = frac(c * 0.618034); litter.a[n * 4 + 3] = frac(c * 0.7548777); n++; } nc = k; heap.count = litter.count = n; send(heap, 0, n); send(litter, 0, n); }
     dirtyRooms = false; let n = 0; for (let g = 0; g < houses.length; g++) { if (!harmed[g]) continue; const H = houses[g]; if (abs(H.cx - list.x) > w + 15 || abs(H.cz - list.z) > h + 15) continue;
@@ -162,15 +181,17 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
   const frac = v => v - floor(v);
 
   const V = {
-    on, casters, mesh, body, ground, plan: P,
+    on, casters, mesh, body, ground, plan: P, cut: U, lev,
     /** Where a foot or a track rests on a heap: the smooth middle of it, a little sunk in, so that a tank does not hop from stone to stone. */
-    foot(x, z) { const u = max(0, min(N - 1.001, (x + 318) / 4)), v = max(0, min(N - 1.001, (z + 318) / 4)), i = floor(u), j = floor(v), o = j * N + i; if (deep[o] + deep[o + 1] + deep[o + N] + deep[o + N + 1] < 0.02) return -9; const f = u - i, k = v - j; return (top[o] * (1 - f) + top[o + 1] * f) * (1 - k) + (top[o + N] * (1 - f) + top[o + N + 1] * f) * k - 0.12; },
+    foot(x, z) { const u = max(0, min(N - 1.001, (x + HF - 2) / 4)), v = max(0, min(N - 1.001, (z + HF - 2) / 4)), i = floor(u), j = floor(v), o = j * N + i; if (deep[o] + deep[o + 1] + deep[o + N] + deep[o + N + 1] < 0.02) return -9; const f = u - i, k = v - j; return (top[o] * (1 - f) + top[o + 1] * f) * (1 - k) + (top[o + N] * (1 - f) + top[o + N + 1] * f) * k - 0.12; },
     /** Hands over the match's Ruin; also after a restore() or a new match: draws it as it is, without anything falling. */
-    set(r) { ruin = r; body.clear(); sinking.length = 0; lev.set(r.left); stillOn.fill(0); nStill = atStill = 0; warned.length = 0; crack.fill(0); crackTo.fill(0); harmed.fill(0); out.fill(0); nb = 0; isBusy.fill(0); nc = 0; inCells.fill(0); top.fill(HIDE); goal.fill(HIDE); deep.fill(0); stand.fill(-1);
-      let any = false; for (const b of L.solids) for (let j = max(0, floor(b.z0 + 204)); j < min(SN, b.z1 + 204); j++) for (let i = max(0, floor(b.x0 + 204)); i < min(SN, b.x1 + 204); i++) if (texBay[j * SN + i] < 0 && touches(b, i - 203.5, j - 203.5, 0)) stand[j * SN + i] = b.h;      // what never falls
+    set(r) { ruin = r; smoulder.clear(); if (!mute) houses.forEach(H => { for (let i = H.first; i < H.first + H.count; i++) if (!r.left[i]) { smoulder.light(H.id); break; } }); body.clear(); sinking.length = 0; lev.set(r.left); stillOn.fill(0); nStill = atStill = 0; warned.length = later.length = 0; crack.fill(0); crackTo.fill(0); harmed.fill(0); out.fill(0); nb = 0; isBusy.fill(0); nc = 0; inCells.fill(0); top.fill(HIDE); goal.fill(HIDE); deep.fill(0); stand.fill(-1);
+      let any = false; for (const b of L.solids) for (let j = max(0, floor(b.z0 + EH)); j < min(SN, b.z1 + EH); j++) for (let i = max(0, floor(b.x0 + EH)); i < min(SN, b.x1 + EH); i++) if (texBay[j * SN + i] < 0 && touches(b, i - EH + 0.5, j - EH + 0.5, 0)) stand[j * SN + i] = b.h;      // what never falls
       for (const b of bays) { const l = r.left[b.id]; level(b, l ? l * FLOOR : -1); if (l < b.floors) out[b.house] = 1; if (l < b.floors || r.hole[b.id] || r.wear[b.id]) { harmed[b.house] = 1; any = true; } }
       for (const b of bays) { const l = r.left[b.id]; crack[b.id] = crackTo[b.id] = !harmed[b.house] ? 0 : l < b.floors ? 0.45 : r.wear[b.id] ? min(0.75, 0.25 + r.wear[b.id] / 90) : 0.12; tell(b.id); } U.uRuin.value = any ? 1 : 0;
-      for (let c = N; c < C - N; c++) if (r.high[c] || r.solid(c)) aim(c); for (let i = 0; i < nb; i++) { const c = busy[i]; top[c] = goal[c]; deep[c] = max(0, top[c] - (goal[c] === HIDE ? HIDE : base[c])); isBusy[c] = 0; } nb = 0; fine.set(kerb); for (let c = 0; c < C; c++) { write(c); if (top[c] > HIDE) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) shapeCell(c + j * N + i); } tHeap.needsUpdate = true; listed = false; dirtyRooms = force = true; onMoved(); },
+      for (let c = N; c < C - N; c++) if (r.high[c] || r.solid(c)) aim(c); for (let i = 0; i < nb; i++) { const c = busy[i]; top[c] = goal[c]; deep[c] = max(0, top[c] - (goal[c] === HIDE ? HIDE : base[c])); isBusy[c] = 0; } nb = 0; fine.set(kerb); const near = new Uint8Array(C); let shaped = 0; for (let c = 0; c < C; c++) { write(c); if (top[c] > HIDE) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) near[c + j * N + i] = 1; } for (let c = 0; c < C; c++) if (near[c]) { shapeCell(c); shaped++; } stats.shaped = shaped; tHeap.needsUpdate = true;
+      if (any && !mute) { let sum = 0; for (const b of bays) sum += b.floors - r.left[b.id]; const each = min(9 * T.still / 2400, T.still * 0.85 / sum); for (const b of bays) if (r.left[b.id] < b.floors) strew(b, Math.ceil((b.floors - r.left[b.id]) * each)); }
+      listed = false; dirtyRooms = force = true; onMoved(); },
     /** Heights changed without a collapse: feet, tracks, shovels. */
     trodden(c) { aim(c); for (const d of [1, -1, N, -N]) aim(c + d); },
     quality(name) { T = RUIN_TIERS[name] ?? RUIN_TIERS.low; force = true; },
@@ -181,18 +202,20 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
       // the half second before: dust and grit run out of the cracks
       if (dt > 0) for (let k = 0; k < warned.length; k += 2) { const b = bays[warned[k]]; warned[k + 1] += dt; if (warned[k + 1] > 0.62 || ruin.doom[b.id] === 255) { warned.splice(k, 2); k -= 2; continue; } if (!seen(b.mx, b.mz) || R() > dt * 26 * T.puff) continue; let s = floor(R() * 4); for (let q = 0; q < 4 && b.nb[s] >= 0; q++) s = (s + 1) % 4; if (b.nb[s] >= 0) continue; const [dx, dz] = SIDE[s], u = R(), x = s === 0 ? b.x1 : s === 1 ? b.x0 : b.x0 + u * (b.x1 - b.x0), z = s === 2 ? b.z1 : s === 3 ? b.z0 : b.z0 + u * (b.z1 - b.z0), y = (1 + floor(R() * ruin.left[b.id])) * FLOOR;
         if (!mute) { const [X1, Z1] = toMap(houses[b.house], x + dx * 0.25, z + dz * 0.25); fx.put(DUST, X1, y, Z1, 0, -0.6, 0, 0.8 + R() * 0.5, 0.25, 1.3, DR[0], DR[1], DR[2], -5, 0.4); } if (R() < 0.45) { const i = piece(ROCKS[floor(R() * 7)], x + dx * 0.3, y, z + dz * 0.3, s, 0.24 + R() * 0.34, 0.22 + R() * 0.24, 0.26, 2, wallColour[b.house], b.id); if (i >= 0) { body.v[i * 3] = dx * (0.5 + R()); body.v[i * 3 + 2] = dz * (0.5 + R()); body.w[i * 3] = (R() - 0.5) * 6; body.w[i * 3 + 2] = (R() - 0.5) * 6; loose(i); } } }
+      for (let k = 0; k < later.length; k += 3) if ((later[k + 2] -= dt) <= 0) { if (nStill < T.still * 0.8) strew(bays[later[k]], later[k + 1]); later.splice(k, 3); k -= 3; }
       const t1 = performance.now(); if (dt > 0) { if (sinking.length) sink(dt); rise(dt); if (body.n) body.step(dt); } const t2 = performance.now(); gather(rig);
       const n = body.top; if (n) { const A = act.a; for (let i = 0; i < n; i++) if (body.live[i]) record(i, A, i * W); else { const o = i * W; A[o + 1] = -50; A[o + 8] = A[o + 9] = A[o + 10] = 0; } send(act, 0, n); }
-      act.g.instanceCount = n; rest.g.instanceCount = rest.count; heap.g.instanceCount = heap.count; litter.g.instanceCount = litter.count; room.g.instanceCount = room.count; const far = rig.d > 330 || !T.fine || heap.count > 420; litter.g.setDrawRange(0, far ? litter.g.userData.few : litter.g.userData.all); room.g.setDrawRange(0, rig.d > 330 ? room.g.userData.few : room.g.userData.all);
+      if (dt > 0 && !mute) smoulder.frame(dt, rig, seen, T.threads);
+      act.g.instanceCount = n; rest.g.instanceCount = rest.count; heap.g.instanceCount = heap.count; litter.g.instanceCount = litter.count; room.g.instanceCount = room.count; const far = rig.d > 330 || !T.fine || heap.count > 420; litter.g.setDrawRange(0, far ? litter.g.userData.few : litter.g.userData.all); room.g.setDrawRange(0, !T.fine && room.count > 30 ? room.g.userData.bare : rig.d > 330 || !T.fine && room.count > 15 ? room.g.userData.few : room.g.userData.all);
       mesh.act.visible = caster.visible = n > 0; mesh.rest.visible = laid.visible = rest.count > 0; mesh.heap.visible = heap.count > 0; mesh.litter.visible = litter.count > 0; mesh.room.visible = room.count > 0;
       if (shadowT > 0) { if (shadowT === 0.01) onMoved(true); if ((shadowT += dt) > 0.6 && !ruin.falls.length) { shadowT = 0; onMoved(); } }
-      stats.ms = performance.now() - t0; stats.solve = t2 - t1; stats.moving = body.n; stats.resting = rest.count; stats.cells = heap.count; stats.rooms = room.count; if (body.n > stats.peak) stats.peak = body.n;
+      stats.ms = performance.now() - t0; stats.solve = t2 - t1; stats.moving = body.n; stats.resting = rest.count; stats.cells = heap.count; stats.rooms = room.count; stats.threads = smoulder.count; if (body.n > stats.peak) stats.peak = body.n;
     },
-    stats: { ms: 0, solve: 0, moving: 0, resting: 0, cells: 0, rooms: 0, peak: 0, warm: 0 },
+    stats: { ms: 0, solve: 0, moving: 0, resting: 0, cells: 0, rooms: 0, threads: 0, peak: 0, warm: 0 },
     /** One house comes down where nobody sees it, until the browser has compiled everything this needs: before that a step leaves 200 KB of garbage and the first real collapse stutters. In small steps, like the rest of the loading: for (const _ of view.rehearse()) let the page breathe. */
     *rehearse() {
       const real = ruin, now = stats.peak, trial = new Ruin(on, P), rig = { focus: { x: 0, z: 0 }, radius: 400, d: 100 }; mute = true; V.set(trial); let big = houses[0]; for (const h of houses) if (h.count > big.count) big = h; for (let i = big.first; i < big.first + big.count; i++) trial.drop(bays[i], 0, 1 + i % 4, i % 16, 0); yield;
-      for (let k = 0; k < 180; k++) { const t0 = performance.now(); if (k % 6 === 0) trial.step(); V.frame(1 / 60, rig); stats.warm += performance.now() - t0; if (k % 4 === 3) yield; } mute = false; trial.reset(); V.set(real ?? trial); stats.peak = now;
+      for (let k = 0; k < 180; k++) { const t0 = performance.now(); if (k % 6 === 0) trial.step(); V.frame(1 / 60, rig); stats.warm += performance.now() - t0; if (k % 30 === 29) yield; } mute = false; trial.reset(); V.set(real ?? trial); stats.peak = now;
     },
     /** Draws one of everything below the street, so that no shader is built when the first house comes down. draw(): one whole frame, shadows included. */
     warm(draw) {
@@ -206,7 +229,7 @@ function patch() { const p = []; for (let z = -2; z < 2; z++) for (let x = -2; x
 
 /** Per cell what the house nearest to it is made of: colour of its walls (square root, eight bits are plenty then) and share of brick. Rubble takes its looks from here, on every page alike and without a word on the wire. */
 function matterMap(wall) {
-  const a = new Uint8Array(C * 4).fill(100), near = new Float32Array(C).fill(1e9); for (const h of houses) { const m = MATTER[h.id], w = wall[h.id], c0 = [min(1, sqrt(w[0])) * 255, min(1, sqrt(w[1])) * 255, min(1, sqrt(w[2])) * 255, m.brick * 255], lo = v => max(0, floor((v - 16 + 320) / 4)), hi = v => min(N - 1, floor((v + 16 + 320) / 4));
+  const a = new Uint8Array(C * 4).fill(100), near = new Float32Array(C).fill(1e9); for (const h of houses) { const m = MATTER[h.id], w = wall[h.id], c0 = [min(1, sqrt(w[0])) * 255, min(1, sqrt(w[1])) * 255, min(1, sqrt(w[2])) * 255, m.brick * 255], lo = v => max(0, floor((v - 16 + HF) / 4)), hi = v => min(N - 1, floor((v + 16 + HF) / 4));
     for (let j = lo(h.b.z0); j <= hi(h.b.z1); j++) for (let i = lo(h.b.x0); i <= hi(h.b.x1); i++) { const c = j * N + i, [x, z] = toHouse(h, L.cellX(c), L.cellZ(c)), d = hypot(max(h.x0 - x, 0, x - h.x1), max(h.z0 - z, 0, z - h.z1)); if (d < near[c]) { near[c] = d; a.set(c0, c * 4); } } }
   const t = new THREE.DataTexture(a, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }

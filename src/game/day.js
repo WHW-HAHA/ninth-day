@@ -2,17 +2,23 @@
 // Late-afternoon desert town. Clear sun = ours; a block we lose is swallowed by dust.
 import * as THREE from 'three';
 import { STYLES } from '../styles.js';
+import { layout as L } from '../shared/layout.js';
 
+/** A free map is a city (C-090): clean concrete under a high sun, cobalt shadows, charcoal smoke instead of desert dust. */
+const CITY = !!L.free, TOKYO = L.city === 'tokyo';
 const store = k => { try { return localStorage.getItem(k); } catch { return null; } };
 /** Only the game page has a start screen; model and horde test pages always stay at night. */
 export const DAY = (() => { if (typeof document === 'undefined' || !document.getElementById('start')) return false; const q = new URLSearchParams(location.search).get('time'); return (q === 'day' || q === 'night' ? q : store('ls.time')) === 'day'; })();
 
 /** Direction towards the sun: low in the west and a little behind the camera, so the walls we see are lit and shadows run away across the streets. */
-export const SUN = new THREE.Vector3(-0.70, 0.574, 0.424).normalize();
+export const SUN = (CITY ? new THREE.Vector3(-0.52, 0.80, 0.30) : new THREE.Vector3(-0.70, 0.574, 0.424)).normalize();
 /** Where a shadow falls, per metre of height. */
 export const CAST = [-SUN.x / SUN.y, -SUN.z / SUN.y];
 
-export const SKY = {
+export const SKY = CITY ? {
+  bg: TOKYO ? '#2f62ad' : '#4c6f9c', haze: TOKYO ? '#35588f' : '#48617f', sky: TOKYO ? '#8fb6ff' : '#9dbcf2', soil: TOKYO ? '#5f7fc4' : '#6a82b4', hemi: 1.5, sun: TOKYO ? '#fff8ea' : '#fff2dc', sunK: 3.6, ex: 0.90, fogK: 0.00025, sat: 1.0,
+  won: { haze: '#7f9cc4', sun: '#ffe9c4', sunK: 4.4, ex: 0.98, fogK: 0.0002, sat: 1.05 }, lost: { haze: '#2b3440', sunK: 0.6, hemi: 0.7, ex: 0.9, fogK: 0.0012 },
+} : {
   bg: '#a99474', haze: '#a99474', sky: '#a4b6da', soil: '#94775a', hemi: 1.42, sun: '#ffdcb0', sunK: 5.3, ex: 0.90, fogK: 0.00150, sat: 0.90,
   won: { haze: '#dcb67c', sun: '#ffc582', sunK: 6.6, ex: 1.0, fogK: 0.0010, sat: 1.06 }, lost: { haze: '#85694a', sunK: 1.0, hemi: 0.95, ex: 0.97, fogK: 0.0028 },
 };
@@ -27,10 +33,16 @@ export const DAYPAL = { ...STYLES.A.pal,
 // Months in the sun: dried blood, dust, grey-green skin. Dark on pale ground, the inverse of the night crowd.
 export const DAYDEAD = { skin: ['#5d604a', '#6b614d', '#515844', '#6f594d'], tops: ['#3f1e18', '#2f2b27', '#4a392b', '#262c2e', '#594636', '#2a1916', '#373a30', '#5a2e24'], legs: ['#2b2d33', '#3b322a', '#26262a', '#443a30'] };
 
+/** Side of the square, around the middle of the map, that is lit, stained with blood and covered with dust: everything a match can touch. The baked light, gore.js and the dust map share it. */
+export const BOX = L.free ? 840 : 528;
+/** Metres beyond the line, below nothing inside it. Block 8 is a rectangle; a city reads its own outline from a small map (city-world.js: tOut, metres + 20). */
+export const OUTSIDE = L.free ? `uniform sampler2D tOut;float outside(vec2 p){return texture(tOut,p/${L.size}.+.5).r*255.-20.;}` : 'float outside(vec2 p){return max(max(abs(p.x)-206.,-206.-p.y),p.y-146.);}';
 const px = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
+/** What hangs over a lost block. */
+export const PALL = CITY ? [0.040, 0.047, 0.060] : [0.128, 0.081, 0.044];
 export const DU = {                                              // uniforms every daylight surface shares; filled by day-scene.js
   tDust: { value: px(0, 0, 0) }, tGround: { value: px(0, 0, 0) }, tStain: { value: px(0, 0, 0) }, tSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShK: { value: 0 },
-  uHaze: { value: new THREE.Color(SKY.haze) }, uPall: { value: new THREE.Color(0.128, 0.081, 0.044) }, uDBox: { value: new THREE.Vector4(-264, -264, 1 / 528, 1 / 528) },
+  uHaze: { value: new THREE.Color(SKY.haze) }, uPall: { value: new THREE.Color(...(CITY ? PALL : [0.128, 0.081, 0.044])) }, uDBox: { value: new THREE.Vector4(-BOX / 2, -BOX / 2, 1 / BOX, 1 / BOX) },
 };
 export const GROUND_SIZE = 800;
 
@@ -40,20 +52,22 @@ float ray(vec2 d,vec2 q){float al=dot(d,q);if(al<=0.)return 0.;float ac=(q.x*d.y
 float beamAt(vec2 p){vec2 q=p-uTw;return uBeamK.x*ray(uBeam.xy,q)+uBeamK.y*ray(uBeam.zw,q);}`;
 export const DAY_PARS = `${BEAM}
 uniform sampler2D tDyn,tDynD,tDust;uniform vec4 uDB,uDBox;uniform float uClk,uShK;uniform mat4 uShM;uniform sampler2DShadow tSh;uniform vec3 uHaze,uPall;
-float outside(vec2 p){return max(max(abs(p.x)-206.,-206.-p.y),p.y-146.);}`;
+${OUTSIDE}`;
 /** Runs first in main(): how deep in dust this spot is. The border is torn by drifting noise so it never looks like a map line. */
 export const DAY_FIRST = `
   vec2 dzW=texture(tN3,vec3(vWP.xz*.0047+uClk*vec2(.0016,-.001),uClk*.003)).rg-.5;
   float dz=texture(tDust,(vWP.xz+dzW*vec2(34.,22.)-uDBox.xy)*uDBox.zw).r,dh=dz*exp(-max(vWP.y-16.,0.)*.045); // dh: tall things (the lighthouse) rise out of it into the sun
 `;
-export const DAY_FADE = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15)))*vec3(1.05,.9,.72),dh*.72);';
+/** Which way a gate runs across its street; the streets of a city are not square to the map. */
+export const across = q => L.free ? [-q.d[1], q.d[0]] : [Math.abs(q.d[1]), Math.abs(q.d[0])];
+export const DAY_FADE = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15)))*vec3(' + (CITY ? '.62,.68,.78' : '1.05,.9,.72') + '),dh*.72);';
 /** After three's lights: small moving shadows, dust over the sun, flashes, the lighthouse beam. */
 export const DAY_LIGHT = fill => `{
   vec3 wn=normalize(vWN);float sh=1.;
   if(uShK>0.){vec4 sc=uShM*vec4(vWP+wn*.10,1.);vec2 e=min(sc.xy,1.-sc.xy);float ed=min(e.x,e.y);
     if(ed>0.&&sc.z<1.){vec2 t=1./vec2(textureSize(tSh,0));float s=texture(tSh,vec3(sc.xy+t*vec2(-.5,-.9),sc.z))+texture(tSh,vec3(sc.xy+t*vec2(.9,-.5),sc.z))+texture(tSh,vec3(sc.xy+t*vec2(.5,.9),sc.z))+texture(tSh,vec3(sc.xy+t*vec2(-.9,.5),sc.z));sh=mix(1.,s*.25,smoothstep(0.,.04,ed)*uShK);}}
   float sk=sh*(1.-.9*dh);reflectedLight.directDiffuse*=sk;reflectedLight.directSpecular*=sk;
-  reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.98,.74,.50),dz)*${fill};
+  reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(${CITY ? '.52,.56,.64' : '.98,.74,.50'}),dz)*${fill}${CITY ? '*(1.+vec3(1.25,1.,.60)*(1.-smoothstep(1.2,5.,vWP.y)))' : ''};
   vec2 dq=(vWP.xz-uDB.xy)*uDB.zw;vec3 dc=texture(tDyn,dq).rgb;
   if(dc.r+dc.g>.02){
     vec4 dd=texture(tDynD,dq);dc*=.26*exp(-max(vWP.y-5.,0.)*.09);vec3 ld=normalize(dd.xyz+vec3(0.,.0005-dd.w*max(vWP.y-2.,0.)*.06,0.));
@@ -68,7 +82,7 @@ export const DAY_AIR = thin => `{
   float b=texture(tN3,vec3(vWP.xz*.0031+uClk*vec2(.0042,-.0026),uClk*.004)).r;
   float k=dz*${['.66', '.40', '.27'][+thin]}*(.45+.95*smoothstep(.36,.62,b))*exp(-max(vWP.y-3.,0.)*.018);
   outgoingLight=mix(outgoingLight,uPall*(.55+.95*b),min(k,.86));
-  outgoingLight=mix(outgoingLight,uHaze,smoothstep(14.,190.,outside(vWP.xz))*.86);}`;
+  outgoingLight=mix(outgoingLight,${CITY ? 'vec3(.012,.016,.024)' : 'uHaze'},smoothstep(14.,190.,outside(vWP.xz))*.86);}`;
 
 /* ---------- surfaces ---------- */
 // The noise texture repeats every 16 units, so flat ground reads it along a tilted plane: the pattern then never lines up with itself.
@@ -76,6 +90,8 @@ const TILT = 'vec3 tl(vec2 p,float s,float o){return vec3(p.x*s,dot(p,vec2(.371,
 // Blood, dried by the sun (the map is made in gore.js): r what has gathered, g fresh, a single stains. Fresh is dark red, old is red-brown; noise keeps bare sand between.
 const STAIN = `{vec4 bl=texture(tStain,(P-uDBox.xy)*uDBox.zw);if(bl.r+bl.a>.012){float q=fbm(tl(P,1.9,3.)),e=fbm(tl(P,.52,9.)),pool=smoothstep(.36,.60,bl.a+(q-.5)*.62),old=smoothstep(.06,.62,bl.r+(e-.5)*.55)*(.42+.58*smoothstep(.36,.60,q))*smoothstep(.02,.10,bl.r);
   vec3 dry=mix(vec3(.150,.052,.032),vec3(.105,.026,.017),pool),wet=vec3(.135,.012,.010);diffuseColor.rgb=mix(diffuseColor.rgb,mix(dry,wet,bl.g*pool)*(.65+.7*q),max(pool*.90,old*.76));}}`;
+/** For the ground of a city: the same blood on clean slabs. Needs P. */
+export const CITY_STAIN = STAIN;
 const GROUND = `vec2 P=vWP.xz;float n=fbm(tl(P,.5,0.)),m=fbm(tl(P,.085,7.)),big=vn(tl(P,.021,3.)),fine=vn(tl(P,5.5,1.));vec4 gm=texture(tGround,P/${GROUND_SIZE.toFixed(1)}+.5);float ao=smoothstep(.02,.55,gm.r);
   vec3 sand=mix(vec3(.335,.250,.160),vec3(.52,.415,.285),m*.65+big*.45)*(.78+.42*n);
   if(vWP.y<.1){

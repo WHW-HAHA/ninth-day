@@ -20,7 +20,7 @@ export async function bake({ ids = [], force = false, quiet = false } = {}) {
     }
   }
   // 合包：[目录长度][目录 JSON][数据]，整体压缩后转成 base64
-  let base = 0; const dirAll = {}; for (const a of A.CATALOG) if (a.from === 'live') { const raw = readFileSync(`${dir}/${a.id}.bin`), d = JSON.parse(readFileSync(`${dir}/${a.id}.json`, 'utf8')); for (const o of Object.values(d)) for (const m of [o.body, o.fx]) if (m) for (const k in m.at) m.at[k] += base; dirAll[a.id] = d; all.push(raw); base += raw.length; }
+  let base = 0; const dirAll = {}; for (const a of A.CATALOG) if (a.from === 'live' && a.pack !== false) { const raw = readFileSync(`${dir}/${a.id}.bin`), d = JSON.parse(readFileSync(`${dir}/${a.id}.json`, 'utf8')); for (const o of Object.values(d)) for (const m of [o.body, o.fx]) if (m) for (const k in m.at) m.at[k] += base; dirAll[a.id] = d; all.push(raw); base += raw.length; }
   const head = Buffer.from(JSON.stringify(dirAll)), n = Buffer.alloc(4); n.writeUInt32LE(head.length); const z = deflateRawSync(Buffer.concat([n, head, ...all]), { level: 9 });
   const text = `(globalThis.LSPACK??={}).models={version:${A.PACK},data:"${z.toString('base64')}"};\n`, target = at('docs/play/assets/models.js'); if (!existsSync(target) || readFileSync(target, 'utf8') !== text) writeFileSync(target, text);
   stats.$pack = { bytes: z.length, file: text.length, raw: base }; writeFileSync(`${dir}/stats.json`, JSON.stringify(stats, null, 1)); writeData(A, stats);

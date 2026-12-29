@@ -17,11 +17,16 @@ export function trussBridge(b, P, o, out = {}) {
   slab(b, 'ground', P.asphalt, 0, -0.8, 0, hf * 2 + 0.6, 0.8, L + 2); for (const s of [-1, 1]) { slab(b, 'metal', P.steelDark, s * tx, -1.1, 0, 1.0, 1.65, L); slab(b, 'ground', P.side, s * (tx + 1.75), -0.25, 0, 2.5, 0.4, L); beam(b, 'metal', P.steelDark, [s * (tx + 2.9), 1.25, -L / 2], [s * (tx + 2.9), 1.25, L / 2], 0.16); for (let i = 0; i <= 8; i++) beam(b, 'metal', P.steelDark, [s * (tx + 2.9), 0.15, -L / 2 + L * i / 8], [s * (tx + 2.9), 1.25, -L / 2 + L * i / 8], 0.12); }
   prism(b, 'wall', P.stoneDark, [[-hf - 4, -1.9], [hf + 4, -1.9], [hf + 7, 0], [hf + 4, 1.9], [-hf - 4, 1.9], [-hf - 7, 0]], -3.5, -1.1, ['wall', P.stoneDark]);       // 河心的船形桥墩
   for (const e of [-1, 1]) { slab(b, 'wall', P.stoneDark, 0, -3.5, e * (L / 2 + 0.6), hf * 2 + 9, 3.5, 3.2); for (const s of [-1, 1]) { const x = s * (tx + 0.2), z = e * (L / 2 + 0.9); slab(b, 'wall', P.stone, x, 0, z, 2.0, 3.8, 2.0, P.stonePale); slab(b, 'wall', P.stonePale, x, 3.8, z, 2.4, 0.35, 2.4); slabless(b, 'glow', P.lamp, x, 4.15, z, 0.7, 0.7, 0.7); (out.lamps ??= []).push({ p: world(b, x, 4.5, z), low: 1 }); res.walls.push(wallAt(b, x, 2, z + e * 1.0, 0, e, 2, 3.4)); } }
-  for (const s of [-1, 1]) for (const [z0, z1] of [[-L / 2 + 0.3, -0.35], [0.35, L / 2 - 0.3]]) {
-    const top = [], bot = []; for (let i = 0; i <= n; i++) { const t = i / n, z = z0 + (z1 - z0) * t; bot.push([s * tx, 0.5, z]); top.push([s * tx, 0.5 + 2.6 + (rise - 2.6) * 4 * t * (1 - t), z]); }
-    for (let i = 0; i <= n; i++) beam(b, 'metal', P.steel, bot[i], top[i], i % n ? 0.36 : 0.62, i % n ? 0.36 : 0.62);
-    for (let i = 0; i < n; i++) { beam(b, 'metal', P.steel, top[i], top[i + 1], 0.62, 0.62); const d = i < n / 2; beam(b, 'metal', P.steel, d ? bot[i] : bot[i + 1], d ? top[i + 1] : top[i], 0.28); beam(b, 'glow', P.wash, [top[i][0], top[i][1] + 0.4, top[i][2]], [top[i + 1][0], top[i + 1][1] + 0.4, top[i + 1][2]], 0.2, 0.14); }
-    res.anchors.push(world(b, s * tx, 0.5 + rise + 0.5, (z0 + z1) / 2));
+  // 两跨钢桁架：比路宽、比沿河的楼高。上弦、下弦、竖杆、X 形斜撑；两片桁架之间在头顶上有横联和交叉撑。夜里几盏琥珀灯从桥面往上洗亮钢架，不描线。
+  const eh = 5.8, at = (z0, z1, i) => { const t = i / n; return [z0 + (z1 - z0) * t, 0.5 + eh + (rise - eh) * 4 * t * (1 - t)]; };
+  for (const [z0, z1] of [[-L / 2 + 0.3, -0.35], [0.35, L / 2 - 0.3]]) {
+    for (const s of [-1, 1]) {
+      const x = s * tx; for (let i = 0; i <= n; i++) { const [z, y] = at(z0, z1, i), e = i % n ? 0.55 : 1.0; beam(b, 'metal', P.steel, [x, 0.5, z], [x, y, z], e, e); }
+      for (let i = 0; i < n; i++) { const [za, ya] = at(z0, z1, i), [zb, yb] = at(z0, z1, i + 1); beam(b, 'metal', P.steel, [x, ya, za], [x, yb, zb], 0.95, 0.95); beam(b, 'metal', P.steelDark, [x, 0.85, za], [x, 0.85, zb], 0.7, 0.7); beam(b, 'metal', P.steel, [x, 0.9, za], [x, yb, zb], 0.4); beam(b, 'metal', P.steel, [x, 0.9, zb], [x, ya, za], 0.4); }
+      for (const i of [1, n - 1]) { const [z] = at(z0, z1, i); slabless(b, 'glow', P.lamp, s * (tx - 1.0), 0.75, z, 0.5, 0.3, 0.5); (out.lamps ??= []).push({ p: world(b, s * (tx - 1.4), 2.2, z), low: 1 }); }
+      res.anchors.push(world(b, x, 0.5 + rise + 0.5, (z0 + z1) / 2));
+    }
+    for (let i = 0; i <= n; i++) { const [z, y] = at(z0, z1, i); beam(b, 'metal', P.steel, [-tx, y, z], [tx, y, z], 0.6, 0.6); if (i < n) { const [zb, yb] = at(z0, z1, i + 1); beam(b, 'metal', P.steelDark, [-tx, y, z], [tx, yb, zb], 0.3); beam(b, 'metal', P.steelDark, [tx, y, z], [-tx, yb, zb], 0.3); } }
   }
   b.pop(); return res;
 }
@@ -140,10 +145,10 @@ export function skyline(b, P, R, o) {
       for (let q = 0; q < 3; q++) if (R() < 0.62) { const dy = H * R.range(0.3, 0.97), dx = R.range(-0.26, 0.26) * w, e = 2.6 + k; quad(b, 'sky', P.farDot, [dx - e, dy, 0.6], [dx + e, dy, 0.6], [dx + e, dy + e * 1.6, 0.6], [dx - e, dy + e * 1.6, 0.6]); if (!q && k < 2) dotsAt.push([a, r, dx]); }
       b.pop();
       if (k < 2 && o.water) {                                           // 倒影：从对岸朝我们这边躺在水面上，压扁到三分之一
-        const r1 = r - 26, r0 = Math.max(o.water + 14, r1 - H * 0.34), hw = w * 0.5 / r, y = -2.72 + k * 0.01, pt = (rr, aa) => [o.x + Math.cos(aa) * rr, y, o.z + Math.sin(aa) * rr];
+        const r1 = r - 26, r0 = k === 0 ? o.water + 9 + (i % 3) * 14 : Math.max(o.water + 14, r1 - H * 0.34), hw = w * 0.5 / r, y = -2.72 + k * 0.01, pt = (rr, aa) => [o.x + Math.cos(aa) * rr, y, o.z + Math.sin(aa) * rr];
         quad(b, 'sky', P.refl, pt(r1, a - hw), pt(r1, a + hw), pt(r0, a + hw * (kind ? 0.5 : 1) * r1 / r0), pt(r0, a - hw * (kind ? 0.5 : 1) * r1 / r0), [o.x, -9, o.z]);
       }
     }
   }
-  if (o.water) for (const [a, r, dx] of dotsAt) { const aa = a + dx / r * 0.2, r1 = r - 60 - R.range(0, 60), r0 = Math.max(o.water + 10, r1 - R.range(14, 30)), t = 0.4 / r1, pt = (rr, q) => [o.x + Math.cos(q) * rr, -2.69, o.z + Math.sin(q) * rr]; quad(b, 'sky', P.farDot, pt(r1, aa - t), pt(r1, aa + t), pt(r0, aa + t * 0.4), pt(r0, aa - t * 0.4), [o.x, -20, o.z]); }
+  if (o.water) for (const [a, r, dx] of dotsAt) { const aa = a + dx / r * 0.2, r1 = r - 60 - R.range(0, 60), r0 = Math.max(o.water + 10, r1 - R.range(60, 150)), t = 0.5 / r1, pt = (rr, q) => [o.x + Math.cos(q) * rr, -2.69, o.z + Math.sin(q) * rr]; quad(b, 'sky', P.farDot, pt(r1, aa - t), pt(r1, aa + t), pt(r0, aa + t * 0.4), pt(r0, aa - t * 0.4), [o.x, -20, o.z]); }
 }

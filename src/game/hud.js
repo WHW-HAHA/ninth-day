@@ -1,12 +1,14 @@
 // The interface of docs/design/hud/sheet.html (C-087: ink plates, bone lettering, serif names, condensed numerals), driven by the match state. Touches the DOM only when a value changed.
 // The markup is in ui-frame.js, the look in docs/play/index.html; the fonts and the two pages before and after the match in ui-shell.js.
 import { layout as L } from '../shared/layout.js';
-import { MATCH, UNITS, UPGRADES, ZONE, GATE } from '../shared/constants.js';
-import { T, zoneName, upgradeLine } from './text.js';
+import { MATCH, UNITS, UPGRADES, ZONE, GATE, CITY } from '../shared/constants.js';
+import { T, zoneName, gateNo, upgradeLine } from './text.js';
 import { CROWD_X } from './horde.js';
 import { drawRuins } from './ruin.js';
-import { hudHTML } from './ui-frame.js';
+import { drawCityMap } from './city-map.js';
+import { badge, hudHTML } from './ui-frame.js';
 import { PLACE } from './ui-shell.js';
+const CHIEF = CITY[L.id]?.beasts?.siege ? T.siege : T.boss;             // what the match ends with here
 
 const els = {}, $ = id => (els[id]?.isConnected ? els[id] : (els[id] = document.getElementById(id))), fmt = n => Math.round(n).toLocaleString('en-US'), clock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const memo = new WeakMap(), set = (el, key, v) => { let m = memo.get(el); if (!m) memo.set(el, m = {}); if (m[key] === v) return; m[key] = v; if (key === 'text') el.textContent = v; else if (key === 'html') el.innerHTML = v; else if (key === 'class') el.className = v; else if (key === 'hide') el.style.display = v ? 'none' : ''; else if (key[0] === '@') el.setAttribute(key.slice(1), v); else if (key[0] === '-') el.style.setProperty(key, v); else el.style[key] = v; };
@@ -18,7 +20,7 @@ export const ICON = {                                            // ability pict
 };
 
 export function createHud({ stage, input, on }) {
-  $('hud').innerHTML = hudHTML(T, L.zones.length); $('pl').textContent = PLACE.no; if (PLACE.roman) $('pl').classList.add('rm'); $('pn').textContent = PLACE.name; $('ps').textContent = PLACE.sub; $('um').textContent = PLACE.mark;      // where this match is, and whose arms the player wears
+  $('hud').innerHTML = hudHTML(T, L.zones.length); $('pl').textContent = PLACE.no; if (PLACE.roman) $('pl').classList.add('rm'); $('pn').textContent = PLACE.name; $('ps').textContent = PLACE.sub; badge($('um'), PLACE.mark);      // where this match is, and whose arms the player wears
   const mm = $('mm'), g = mm.getContext('2d'), feed = [], pings = [], cards = document.querySelector('#offer .cards'); let offerKey = '', mapT = 0, clockT = 0, now = 0;
   $('snd').onclick = () => { $('snd').classList.toggle('mute', on.mute()); }; if (on.muted()) $('snd').classList.add('mute'); $('fs').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : (document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen)?.call(document.documentElement); }; if (!(document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen)) $('fs').style.display = 'none';
   for (const id of ['map', 'shut']) $(id).addEventListener('pointerdown', e => { e.preventDefault(); on.map(); }); pingDisc();
@@ -39,7 +41,8 @@ export function createHud({ stage, input, on }) {
   const watch = new ResizeObserver(measure); for (const id of ['map', 'hud', 'sl', 'unit', 'score']) watch.observe($(id));   // the unit panel and the score change their size with their content
 
   /* ---------- minimap: the light map ---------- */
-  function drawMap(s, me, units, power, boss) {
+  function drawMap(s, me, units, power, boss, beasts) {
+    if (L.free) return drawCityMap(g, mm, mapCss, { s, me, units, power, boss, beasts, pings, now, ruins: stage.ruins });
     const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(mapCss * dpr), H = Math.round(W * 392 / 452); if (mm.width !== W) { mm.width = W; mm.height = H; } const k = W / 452; g.setTransform(k, 0, 0, k, 226 * k, 226 * k); g.clearRect(-226, -226, 452, 392);
     g.fillStyle = '#141b22'; g.fillRect(-216, 118, 432, 22);      // the plate under the map is the page's (#map); only the river is painted here
     L.zones.forEach((o, i) => { const [x0, z0, x1, z1] = o.rect, z = s.zones[i], v = z.dark ? 0 : clamp(power[i], 0, 1), w = x1 - x0, h = z1 - z0;      // a block that is ours: a warm tile, an amber edge and its lamp. A lost one: black, edged in dull red
@@ -54,21 +57,22 @@ export function createHud({ stage, input, on }) {
     drawRuins(g, stage.ruins); const dot = (x, z, r, c) => { g.fillStyle = c; g.strokeStyle = '#040608'; g.lineWidth = 2; g.beginPath(); g.arc(clamp(x, -214, 214), clamp(z, -214, 154), r, 0, 7); g.fill(); g.stroke(); };
     L.depots.forEach((d, i) => { if (d.air !== (s.players[me].kind === 'owl')) return; const on = s.depots[i]?.on ?? true, r = on ? 11 : 8; g.fillStyle = on ? '#e9e2d0' : '#5d5f60'; g.strokeStyle = '#040608'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(d.x, d.z - r); g.lineTo(d.x + r, d.z); g.lineTo(d.x, d.z + r); g.lineTo(d.x - r, d.z); g.closePath(); g.fill(); g.stroke(); });
     units.forEach((u, i) => { if (i !== me && !s.players[i].down) dot(u.x, u.z, 5.5, u.team === 'mate' ? '#39cdea' : '#e9e2d0'); }); const m = units[me]; dot(m.x, m.z, 8, '#ff8a2e'); g.strokeStyle = '#ff8a2e'; g.lineWidth = 2; g.beginPath(); g.arc(m.x, m.z, 15, 0, 7); g.stroke();
+    if (beasts) { g.fillStyle = '#ff4a26'; for (const o of beasts.values()) if (o.type !== 'siege') { const r = o.type === 'dog' ? 2 : 3.5; g.fillRect(clamp(o.x, -214, 214) - r, clamp(o.z, -214, 154) - r, r * 2, r * 2); } }      // a pack runs in file: a thin red thread
     if (boss) { dot(boss.x, boss.z, 11, '#ff5a14'); g.strokeStyle = '#ff5a14'; g.beginPath(); g.arc(clamp(boss.x, -214, 214), clamp(boss.z, -214, 154), 15 + 6 * Math.sin(now * 5), 0, 7); g.stroke(); }
     for (const p of pings) { const u = (now - p.t) / 3; if (u < 1) { g.globalAlpha = 1 - u; g.strokeStyle = p.k === 1 || p.k === 2 ? '#ff4a26' : '#39cdea'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.z, 8 + 26 * (u * 3 % 1), 0, 7); g.stroke(); g.globalAlpha = 1; } }
   }
 
   /* ---------- labels that follow things in the world ---------- */
-  const tags = Array.from({ length: 26 }, () => { const e = document.createElement('div'); e.className = 'tag'; e.innerHTML = '<span></span><i><b></b></i>'; $('tags').append(e); return { e, s: e.firstChild, i: e.children[1], b: e.children[1].firstChild }; }); let used = 0;
+  const tags = Array.from({ length: Math.max(26, L.GATES.length) }, () => { const e = document.createElement('div'); e.className = 'tag'; e.innerHTML = '<span></span><i><b></b></i>'; $('tags').append(e); return { e, s: e.firstChild, i: e.children[1], b: e.children[1].firstChild }; }); let used = 0;
   const v = stage.camera.position.clone(), at = (x, y, z) => { v.set(x, y, z).project(stage.camera); return [(v.x + 1) / 2 * stage.W, (1 - v.y) / 2 * stage.H]; };
   const link = (e, k = '') => { if ((e.dataset.go ?? '') === k) return; if (k) e.dataset.go = k; else delete e.dataset.go; };      // a notice that can be clicked: goto.js sends the unit there
   function tag(x, y, z, text, color, hp = -1, cls = '', go = '') { const [px, py] = at(x, y, z); if (px < -60 || py < 0 || px > stage.W + 60 || py > stage.H + 40) return; plate(px, py, text, color, hp, cls, go); }
   function plate(px, py, text, color, hp, cls, go = '') { if (used >= tags.length) return; const t = tags[used++]; link(t.e, go); hide(t.e, false); set(t.e, 'class', 'tag ' + cls); set(t.s, 'text', text); set(t.e, 'color', color); set(t.e, 'transform', `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-100%)`); set(t.i, 'hide', hp < 0); if (hp >= 0) bar(t.b, hp); }
   const clear = (x, y) => { for (const b of solid) if (x > b.left - 72 && x < b.right + 72 && y > b.top - 16 && y < b.bottom + 16) return false; return true; };
   /** The boss is 22 m tall: its plate hangs over the lamp posts, and stays in the picture as long as any of the body does, under the wave line and beside the panels. */
-  function bossTag(o) {
+  function bossTag(o, top = 24) {
     const d = o.G.userData.drawn, there = d && (d.x || d.z), x = there ? d.x : o.x, z = there ? d.z : o.z, W = stage.W, H = stage.H, [fx, fy] = at(x, 0, z); if (v.z > 1 || fx < -30 || fx > W + 30 || fy < 0) return;
-    const [hx, hy] = at(x, 24, z); if (hy > H) return; const X = clamp(hx, 84, W - 84); let Y = Math.max(hy, H < 520 ? 104 : 126); for (let i = 0; i < 40 && !clear(X, Y - 14); i++) Y += 8; if (Y < H - 10) plate(X, Y, T.boss, '#ff4a26', o.hp, 'big');
+    const [hx, hy] = at(x, top, z); if (hy > H) return; const X = clamp(hx, 84, W - 84); let Y = Math.max(hy, H < 520 ? 104 : 126); for (let i = 0; i < 40 && !clear(X, Y - 14); i++) Y += 8; if (Y < H - 10) plate(X, Y, CHIEF, '#ff4a26', o.hp, 'big');
   }
   function edge(el, x, z, text, show) {                           // arrow at the rim of the screen, turned towards the place
     if (!show) { hide(el, true); return; } const [px, py] = at(x, 0, z), W = stage.W, H = stage.H, cx = W / 2, cy = H / 2, back = v.z > 1, dx = back ? (x - stage.rig.focus.x) * 9 : px - cx, dy = back ? (z - stage.rig.focus.z) * 7 : py - cy, // behind the camera the projection flips
@@ -78,7 +82,7 @@ export function createHud({ stage, input, on }) {
   }
   function say(text, cls = '', go = '') { feed.unshift({ text, cls, go, t: now }); if (feed.length > 3) feed.length = 3; paintFeed(); }
   const paintFeed = () => { set($('feed'), 'html', feed.map((f, i) => `<div class="${f.cls} ${i > 1 || now - f.t > 5 ? 'old' : ''}"${f.go ? ` data-go="${f.go}"` : ''}>${f.text.replace(/[<&]/g, '')}</div>`).join('')); };
-  const URGENT = new Set(['gateLow', 'gateBroken', 'zoneLost', 'towerHalf', 'towerLow', 'boss', 'bossPlaza', 'hot']);
+  const URGENT = new Set(['gateLow', 'gateBroken', 'zoneLost', 'towerHalf', 'towerLow', 'boss', 'bossPlaza', 'siege', 'siegePlaza', 'siegeRage', 'hot']);
 
   /** The gate that needs hands most: about to break first, then broken ones close by. */
   function urgent(t, s, p, u, map) {
@@ -93,7 +97,7 @@ export function createHud({ stage, input, on }) {
 
   return {
     say,
-    call(code, e = {}) { const f = T.call[code]; if (f) say(f((e.gate ?? 0) + 1, e.zone !== undefined ? zoneName(e.zone) : ''), URGENT.has(code) ? 'hot' : code === 'brute' || code === 'spitter' ? '' : 'ok', code === 'zoneLit' || code === 'gateRepaired' || code === 'waveEnd' ? '' : e.zone !== undefined ? 'zone:' + e.zone : e.gate !== undefined ? 'gate:' + e.gate : code.startsWith('tower') || code === 'bossPlaza' ? 'tower:0' : ''); },
+    call(code, e = {}) { const f = T.call[code]; if (f) say(f((e.gate ?? 0) + 1, e.zone !== undefined ? zoneName(e.zone) : ''), URGENT.has(code) ? 'hot' : code === 'brute' || code === 'spitter' || code === 'dog' || code === 'charger' ? '' : 'ok', code === 'zoneLit' || code === 'gateRepaired' || code === 'waveEnd' ? '' : e.zone !== undefined ? 'zone:' + e.zone : e.gate !== undefined ? 'gate:' + e.gate : code.startsWith('tower') || code === 'bossPlaza' || code === 'siegePlaza' ? 'tower:0' : ''); },
     /** The line that answers a click on a notice. */
     going(k) { const [t, v] = k.split(':'); say(T.going(t === 'gate' ? T.gate(+v + 1) : t === 'zone' ? zoneName(+v) : t === 'depot' ? (foot ? T.depot : T.mend) : t === 'call' ? T.callin.to(T.kind[v]) : t === 'tower' ? T.tower : T.there), 'ok'); },
     ping(e, p) { pings.push({ x: e.x, z: e.z, k: e.kind, t: now, n: p.name }); if (pings.length > 12) pings.shift(); },
@@ -102,8 +106,8 @@ export function createHud({ stage, input, on }) {
     update(t, s, slot, actors, power, inp) {
       now = t; const p = s.players[slot]; foot = p.kind === 'wick'; const units = actors.units, u = units[slot], map = stage.rig.map > 0.5; used = 0; set($('hud'), 'class', (map ? 'whole' : '') + (inp.touch ? ' touch' : '') + (foot ? ' foot' : '')); if (touching !== inp.touch) { touching = inp.touch; clockT = mapT = -9; }
       const fresh = s.tick !== lastTick, fast = t - clockT > (fresh ? 0.2 : 0.1); lastTick = s.tick; if (fast) { // ten times a second: every word, number and bar; not in a frame that already carries a step of the match
-        clockT = t; const boss = s.foes.find(f => f.type === 'boss'), end = s.phase === 'dawn' || s.phase === 'lost';
-        { const w = s.phase === 'muster' ? T.muster : s.phase === 'wave' ? T.wave(s.wave) : s.phase === 'lull' ? T.lull : s.phase === 'boss' ? T.boss : ''; set($('wv'), 'text', w); if (w) PLACE.wave = w; }      // the bulletin after the match says how far it got set($('wvs'), 'text', s.phase === 'muster' ? T.gate(p.gate + 1) : s.phase === 'wave' ? T.of(MATCH.waves) : s.phase === 'lull' ? T.next(s.wave + 1) : s.phase === 'boss' ? T.bossSub : '');
+        clockT = t; const boss = s.foes.find(f => f.type === 'boss' || f.type === 'siege'), end = s.phase === 'dawn' || s.phase === 'lost';
+        { const w = s.phase === 'muster' ? T.muster : s.phase === 'wave' ? T.wave(s.wave) : s.phase === 'lull' ? T.lull : s.phase === 'boss' ? CHIEF : ''; set($('wv'), 'text', w); if (w) PLACE.wave = w; }      // the bulletin after the match says how far it got set($('wvs'), 'text', s.phase === 'muster' ? T.gate(p.gate + 1) : s.phase === 'wave' ? T.of(MATCH.waves) : s.phase === 'lull' ? T.next(s.wave + 1) : s.phase === 'boss' ? T.bossSub : '');
         set($('bar'), 'class', 'bar' + (s.phase === 'boss' ? ' red' : '')); set($('night'), 'class', s.phase === 'boss' ? 'boss' : ''); bar($('pg'), s.phase === 'boss' ? (boss ? boss.hp / boss.maxHp : 0) : s.phaseT / (s.phaseLen || 1)); set($('lf'), 'hide', s.phase === 'boss' || end); set($('tl'), 'text', clock(s.phaseLen - s.phaseT)); const tw = s.tower.hp / s.tower.maxHp; bar($('tw'), Math.ceil(tw * 100) / 100); set($('tw'), 'background', tw < 0.35 ? 'var(--red)' : 'var(--amber)'); set($('al'), 'text', fmt(s.stats.alive * CROWD_X));
         set($('ki'), 'text', fmt(p.kills * CROWD_X)); set($('tk'), 'text', fmt(s.stats.killed * CROWD_X)); { const lit = s.zones.filter(z => !z.dark).length; set($('lit'), 'text', String(lit)); set($('mh'), '@data-lit', `${lit}/${s.zones.length}`); }
         set($('un'), 'text', T.kind[p.kind]); set($('ug'), 'text', T.gate(p.gate + 1)); set($('hv'), 'text', `${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}`); set($('aid'), 'class', !p.down && p.hp < p.maxHp && s.players.some(o => o.tend === slot + 1) ? 'on' : ''); bar($('hp'), p.hp / p.maxHp); set($('hp'), 'background', p.hp < p.maxHp * 0.35 ? 'var(--red)' : 'var(--ink)');
@@ -113,11 +117,12 @@ export function createHud({ stage, input, on }) {
         const cd = UNITS[p.kind].ability.cd, heat = p.kind === 'owl', q = heat ? p.heat : 1 - p.cd / cd; bar($('ht'), q); set($('ht'), 'background', heat && (p.hot || p.heat > 0.75) ? 'var(--red)' : 'var(--amber)'); set($('hs'), 'text', heat ? T.heat : p.cd > 0 ? T.load : T.ready);
         const done = clamp(1 - p.cd / cd, 0, 1); set($('cd'), 'strokeDasharray', `${(done * 132).toFixed(0)} 132`); set($('ab'), 'class', 'ability' + (p.cd <= 0 && !p.down ? ' go' : '')); set($('ak'), 'text', inp.touch ? (p.cd > 0 ? String(Math.ceil(p.cd)) : T.ability[p.kind]) : p.cd > 0 ? `${T.space} · ${Math.ceil(p.cd)} ${T.sec}` : `${T.space} · ${T.ability[p.kind]}`);
         aid(t, s, p, u, map, inp); target = urgent(t, s, p, u, map);
-      } else if (t - mapT > 0.21 && !map && (!fresh || t - mapT > 0.4)) { mapT = t; drawMap(s, slot, units, power, actors.boss); }   // never in the same frame as the numbers
+      } else if (t - mapT > 0.21 && !map && (!fresh || t - mapT > 0.4)) { mapT = t; drawMap(s, slot, units, power, actors.boss ?? actors.beasts?.boss, actors.beasts?.foes); }   // never in the same frame as the numbers
 
-      if (map) L.GATES.forEach((o, i) => { const e = s.gates[i]; tag(o.x, 8, o.z, String(o.id), e.broken ? '#ff4a26' : '#e9e2d0', e.broken ? 0 : e.hp / e.maxHp, 'gate', 'gate:' + i); });
+      if (map) L.GATES.forEach((o, i) => { const e = s.gates[i]; tag(o.x, 8, o.z, gateNo(i), e.broken ? '#ff4a26' : '#e9e2d0', e.broken ? 0 : e.hp / e.maxHp, 'gate', 'gate:' + i); });
       else units.forEach((o, i) => { const e = s.players[i]; if (e.down || !o.shown || i === slot || (inp.touch && o.team !== 'mate')) return; const top = o.y + (o.kind === 'owl' ? 3 : o.kind === 'wick' ? 3.4 : 4.6); if (o.team === 'mate') tag(o.x, top, o.z, e.name, 'var(--cyan)', e.hp / e.maxHp); else { const [px, py] = at(o.x, top, o.z), m = inp.mouse; if (Math.hypot(px - m.x, py - m.y) < 70) tag(o.x, top, o.z, e.name, '#e9e2d0', e.hp / e.maxHp); } });
       for (const o of actors.foes.values()) if (o.G.parent && (o.hp < 1 || o.type === 'boss') && !map) { if (o.type === 'boss') bossTag(o); else tag(o.x, 4, o.z, '', '#ff4a26', o.hp); }
+      if (actors.beasts && !map) for (const o of actors.beasts.foes.values()) if (o.type !== 'dog' && o.G?.parent) { if (o.type === 'siege') { if (o.G.position) bossTag(o, 9); } else if (o.hp < 1) tag(o.x, 3.4, o.z, '', '#ff4a26', o.hp); }
       for (const o of pings) { const a = t - o.t; if (a < 4) tag(o.x, 9 + Math.min(1, a * 6) * 1.5, o.z, `${o.n} · ${T.ping[o.k - 1]}`, o.k <= 2 ? '#ff4a26' : '#39cdea', -1, 'big', o.k === 1 ? `at:${o.x.toFixed(0)},${o.z.toFixed(0)}` : ''); }
       for (let i = used; i < tags.length; i++) hide(tags[i].e, true);
 

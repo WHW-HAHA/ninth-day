@@ -17,10 +17,10 @@ for (const f of files) { if (f.startsWith('sound.')) continue; const o = readJso
 for (const f of readdirSync(at('src/art/make'))) { const n = (read('src/art/make/' + f).match(/['"`]#[0-9a-fA-F]{3,8}['"`]/g) ?? []).length; if (n) (A.CATALOG.some(a => a.file + '.js' === f) ? bad : warn).push(`src/art/make/${f} 里直接写了 ${n} 处色号`); }
 // 素材台的夜战光要和游戏一致
 const line = f => /NIGHT = (\{[^}]*\})/.exec(read(f))?.[1]; if (line('src/game/main.js') !== line('src/art/view.js')) bad.push('src/art/view.js 的夜战光和 src/game/main.js 的 NIGHT 不一致');
-// 菜单头像和大图
-const units = sha(...A.CATALOG.filter(a => a.kind === 'unit').map(a => stats[a.id].shape)); if (readJson('assets/pictures.json', {}).units !== units) bad.push('单位外观改过，菜单头像和大图还是旧的：node tools/art-sheet.mjs --faces --cards');
+// 菜单头像（每个军械体系一套，玩家只下载自己那套；这里按最大的一套算）
+const units = sha(...A.CATALOG.filter(a => a.kind === 'unit').map(a => stats[a.id].shape)); if (readJson('assets/pictures.json', {}).units !== units) bad.push('单位外观改过，菜单头像还是旧的：node tools/art-sheet.mjs --faces');
 // 首次下载：打开夜战或白昼要下的东西
 const gz = f => (existsSync(at(f)) ? gzipSync(readFileSync(at(f))).length : 0), raw = f => (existsSync(at(f)) ? statSync(at(f)).size : 0), code = ['index.html', 'game.js', 'net.js'].reduce((n, f) => n + gz('docs/play/' + f), 0), pack = gz('docs/play/assets/models.js');
-for (const [t, e] of [['night', 'jpg'], ['day', 'webp']]) { const pics = ['anvil', 'rain', 'wick', 'owl'].reduce((n, k) => n + raw(`docs/play/assets/face-${k}-${t}.${e}`), 0), all = code + pack + pics; console.log(`${t === 'night' ? '\n' : ''}首次下载（${t === 'night' ? '夜战' : '白昼'}，压缩后）：代码 ${(code / 1024).toFixed(0)} + 模型 ${(pack / 1024).toFixed(0)} + 头像 ${(pics / 1024).toFixed(0)} = ${(all / 1024).toFixed(0)} KB，预算 2048 KB`); if (all > 2097152) bad.push('首次下载超过 2 MB'); }
+for (const [t, e] of [['night', 'jpg'], ['day', 'webp']]) { const pics = Math.max(...['cn', 'us', 'ru'].map(s => ['anvil', 'rain', 'wick', 'owl'].reduce((n, k) => n + raw(`docs/play/assets/face-${k}-${s}-${t}.${e}`), 0))), all = code + pack + pics; console.log(`${t === 'night' ? '\n' : ''}首次下载（${t === 'night' ? '夜战' : '白昼'}，压缩后）：代码 ${(code / 1024).toFixed(0)} + 模型 ${(pack / 1024).toFixed(0)} + 头像 ${(pics / 1024).toFixed(0)} = ${(all / 1024).toFixed(0)} KB，预算 2048 KB`); if (all > 2097152) bad.push('首次下载超过 2 MB'); }
 if (stats.$pack.bytes > A.PACK_BUDGET) bad.push(`模型包 ${(stats.$pack.bytes / 1024).toFixed(0)} KB 超过预算`);
 for (const w of warn) console.log('提醒：' + w); for (const b of bad) console.log('错：' + b); if (sounds) console.log(`声音参数 ${sounds} 个，不在这里查（见 tools/audio-check.mjs）`); console.log(bad.length ? `\n${bad.length} 个问题` : `\n全部通过（${A.CATALOG.length} 个素材，${warn.length} 条提醒）`); process.exitCode = bad.length ? 1 : 0;

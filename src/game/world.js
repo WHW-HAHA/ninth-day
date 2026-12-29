@@ -9,16 +9,17 @@ import * as X from './models.js';
 import { containers, fence, house as makeHouse, lighthouse, parkedCar } from '../art/make/town.js';
 import { DAY, DAYPAL } from './day.js';
 import { palm, shrub, dressStreets, pyres, createMarket, bakeGround } from './day-town.js';
+import { citySteps, cityY, within } from './city-world.js';
 
 const P = DAY ? DAYPAL : STYLES.A.pal, up3 = v => Math.ceil(v / 3) * 3, dn3 = v => Math.floor(v / 3) * 3;
-Object.assign(VOL, { min: [-264, 0, -264], size: [528, 20, 528], cell: 2 });
+if (!L.free) Object.assign(VOL, { min: [-264, 0, -264], size: [528, 20, 528], cell: 2 });        // a city: city-world.js
 export const zoneCirc = (x, z) => { const q = L.zoneAt(x, z); return q === 255 ? C_ON : q; };
 const nearRoad = (v, roads, pad) => roads.some(([c, w]) => Math.abs(v - c) < w + pad);
 /** Pavements are 19 cm up, everything else is street level. */
-const flatY = (x, z) => { let a = false; for (const [x0, x1] of L.BX) if (x > x0 && x < x1) { a = true; break; } if (!a) return 0; for (const [z0, z1] of L.BZ) if (z > z0 && z < z1) return 0.19; return 0; };
+const flatY = L.free ? cityY : (x, z) => { let a = false; for (const [x0, x1] of L.BX) if (x > x0 && x < x1) { a = true; break; } if (!a) return 0; for (const [z0, z1] of L.BZ) if (z > z0 && z < z1) return 0.19; return 0; };
 let lift = null; /** Rubble raises the ground (ruin.js). */ export const setLift = f => { lift = f; };
 export const groundY = (x, z) => (lift ? Math.max(flatY(x, z), lift(x, z)) : flatY(x, z));
-export function roofAt(x, z, r = 0) { let h = 0; for (const b of L.stand ?? L.buildings) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) h = Math.max(h, b.h + (b.floors > 7 ? 7 : 1)); return h; }
+export function roofAt(x, z, r = 0) { let h = 0; for (const b of L.stand ?? L.buildings) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && (!b.f || within(b, x, z, r))) h = Math.max(h, b.h + (b.floors > 7 ? 7 : 1)); return h; }
 
 /* Builder output cut into 134 m tiles so that the frustum can skip most of the city; packed small because phones have to hold it. */
 const TILE = 134;
@@ -45,6 +46,7 @@ function addTiles(scene, b, power) {
 export function buildWorld(scene, renderer) { const s = worldSteps(scene, renderer); for (;;) { const r = s.next(); if (r.done) return r.value; } }
 /** 分段建：每个 yield 处可以先去响应界面，见 start.js 的 unroll。 */
 export function* worldSteps(scene, renderer) {
+  if (L.free) return yield* citySteps(scene, { createCars });
   const b = new Builder(), R = rng(30303), lamps = [], cars = [], { RV, RH, BX, BZ, CANAL, EDGE, GATES, TOWER: T } = L, plan = { sky: [] }, R2 = rng(4242), prints = [];   // R2, prints: daylight only
 
   /* ---------------- ground ---------------- */

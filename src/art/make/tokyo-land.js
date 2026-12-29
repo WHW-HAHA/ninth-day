@@ -92,24 +92,29 @@ export function platform(b, P, R, len, o = {}) {
  * o.out.beacon 返回长明灯的位置。约 1,000 个三角形。
  */
 export function silentTower(b, P, o = {}) {
-  const Ht = DIM.towerH, yd = DIM.towerDeck, F = o.footR ?? DIM.towerFoot, legs = [...(o.legs ?? [PI / 4, 3 * PI / 4, 5 * PI / 4, 7 * PI / 4])].sort((a, c) => c - a), n = legs.length, R1 = 7.4, red = P.towerRed, wh = P.towerWhite, P3 = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+  const Ht = DIM.towerH, yd = DIM.towerDeck, F = o.footR ?? DIM.towerFoot, legs = [...(o.legs ?? [PI / 4, 3 * PI / 4, 5 * PI / 4, 7 * PI / 4])].sort((a, c) => c - a), n = legs.length, R1 = o.waist ?? 7.4, LK = o.leg ?? 1, red = P.towerRed, wh = P.towerWhite, P3 = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
   const knee = legs.map(a => P3(a, F * 0.64, yd * 0.54)), ring = legs.map(a => P3(a, R1, yd));
-  legs.forEach((a, i) => { const f = P3(a, F, 0); prism(b, 'wall', P.stone, f[0], 0, f[2], 1.8, 1.0, 4, 1.4, true, -a + PI / 4); beam(b, 'tower', red, [f[0], 0.9, f[2]], knee[i], 0.62, 4, 0.5); beam(b, 'tower', wh, knee[i], ring[i], 0.5, 4, 0.42);
-    const j = (i + 1) % n, m = [(ring[i][0] + ring[j][0]) / 2, yd - 0.2, (ring[i][2] + ring[j][2]) / 2]; beam(b, 'tower', wh, knee[i], m, 0.24, 3); beam(b, 'tower', wh, knee[j], m, 0.24, 3); light(b, o, f[0] * 0.8, 9, f[2] * 0.8, C.tkWarm, 260, 34, { tower: true }); });
-  const deck = legs.map(a => [Math.cos(a) * (R1 + 1), Math.sin(a) * (R1 + 1)]); mass(b, 'tower', wh, deck, yd, yd + 3.2, red); mass(b, 'glow', P.warm, deck.map(q => [q[0] * 1.012, q[1] * 1.012]), yd + 1.3, yd + 2.1);
-  const yb = yd + 3.2, yt = Ht - 9, L = 6, hw = t => 1.15 + 3.5 * Math.pow(1 - t, 1.6);
+  legs.forEach((a, i) => { const f = P3(a, F, 0); prism(b, 'wall', P.stone, f[0], 0, f[2], 1.8 * LK, 1.0 * LK, 4, 1.4 * LK, true, -a + PI / 4); beam(b, 'tower', red, [f[0], 0.9, f[2]], knee[i], 0.62 * LK, 4, 0.5 * LK); beam(b, 'tower', wh, knee[i], ring[i], 0.5 * LK, 4, 0.42 * LK);
+    const j = (i + 1) % n, m = [(ring[i][0] + ring[j][0]) / 2, yd - 0.2, (ring[i][2] + ring[j][2]) / 2]; beam(b, 'tower', wh, knee[i], m, 0.24, 3); beam(b, 'tower', wh, knee[j], m, 0.24, 3); light(b, o, f[0] * 0.5, 7, f[2] * 0.5, C.tkWarm, 170, 34, { tower: true }); });
+  const deck = legs.map(a => [Math.cos(a) * (R1 + 1), Math.sin(a) * (R1 + 1)]); mass(b, 'wall', o.deck ?? P.towerDeck, deck, yd, yd + 3.2, o.deck ?? P.towerDeck); mass(b, 'glow', P.win, deck.map(q => [q[0] * 1.012, q[1] * 1.012]), yd + 1.4, yd + 1.9); /* 平台：铁锈红，不自己发光，只被塔脚的灯照亮 */
+
+  /* 外倾的干扰板：平台上一圈，一边一片，四角留缝（和第八街区、上海的静默塔是一家） */
+  { const st = P.towerSteel, m = deck.length, y0 = yd + 3.2, hgt = 6.4; for (let i = 0; i < m; i++) { const a = deck[i], c = deck[(i + 1) % m], mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, l = Math.hypot(mx, mz) || 1, ox = mx / l, oz = mz / l, k = 0.36, A = [mx + (a[0] - mx) * (1 - k * 0.3), mz + (a[1] - mz) * (1 - k * 0.3)], Cc = [mx + (c[0] - mx) * (1 - k * 0.3), mz + (c[1] - mz) * (1 - k * 0.3)], out2 = 3.0;
+      const p0 = [A[0], y0, A[1]], p1 = [Cc[0], y0, Cc[1]], p2 = [Cc[0] + ox * out2, y0 + hgt, Cc[1] + oz * out2], p3 = [A[0] + ox * out2, y0 + hgt, A[1] + oz * out2]; quad(b, 'tower', st, p0, p1, p2, p3); quad(b, 'tower', sc(st, 0.55), p1, p0, p3, p2);
+      for (const t of [0.3, 0.62]) { const q = (u, w) => [u[0] + (w[0] - u[0]) * t + ox * 0.08, u[1] + (w[1] - u[1]) * t, u[2] + (w[2] - u[2]) * t + oz * 0.08], q2 = (u, w) => [u[0] + (w[0] - u[0]) * (t + 0.07) + ox * 0.08, u[1] + (w[1] - u[1]) * (t + 0.07), u[2] + (w[2] - u[2]) * (t + 0.07) + oz * 0.08]; quad(b, 'tower', sc(st, 0.4), q(p0, p3), q(p1, p2), q2(p1, p2), q2(p0, p3)); } } }
+  const yb = yd + 3.2, yt = Ht - 9, L = 6, SK = o.shaft ?? 1, BK = o.bar ?? 1, hw = t => (1.15 + 3.5 * Math.pow(1 - t, 1.6)) * SK;
   for (let i = 0; i < L; i++) { const y0 = yb + (yt - yb) * i / L, y1 = yb + (yt - yb) * (i + 1) / L, a0 = hw(i / L), a1 = hw((i + 1) / L), c = i % 2 ? wh : red, K = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
-    K.forEach(([sx, sz], k) => { const [nx, nz] = K[(k + 1) % 4]; beam(b, 'tower', c, [sx * a0, y0, sz * a0], [sx * a1, y1, sz * a1], 0.3 - i * 0.025, 4); beam(b, 'tower', c, [sx * a1, y1, sz * a1], [nx * a1, y1, nz * a1], 0.16, 3); beam(b, 'tower', c, [sx * a0, y0, sz * a0], [nx * a1, y1, nz * a1], 0.13, 3); beam(b, 'tower', c, [nx * a0, y0, nz * a0], [sx * a1, y1, sz * a1], 0.13, 3); });
+    K.forEach(([sx, sz], k) => { const [nx, nz] = K[(k + 1) % 4]; beam(b, 'tower', c, [sx * a0, y0, sz * a0], [sx * a1, y1, sz * a1], (0.3 - i * 0.025) * BK, 4); beam(b, 'tower', c, [sx * a1, y1, sz * a1], [nx * a1, y1, nz * a1], 0.16 * BK, 3); beam(b, 'tower', c, [sx * a0, y0, sz * a0], [nx * a1, y1, nz * a1], 0.13 * BK, 3); beam(b, 'tower', c, [nx * a0, y0, nz * a0], [sx * a1, y1, sz * a1], 0.13 * BK, 3); });
     if (i === 3) box(b, 'tower', wh, 0, y1 - 0.4, 0, a1 * 2 + 1.8, 0.8, a1 * 2 + 1.8); }
-  beam(b, 'tower', wh, [0, yt, 0], [0, Ht - 4, 0], 0.75, 4, 0.5); beam(b, 'tower', red, [0, Ht - 4, 0], [0, Ht, 0], 0.5, 4, 0.22); b.add('glow', 'ball1', P.beacon, 0, Ht + 0.7, 0, 2.4, 2.4, 2.4); if (o.out) o.out.beacon = at(b, 0, Ht + 0.7, 0);
+  beam(b, 'tower', wh, [0, yt, 0], [0, Ht - 4, 0], 0.75, 4, 0.5); for (const [dy, l] of [[1.4, 8.4], [3.4, 6.2], [5.2, 4.2], [6.8, 2.6]]) { box(b, 'tower', P.towerSteel, 0, yt + dy, 0, l, 0.34, 0.34); box(b, 'tower', P.towerSteel, 0, yt + dy + 0.8, 0, 0.34, 0.34, l * 0.6); } /* 桅杆上的四层横担 */ beam(b, 'tower', red, [0, Ht - 4, 0], [0, Ht, 0], 0.5, 4, 0.22); b.add('glow', 'ball1', P.beacon, 0, Ht + 0.7, 0, 2.4, 2.4, 2.4); if (o.out) o.out.beacon = at(b, 0, Ht + 0.7, 0);
 }
 
 /* ---------------- 路口的画线 ---------------- */
 /** 一条斑马线：中心 (x, z)，a 是被横穿的那条路的方向（弧度），half 路的半宽，len 斑马线的宽度。任意角度。 */
-export function zebra(b, P, x, z, a, half, len = 4, y = 0.03) {
+export function zebra(b, P, x, z, a, half, len = 4, y = 0.03, cls = 'ground') {
   const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, v = [], hx = dx * len / 2, hz = dz * len / 2, wx = px * 0.27, wz = pz * 0.27;
   for (let t = -half + 0.7; t <= half - 0.7; t += 1.15) { const cx = x + px * t, cz = z + pz * t, A = [cx - hx - wx, y, cz - hz - wz], B = [cx + hx - wx, y, cz + hz - wz], Cc = [cx + hx + wx, y, cz + hz + wz], D = [cx - hx + wx, y, cz - hz + wz]; v.push(...A, ...D, ...Cc, ...A, ...Cc, ...B); }
-  tris(b, 'ground', P.lane, v);
+  tris(b, cls, P.lane, v);
 }
 /**
  * 全向路口的画线：每条汇入的路一条斑马线，再加穿过路口中心的斜线（对角的街角两两相连）。原点在路口中心。

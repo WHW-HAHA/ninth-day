@@ -13,7 +13,10 @@ export const isFull = p => STORES.every(k => p[k] >= max(p, k)) && !(p.kind === 
 
 /** Index of the depot this unit is standing at, working or not; -1 for none. */
 export const depotAt = (L, p) => L.depots.findIndex(d => d.air === (p.kind === 'owl') && Math.hypot(d.x - p.x, d.z - p.z) < d.r);
-export const depotWorks = (state, d) => (d.always ? state.tower.hp > 0 : !state.zones[d.zone].dark);
+/** guard: the outer barricade a depot lies behind, on maps with several lines; once that is down there is nothing to be had there. */
+export const depotWorks = (state, d) => (d.always ? state.tower.hp > 0 : !state.zones[d.zone].dark && !(d.guard >= 0 && state.gates[d.guard].broken));
+/** What is left of the lighthouse's silence, 1 to 0: every line holds an equal share of it (LINES in constants.js). 1 on a map with one line. Reads nothing but the state, for rules and page. */
+export function silence(state, L) { if (!L.lines) return 1; const n = L.lines.length, all = new Array(n).fill(0); L.GATES.forEach(g => { all[g.line]++; }); let s = 1; L.GATES.forEach((g, i) => { if (state.gates[i].broken) s -= 1 / n / all[g.line]; }); return Math.max(0, s); }
 
 /** The parts of the state that follow from the rest, so nobody has to send them: depots[] and slots{}. */
 export function derive(state, L) {

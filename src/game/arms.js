@@ -22,6 +22,8 @@ export function clear(x, z, dx, dz, far, step = 2) { for (let s = step; s < far;
 /** units, foes, anim, muzzle: from actors.js. ufx draws the pieces that fly. fling: (x, z, r, opt) throws the horde about. */
 export function createArms({ fx, ufx, units, foes, anim, muzzle, low }) {
   const landings = [], bits = new Float64Array(300), gats = new Float32Array(units.length); let t = 0, focus = { x: 0, z: 0 }, R = 80, bit = 0;
+  /** Everybody a round can hit that is not of the crowd: actors.js's own, and the beasts of the cities (game/beasts.js hangs its map on theirs). */
+  function* living() { yield* foes.values(); if (foes.beasts) yield* foes.beasts.values(); }
   const fling = (...a) => fx.fling?.(...a), seen = (x, z, pad = 1.25) => Math.abs(x - focus.x) < R * 1.9 * pad && Math.abs(z - focus.z) < R * 1.4 * pad;
   const rankOf = (team, x, z) => (team === 'me' ? 3 : team === 'mate' && hypot(x - focus.x, z - focus.z) < 60 ? 2 : 1);
   /** Share of a stream of small shots worth drawing. */
@@ -33,10 +35,10 @@ export function createArms({ fx, ufx, units, foes, anim, muzzle, low }) {
 
   /** Bullets stop at the first living body, the way sight() in src/sim/weapons.js counts it: a cell with somebody in it, or an elite on the line. Only the tank's shell goes through people.
    *  E: where the round ends, how far that is, and into what: 'body', 'wall', or '' for the ground at the end of its range. deep: pellets may get this much further into the crowd. */
-  const E = { x: 0, y: 0, z: 0, d: 0, into: '' }, HEART = { brute: 3, spitter: 2.1, boss: 8 }, ends = []; let field = null;
+  const E = { x: 0, y: 0, z: 0, d: 0, into: '' }, HEART = { brute: 3, spitter: 2.1, boss: 8, dog: 0.5, charger: 1.3, siege: 3.6 }, ends = []; let field = null;
   function flight(x, z, dx, dz, far, deep = 0) {
     let d = 2, into = ''; for (; d < far; d++) { const c = L.cellOf(x + dx * d, z + dz * d); if (c < 0 || L.grid.solid[c]) { into = 'wall'; d--; break; } if (field && field.walkers[c] + field.runners[c] > BULLET.blocks) { into = 'body'; break; } } d = min(d, far); let y = into ? 1.35 : 0.2;
-    if (into === 'body') d += 0.9 - random() * 1.2 + deep * random(); for (const f of foes.values()) { const fx = f.x - x, fz = f.z - z, a = fx * dx + fz * dz, r = FOES[f.type].r; if (a > 2 && a - r * 0.7 < d && Math.abs(fx * dz - fz * dx) < r) { d = a - r * 0.7; y = HEART[f.type]; into = 'body'; } }
+    if (into === 'body') d += 0.9 - random() * 1.2 + deep * random(); for (const f of living()) { const fx = f.x - x, fz = f.z - z, a = fx * dx + fz * dz, r = FOES[f.type].r; if (a > 2 && a - r * 0.7 < d && Math.abs(fx * dz - fz * dx) < r) { d = a - r * 0.7; y = HEART[f.type]; into = 'body'; } }
     E.x = x + dx * d; E.z = z + dz * d; E.y = y + (roofAt(E.x, E.z) ? 0 : groundY(E.x, E.z)); E.d = d; E.into = into; return E;
   }
   /** To the point the rules gave: D metres at bearing a, scattered in depth only towards the shooter. */
@@ -44,7 +46,7 @@ export function createArms({ fx, ufx, units, foes, anim, muzzle, low }) {
   function along(x, z, a, D) { const dx = sin(a), dz = cos(a), d = max(1.5, D + 0.5 - random() * 0.9); E.x = x + dx * d; E.z = z + dz * d; E.into = full(x + dx * (D + 1), z + dz * (D + 1)) || full(E.x, E.z) ? 'body' : clear(x, z, dx, dz, D + 4) < D + 1 ? 'wall' : ''; E.y = (E.into ? 1.35 : 0.2) + (roofAt(E.x, E.z) ? 0 : groundY(E.x, E.z)); E.d = d; return E; }
   /** One round from x, z to where the rules say it stopped (tx, tz), up to `wide` metres to the side. An elite is aimed at over the heads of the crowd, so nobody else is in the way. */
   function round_(x, z, tx, tz, wide) {
-    for (const f of foes.values()) if (hypot(f.x - tx, f.z - tz) < 1.5) { const D = max(1, hypot(f.x - x, f.z - z)), r = FOES[f.type].r, k = 1 - r * 0.6 / D; E.x = x + (f.x - x) * k + rnd(r * 0.8); E.z = z + (f.z - z) * k + rnd(r * 0.8); E.y = HEART[f.type] + rnd(r * 0.4) + groundY(f.x, f.z); E.d = D * k; E.into = 'body'; return E; }
+    for (const f of living()) if (hypot(f.x - tx, f.z - tz) < 1.5) { const D = max(1, hypot(f.x - x, f.z - z)), r = FOES[f.type].r, k = 1 - r * 0.6 / D; E.x = x + (f.x - x) * k + rnd(r * 0.8); E.z = z + (f.z - z) * k + rnd(r * 0.8); E.y = HEART[f.type] + rnd(r * 0.4) + groundY(f.x, f.z); E.d = D * k; E.into = 'body'; return E; }
 return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx - x, tz - z)), hypot(tx - x, tz - z));
   }
   /** What a round does where it ends: a spark and a pinch of dark mist thrown back at the shooter, or dust off the ground. Nothing shows behind the body it hit. */
@@ -102,14 +104,14 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
     for (let i = 0; i < 4; i++) { const a = u.aim + ((i + 0.5) / 4 * 2 - 1) * A.half, r = 14 + random() * 26; fx.marks.pits(x + sin(a) * r, z + cos(a) * r, sin(a), cos(a), 9, 1.7); }
   }
   function coax(e, u) {
-    const own = u.team === 'me', k = BRIGHT[u.team], y = u.y + 2.9, n = FIRED.mg, a = Math.atan2(e.tx - u.x, e.tz - u.z), x = u.x + sin(a) * 2.4, z = u.z + cos(a) * 2.4;
+    const own = u.team === 'me', k = BRIGHT[u.team], n = FIRED.mg, m = muzzle(u, u.model.userData.mg), x = m.x, y = m.y, z = m.z;
     for (let i = 0; i < n; i++) bullet(u, 'mg', x, y, z, round_(x, z, e.tx, e.tz, 0.8), i * 0.11, 0.05, 0.9);
     if (n) fx.put(FLASH, x, y, z, 0, 0, 0, 0.05, 0.7, 1, 3 * k, 1.9 * k, 0.75 * k);
   }
 
   /* ---------- the rocket truck ---------- */
   function rocket(e, u) {
-    if (u.kind !== 'rain') return; const d = u.model.userData, m = muzzle(u, d.muzzle), x = m.x + rnd(1.1), y = m.y + rnd(0.6), z = m.z + rnd(1.1), ft = max(0.5, e.ft), D = hypot(e.tx - x, e.tz - z), H = max(y + 8, 30 + 0.12 * D), a = sqrt(H - y), b = sqrt(H - 0.3), g = -2 * ((a + b) / ft) ** 2, vy = sqrt(-2 * g) * a, vx = (e.tx - x) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], own = u.team === 'me', r = UNITS.rain.main.r * (u.up_r ?? 1);
+    if (u.kind !== 'rain') return; const d = u.model.userData; d.load(); const m = muzzle(u, d.muzzle), x = m.x, y = m.y, z = m.z, ft = max(0.5, e.ft), D = hypot(e.tx - x, e.tz - z), H = max(y + 8, 30 + 0.12 * D), a = sqrt(H - y), b = sqrt(H - 0.3), g = -2 * ((a + b) / ft) ** 2, vy = sqrt(-2 * g) * a, vx = (e.tx - x) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], own = u.team === 'me', r = UNITS.rain.main.r * (u.up_r ?? 1);
     const vis = seen(x, z, 1.5) || seen(e.tx, e.tz, 1.5); landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'rocket' });
     if (vis || own) { const c = LINE[u.team], o = { life: ft + 0.05, over: own }; if (!(t - u.rig.salvoT < 1.6)) fx.guides.ring(e.tx, e.tz, r, 0.09, c, { ...o, k: own ? 0.42 : u.team === 'mate' ? 0.5 : 0.3 }); if (u.team !== 'other') fx.guides.ring(e.tx, e.tz, r * 0.12, 0.13, c, { ...o, k: 0.95, from: r }); }          // the inner ring closes on the point of impact and is there when the rocket is
     if (!vis) return; const w = 0.17 + k * 0.05, n = own ? fx.limit.seg : max(3, Math.round(fx.limit.seg * 0.75)); fx.trail(x, y, z, vx, vy, vz, g, ft, w, 2.2, n, -(0.42 + k * 0.16)); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 5.2, 1.05, ...LINE[u.team], g);
@@ -175,7 +177,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   }
   /** A burst from the drone: a few thin short tracers, straight down on somebody. Much quieter to look at than any gun on the ground. */
   function drone(e, u) {
-    if (u.kind !== 'wick') return; const f = u.rig.fly; f.tx = e.tx; f.tz = e.tz; f.seen = t; anim.droneAt(u, V); const x = V.x, y = V.y, z = V.z, k = BRIGHT[u.team], own = u.team === 'me', n = own ? min(4, e.n ?? 4) : low() ? 1 : 2; if (fx.whole()) return; const elite = [...foes.values()].find(f => hypot(f.x - e.tx, f.z - e.tz) < 1.5);
+    if (u.kind !== 'wick') return; const f = u.rig.fly; f.tx = e.tx; f.tz = e.tz; f.seen = t; anim.droneAt(u, V); const x = V.x, y = V.y, z = V.z, k = BRIGHT[u.team], own = u.team === 'me', n = own ? min(4, e.n ?? 4) : low() ? 1 : 2; if (fx.whole()) return; const elite = [...living()].find(f => hypot(f.x - e.tx, f.z - e.tz) < 1.5);
     for (let i = 0; i < n; i++) {
       const tx = e.tx + rnd(1.6), tz = e.tz + rnd(1.6), h = groundY(tx, tz) + (elite ? HEART[elite.type] : 1.2), dl = i * 0.085, d = max(1, hypot(tx - x, h - y, tz - z)); fx.tracer(x, y, z, tx, h, tz, SPEED * 0.8, 0.028, 2.5 * k, (DAY ? 1.7 : 1.45) * k, 0.62 * k, dl, 1.7);
       if (random() < (own ? 0.8 : 0.35)) { E.x = tx; E.y = h; E.z = tz; E.d = d; E.into = 'body'; impact(E, x, z, 0.75, dl + d / (SPEED * 0.8), own); }
@@ -191,7 +193,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
     } return best;
   }
   function gun(e, u) {
-    const k = BRIGHT[u.team], m = muzzle(u, u.model.userData.muzzle), D = max(1, hypot(e.tx - m.x, e.tz - m.z)), dx = (e.tx - m.x) / D, dz = (e.tz - m.z) / D, x = m.x, y = m.y, z = m.z, n = FIRED.gun, elite = [...foes.values()].find(f => hypot(f.x - e.tx, f.z - e.tz) < 1.5);
+    const k = BRIGHT[u.team], m = muzzle(u, u.model.userData.muzzle), D = max(1, hypot(e.tx - m.x, e.tz - m.z)), dx = (e.tx - m.x) / D, dz = (e.tz - m.z) / D, x = m.x, y = m.y, z = m.z, n = FIRED.gun, elite = [...living()].find(f => hypot(f.x - e.tx, f.z - e.tz) < 1.5);
     for (let i = 0; i < n; i++) {                                      // from above there is nobody in the way: each round comes down on somebody of its own, in a short row that walks up to the target
       const q = elite ? rnd(1.5) : i / (n - 1) * 5 - 5; let tx = e.tx + dx * q + rnd(0.8), tz = e.tz + dz * q + rnd(0.8); if (roofAt(tx, tz) || wall(x, y, z, tx, 1, tz) < 1) { tx = e.tx; tz = e.tz; }      // the rules only name places the gun can see: whatever strays behind a house goes there
       const roof = roofAt(tx, tz), c = L.cellOf(tx, tz), full = !roof && (elite || c >= 0 && field && field.walkers[c] + field.runners[c] > BULLET.blocks), h = roof || groundY(tx, tz) + (elite ? HEART[elite.type] : full ? 1.35 : 0.2), dl = i * 0.29 / n;

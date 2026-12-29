@@ -39,11 +39,14 @@ function lights(fly) {
   return k.done('hard');
 }
 
+/** Streets at any angle: turned with the nearest one, its back (+x) to the houses on that side. */
+function beside(d) { let m = 1e9, a = 0; for (const r of L.roads) r.pts.forEach((p, i) => { const q = r.pts[i + 1]; if (!q) return; const x = q[0] - p[0], z = q[1] - p[1], t = max(0, Math.min(1, ((d.x - p[0]) * x + (d.z - p[1]) * z) / (x * x + z * z || 1))), u = d.x - p[0] - x * t, v = d.z - p[1] - z * t, l = Math.hypot(u, v) - r.half; if (l < m) { m = l; a = Math.atan2(x, z); if (u * Math.cos(a) - v * Math.sin(a) < 0) a += PI; } }); return a; }
+
 export function createDepots(scene, { fx }) {
   const D = L.depots, root = new THREE.Group(), protos = [ground(), air(), lights(false), lights(true)]; scene.add(root);
   const sites = D.map((d, i) => {
     const y = d.air ? max(groundY(d.x, d.z), roofAt(d.x, d.z)) : groundY(d.x, d.z), along = Math.abs(d.x) < 12 ? 0 : i === 0 ? 0.6 : PI / 2, out = along === 0 ? Math.sign(d.x) : Math.sign(d.z);          // out: which side of the street the houses are on
-    const G = stamp(protos[d.air ? 1 : 0]), lit = stamp(protos[d.air ? 3 : 2]), o = new THREE.Group(); o.add(G, lit); o.position.set(d.x, y, d.z); o.rotation.y = d.air || i === 0 ? along * (d.air ? 0 : 1) : along + (out > 0 === (along === 0) ? 0 : PI); o.traverse(q => { q.castShadow = false; }); o.visible = false; root.add(o); return { d, o, lit, y, on: true, t: -9, lx: 0, lz: 0 };
+    const G = stamp(protos[d.air ? 1 : 0]), lit = stamp(protos[d.air ? 3 : 2]), o = new THREE.Group(); o.add(G, lit); o.position.set(d.x, y, d.z); o.rotation.y = d.air || i === 0 ? along * (d.air ? 0 : 1) : L.free ? beside(d) : along + (out > 0 === (along === 0) ? 0 : PI); o.traverse(q => { q.castShadow = false; }); o.visible = false; root.add(o); return { d, o, lit, y, on: true, t: -9, lx: 0, lz: 0 };
   });
   /* lines on the ground, all seven in one draw */
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); const a = new Float32Array(D.length * 4), b = new Float32Array(D.length * 4), A = new THREE.InstancedBufferAttribute(a, 4), B = new THREE.InstancedBufferAttribute(b, 4); g.setAttribute('p0', A); g.setAttribute('p1', B); const e = new Float32Array(D.length * 4), C = new THREE.InstancedBufferAttribute(e, 4); g.setAttribute('p2', C); g.instanceCount = D.length; sites.forEach((s, i) => { a.set([s.d.x, s.y + 0.04, s.d.z, s.d.r], i * 4); b.set([1, s.d.air ? 1 : 0, 0, s.o.rotation.y], i * 4); });

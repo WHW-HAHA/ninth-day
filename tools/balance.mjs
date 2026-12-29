@@ -5,7 +5,7 @@
 //   --city tokyo                another map (block8 if left out); its own numbers are CITY in constants.js, --set CITY.tokyo.flow=0.9
 //   --foot                      nobody ever calls a heavy unit: what infantry can do alone (GDD C.25)
 //   --jobs 6                    so many worker threads at most (12 if left out)
-//   --brief                     three lines instead of the full report
+//   --brief                     three lines instead of the full report; on a map with several lines of defence two more: when each line first broke, was lost and was won back, and minute by minute how much of it stood open
 //   --sens                      ordinary win rate with the horde 10 % thinner, as is, and 10 % thicker
 //   --upgrades [anvil rain ..]  every upgrade pick: all units of a kind take option A, then option B
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
@@ -20,11 +20,11 @@ const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), nums = [], s
 for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--set') sets.push(argv[++i]); else if (a === '--into') into = argv[++i]; else if (a === '--city') city = argv[++i]; else if (a === '--jobs') threads = +argv[++i]; else if (a.startsWith('--')) flags.add(a.slice(2)); else if (KINDS.includes(a)) words.push(a); else nums.push(+a); }
 const [n = 60, skill = 0.5, difficulty = 1, seed0 = 1, nx = Math.round(n / 2)] = nums;
 const L = layoutOf(city), { GATES } = L, BLOCKS = L.zones.length;
-const setConst = (path, v) => { const ks = path.split('.'), last = ks.pop(); let o = K; for (const k of ks) o = o[k]; if (o?.[last] === undefined) throw new Error('no constant ' + path); o[last] = v; };
+const setConst = (path, v) => { const ks = path.replace(/^CITY\.([a-z]+)\./, 'CITY.$1~1.').split('.').map(k => k.replace('~', '.')), last = ks.pop(); let o = K; for (const k of ks) o = o[k]; if (!o || (o[last] === undefined && ks[0] !== 'CITY')) throw new Error('no constant ' + path); o[last] = v; };
 for (const s of sets) { const [p, v] = s.split('='); setConst(p, JSON.parse(v)); }
 if (flags.has('foot')) for (const k in K.MERIT.price) K.MERIT.price[k] = 1e6;
 const mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1), pct = v => (v * 100).toFixed(0) + '%', f1 = v => v.toFixed(1);
-const inner = (x, z) => Math.abs(x) < 110 && z > -110 && z < 100;       // the middle ring and inwards
+const inner = (x, z) => (L.lines ? Math.hypot(x - L.TOWER.x, z - L.TOWER.z) < 130 : Math.abs(x) < 110 && z > -110 && z < 100);       // the middle ring and inwards
 
 function play({ seed, sk = skill, flow, force }) {
   const undo = []; const put = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
@@ -42,17 +42,24 @@ function play({ seed, sk = skill, flow, force }) {
       if (k === 'anvil' && s.tick % 10 === 0 && p.ammo > 0) { const R = K.UNITS.anvil.main.range, o = sight(sim.debug, p, p.aim, R); if (o.at > 0) use.sight++; else if (o.wall < R) for (let d = o.wall; d <= R; d += 4) { const c = L.cellOf(p.x + Math.sin(p.aim) * d, p.z + Math.cos(p.aim) * d); if (c >= 0 && s.field.walkers[c] + s.field.runners[c] > 0.6) { use.blocked++; break; } } }
     }
   }
+  const wall = L.lines?.map((_, k) => ({ first: null, lost: null, losses: 0, back: 0, down: 0, up: 0, bought: 0, open: [] })) ?? null, turned = [], far = (a, b) => Math.hypot(GATES[a].x - GATES[b].x, GATES[a].z - GATES[b].z), packed = i => sim.debug.field.count(GATES[i].x + GATES[i].d[0] * 14, GATES[i].z + GATES[i].d[1] * 14, 22);       // how each line fares; and what a crowd does that gets nowhere
+  function lines(e) {
+    const o = wall[e.line ?? GATES[e.gate]?.line]; if (!o) return; if (e.t === 'gateBreak') { o.down++; o.first ??= s.time; } else if (e.t === 'gateRepaired') { o.up++; if (e.slot !== undefined) o.bought++; } else if (e.t === 'lineLost') { o.losses++; o.lost ??= s.time; } else if (e.t === 'lineBack') o.back++;
+    else if (e.t === 'gateHeld' && e.gate < L.outer) { const k = [...Array(L.outer).keys()].filter(j => j !== e.gate && !s.gates[j].hot).sort((a, b) => far(a, e.gate) - far(b, e.gate))[0]; if (k !== undefined) turned.push({ i: e.gate, k, at: s.tick, was: packed(e.gate), by: packed(k), then: null }); }
+  }
   const dark = () => s.zones.reduce((a, z) => a + z.dark, 0), open = () => s.gates.reduce((a, g) => a + g.broken, 0);
   while (s.phase !== 'dawn' && s.phase !== 'lost' && s.tick < 14000) {
     const t = performance.now(); sim.step(); worst = Math.max(worst, performance.now() - t); steps++; watch(); const ev = sim.drainEvents(); events += ev.length;
     for (const e of ev) {
+      if (wall) lines(e);
       if (e.t === 'kind' && e.kind !== 'wick') { seat.calls[e.kind]++; if (!had[e.slot].calls++) seat.first.push(s.time); }
       if (e.t === 'gateBreak') { if (s.phase !== 'boss') early++; } else if (e.t === 'zoneLit') { if (s.phase === 'lull') relitLull++; if (crates.has(e.zone)) depotBack++; } else if (e.t === 'zoneDark') { if (crates.has(e.zone)) depotLost++; }
       else if (e.t === 'waveEnd') ends.push([dark(), open()]); else if (e.t === 'waveStart') { if (e.boss) bossAt = s.tower.hp / s.tower.maxHp; else lulls.push([dark(), open()]); }
       else if (e.t === 'kills') { let g = 0, m = 1e9; GATES.forEach((o, i) => { const d = Math.hypot(o.x - e.x, o.z - e.z); if (d < m) { m = d; g = i; } }); if (m < 75) kills[g] += e.n; const p = s.players[e.slot]; if (!p) continue; use.all[p.kind] += e.n; if (Math.hypot(p.x - e.x, p.z - e.z) > 100) use.far[p.kind] += e.n; }
     }
-    if (s.stats.bossInPlaza && !entry) { const b = s.foes.find(f => f.type === 'boss'); entry = { hp: b ? b.hp / b.maxHp : 0, tower: s.tower.hp / s.tower.maxHp, t: s.phaseT }; }
+    if (s.stats.bossInPlaza && !entry) { const b = s.foes.find(f => f.type === 'boss' || f.type === 'siege'); entry = { hp: b ? b.hp / b.maxHp : 0, tower: s.tower.hp / s.tower.maxHp, t: s.phaseT }; }
     if (darkHalf === null && s.tower.hp < s.tower.maxHp / 2) darkHalf = dark();
+    if (wall) { if (s.tick % 600 === 300) L.lines.forEach((_, k) => { const own = s.gates.filter((g, i) => GATES[i].line === k); wall[k].open.push(own.filter(g => g.broken).length / own.length); }); for (const o of turned) if (o.then === null && s.tick >= o.at + 900) { o.then = packed(o.i); o.by2 = packed(o.k); } }
     if (s.tick % 50 === 0) {
       peak = Math.max(peak, s.stats.alive); let in_ = 0, up = 0; for (const p of s.players) if (!p.down && (p.kind === 'anvil' || p.kind === 'wick') && s.phase === 'wave' && sim.debug.bots.job(p).type !== 'supply') { up++; if (inner(p.x, p.z)) in_++; } if (up && in_ / up > 0.33) back++; else back = 0; if (back >= 4) fell = 1;       // a third of the tanks and squads inside the middle ring for 20 s; those fetching ammunition and the rockets, which stand back there anyway, do not count
     }
@@ -60,14 +67,21 @@ function play({ seed, sk = skill, flow, force }) {
   }
   for (const [o, k, v] of undo.reverse()) o[k] = v;
   const sc = s.players.map(p => p.score).sort((a, b) => a - b), heads = kindly(); heads.wick = 30; seat.p10 = sc[2]; seat.mid = sc[15]; seat.p90 = sc[27]; seat.deaths = mean(s.players.map(p => p.deaths)); seat.unspent = mean(s.players.map(p => p.merit));
-  return { use, heads, depotLost, depotBack, won: s.phase === 'dawn', wave: s.wave, time: s.time, bossT, ...s.stats, early, fell, peak, seat, kills: [...kills], ends, lulls, entry, bossAt, relitLull, darkHalf, darkEnd: dark(), tower: s.tower.hp / s.tower.maxHp, ms: (performance.now() - t0) / steps, worst, events: events / s.time };
+  return { wall, turned: turned.filter(o => o.then !== null), use, heads, depotLost, depotBack, won: s.phase === 'dawn', wave: s.wave, time: s.time, bossT, ...s.stats, early, fell, peak, seat, kills: [...kills], ends, lulls, entry, bossAt, relitLull, darkHalf, darkEnd: dark(), tower: s.tower.hp / s.tower.maxHp, ms: (performance.now() - t0) / steps, worst, events: events / s.time };
 }
 /** One line per run of the script, for trying many values. */
 function brief(runs) {
   const sh = (f, l = runs) => pct(l.filter(f).length / (l.length || 1)), a = (k, l = runs) => mean(l.map(r => r[k])), w = runs.filter(r => r.won), lo = runs.filter(r => !r.won), p = runs.filter(r => r.bossInPlaza), t = (k, i) => [...Array(8).keys()].map(q => f1(mean(runs.map(r => r[k][q]?.[i]).filter(v => v !== undefined)))).join(' ');
   const u = usage(runs);
   console.log(`win ${sh(r => r.won)} | break ${sh(r => r.early)} n${f1(a('early'))} rebuilt ${f1(a('gatesRebuilt'))} fell ${sh(r => r.fell)} | lost ${f1(a("zonesLost"))} relit ${f1(a("zonesLit"))} (lull ${f1(a("relitLull"))}) | lit at dawn ${pct(1 - a('darkEnd', w) / BLOCKS)} dark when lost ${pct(a('darkEnd', lo) / BLOCKS)} | plaza ${sh(r => r.bossInPlaza)} survives ${sh(r => r.won, p)} bossHp ${pct(mean(p.map(r => r.entry.hp)))} tower ${pct(mean(p.map(r => r.entry.tower)))} limit ${sh(r => r.bossT >= MATCH.bossMax)} early loss ${sh(r => r.bossGate < 0)}\n   ${seats(runs).join(' | ')}\n   peak ${a('peak').toFixed(0)} | kills ${(a('killed') / 1000).toFixed(1)}k | ${f1(a('time') / 60)} min boss ${a('bossT').toFixed(0)} s\n   dark ${t('ends', 0)} -> ${t('lulls', 0)}   open ${t('ends', 1)} -> ${t('lulls', 1)}
-   trips ${u('trips', f1)} | dry ${u('dry')} | beyond 100 m ${u('far')} | depots ${f1(a('depotLost'))}/${f1(a('depotBack'))}`);
+   trips ${u('trips', f1)} | dry ${u('dry')} | beyond 100 m ${u('far')} | depots ${f1(a('depotLost'))}/${f1(a('depotBack'))}`); for (const l of lineup(runs)) console.log('   ' + l);
+}
+/** Lines of defence: when they give way and when they are won back. */
+function lineup(runs) {
+  if (!L.lines) return []; const min = v => (v === null ? '-' : f1(v / 60)), mid = a => { const b = a.filter(v => v !== null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; }, T = runs.flatMap(r => r.turned), last = Math.max(...runs.map(r => r.wall[0].open.length));
+  return [L.lines.map((l, k) => { const W = runs.map(r => r.wall[k]), a = key => f1(mean(W.map(w => w[key]))); return `line ${k + 1} (${GATES.filter(g => g.line === k).length}): first break ${min(mid(W.map(w => w.first)))} min, lost ${min(mid(W.map(w => w.lost)))} in ${pct(W.filter(w => w.lost !== null).length / W.length)}, won back ${a('back')} of ${a('losses')} times, barricades down ${a('down')} up ${a('up')}`; }).join('\n   '),
+    ...L.lines.map((l, k) => `open ${k + 1} by minute ${Array.from({ length: last }, (_, m) => { const v = runs.map(r => r.wall[k].open[m]).filter(v => v !== undefined); return pct(mean(v)).padStart(4); }).join('')}`),
+    `a barricade that held for so long that the horde gave up on it: ${f1(T.length / runs.length)} times a match, the crowd before it ${mean(T.map(o => o.was)).toFixed(0)} then and ${mean(T.map(o => o.then)).toFixed(0)} a minute and a half later, before the quiet gate next to it ${mean(T.map(o => o.by)).toFixed(0)} and ${mean(T.map(o => o.by2)).toFixed(0)}`];
 }
 /** Heavy units and what they bring; the scores of the 30 people of a match. */
 function seats(runs) {
@@ -98,7 +112,7 @@ function report(name, runs) {
   console.log(`boss walks into the plaza       ${share(r => r.bossInPlaza)}   (boss phase reached ${share(r => r.bossGate >= 0)}, mean length ${f1(mean(boss.map(r => r.bossT)))} s; killed on the way in ${share(r => r.won && !r.bossInPlaza)})`);
   console.log(`  lighthouse survives that      ${share(r => r.won, inP)}   (on entry: boss hp ${pct(mean(inP.map(r => r.entry.hp)))}, lighthouse ${pct(mean(inP.map(r => r.entry.tower)))}, ${f1(mean(inP.map(r => r.entry.t)))} s in; at boss call lighthouse ${pct(mean(boss.map(r => r.bossAt)))})`);
   console.log(`  decided by the time limit     ${share(r => r.bossT >= MATCH.bossMax)}`);
-  for (const l of seats(runs)) console.log(l);
+  for (const l of [...lineup(runs), ...seats(runs)]) console.log(l);
   const u = usage(runs), tot = k => runs.reduce((n, r) => n + r.use[k], 0);
   console.log(`                                anvil rain wick owl`);
   console.log(`resupplies per unit             ${u('trips', f1)}   (waiting for a bay: ${pct(tot('wait') / (tot('wait') + tot('served')))} of the time at depots)`);

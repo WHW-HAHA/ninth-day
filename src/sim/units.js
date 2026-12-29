@@ -41,7 +41,10 @@ export function moveUnit(unit, cmd, dt, layout) {
     }
     if (unit.kind === 'owl') {
       const T = layout.TOWER, ox = x - T.x, oz = z - T.z, d = Math.hypot(ox, oz); if (d > 0 && Math.hypot(ox + vx, oz + vz) < Math.min(12, d)) { const q = (vx * ox + vz * oz) / d / d; vx -= ox * q; vz -= oz * q; }       // round the lighthouse: it is as tall as the flight is high
-      x = Math.max(-240, Math.min(240, x + vx)); z = Math.max(-240, Math.min(240, z + vz));
+      if (layout.airFree && !layout.airFree(x + vx, z + vz, U.r) && layout.airFree(x, z, U.r)) {                  // round whatever stands higher than it flies, along the wall; called in close to one, it gets out first
+        const s = SLIDE.find(([c, s]) => layout.airFree(x + (vx * c - vz * s) * c, z + (vx * s + vz * c) * c, U.r)); if (s) { const [c, q] = s; [vx, vz] = [(vx * c - vz * q) * c, (vx * q + vz * c) * c]; } else if (layout.airFree(x + vx, z, U.r)) vz = 0; else if (layout.airFree(x, z + vz, U.r)) vx = 0; else vx = vz = 0;
+      }
+      const far = layout.size / 2 - 80; x = Math.max(-far, Math.min(far, x + vx)); z = Math.max(-far, Math.min(far, z + vz));
     }
     else {
       const k = layout.drag ? layout.drag(unit.kind, x, z) : 1, free = (a, b) => layout.unitFree(a, b, U.r) && !layout.steep?.(unit.kind, x, z, a, b); vx *= k; vz *= k;       // rubble (C.27): slower the higher, and too high for wheels

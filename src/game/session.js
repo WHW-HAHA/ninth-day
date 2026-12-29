@@ -6,10 +6,10 @@ import { layout as L } from '../shared/layout.js';
 const SEAT = 4;                                                       // gate 2, straight ahead of the fixed camera, so a newcomer can read the fight; everybody starts on foot, so one seat is as good as another
 
 export class LocalSession {
-  constructor({ name, seed = (Math.random() * 1e9) | 0, watch = false, skip = 0, slot = null }) {
+  constructor({ name, arsenal, seed = (Math.random() * 1e9) | 0, watch = false, skip = 0, slot = null }) {
     this.sim = createSim({ seed, players: PLAYERS }); this.state = this.sim.state; this.me = slot ?? SEAT; this.stepMs = DT * 1000; this.stateTime = 0; this.cost = 0; this.acc = 0; this.queue = []; this.local = true;
     for (let k = Math.round(skip / DT); k > 0; k--) { this.sim.step(); if (k % 50 === 0) this.sim.drainEvents(); } if (skip) this.sim.drainEvents();
-    if (!watch) this.sim.join(this.me, { name });
+    if (!watch) this.sim.join(this.me, { name, arsenal });
   }
   /** Called once a frame by the page; a hidden tab simply pauses the match. */
   tick(dt) {
@@ -23,7 +23,7 @@ export class LocalSession {
 
 export async function openSession(opt) {
   if (location.protocol !== 'file:' && !opt.watch && !opt.skip && window.LastStreetNet?.connect) {
-    try { const s = await window.LastStreetNet.connect({ name: opt.name }); if (s) return s; } catch (e) { console.warn('online play not available, playing locally:', e?.message ?? e); }
+    try { const s = await window.LastStreetNet.connect({ name: opt.name, arsenal: opt.arsenal, city: L.id }); if (s) return s; } catch (e) { console.warn('online play not available, playing locally:', e?.message ?? e); }
   }
   return new LocalSession(opt);
 }

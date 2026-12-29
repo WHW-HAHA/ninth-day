@@ -34,6 +34,10 @@ const HARD = {
   metalnessmap_fragment: 'metalnessFactor=vS.y;',
   emissivemap_fragment: RIM + 'if(gA>.01){totalEmissiveRadiance+=diffuseColor.rgb*gA;diffuseColor.rgb*=.1;}else totalEmissiveRadiance+=diffuseColor.rgb*vS.z+vec3(.35,.5,.7)*rimF*vS.z*.8*(1.-.7*chA);if(vPar.y>.01)totalEmissiveRadiance+=vec3(1.1,.23,.03)*vPar.y*vPar.y*chA*(1.-smoothstep(0.,.013,abs(fbm(vOP*1.9+5.)-.5)))*smoothstep(.42,.62,fbm(vOP*1.1+vec3(0.,uT*.3,uT*.2)));if(vPar.w>.01)totalEmissiveRadiance+=vPar.w*(diffuseColor.rgb*2.2+vec3(1.,.82,.55)*(.12+.8*rimF));',
 };
+/** The arsenals (STYLE.md 7): clean paint. No blotches, no streaks of rain; the soot along the bottom is in the vertex colours (art/make/arsenal-kit.js). Only damage chars it. */
+const CLEAN = { ...HARD,
+  color_fragment: 'float gA=vS.w*vPar.z,nA=.5,chA=0.;if(vPar.x>.001){nA=fbm(vOP*2.2+3.);chA=smoothstep(.1,.5,vPar.x*1.3-nA*.9+.12);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.012,.011)*(.4+1.4*nA),chA);}',
+  roughnessmap_fragment: 'roughnessFactor=clamp(vS.x,.05,1.);' };
 // vS.w is "how deep into the glowing wound", so noise can cut a ragged edge far finer than the triangles.
 const FLESH = {
   color_fragment: 'float nA=fbm(vOP*1.7),nB=fbm(vOP*5.);diffuseColor.rgb*=mix(.55,1.3,nA)*mix(.75,1.2,nB);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.045,.04),smoothstep(.54,.68,fbm(vOP*1.5+9.))*BLO);float gA=smoothstep(.42,.58,vS.w+(nB-.5)*.55);float vein=(1.-smoothstep(.0,.035,abs(fbm(vOP*2.1+5.)-.5)))*smoothstep(.06,.4,vS.w);',
@@ -49,7 +53,7 @@ const UNSEEN = o => ({ ...o, color_fragment: o.color_fragment + 'if(vS.z<1.)diff
 // in the dark the pair of eyes is all there is of him, so it is drawn large enough to be read as a pair from the playing distance (as modelled in art/make/brute.js: 4 cm wide, 8.5 cm from the middle)
 const EYES = 'if(aS.z>1.){float e=(1.-SEEN_AT(modelMatrix[3].xz))*smoothstep(14.,60.,distance(cameraPosition,modelMatrix[3].xyz)),sx=position.x<0.?-1.:1.;vec3 c=vec3(sx*.085,1.93,1.1);transformed=c+vec3(sx*.13,.04,.06)*e+(transformed-c)*(1.+3.2*e);}\n';
 export const MAT = {
-  hard: derive(M.uMetal, HARD, '#ffffff', 'kit-hard'),
+  hard: derive(M.uMetal, HARD, '#ffffff', 'kit-hard'), clean: derive(M.uMetal, CLEAN, '#ffffff', 'kit-clean'),
   brute: derive(M.uMetal, UNSEEN(flesh('0.', '3.', '3.', '0.', '1.3', '.55')), '#000000', 'kit-flesh0', SEEN + '#define SEEN SEEN_AT(vWP.xz)\n', EYES),
   spitter: derive(M.uMetal, flesh('.8', '5.', '2.', '1.', '4.'), C.acidCore, 'kit-flesh1'),
   boss: derive(M.uMetal, flesh('1.75', '1.1', '4.', '0.', '.8', '0.', '1.5'), C.furnace, 'kit-flesh2'),

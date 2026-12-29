@@ -10,7 +10,7 @@ export const painted = () => new Promise(r => { const t = setTimeout(r, 60); req
 export async function unroll(steps, each) { for (;;) { const r = steps.next(); if (r.done) return r.value; each?.(); await breathe(); } }
 
 /* ---------- 选单位的头像：预先渲染好的图（node tools/art-sheet.mjs --faces 重做） ---------- */
-export const face = kind => `assets/face-${kind}-${DAY ? 'day.webp' : 'night.jpg'}`;
+export const face = (kind, arsenal) => `assets/face-${kind}-${arsenal}-${DAY ? 'day.webp' : 'night.jpg'}`;
 
 /** 「进入」按钮从一开始就能点：没加载完时点了，就记下来，加载完自动进。返回 { step(0..1), ready() }；ready() 之后 go() 才真正执行。 */
 export function enterButton(el, T, go) {

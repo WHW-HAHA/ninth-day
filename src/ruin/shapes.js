@@ -32,15 +32,15 @@ export function pieceGeometry() {
 }
 
 /** The loose stuff on one 4 x 4 m square of rubble: slabs on edge, blocks, bricks, bent bars. In the order of size, so that drawing only the beginning leaves the big ones. e: x, z of the block it belongs to, height at which it shows, sort (0 concrete, 1 brick, 2 plaster, 3 iron, 4 wood). */
-export function litterGeometry(n = 13) {
-  const p = [], e = [], M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SIZE = [2.3, 1.7, 1.35, 1.0, 0.85, 0.8, 0.62, 0.55, 0.5, 0.42, 0.4, 0.34, 0.3]; let small = 0;
+export function litterGeometry(n = 9) {
+  const p = [], e = [], M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SIZE = [2.7, 2.1, 1.6, 1.25, 1.0, 0.9, 0.7, 0.6, 0.5]; let small = 0;
   for (let i = 0; i < n; i++) {
-    const s = SIZE[i], slab = i < 4 || i === 6, sides = 5 + i % 3, x = i === 0 ? 0.3 : R.range(-1.9, 1.9), z = i === 0 ? -0.4 : R.range(-1.9, 1.9), show = [0.35, 0.6, 0.25, 0.9, 0.12, 0.45, 0.2, 0.08, 0.5, 0.1, 0.3, 0.05, 0.2][i], sort = [0, 2, 0, 1, 1, 0, 2, 1, 0, 1, 4, 0, 1][i];
+    const s = SIZE[i], slab = i < 4 || i === 6, sides = 5 + i % 3, x = i === 0 ? 0.3 : R.range(-1.9, 1.9), z = i === 0 ? -0.4 : R.range(-1.9, 1.9), show = [0.35, 0.6, 0.25, 0.9, 0.12, 0.45, 0.2, 0.08, 0.5][i], sort = [0, 2, 0, 1, 0, 0, 2, 1, 0][i];
     const top = [], bot = []; for (let k = 0; k < sides; k++) { const a = (k + R.range(-.28, .28)) / sides * TAU, r = s * R.range(0.36, 0.56); top.push([Math.cos(a) * r, (slab ? 0.13 : s * R.range(0.18, 0.36)), Math.sin(a) * r]); const q = R.range(0.75, 1.1); bot.push([Math.cos(a) * r * q, -(slab ? 0.13 : s * R.range(0.2, 0.36)), Math.sin(a) * r * q]); }
     M.compose(V.set(0, slab ? s * 0.12 : s * 0.06, 0), Q.setFromEuler(E.set(R.range(-.55, .55) * (slab ? 1 : 0.7), R() * TAU, R.range(-.55, .55) * (slab ? 1 : 0.7))), new THREE.Vector3(1, 1, 1)); for (const l of [top, bot]) l.forEach((q, k) => { V.set(...q).applyMatrix4(M); l[k] = [V.x, V.y, V.z]; });
     const tri = (...t) => { for (const q of t) { p.push(...q); e.push(x, z, show, sort); } }; for (let k = 1; k + 1 < sides; k++) { tri(top[0], top[k + 1], top[k]); } for (let k = 0; k < sides; k++) { const j = (k + 1) % sides; tri(top[k], top[j], bot[j]); tri(top[k], bot[j], bot[k]); }
     if (i === 0 || i === 2) for (let b = 0; b < 3; b++) { const a = top[b], d = R.range(0.5, 1.1), u = [a[0] * 1.0, a[1] - 0.08, a[2]], w = [a[0] * (1.4 + d * 0.3), a[1] + d * 0.35, a[2] * (1.4 + d * 0.2)], t = [w[0] * 1.12, w[1] + R.range(-.35, .4), w[2] * 1.12], k = 0.035; for (const [A, B] of [[u, w], [w, t]]) for (const [ox, oy] of [[k, 0], [0, k]]) { const q = (P, g) => { p.push(P[0] + ox * g, P[1] + oy * g, P[2] + (ox ? k * 0.3 : 0) * g); e.push(x, z, show, 3); }; q(A, -1); q(A, 1); q(B, 1); q(A, -1); q(B, 1); q(B, -1); } }
-    if (i === 4) small = p.length / 3;
+    if (i === 3) small = p.length / 3;
   }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('e', new THREE.Float32BufferAttribute(e, 4)); g.instanceCount = 0; g.userData = { all: p.length / 3, few: small }; return g;
 }
@@ -49,12 +49,12 @@ export function litterGeometry(n = 13) {
 export const NOISE = Uint8Array.from({ length: 4096 }, () => R() * 256 | 0), tNoise = new THREE.DataTexture(NOISE, 64, 64, THREE.RedFormat); tNoise.needsUpdate = true;
 
 /** Distance to the middle of a crooked block: every stone is turned and stretched its own way, with straight edges. */
-const hexa = (x, y, t) => { const a = t[0] * 1.6, c = Math.cos(a), s = Math.sin(a), u = Math.abs(x * c + y * s), v = Math.abs(y * c - x * s) * (0.75 + t[2] * 0.9); return Math.max(u, v, (u + v) * 0.74) * (0.75 + t[3] * 0.6); };
+const hexa = (x, y, t) => { const a = t[0] * 1.6, c = Math.cos(a), s = Math.sin(a), u = Math.abs(x * c + y * s), v = Math.abs(y * c - x * s) * (0.62 + t[2] * 1.5); return Math.max(u, v, (u + v) * 0.60) * (0.7 + t[3] * 0.75); };
 
 /** Broken stone seen from above, tiling: slope in x and z, brightness, and which stone it is. Worked out once at start (about 25 ms). */
 export function rubbleTexture() {
   const S = 256, G = 17, a = new Uint8Array(S * S * 4), h = new Float32Array(S * S), sx = [], sy = [], tilt = []; for (let i = 0; i < G * G; i++) { sx.push(R()); sy.push(R()); tilt.push([R.range(-1, 1), R.range(-1, 1), R(), R()]); } const id = new Uint8Array(S * S);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S * G, v = y / S * G, i = Math.floor(u), j = Math.floor(v); let d1 = 9, d2 = 9, b = 0, bx = 0, by = 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const k = ((j + q + G) % G) * G + (i + p + G) % G, dx = i + p + sx[k] - u, dy = j + q + sy[k] - v, d = hexa(dx, dy, tilt[k]); if (d < d1) { d2 = d1; d1 = d; b = k; bx = dx; by = dy; } else if (d < d2) d2 = d; } h[y * S + x] = Math.min(1, (d2 - d1) * 2.6) * (0.55 + tilt[b][2] * 0.45) + (bx * tilt[b][0] + by * tilt[b][1]) * 0.7; id[y * S + x] = tilt[b][3] * 255; a[(y * S + x) * 4 + 2] = 255 * Math.min(1, Math.max(0, (d2 - d1) * 5.5)); }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S * G, v = y / S * G, i = Math.floor(u), j = Math.floor(v); let d1 = 9, d2 = 9, b = 0, bx = 0, by = 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const k = ((j + q + G) % G) * G + (i + p + G) % G, dx = i + p + sx[k] - u, dy = j + q + sy[k] - v, d = hexa(dx, dy, tilt[k]); if (d < d1) { d2 = d1; d1 = d; b = k; bx = dx; by = dy; } else if (d < d2) d2 = d; } h[y * S + x] = Math.min(1, (d2 - d1) * 5) * (0.55 + tilt[b][2] * 0.45) + (bx * tilt[b][0] + by * tilt[b][1]) * 0.7; id[y * S + x] = tilt[b][3] * 255; a[(y * S + x) * 4 + 2] = 255 * Math.min(1, Math.max(0, (d2 - d1) * 5.5)); }
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = (y * S + x) * 4, gx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], gy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x]; a[o] = Math.max(0, Math.min(255, 127.5 - gx * 190)); a[o + 1] = Math.max(0, Math.min(255, 127.5 - gy * 190)); a[o + 3] = id[y * S + x]; }
   const t = new THREE.DataTexture(a, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
@@ -64,10 +64,10 @@ export function roomGeometry() {
   const p = [], q = [], v = (part, side, i, e, x = 0, y = 0, z = 0) => { p.push(x, y, z); q.push(part, side, i, e); }, quad = (part, side, a, b, c, d) => { for (const [i, e] of [a, b, c, a, c, d]) v(part, side, i, e); }, N = 12;
   for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) { v(0, s, 0, 2); v(0, s, i, 0); v(0, s, i + 1, 0); quad(0, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); }                    // floor slab: a fan to the middle, and its broken edge
   for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) { quad(1, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); quad(1, s, [i, 1], [i + 1, 1], [i + 1, 2], [i, 2]); }                     // inside of the outer walls, and the top of what is left of them
-  for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { quad(2, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); quad(2, s, [i, 1], [i + 1, 1], [i + 1, 2], [i, 2]); quad(2, s, [i, 3], [i + 1, 3], [i + 1, 2], [i, 2]); }   // two walls across
+  const bare = p.length / 3; for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { quad(2, s, [i, 0], [i + 1, 0], [i + 1, 1], [i, 1]); quad(2, s, [i, 1], [i + 1, 1], [i + 1, 2], [i, 2]); quad(2, s, [i, 3], [i + 1, 3], [i + 1, 2], [i, 2]); }   // two walls across
   const few = p.length / 3, box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0).toNonIndexed().attributes.position.array;
   for (let k = 0; k < 4; k++) for (let i = 0; i < box.length; i += 3) v(4, k, 0, 0, box[i], box[i + 1], box[i + 2]);
   for (let k = 0; k < 4; k++) for (let i = 0; i < box.length; i += 3) v(5, k, 0, 0, box[i], box[i + 1], box[i + 2]);
   for (let s = 0; s < 4; s++) for (let b = 0; b < 7; b++) for (const [a, c] of [[0, 1], [1, 2]]) quad(3, s, [b, a * 2], [b, a * 2 + 1], [b, c * 2 + 1], [b, c * 2]);
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.instanceCount = 0; g.userData = { all: p.length / 3, few }; return g;
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.instanceCount = 0; g.userData = { all: p.length / 3, few, bare }; return g;
 }

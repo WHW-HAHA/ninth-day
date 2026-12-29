@@ -1,7 +1,7 @@
 // Where the camera looks: at the player's unit, or wherever the player has dragged the picture to.
 import { layout as L } from '../shared/layout.js';
 
-const PAD = 28, LIM = { x: L.EDGE + PAD, z0: -L.EDGE - PAD, z1: 144 + PAD }, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const PAD = 28, LIM = { x: L.EDGE + PAD, z0: -L.EDGE - PAD, z1: (L.free ? L.EDGE : 144) + PAD }, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function createCam(stage) {
   const { rig, camera } = stage, at = { x: 0, z: 0 }, grip = { x: 0, z: 0 }, cur = { x: 0, y: 0 };

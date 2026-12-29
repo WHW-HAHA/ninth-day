@@ -11,9 +11,9 @@
     "openRate": {"name": "桥洞里还开着的居酒屋占多少（其余砌死或落卷帘）", "v": 0.36, "min": 0, "max": 1, "step": 0.02},
     "floor": {"name": "层高（米）", "v": 3.2, "min": 2.8, "max": 3.6, "step": 0.1},
     "viaductH": {"name": "高架桥面高度（米）", "v": 6.4, "min": 5.5, "max": 8, "step": 0.1},
-    "towerH": {"name": "静默塔高度（米）", "v": 58, "min": 46, "max": 70, "step": 1},
-    "towerDeck": {"name": "静默塔平台高度（米）", "v": 14, "min": 10, "max": 22, "step": 0.5},
-    "towerFoot": {"name": "静默塔塔脚离中心（米）", "v": 17.5, "min": 13, "max": 22, "step": 0.5},
+    "towerH": {"name": "静默塔高度（米）", "v": 108, "min": 46, "max": 110, "step": 1},
+    "towerDeck": {"name": "静默塔平台高度（米）", "v": 20, "min": 10, "max": 26, "step": 0.5},
+    "towerFoot": {"name": "静默塔塔脚离中心（米）", "v": 30, "min": 13, "max": 36, "step": 0.5},
     "wireSag": {"name": "旧电线下垂（米）", "v": 0.7, "min": 0, "max": 1.6, "step": 0.1},
     "trainBand": {"name": "电车色带", "color": "tkTrainBand"}
   }

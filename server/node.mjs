@@ -7,19 +7,20 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Room } from '../src/net/room.js';
 import { BYE, SERVER } from '../src/net/protocol.js';
+import { mapId } from '../src/shared/layout.js';
 
 const PLAY = fileURLToPath(new URL('../docs/play/', import.meta.url)), KEEP_IDLE = 60e3;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 
 export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRooms = 20, ipCap = 8, trustProxy = false, room: roomOptions = {} } = {}) {
   const rooms = new Map(), perIp = new Map(), started = Date.now(); root = resolve(root);
-  function openRoom() {
-    const r = new Room({ ...roomOptions, onidle: () => { r.idle = setTimeout(() => rooms.delete(r.id), KEEP_IDLE); r.idle.unref(); } }); rooms.set(r.id, r); return r;
+  function openRoom(city = roomOptions.city) {
+    const r = new Room({ ...roomOptions, city, onidle: () => { r.idle = setTimeout(() => rooms.delete(r.id), KEEP_IDLE); r.idle.unref(); } }); rooms.set(r.id, r); return r;
   }
-  /** The room asked for (coming back after a drop), else the fullest one with a seat, else a new one. */
-  function findRoom(id) {
-    const asked = rooms.get(id); if (asked) return asked;            // even when full: the seat may be the caller's own
-    let best = null; for (const r of rooms.values()) if (r.free > 0 && (!best || r.taken > best.taken)) best = r; return best ?? (rooms.size < maxRooms ? openRoom() : null);
+  /** The room asked for (coming back after a drop), else the fullest one with a seat in that city, else a new one. */
+  function findRoom(id, city) {
+    const asked = rooms.get(id); if (asked && asked.city === city) return asked;            // even when full: the seat may be the caller's own
+    let best = null; for (const r of rooms.values()) if (r.city === city && r.free > 0 && (!best || r.taken > best.taken)) best = r; return best ?? (rooms.size < maxRooms ? openRoom(city) : null);
   }
 
   const http = createServer(async (req, res) => {
@@ -37,7 +38,7 @@ export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRoo
     const no = line => { socket.end(`HTTP/1.1 ${line}\r\nconnection: close\r\n\r\n`); }; if (url.pathname !== '/ws') return no('404 Not Found'); if ((perIp.get(ip) ?? 0) >= ipCap) return no('429 Too Many Requests');
     perIp.set(ip, (perIp.get(ip) ?? 0) + 1); socket.once('close', () => { const n = perIp.get(ip) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); }); socket.setNoDelay(true);
     wss.handleUpgrade(req, socket, head, ws => {
-      const r = findRoom(url.searchParams.get('r')); if (!r) { ws.send(new Uint8Array([SERVER.bye, BYE.busy])); ws.close(4000 + BYE.busy); return; }
+      const want = url.searchParams.get('city'), r = findRoom(url.searchParams.get('r'), mapId(want) ?? 'block8'); if (!r) { ws.send(new Uint8Array([SERVER.bye, BYE.busy])); ws.close(4000 + BYE.busy); return; }
       clearTimeout(r.idle); const conn = { send: b => { if (ws.readyState === 1) ws.send(b); }, close: why => { ws.close(why ? 4000 + why : 1000); setTimeout(() => ws.terminate(), 2000).unref(); }, onmessage() {}, onclose() {} };
       ws.on('message', (d, binary) => { if (binary) conn.onmessage(new Uint8Array(d.buffer, d.byteOffset, d.length)); }); ws.on('close', () => conn.onclose()); ws.on('error', () => {}); r.attach(conn);
     });

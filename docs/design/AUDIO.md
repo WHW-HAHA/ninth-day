@@ -32,6 +32,7 @@
 | `shot(w, d, mine, pan = 0)` | 每个 `shot` 事件。`w` = `cannon mg canister rocket rifle pistol gun strike acid`。步枪、机枪、机炮、`strike` 一个事件会自己响成一串，**不要逐发调**。`gatling`、`crush`、`stomp` 传进来没有声音 |
 | `shot('blast', d)` | 旧写法，当作中等爆炸。**请换成 `blast()`** |
 | `alarm()`、`crash(d, pan)`、`lightOn()`、`lightOff()`、`click()`、`ping(1..4)`、`roar()` | 和以前一样。`crash` 现在可以带距离，不带就是贴脸的响度 |
+| `ruin(part, d, pan, k)` | 楼塌三段（C-083）：`crack` 开裂、`fall` 垮塌、`land` 落地。`k` 0–1 是塌了多少，决定多响。同一栋楼 1 秒内只响一次，由 `src/game/ruin.js` 管 |
 | `dawn()`、`lost()`、`reset()` | 和以前一样。`dawn` 会让雨慢慢停；`reset` 会关掉所有循环的声音并让雨重新开始 |
 | `toggle()`、`muted` | 静音开关，记在浏览器里 |
 

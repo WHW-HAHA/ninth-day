@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { layout as L } from '../shared/layout.js';
 
 // px: most pixels drawn (a 4K or phone screen is scaled up from this), aa: samples, bloom, dust: share of rain and smoke, shadow: size of the map that is drawn once,
 // cast: shadows that move, moon: shadows by night, sunGap: seconds between two redraws of the fixed shadows, pass: post passes at most besides the picture itself.
@@ -15,6 +16,8 @@ export const TIERS = {
   low: { px: 1.0e6, aa: 0, bloom: false, dust: 0.3, shadow: 1024, cast: false, moon: false, sunGap: 2 },
 };
 const FOV = 30, TAN = Math.tan(FOV * Math.PI / 360), PITCH = 55 * Math.PI / 180, MAP_PITCH = 64 * Math.PI / 180;
+/** What the map view has to show: metres down and across, and the place in the middle of it. */
+const WHOLE = L.free ? { h: (L.bounds.z1 - L.bounds.z0) * 1.1, w: (L.bounds.x1 - L.bounds.x0) + 60, x: (L.bounds.x0 + L.bounds.x1) / 2, z: (L.bounds.z0 + L.bounds.z1) / 2 - 14 } : { h: 430, w: 470, x: 0, z: -24 };
 
 export function createStage(tierName) {
   let T = TIERS[tierName], scale = 1, W = 1, H = 1;
@@ -34,10 +37,10 @@ export function createStage(tierName) {
   const rig = {
     x: 0, z: 0, d: 200, zoom: 1, map: 0, wantMap: false, base: 190, shake: 0, pitch: PITCH, focus: new THREE.Vector3(), radius: 60,
     /** Unit size on screen: about 10 px a metre at 1080 lines, relatively larger on small screens. */
-    fit() { const pxm = 10.4 * Math.pow(H / 1080, 0.4) * (T.dprHint ?? 1); this.base = H / (2 * TAN * pxm); this.whole = Math.max(430 / (2 * TAN), 470 / (2 * TAN * (W / H))) * 0.99; },
+    fit() { const pxm = 10.4 * Math.pow(H / 1080, 0.4) * (T.dprHint ?? 1); this.base = H / (2 * TAN * pxm); this.whole = Math.max(WHOLE.h / (2 * TAN), WHOLE.w / (2 * TAN * (W / H))) * 0.99; },
     update(dt, tx, tz, snap) {
       const k = snap ? 1 : 1 - Math.exp(-dt * 5.5); this.x += (tx - this.x) * k; this.z += (tz - this.z) * k; const m = snap ? 1 : 1 - Math.exp(-dt * 5); this.map += ((this.wantMap ? 1 : 0) - this.map) * m; if (this.map < 0.002) this.map = 0;
-      const e = this.map * this.map * (3 - 2 * this.map), d0 = this.base * this.zoom, d = d0 * Math.pow(this.whole / d0, e), p = PITCH + (MAP_PITCH - PITCH) * e, fx = this.x * (1 - e), fz = this.z * (1 - e) + -24 * e; this.d += (d - this.d) * (snap ? 1 : 1 - Math.exp(-dt * 10)); if (this.map > 0) this.d = d;
+      const e = this.map * this.map * (3 - 2 * this.map), d0 = this.base * this.zoom, d = d0 * Math.pow(this.whole / d0, e), p = PITCH + (MAP_PITCH - PITCH) * e, fx = this.x * (1 - e) + WHOLE.x * e, fz = this.z * (1 - e) + WHOLE.z * e; this.d += (d - this.d) * (snap ? 1 : 1 - Math.exp(-dt * 10)); if (this.map > 0) this.d = d;
       this.shake = Math.max(0, this.shake - dt * 2.2); const s = this.shake * this.shake * 0.9, a = performance.now() * 0.05;
       this.focus.set(fx, 0, fz); camera.position.set(fx + Math.sin(a * 1.3) * s, Math.sin(p) * this.d + Math.cos(a) * s, fz + Math.cos(p) * this.d); camera.lookAt(fx, 0, fz); camera.near = Math.max(8, this.d - 170 - 200 * e); camera.far = this.d + 420 + 500 * e; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       camera.userData.px = 2 * TAN / renderer.domElement.height; this.radius = this.d * TAN * 1.3;

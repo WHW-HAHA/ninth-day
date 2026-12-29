@@ -25,11 +25,11 @@ description: 末街（Last Street）的美术素材怎么管理、设计、调�
 ### 登记表的一行
 
 ```js
-{ id: 'unit.anvil', kind: 'unit', name: '铁砧', en: 'Anvil', from: 'live', file: 'anvil', team: true, params: true,
+{ id: 'unit.anvil.cn', kind: 'unit', like: 'anvil', sys: 'cn', name: '99 式五〇改', from: 'live', file: 'anvil-cn', team: true, params: true,
   budget: { tris: 1500, bytes: 40000 }, size: 8, mid: 1.2, rules: 'ls-unit-design' }
 ```
 
-- `kind`：`unit`（己方单位）、`foe`（敌人）、`building`、`prop`（街道和屋顶物件）、`landmark`、`fx`、`sound`、`ui`。
+- `kind`：`unit`（己方单位，`like` 是兵种、`sys` 是军械体系）、`retired`（退役的旧版，配 `pack: false` 就不进下载包，只在素材台留档）、`foe`（敌人）、`building`、`prop`（街道和屋顶物件）、`landmark`、`fx`、`sound`、`ui`。
 - `from`：
   - `'live'` 会动的、单独画的模型。生成函数在 `src/art/make/<file>.js`，还要在 `src/art/live.js` 加一行。**会烘焙。**
   - `'parts'` 静态形状，直接写 `make`。开局时并进整座街区，**不单独烘焙**。

@@ -123,3 +123,87 @@ export function hazard(k, a, b, h, n, face, dark = C.arsHood, pale = C.arsBone) 
 }
 /** 让一段已经加好的形状同时跟着两根骨头，各占一半（一根炮管、两个后坐骨头：谁开火都往后缩半程）。from：这段形状开始前的 k.a.p.length。 */
 export function share(k, from, boneA, boneB) { const a = k.idx(boneA), b = k.idx(boneB); for (let v = from / 3; v < k.a.p.length / 3; v++) { k.a.i[v * 4] = a; k.a.i[v * 4 + 1] = b; k.a.w[v * 4] = 0.5; k.a.w[v * 4 + 1] = 0.5; } return k; }
+
+/* ---------- 第二版（STYLE.md §7「军械第二版」）：厚板、粗梁、模板字。车辆用；别的单位用得上也可以用 ---------- */
+/**
+ * 一块厚装甲板：顶面四周收一圈窄斜棱（磨亮的边），边墙往下落。重量感靠它：板与板之间留 6–10 厘米的暗缝，不要拼成一整块。
+ * pts：这块板朝外那一面的轮廓（[x, y, z]，凸多边形、共面，绕着排，哪个方向都行）；drop：厚度，数字 = 往下，数组 = 往那个方向。
+ * col：一个颜色，或 [面, 棱, 边墙]。o.bevel 棱宽（默认 0.06 米，0 不要，最省），o.skip 不画第几条边（从 pts[i] 到下一点；看不见的边省 4 个三角形），o.back 背面也画，o.cls 材质类。
+ */
+export function armour(k, col, pts, drop, o = {}) {
+  const [top, edge, side] = Array.isArray(col) ? col : [col, col, col], P = pts.map(p => V3(...p)), n = P.length, D = Array.isArray(drop) ? V3(...drop) : V3(0, -drop, 0), b = o.bevel ?? 0.06, skip = o.skip ?? [], N = V3(), T = [];
+  for (let i = 1; i + 1 < n; i++) N.add(V3().subVectors(P[i], P[0]).cross(V3().subVectors(P[i + 1], P[0]))); N.normalize(); const mid = P.reduce((s, p) => s.add(p), V3()).divideScalar(n).addScaledVector(D, 0.5), nn = V3();
+  const tri = (a, c, d, hue) => { nn.subVectors(c, a).cross(V3().subVectors(d, a)); const w = nn.dot(V3().add(a).add(c).add(d).divideScalar(3).sub(mid)); T.push(w < 0 ? [a, d, c, hue] : [a, c, d, hue]); }, four = (a, c, d, e, hue) => { tri(a, c, d, hue); tri(a, d, e, hue); };
+  const out = i => { const e = V3().subVectors(P[(i + 1) % n], P[i]).normalize(), m = V3().crossVectors(e, N); if (m.dot(V3().subVectors(P[i], mid)) < 0) m.negate(); return m; }, w = i => (skip.includes(i) ? 0 : b), lip = V3().copy(D).normalize().multiplyScalar(Math.min(b * 0.8, D.length() * 0.5));
+  const I = !b ? P : P.map((p, i) => { const j = (i + n - 1) % n, u = out(j), v = out(i), c = u.dot(v), q = 1 - c * c, a = q < 1e-4 ? 0 : (w(j) - c * w(i)) / q, d = q < 1e-4 ? w(i) : (w(i) - c * w(j)) / q; return p.clone().addScaledVector(u, -a).addScaledVector(v, -d); }), R = b ? P.map(p => p.clone().add(lip)) : P;
+  for (let i = 1; i + 1 < n; i++) tri(I[0], I[i], I[i + 1], top);
+  for (let i = 0; i < n; i++) { if (skip.includes(i)) continue; const j = (i + 1) % n; if (b) four(R[i], R[j], I[j], I[i], edge); four(P[i].clone().add(D), P[j].clone().add(D), R[j], R[i], side); }
+  if (o.back) for (let i = 1; i + 1 < n; i++) tri(P[0].clone().add(D), P[i].clone().add(D), P[i + 1].clone().add(D), side); return k.emit(o.cls ?? 'paint', T);
+}
+/** 一根方钢梁：a 到 b，w 宽，h 厚。只画顶面和两侧（6 个三角形）；o.ends 加两头，o.under 加底面。col 可以是 [顶面, 侧面]。 */
+export function beam(k, col, a, b, w, h, o = {}) {
+  const A = V3(...a), B = V3(...b), d = V3().subVectors(B, A).normalize(), s = Math.abs(d.y) > 0.95 ? V3(1, 0, 0) : V3().crossVectors(d, V3(0, 1, 0)).normalize(), u = V3().crossVectors(s, d).normalize(), [top, side] = Array.isArray(col) ? col : [col, col], cls = o.cls ?? 'dark';
+  const p = (q, x, y) => q.clone().addScaledVector(s, x * w / 2).addScaledVector(u, y * h / 2).toArray(), f = (x0, y0, x1, y1, hue, n) => quad(k, cls, hue, p(A, x0, y0), p(B, x0, y0), p(B, x1, y1), p(A, x1, y1), n.toArray());
+  f(-1, 1, 1, 1, top, u); f(1, -1, 1, 1, side, s); f(-1, -1, -1, 1, side, s.clone().negate()); if (o.under) f(-1, -1, 1, -1, side, u.clone().negate());
+  if (o.ends) for (const [q, n] of [[A, d.clone().negate()], [B, d]]) quad(k, cls, side, p(q, -1, -1), p(q, 1, -1), p(q, 1, 1), p(q, -1, 1), n.toArray()); return k;
+}
+/** 一条绕过车身的窄漆带（识别带、体系色带）：path 是横截面上的折线 [x, y]（从左下绕过顶面到右下），z0–z1 是带宽。每段两个三角形。 */
+export function strap(k, col, path, z0, z1, cls = 'paint') { const c = path.reduce((s, p) => [s[0] + p[0] / path.length, s[1] + p[1] / path.length], [0, 0]); for (let i = 0; i + 1 < path.length; i++) { const [ax, ay] = path[i], [bx, by] = path[i + 1]; quad(k, cls, col, [ax, ay, z0], [ax, ay, z1], [bx, by, z1], [bx, by, z0], [(ax + bx) / 2 - c[0], (ay + by) / 2 - c[1] + 0.01, 0]); } return k; }
+/** 一个立着的圆片（负重轮、管口、轮毂）：只有朝外的一面，n - 2 个三角形。axis：'x' 或 'z'；face：1 或 -1，朝哪头。 */
+export function disc(k, cls, col, x, y, z, r, n, axis, face, off = 0.5) { const P = Array.from({ length: n }, (_, i) => { const a = (i + off) / n * Math.PI * 2 * face, c = Math.cos(a) * r, s = Math.sin(a) * r; return axis === 'x' ? V3(x, y + s, z - c) : V3(x + c, y + s, z); }), T = []; for (let i = 1; i + 1 < n; i++) T.push([P[0], P[i], P[i + 1], col]); return k.emit(cls, T); }
+
+// 模板字：漏板喷出来的数字，笔画之间有断口。每个数字是几块多边形，字高 1、字宽 0.56，y 向上。只有数字：车上、机上不写国别字（用户 12-29）。
+const FLIP = c => c.map(([x, y]) => [0.56 - x, 1 - y]), LOBE = [[0.25, 0], [0.25, 0.17], [0.17, 0.17], [0.17, 0.83], [0.25, 0.83], [0.25, 1], [0.12, 1], [0, 0.88], [0, 0.12], [0.12, 0]], HOOK = [[0.32, 1], [0.44, 1], [0.56, 0.88], [0.56, 0.74], [0.39, 0.74], [0.39, 0.83], [0.32, 0.83]], BOWL = [[0.24, 0.46], [0.24, 0.62], [0.44, 0.62], [0.56, 0.5], [0.56, 0.12], [0.44, 0], [0.32, 0], [0.32, 0.17], [0.39, 0.17], [0.39, 0.46]];
+const THREE_TOP = [[0, 0.72], [0, 0.88], [0.12, 1], [0.44, 1], [0.56, 0.88], [0.56, 0.6], [0.5, 0.535], [0.17, 0.535], [0.17, 0.66], [0.39, 0.66], [0.39, 0.83], [0.17, 0.83], [0.17, 0.72]], EIGHT = [[0.25, 1], [0.12, 1], [0, 0.88], [0, 0.6], [0.07, 0.5], [0, 0.4], [0, 0.12], [0.12, 0], [0.25, 0], [0.25, 0.17], [0.17, 0.17], [0.17, 0.41], [0.25, 0.41], [0.25, 0.58], [0.17, 0.58], [0.17, 0.83], [0.25, 0.83]];
+const STENCIL = [[LOBE, FLIP(LOBE)], [[[0.2, 0], [0.38, 0], [0.38, 1], [0.24, 1], [0.08, 0.86], [0.08, 0.7], [0.2, 0.77]]], [[[0, 0.7], [0, 0.88], [0.12, 1], [0.44, 1], [0.56, 0.88], [0.56, 0.6], [0.23, 0.24], [0, 0.24], [0.39, 0.67], [0.39, 0.83], [0.17, 0.83], [0.17, 0.7]], [[0, 0], [0.56, 0], [0.56, 0.17], [0, 0.17]]], [THREE_TOP, THREE_TOP.map(([x, y]) => [x, 1 - y])],
+  [[[0, 0.22], [0, 0.4], [0.24, 1], [0.42, 1], [0.18, 0.39], [0.32, 0.39], [0.32, 0.22]], [[0.38, 0], [0.55, 0], [0.55, 0.62], [0.38, 0.62]]], [[[0, 0.46], [0, 1], [0.53, 1], [0.53, 0.83], [0.17, 0.83], [0.17, 0.46]], [[0.24, 0.63], [0.44, 0.63], [0.56, 0.51], [0.56, 0.12], [0.44, 0], [0.12, 0], [0, 0.12], [0, 0.28], [0.17, 0.28], [0.17, 0.17], [0.39, 0.17], [0.39, 0.46], [0.24, 0.46]]], [LOBE, HOOK, BOWL], [[[0, 0.83], [0, 1], [0.56, 1], [0.56, 0.83]], [[0.35, 0.76], [0.54, 0.76], [0.32, 0], [0.13, 0]]], [EIGHT, FLIP(EIGHT)], [FLIP(LOBE), FLIP(HOOK), FLIP(BOWL)]];
+const SPRAY = STENCIL.map(parts => parts.flatMap(c => { const q = area(c) < 0 ? [...c].reverse() : c; return THREE.ShapeUtils.triangulateShape(q.map(([x, y]) => new THREE.Vector2(x, y)), []).map(f => { const t = f.map(i => q[i]); return area(t) > 0 ? t : [t[0], t[2], t[1]]; }); }));
+/** 一串模板数字排开有多宽（米）。 */
+export const stencilWidth = (text, h, gap = 0.15) => (text.length * (0.56 + gap) - gap) * h;
+/**
+ * 三位数编号，漏板喷漆：直接喷在车身、机身的面上，不垫牌子、不描框。at：这串字正中；right：读的方向；up：字头朝哪；h：字高（米）；no：数字，不足三位补零。
+ * 朝上的面、字头朝车头：right = [-1, 0, 0]，up = [0, 0, 1]；车侧（s = -1 左 / 1 右）：right = [0, 0, -s]，up = [0, 1, 0]。o.col 漆色，o.cls 材质类（默认 conc：粗糙、不自发光），o.gap 字距。返回用了多少三角形（每个数字 5–30 个）。
+ */
+export function stencil(k, no, at, right, up, h, o = {}) {
+  const text = String(no).padStart(3, '0'), gap = o.gap ?? 0.15, R = V3(...right).normalize(), U = V3(...up).normalize(), O = V3(...at), T = []; let x = -stencilWidth(text, h, gap) / 2;
+  for (const ch of text) { const P = ([u, v]) => O.clone().addScaledVector(R, x + u * h).addScaledVector(U, (v - 0.5) * h); for (const t of SPRAY[+ch]) T.push([P(t[0]), P(t[1]), P(t[2]), o.col ?? C.arsBone]); x += (0.56 + gap) * h; }
+  k.emit(o.cls ?? 'conc', T); return T.length;
+}
+/** 几颗大锁紧螺栓：每颗一个贴着板面的暗色六边形（4 个三角形）。只在厚板的角上放，不要铺成铆钉阵。pts：[[x, y, z]…]；n：板面朝哪；r：半径。 */
+export function bolts(k, col, pts, n, r = 0.09, cls = 'dark') { const N = V3(...n).normalize(), U = V3().crossVectors(Math.abs(N.y) > 0.9 ? V3(1, 0, 0) : V3(0, 1, 0), N).normalize(), W = V3().crossVectors(N, U), T = []; for (const q of pts) { const c = V3(...q).addScaledVector(N, 0.012), p = Array.from({ length: 6 }, (_, i) => c.clone().addScaledVector(U, Math.cos(i * Math.PI / 3) * r).addScaledVector(W, Math.sin(i * Math.PI / 3) * r)); for (let i = 1; i < 5; i++) T.push([p[0], p[i], p[i + 1], col]); } return k.emit(cls, T); }
+/** 战役记号：守过几夜就刷几道竖线，五道一组。at 正中，right / up 同 stencil()，h 线高。每道 2 个三角形。 */
+export function tally(k, count, at, right, up, h, col = C.arsBone) { const R = V3(...right).normalize(), U = V3(...up).normalize(), O = V3(...at), xs = [], T = []; let x = 0; for (let i = 0; i < count; i++) { xs.push(x); x += h * (i % 5 === 4 ? 0.72 : 0.36); } const mid = xs[xs.length - 1] / 2, P = (a, b) => O.clone().addScaledVector(R, a - mid).addScaledVector(U, b), w = h * 0.075; for (const a of xs) { const q = [P(a - w, -h / 2), P(a + w, -h / 2), P(a + w, h / 2), P(a - w, h / 2)]; T.push([q[0], q[1], q[2], col], [q[0], q[2], q[3], col]); } return k.emit('conc', T); }
+/** 车上的灯龛：厚底座、一小条琥珀光、上面扣一只比它宽的重灯罩。代替细杆挑灯：灯是被供着的，不是插着的。x, y, z 底座底面正中；s 大小（默认 1，约 0.6 米见方、0.75 米高）。 */
+export function shrine(k, x, y, z, s = 1, o = {}) {
+  const col = o.col ?? C.arsLamp, iron = o.iron ?? C.arsHood, e = o.edge ?? C.steel; slab(k, 'dark', iron, x, y, z, 0.54 * s, 0.32 * s, 0.54 * s, 'ulrfb'); slab(k, 'glowS', col, x, y + 0.32 * s, z, 0.24 * s, 0.18 * s, 0.24 * s, 'lrfb');
+  k.plan('dark', [iron, e], [[x - 0.31 * s, z - 0.31 * s], [x + 0.31 * s, z - 0.31 * s], [x + 0.31 * s, z + 0.31 * s], [x - 0.31 * s, z + 0.31 * s]], o.lite ? [[y + 0.5 * s, 0], [y + 0.72 * s, 0.04 * s]] : [[y + 0.5 * s, 0], [y + 0.66 * s, 0], [y + 0.76 * s, 0.12 * s]], { cap: iron }); if (o.halo !== 0) k.halo(col, o.halo ?? 0.6, x, y + 0.4 * s, z, o.size ?? 0.42, o.min ?? 0.0022); return k;
+}
+/** 外露的粗缆：沿着几个点走的一根管子，拐角处直接相接。r 半径，n 边数（默认 4）。 */
+export function cable(k, col, pts, r = 0.1, n = 4) { for (let i = 0; i + 1 < pts.length; i++) k.tube('rubber', col, pts[i], pts[i + 1], r, r, n); return k; }
+/** 供电插座：车尾一只厚圆口，插城里的干线。x, y, z 是底面圆心，朝 -z；r 半径。 */
+export function socket(k, col, x, y, z, r, n = 7) { k.push(x, y, z, 0, -Math.PI / 2); k.lathe('dark', [col, C.pitch], [[r, 0], [r, 0.26], [0, 0.1]], n, { flat: true }); return k.pop(); }
+/** 大线盘（车辆版，比 reel() 省一半）：轴横着的一卷缆，两头各一片铁盘。x, y, z 盘心；r 盘半径；w 总宽。 */
+export function spool(k, x, y, z, r, w, n = 7) { k.push(x - w / 2, y, z, 0, 0, -Math.PI / 2).lathe('cloth', C.arsReel, [[r * 0.72, 0], [r * 0.72, w]], n).pop(); for (const s of [-1, 1]) { disc(k, 'dark', C.steel, x + s * w / 2, y, z, r, n, 'x', s); disc(k, 'dark', C.arsHood, x + s * (w / 2 - 0.03), y, z, r, n, 'x', -s); } return k; }
+/** 板缝、补丁：贴在朝上的面上的一条或一块（2 个三角形）。四个点按 [x, z] 给，y(x, z) 是那个面的高度函数或一个数。 */
+export function patch(k, col, pts, y, cls = 'paint') { const h = (x, z) => (typeof y === 'function' ? y(x, z) : y) + 0.01; return quad(k, cls, col, ...pts.map(([x, z]) => [x, h(x, z), z]), [0, 1, 0]); }
+/** 黑黄警示条纹，贴在朝上的面上：沿 a → b（[x, z]）的一条，宽 w（往 a→b 的左手边），n 格。规矩：炮塔、发射架转起来会扫出车体的边角才刷，不当装饰。 */
+export function sweep(k, a, b, w, n, y, warn, dark = C.arsHood) { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l * w, nz = dx / l * w, sk = 0.5 / n, at = (u, q) => [a[0] + dx * u + nx * q, a[1] + dz * u + nz * q], c = u => Math.min(1, Math.max(0, u)); for (let i = 0; i <= n; i++) { const u0 = (i - 0.5) / n, u1 = (i + 0.5) / n; patch(k, i % 2 ? dark : warn, [at(c(u0 - sk / 2), 0), at(c(u1 - sk / 2), 0), at(c(u1 + sk / 2), 1), at(c(u0 + sk / 2), 1)], y); } return k; }
+/** 一两位的大号编号（步兵的肩甲、背板）：和 stencil() 同一套漏板数字，只是不补零。参数同 stencil()。 */
+export function digits(k, no, at, right, up, h, o = {}) {
+  const text = String(no), gap = o.gap ?? 0.15, R = V3(...right).normalize(), U = V3(...up).normalize(), O = V3(...at), T = []; let x = -stencilWidth(text, h, gap) / 2;
+  for (const ch of text) { const P = ([u, v]) => O.clone().addScaledVector(R, x + u * h).addScaledVector(U, (v - 0.5) * h); for (const t of SPRAY[+ch]) T.push([P(t[0]), P(t[1]), P(t[2]), o.col ?? C.arsBone]); x += (0.56 + gap) * h; }
+  k.emit(o.cls ?? 'conc', T); return T.length;
+}
+/** 算暗角（Kit.occlude），但喷在外面的字不变暗：暗角是粗格子算的，偶尔会把贴着板面的整个数字压成底色。col：字的颜色。 */
+export function occludeKeeping(k, cell, col) { const c = k.a.c, h = new THREE.Color(col), at = []; for (let i = 0; i < c.length; i += 3) if (c[i] === h.r && c[i + 1] === h.g && c[i + 2] === h.b) at.push(i); k.occlude(cell); for (const i of at) { c[i] = h.r; c[i + 1] = h.g; c[i + 2] = h.b; } return k; }
+/** 烟灰：低处成片的渐变（顶点色，不花三角形）。y0 以上干净，到 y1 最黑，amount 最多盖住几成。on：只染这几个部件（骨头名的数组，省略 = 全部）；keep：这几种颜色不染（识别色、编号）；发光的面不染。在 occlude() 之前调用。 */
+export function soot(k, col, y0, y1, amount = 0.7, on = null, keep = []) {
+  const a = k.a, c = new THREE.Color(col), ids = on && new Set(on.map(n => k.idx(n))), K = keep.map(h => new THREE.Color(h)); for (let v = 0; v < a.p.length / 3; v++) {
+    const q = v * 3; if (a.s[v * 4 + 3] > 0 || (ids && !ids.has(a.i[v * 4])) || K.some(h => Math.abs(h.r - a.c[q]) + Math.abs(h.g - a.c[q + 1]) + Math.abs(h.b - a.c[q + 2]) < 1e-3)) continue;
+    let t = Math.min(1, Math.max(0, (y0 - a.p[q + 1]) / (y0 - y1))); t = t * t * (3 - 2 * t) * amount; a.c[q] += (c.r - a.c[q]) * t; a.c[q + 1] += (c.g - a.c[q + 1]) * t; a.c[q + 2] += (c.b - a.c[q + 2]) * t; }
+  return k;
+}
+/** 收工：和 Kit.done('hard') 一样，只是换成干净漆面的材质（game/kit.js 的 MAT.clean：没有斑驳、没有雨痕，中弹才有焦黑）。军械的车、飞机、人都从这里收工。at 见各骨架文件。 */
+export const finish = (k, o) => ({ ...k.done('hard', o), mat: 'clean' });
+/** 把一组数保留到毫米。 */
+export const mm = a => a.map(v => +v.toFixed(3));

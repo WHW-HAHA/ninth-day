@@ -1,5 +1,5 @@
 // Block 8, the training district. Nothing here may change: tools/city-check.mjs compares it with the map as it was before there were cities.
-import { EDGE, LINE, TOWER, FLOOR_H, cellOf, nearby, rng, spans, band, gate as G, numbered, depotMaker, propMaker, clearOf } from './bake.js';
+import { EDGE, LINE, TOWER, FLOOR_H, frameOf, nearby, rng, spans, band, gate as G, numbered, depotMaker, propMaker, clearOf } from './bake.js';
 
 export function plan() {
   const RV = [[-140, 5], [-62, 6], [0, 9], [70, 6], [142, 5]];         // north-south roads: centre x, half width
@@ -73,7 +73,7 @@ export function plan() {
   for (let k = 0; k < 30; k++) add('tree', park.x0 + 5 + R() * (park.x1 - park.x0 - 10), park.z0 + 5 + R() * (park.z1 - park.z0 - 10), 0, 1 + R() * 0.6);
 
   /* ---- the ground: a square cut off by the canal, two bridges, and the stubs of street behind the containers ---- */
-  const near = nearby(buildings), ground = {
+  const { cellOf } = frameOf(), near = nearby(buildings), ground = {
     solids: buildings,
     inSolid(x, z, r) { const list = near[cellOf(x, z)]; if (list) for (const b of list) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return true; return false; },
     ours(x, z, r) {

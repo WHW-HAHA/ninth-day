@@ -7,11 +7,11 @@ import { createCrowdSim, TABLE, EVENTS, HOLES, FOLK } from './crowd-sim.js';
 import { UNITS, HORDE, BULLET } from '../shared/constants.js';
 import { createCarpet } from './swarm.js';
 import { DAY } from './day.js';
-import { GATES } from '../shared/layout.js';
+import { GATES, GRID } from '../shared/layout.js';
 
 /** Bodies shown for every one the rules know. The interface multiplies its numbers by this on every quality level. */
 export const CROWD_X = 3;
-const N = 160, C = N * N, CELL = 4, ORG = -320, FULL = 64;             // FULL: bodies per cell that the field texture can express
+const N = GRID.n, C = N * N, CELL = 4, ORG = GRID.x0, FULL = 64;             // FULL: bodies per cell that the field texture can express
 // max: bodies drawn at most, heaps included. x: bodies drawn per body in the rules. heap: most corpses left lying. den: texels of the crowding map. lod: pixels per metre above which the near and the middle figure are used. tris: a crowd that would need more gets the simpler middle figure
 export const TIERS = {
   high: { max: 36000, x: 3, heap: 2600, den: 640, lod: [27, 5.2], tris: 200e3 },
@@ -24,9 +24,9 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), hash = x => { const s = 
 /* ---------- metres to the nearest wall, once per map ---------- */
 let wallOf = null;
 function wallTexture(walk, blocked, houses, groundY) {
-  if (wallOf?.walk === walk) return wallOf.tex; const S = 640, d = new Float32Array(S * S), out = new Uint8Array(S * S * 2), D = 1, E = Math.SQRT2;
+  if (wallOf?.walk === walk) return wallOf.tex; const S = N * CELL, d = new Float32Array(S * S), out = new Uint8Array(S * S * 2), D = 1, E = Math.SQRT2;
   const solid = new Uint8Array(S * S); for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) solid[z * S + x] = (walk && !walk[(z >> 2) * N + (x >> 2)]) || (blocked && blocked(x + ORG + 0.5, z + ORG + 0.5)) ? 1 : 0;
-  for (const b of houses) for (let z = Math.floor(b.z0 - ORG); z < b.z1 - ORG; z++) for (let x = Math.floor(b.x0 - ORG); x < b.x1 - ORG; x++) solid[z * S + x] = 1;
+  for (const b of houses) for (let z = Math.floor(b.z0 - ORG); z < b.z1 - ORG; z++) for (let x = Math.floor(b.x0 - ORG); x < b.x1 - ORG; x++) if (!b.f || Math.abs((x + ORG + 0.5 - b.x) * b.f[1] - (z + ORG + 0.5 - b.z) * b.f[0]) < b.w / 2 && Math.abs((x + ORG + 0.5 - b.x) * b.f[0] + (z + ORG + 0.5 - b.z) * b.f[1]) < b.d / 2) solid[z * S + x] = 1;
   const sweep = want => { for (let i = 0; i < d.length; i++) d[i] = solid[i] === want ? 0 : 99; const at = (z, x) => (z < 0 || x < 0 || z >= S || x >= S ? 99 : d[z * S + x]);
     for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const i = z * S + x; if (d[i]) d[i] = Math.min(d[i], at(z, x - 1) + D, at(z - 1, x) + D, at(z - 1, x - 1) + E, at(z - 1, x + 1) + E); }
     for (let z = S - 1; z >= 0; z--) for (let x = S - 1; x >= 0; x--) { const i = z * S + x; if (d[i]) d[i] = Math.min(d[i], at(z, x + 1) + D, at(z + 1, x) + D, at(z + 1, x + 1) + E, at(z + 1, x - 1) + E); } };
@@ -64,13 +64,13 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   const carpet = createCarpet(materials.horde, { ...S, f1: U.f1, f2: U.f2, uMap, uT: own.uT, uFill: { value: X < 2 ? 2 : X < 3 ? 1.3 : 1 } }, { cast: DAY && !cast }); group.add(carpet.mesh); scene.add(group);
 
   /* ---------- view ---------- */
-  const PL = new Float32Array(24), frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), cam = new THREE.Vector3(), last = new THREE.Vector3(1e9, 0, 0), ray = new THREE.Vector3(), win = [-320, -320, 640], box = [0, 0, 0, 0]; let pxm = 10, lod = 1; const FAR = 2500;
+  const PL = new Float32Array(24), frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), cam = new THREE.Vector3(), last = new THREE.Vector3(1e9, 0, 0), ray = new THREE.Vector3(), win = [ORG, ORG, N * CELL], box = [0, 0, 0, 0]; let pxm = 10, lod = 1; const FAR = 2500;
   function look(camera, height) {
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); frustum.planes.forEach((p, i) => { PL[i * 4] = p.normal.x; PL[i * 4 + 1] = p.normal.y; PL[i * 4 + 2] = p.normal.z; PL[i * 4 + 3] = p.constant; }); cam.setFromMatrixPosition(camera.matrixWorld); sim.move.uVP.value.copy(pm);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, mid = 0;                 // the part of the street that can be seen, and how large a metre is in its middle
     for (let k = 0; k < 5; k++) { ray.set(k === 4 ? 0 : k & 1 ? 1 : -1, k === 4 ? 0 : k & 2 ? 1 : -1, 0.5).unproject(camera).sub(cam); const l = ray.length(), t = ray.y < -0.02 * l ? Math.min(FAR / l, -cam.y / ray.y) : FAR / l; if (k === 4) { mid = t * l; continue; } const x = cam.x + ray.x * t, z = cam.z + ray.z * t; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    pxm = height / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(mid, 1)); const pad = 20; box[0] = clamp(x0 - pad, -320, 319); box[1] = clamp(z0 - pad, -320, 319); box[2] = clamp(x1 + pad, -319, 320); box[3] = clamp(z1 + pad, -319, 320);
-    const side = Math.max(box[2] - box[0], box[3] - box[1]) < 308 ? 320 : 640; win[2] = side; if (side === 640) win[0] = win[1] = -320; else for (const k of [0, 1]) win[k] = clamp(Math.round(((box[k] + box[k + 2]) / 2 - 160) / 8) * 8, -320, 0);
+    pxm = height / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(mid, 1)); const pad = 20; box[0] = clamp(x0 - pad, ORG, -ORG - 1); box[1] = clamp(z0 - pad, ORG, -ORG - 1); box[2] = clamp(x1 + pad, ORG + 1, -ORG); box[3] = clamp(z1 + pad, ORG + 1, -ORG);
+    const side = Math.max(box[2] - box[0], box[3] - box[1]) < 308 ? 320 : N * CELL; win[2] = side; if (side !== 320) win[0] = win[1] = ORG; else for (const k of [0, 1]) win[k] = clamp(Math.round(((box[k] + box[k + 2]) / 2 - 160) / 8) * 8, ORG, -ORG - 320);
   }
   const inside = (x, y, z, r) => { for (let k = 0; k < 24; k += 4) if (PL[k] * x + PL[k + 1] * y + PL[k + 2] * z + PL[k + 3] < -r) return false; return true; };
 
@@ -136,7 +136,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   /* ---------- hits ---------- */
   const E0 = sim.move.uE0.value, E1 = sim.move.uE1.value, dead = new Float32Array(24); let ev = 0, deadT = 0;
   /** Bodies shown inside a circle, by the field as it was before the hit. */
-  function around(x, z, r) { let s = 0; const i0 = Math.max(0, Math.floor((x - r - ORG) / 4)), i1 = Math.min(N - 1, Math.floor((x + r - ORG) / 4)), j0 = Math.max(0, Math.floor((z - r - ORG) / 4)), j1 = Math.min(N - 1, Math.floor((z + r - ORG) / 4)), area = Math.min(1, Math.PI * r * r / 16); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i * 4 - 318 - x, j * 4 - 318 - z); if (d < r + 2) s += want[j * N + i] * Math.min(area, (r + 2 - d) / 4); } return s; }
+  function around(x, z, r) { let s = 0; const i0 = Math.max(0, Math.floor((x - r - ORG) / 4)), i1 = Math.min(N - 1, Math.floor((x + r - ORG) / 4)), j0 = Math.max(0, Math.floor((z - r - ORG) / 4)), j1 = Math.min(N - 1, Math.floor((z + r - ORG) / 4)), area = Math.min(1, Math.PI * r * r / 16); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i * 4 + ORG + 2 - x, j * 4 + ORG + 2 - z); if (d < r + 2) s += want[j * N + i] * Math.min(area, (r + 2 - d) / 4); } return s; }
   /** Returns how many fall, or 0 when nobody sees it. */
   function hit(x, z, r, n, how, power = 0, dx = 0, dz = 0, real = 1) {
     if (ev >= EVENTS || !inside(x, 1, z, r + 14)) return 0; const have = around(x, z, r); if (have < 0.2) return 0; let p = n * X * share / have; if (p > 1) { if (n < 1e5) r *= Math.min(1.6, Math.sqrt(p)); p = 1; }
@@ -204,7 +204,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk, b
   const H = []; let heapN = 0, heapDirty = false, heapAt = new THREE.Vector3(1e9, 0, 0), now = 0;
   function bury(x, z, r, m) {
     const near = front[cellAt(x, z)] || a2[cellAt(x, z) * 4 + 3] > 60 ? 0.55 : 0.2; for (let k = m * near + rnd(); k >= 1; k--) {
-      const a = rnd() * 6.2832, d = Math.sqrt(rnd()) * (r + 1), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, c = cellAt(px, pz), f = ((pz - ORG) | 0) * 640 + ((px - ORG) | 0); if (c < 0 || !(signed[f] > 0.6)) continue;
+      const a = rnd() * 6.2832, d = Math.sqrt(rnd()) * (r + 1), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, c = cellAt(px, pz), f = ((pz - ORG) | 0) * N * CELL + ((px - ORG) | 0); if (c < 0 || !(signed[f] > 0.6)) continue;
       if (H.length >= T.heap * 1.1) unbury(0); const h = mound[c], up = Math.min(1.5, h * rnd() * 1.25); H.push({ x: px, z: pz, y: up + (groundY ? groundY(px, pz) : 0) + 0.02, a: rnd() * 6.2832, s: rnd(), f: rnd() * 6.2832, born: now + 2.5 + rnd() * 3, gone: 1e6, c }); mound[c] = Math.min(1.5, h + 0.045); sink(c); heapDirty = true;
     }
     for (let k = 0; k < H.length - T.heap; k++) if (H[k].gone > 1e5) H[k].gone = now;                                                    // the oldest sink out of the way

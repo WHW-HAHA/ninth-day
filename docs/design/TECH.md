@@ -35,6 +35,8 @@ docs/play/    成品页面 index.html + game.js
 
 ## 2. `src/shared/layout.js`
 
+> 这一节是第八街区。上海、东京和「怎么选地图」见第 10 节。
+
 从 `src/district.js` 里把布局抽成纯数据，**渲染和逻辑共用这一份**：
 
 - 路网 `RV`/`RH`、运河、两座桥、灯塔位置。
@@ -66,7 +68,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 - `gates[i]: { hp, maxHp, broken, hot }`
 - `field.haste`：全场丧尸此刻的走速倍数（`WAVES.pace`，按波次 1 → 1.3），画面里的步速要乘它；`field.drift, driftVersion, hunted` 见 8.10
 - `tower: { hp, maxHp, beams: [{ a 角度, k 亮度, on 停稳 }, …两道] }`（8.11；`beam` 等于 `beams[0].a`，只给没改完的页面用）
-- `players[slot]: { kind, x, z, y, ry, aim, hp, maxHp, down, respawnT, cd, heat, bot, name, gate, kills, score, merit, call, callT, upgrades }`
+- `players[slot]: { kind, arsenal, x, z, y, ry, aim, hp, maxHp, down, respawnT, cd, heat, bot, name, gate, kills, score, merit, call, callT, upgrades }`
 - `foes[]: { id, type('brute'|'spitter'|'boss'), x, z, ry, hp, maxHp, state }`
 - `flares[]`（照明弹区域）、`stats`（总击杀等）
 
@@ -352,6 +354,40 @@ sim.drainEvents()                      // 本步产生的事件数组
 5. 触屏传 `cmd.wide = true`；电脑按住 Ctrl 传 `manual`。
 6. 光柱读 `beams`；丧尸朝向读 `drift`；步速乘 `haste`；空袭落在楼上时爆炸画在屋顶高度。
 
+### 8.14 楼塌怎么同步（GDD C.27，C-083）
+
+| 文件 | 内容 |
+|---|---|
+| `src/ruin/rules.js` | `planOf(布局)` 把每栋楼切成约 6 米见方的开间（斜着的楼按自己的方向切）；`Ruin` 是一局里的毁坏：`hit(武器, x, y, z, 谁, dx, dz)`、`step(tick)`、`left[开间]` 剩几层、`high[格]` 瓦砾高度（分米） |
+| `src/sim/ruin.js` | 接进对局：`Ground`（一局自己的地图）、`createRuin(S)`（谁能打坏、砸到谁、踩低、上限）、`follower` / `follow`（跟着看的那一端） |
+| `src/game/ruin.js`、`ruin-walls.js`、`ruin-nav.js` | 页面一侧：把事件交给画面、声音、震动、物件、小地图、右键寻路、尸群的墙。不做任何决定，删掉它对局照样一样 |
+| `src/ruin/view.js`、`cut.js`、`skins.js`、`solid.js`、`shapes.js`、`matter.js`、`ash.js` | 碎块、断口、瓦砾、余烬和烟的画面和刚体；只在本机算，各端可以不一样 |
+
+- **地图不再是全局的**：服务器一个进程有很多局，所以对局里一律用 `S.L`（`new Ground(布局).V`），不要直接读 `shared/layout.js` 的 `layout.grid`。`S.L.base` 是没塌之前的样子；`grid.solid` 里 1 是墙，2 是高过胸口的瓦砾（挡子弹和灯，但站在上面的人看得见、打得着）。页面一次只有一局，`new Ground(L, true)` 直接改页面那份。
+- **服务器每帧发一小段字节**（`ruin.takeNews()`，夹在事件和正文之间）：哪个开间在哪一步要塌到第几层、朝哪边、谁打的；哪几格瓦砾被踩低了多少；墙上新开的洞。两端用同一份 `step()` 各自算出落点和高度，**不发碎块，也不发每一格落了多少**。平均每帧 2 字节，最多 33 字节；没有事发生时 1 个字节（长度 0）。
+- **中途加入、丢帧、切回页面**：完整状态里带一份 `ruin.snapshot()`（塌过的开间、耐久、瓦砾高度、还在空中的），画面直接摆成现状，不重放。
+- **核对**：每隔几秒的校验值里异或了 `ruinSum()`，对不上就重新要一份完整状态。
+- **确定性**：只用整数和加减乘除开方，方向用写死的 16 个（各家浏览器的 sin、cos 末位不同）；一步之内的顺序固定（先换地图，再算塌，再砸人，再踩低）；尸群换路只在 20 的倍数步，页面在同一步换。
+- **地图多大都行**：格数从 `L.grid.n` 取（第八街区 160，上海、东京 240），不写死坐标。
+- **开关**：`createSim({ ruins: false })` 时楼不受伤，其余照旧；没有楼被打中时，开和关的结果逐位一致。
+- 协议号升到 `last-street/7`；击杀事件的武器多了 `rubble`。
+
+### 8.15 军械体系（C-091）
+
+- **`players[].arsenal`**：`'cn'`、`'us'`、`'ru'`，画哪一套模型。只管外观，规则里没有一处读它。编号和缺省在 `src/shared/constants.js`（`ARSENALS`、`arsenalOf`，不认识的一律当 `cn`）。
+- **谁是哪一套**：网址带 `arsenal=`（门户给的），`sim.join(slot, { name, arsenal })` 记到座位上；电脑玩家是 `slot % 3`，所以每个关口三队正好各一套。真人离开后座位变回电脑的那一套；换一局跟着人走。
+- **网络**：协议号 `last-street/8`。不加字节：状态里和 `kind` 挤同一列（`kind | arsenal << 2`，很少变，平时不发）；进房间的 `hello` 里放在标志字节的第 1、2 位（第 0 位仍是「带了令牌」）。最多放得下四套。
+- **画面**：`models.js` 的四个函数多一个参数 `sys`；同一个兵种、队伍色、体系、远近只做一次，之后复制。
+
+### 8.16 三种兽（C-092，规则见 GDD C.32）
+
+- **规则**在 `src/sim/beasts.js`，只有 `CITY[城].beasts` 有内容的地图才建（`S.beasts`），第八街区一步都不走，随机数也不多取。`S.beasts.pack(关口, 几只)`、`.herd(关口, 几头)` 放一群；攻城兽由 `startBoss` 放，类型是 `siege`，凡是问「是不是最后那一只」的都用 `chief(type)`，不要写 `type === 'boss'`。
+- 三种都在 `state.foes` 里，多了状态 `stand run pounce`（犬）、`paw charge halt`（冲阵兽）、`ram hit rage charge`（攻城兽）。犬是 `soft`：像尸群一样，爆炸、霰弹、碾压碰到就死。
+- **找路**：犬每群一张自己的距离图（`scent`，全城最多每 5 步算一张，约 2 毫秒，平摊每步 0.07 毫秒）；冲阵兽用 `beastField`，攻城兽用 `roadField`，都已经把巷排除在外。
+- **事件**：`charge`（`x, z, a, r, w, ft`：从哪、朝哪、多远、半宽、几秒后）；兽的 `foeDie` 多一个 `w`（被什么打死的），画面靠它决定是倒还是飞。喊话 `siege`、`siegeRage`、`siegePlaza`。
+- **网络**：协议号 `last-street/9`。犬的位置隔一步发一次，画面按 0.24 秒以内的间隔补；其余每步都发。`foeDie` 带 `w` 的走单独的短编码（事件号 9）。
+- **画面**在 `src/game/beasts.js`：所有犬一次画完、所有冲阵兽一次画完、攻城兽一头，各带一层影子，一共 6 次绘制。它从 `actors.js` 手里把兽拿走（`split()`），别处要找兽就看 `actors.beasts.foes`；`arms.js` 经 `actors.foes.beasts` 找到它们，曳光才会打在身上。
+
 ## 9. 门户（C-076、C-082，`src/portal/`）
 
 世界和规则在 `EXPANSION.md` §3、§9、§10，文案在 `WORLD.md`，样子和文案的规则在 `.claude/skills/ls-portal/SKILL.md`。页面是 `docs/play/portal.html` + `portal.js` + `portal.css`，双击可开，不发任何网络请求。
@@ -401,3 +437,92 @@ index.html?from=portal&city=shanghai|tokyo|block8&arsenal=cn|us|ru&lang=zh|en&na
 参数顺序固定，用 `URLSearchParams` 编码：空格写成 `+`，中文是百分号编码，游戏要用 `new URLSearchParams(location.search).get('name')` 读，不要自己拆。`name` 最长 12 个字，什么字符都可能有，显示前要当纯文本处理；没登记过名字时没有这一项。`block8` 是训练，不计入战局。
 
 **测试钩子**：`__ready`（地球画出第一帧）；`__portal.hold(on)` 停住时钟和动画，`setTime(ms)`、`select(id | null)`、`order()`（新人的「先去训练」）、`go('intro' | 'login' | 'globe' | 'arsenal' | 'archive')`、`lang('zh' | 'en')`、`info()`。停住时每次调用都直接跳到最终姿态再画一帧，截图每次一样。
+
+## 10. 城市和地图（C-078，`src/shared/city/`、`src/sim/lines.js`）
+
+三张图共用一套规则：`block8`（第八街区，训练，640 米）、`shanghai.1`（上海 · 河口，960 米）、`tokyo.1`（东京 · 高架下，960 米）。编号是「城市.第几张」，只写城市名就是第一张。房子、地标、颜色属于城市（`layout.city`），摆在哪里属于地图（`layout.id`）。
+
+### 10.1 怎么选
+
+**页面**：放一个最小的模块，在所有别的 `import` 之前引入，因为很多模块一加载就按地图算东西：
+
+```js
+// src/game/city.js，main.js 的第一行 import './city.js'
+import { useCity } from '../shared/layout.js';
+useCity(new URLSearchParams(location.search).get('city'));      // 不认识的一律是 block8
+```
+
+联网时把同一个 id 交给会话：`connect({ …, city: layout.id })`（联网部分是单独打的包，自己不知道页面选了什么）。换城市要重新加载页面。旧的具名导入（`GATES`、`zones`、`grid`、`walkable`……）是活绑定，指向选中的图。
+
+**规则、服务器、工具**：`layoutOf('tokyo')` 拿布局；`createSim({ city: 'tokyo.1' })`；`new Room({ city })`；`node server/node.mjs` 按 `?city=` 分房间，城市对不上的页面会被拒（协议版本里含地图）。同一个进程可以同时有几张图。`server/worker.js`（Cloudflare 那份）还只开第八街区。
+
+**加一张图**：写 `tools/city-<名>.mjs`（设计：路、水、关口、地标、每块地盖什么），`node tools/city-make.mjs <名>` 生成 `src/shared/city/<名>.js`（不要手改），在 `layout.js` 的 `CITIES` 和 `constants.js` 的 `CITY` 各加一行，然后 `city-check`、`city-table`、`city-plan --v vN`、`balance --city <名>`。
+
+### 10.2 布局里有什么（给美术和画面）
+
+坐标都是米，北是 -z。`d`/`f` 是单位方向；`d` 在关口上指向城外。`free: true` 的图没有方格：`RV RH BX BZ CANAL HOSPITAL PARK` 是 `null`，用它们之前先看 `layout.free`。
+
+| 字段 | 内容 |
+|---|---|
+| `size`、`EDGE`、`LINE`、`grid.n` | 图的边长、可站的边界、墙的大致位置、每边几格（960 米是 240 格，格子永远 4 米）。**不要写死 160 / 320 / 640** |
+| `roads[]` | `{ id, name, kind, tier, half, pts }`：中心线、半宽；`tier` 是 `avenue` / `street` / `lane` |
+| `blocks[]`、`zones[]` | 地块多边形；街坊（一个配电箱）`{ kind, ring, blocks, relay, line }`，`line` 是它在哪一层后面 |
+| `buildings[]` | `{ x, z, w, d, f, ry, floors, h, kind, zone, top?, breaks? }`。`f` 是正面朝向，模型朝 +z 时转 `ry`。`breaks: false`（八层以上）不会塌 |
+| `walls[]` | 挡人的实体 `{ …同上, h, kind }`：`ring wall levee`（工事）`sluice`（闸）`bank`（河岸墙）`viaduct`（高架桥墩墙）`pier`（门楼的墩，高 12 米，**挡炮弹**）`garden`（巷子两边的院墙）`block` |
+| `towers[]` | 装甲塔楼 `{ house, name, duty, h }`，`house` 是 `buildings` 的序号；成对，都在 20 层以上，离街边至少 8 米 |
+| `rampart[]`、`edge[]`、`fences[]` | 工事巨构的中线（高、厚、几层甲板）、外缘线、栏线 |
+| `GATES[]` | 全部口子，外线在前：`{ line, no, back, x, z, d, half, door: { w, h }, out, name }`。`outer` 是外线有几个；`lines[]` 是每层的名字，`null` 表示只有一层（第八街区）；`back` 是它后面那一个 |
+| `kills[]` | 每个外闸的杀伤区 `{ gate, pts }`，闸外 2–72 米的梯形：画焦痕、尸堆、火 |
+| `spans[]` | 跨街结构 `{ kind, pts, y, h, w, gate? }`，`y` 是净高（都 ≥ 12 米）：`gate ring viaduct wall`（闸门上的桥身）`gatehouse`（门楼）`skybridge`（空中连廊）。规则里不挡人、不挡弹 |
+| `mouths[]` | 巷口 `{ x, z, d, half, road }`：挂牌子、灯笼、限高杆的地方 |
+| `fields[]`、`yards[]` | 射界（画线的硬地）、院子 |
+| `depots[]` | 多了 `line`（第几层）和 `guard`（守它的口子，-1 没有）；`always` 永远开，`air` 是游隼的 |
+| `cables[]`、`poles[]` | 配电箱到塔的电缆；`poles[k] = [x, z, 上一根]` |
+| `water[]`、`landmarks[]`、`helipad`、`share`、`bounds` | 水面多边形；地标 `{ type, kind, x, z, d?, pts?, role }`，`role` 写它在玩法上管什么；占地统计；墙内范围 |
+
+### 10.3 街道的规矩
+
+- 坦克和火箭车（半径大于 2 的车）**进不了巷**：巷的格子记在 `grid.narrow`，`closed` 对车算堵、`nav` 为 0。冲阵兽、攻城兽也不进（`field.js` 的 `beastField`），只有步兵和犬能走。
+- 门楼是两道错开的墩：两边房子退开成一个小院，人和坦克走 S 形穿过，炮弹被挡住。最长直线就是靠它截到 220 米以内。墩是固定体，不会升降。
+- 游隼飞 34 米高，高过 31 米的楼对它是墙（`airFree(x, z, r)`）；连廊都在 12–28 米，它从上面过。
+
+### 10.4 梯次防守（`src/sim/lines.js`，数值 `LINES`）
+
+每个口子有 `line`，几层、每层几个、什么形状由地图定，规则里没有「三」。
+
+- **里层的口子堵着时，尸潮不当它是墙，只当它是很贵的路**（`detour`），所以会先绕去开着的口子，绕不过才啃。
+- **一层失守**：这层倒了三分之一（`lost`）算失守，封回到只剩不到四分之一倒着（`back`）算夺回。状态在 `state.lines[k] = { down, of, lost }`，本地和联网都有；画失守的焦痕、火和灭灯就查 `state.lines[zones[i].line].lost`。第八街区是 `null`。自己算用 `linesOf(layout, gates)`。
+- **啃不动就转向**：口子前挤满 20 秒还剩三成五以上的血，尸潮放弃它 40 秒（`gate.firm`，联网也传），改去隔壁。
+- **静默分摊**：每层倒一部分，全图尸潮就快一点，全丢快 25%。
+- 事件：`lineLost`、`lineBack`（`line, down, of`）、`gateHeld`（`gate`）、`post`、`postBreak`（`id, x, z`）、`denied`（`why`）。喊话 `lineLost`、`lineBack` 带 `{ line }`。
+- **还没有按钮的两个接口**（`createSim()` 返回的对象上，成功返回 true；没有指令，还不走网络）：`reseal(slot, gate)` 花 120 战功立刻封回一个倒了的口子；`block(slot)` 步兵花 150 战功在面前的街上堆一道临时路障（500 血，最宽 30 米）。口子和临时路障合计最多 40 个。
+
+### 10.5 每张图自己的数（`constants.js` 的 `CITY`）
+
+`flow` 总量，`by[]` 每一波的倍数，`gates[]` 每个外闸分多少，`wave`、`lull` 波次和间歇的秒数，`boss` 攻城兽强度，`way` 它从多远走来。只调这些，兵种和武器三张图一样。`node tools/balance.mjs 16 0.5 1 1 16 --city shanghai --brief`（普通 16 局 + 高手 16 局），`--foot` 只用步兵，`--set CITY.shanghai.flow=1.1` 试数。报告里有每层第一次破、失守、夺回的时间，和每分钟开着的比例。
+
+### 10.6 图能做多大
+
+同一份设计等比缩放，30 个电脑玩家、街上保持约一万四千只，800 步（一步 50 毫秒）；机器上同时有别的程序在跑。
+
+| 图 | 边长 | 可走的格 | 规则每步 中位 / 平均 / 95% | 打包 | 重算流场 | 每步的包 平均 / 95% | 进场的全量包 |
+|---|---|---|---|---|---|---|---|
+| 第八街区 | 640 | 7,245 | 0.87 / 1.03 / 2.1 毫秒 | 0.43 | 4.5 毫秒 | 857 / 1,137 字节 | 8.5 KB |
+| 上海 | 640 | 4,330 | 0.99 / 1.23 / 2.8 | 0.35 | 2.9 | 768 / 1,079 | 6.4 KB |
+| 上海 | **960** | 9,191 | 1.04 / 1.44 / 2.9 | 0.48 | 6.6 | 795 / 1,078 | 9.5 KB |
+| 上海 | 1280 | 15,228 | 1.57 / 2.17 / 5.0 | 0.70 | 17.5 | 896 / 1,159 | 12.5 KB |
+| 东京 | 640 | 4,951 | 1.18 / 2.37 / 6.2 | 0.43 | 3.6 | 710 / 1,003 | 6.9 KB |
+| 东京 | **960** | 10,023 | 1.25 / 1.63 / 3.5 | 0.56 | 7.3 | 787 / 1,081 | 10.1 KB |
+| 东京 | 1280 | 16,557 | 1.78 / 2.42 / 5.4 | 0.80 | 15.6 | 914 / 1,227 | 13.1 KB |
+
+**用 960**：平均每步在 2 毫秒以内，包不比第八街区大。1280 平均超过 2 毫秒，重算一次流场要 16–18 毫秒，而且从外闸走到塔的路会长到坦克跑不过来。
+
+### 10.7 画面那边要改的（C-078 没有动 `src/game/`、`src/ruin/` 的画面）
+
+**C-090 已改完**，做法：`src/game/city.js` 是 `main.js` 的第一行引入，读 `?city=` 并 `useCity()`；`L.free` 为真就是城市（路不沿坐标轴、三道线），为假是第八街区，画面逐像素不变。城市的地面、楼、工事线、门楼、连廊、江河都由 `city-world.js` 按 `layout` 建，屋顶设备、街面标线、楼间电缆在 `city-dress.js`，小地图在 `city-map.js`。白昼和月光的影子贴图在城市里只罩镜头附近（`shadow-area.js`，走 26 米挪一次），塌楼时只重画这一块。口子和配电箱合成几个蒙皮网格（`bank.js`）。
+
+原来写死了 160 格 / 320 / 640 米的地方：`horde.js`（`N`、`ORG`、墙距图）、`crowd-sim.js`、`walker.js`、`swarm.js`、`sight-view.js`、`look.js`（`SEEN_AT`）、`gore.js`（`far`）、`nav.js`、`main.js`（`N`）、`world.js`（地面图、`BX/BZ` 的地块）。直接用方格名字的：`world.js`、`aim.js`、`arms.js`、`day-town.js`。镜头的边界、小地图、界面里的「10 个关口」和里层口子的提示也要按 `layout` 来。
+
+### 10.8 检查
+
+`node tools/city-check.mjs [城市]`（约 25 秒，含逐项证明第八街区布局没变）；`node tools/city-table.mjs` 出街宽、直线、开阔处、高低分布的实测表；`node tools/city-plan.mjs --v v2` 画俯视图到 `docs/play/draft/city/`。

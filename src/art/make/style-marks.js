@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { HANZI, LATIN } from './style-glyphs.js';
 import { SERIF, COND } from './style-font.js';
 
-const SIZE = 1024, CELL = 100, EM = 80, LW_PAD = 10, SPREAD = 8, INF = 1e20;
+// 图集 1024 见方不变；一格 72 像素、每行 14 个：汉字最多 10 行 = 140 个，下面留 3 行给西文（C-080 扩容；原来一格 100、每行 10 个、60 个字）
+const SIZE = 1024, PER = 14, CELL = 72, EM = 58, LW_PAD = 10, SPREAD = 8, INF = 1e20;
 let fonts = null, atlas = null;
 /** 把两种字体登记给页面。画图集之前等它；失败（太旧的浏览器）就用系统字体，不报错。 */
 export function loadMarkFonts() {
@@ -21,8 +22,8 @@ export function markAtlas() {
   if (atlas) return atlas;
   const cv = document.createElement('canvas'); cv.width = cv.height = SIZE; const g = cv.getContext('2d', { willReadFrequently: true }), glyph = {}; g.fillStyle = '#000'; g.fillRect(0, 0, SIZE, SIZE); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   g.font = `900 ${EM}px "LS Mark Serif","Noto Serif SC","Songti SC",SimSun,serif`;
-  [...HANZI].forEach((ch, i) => { const x = (i % 10) * CELL, y = Math.floor(i / 10) * CELL; g.fillText(ch, x + CELL / 2, y + (CELL - EM) / 2 + EM * 0.86); glyph[ch] = { u0: x / SIZE, v0: y / SIZE, u1: (x + CELL) / SIZE, v1: (y + CELL) / SIZE, w: CELL / EM, h: CELL / EM, adv: 1, cjk: 1 }; });
-  const fs = Math.round(EM / 0.7); g.font = `700 ${fs}px "LS Mark Cond","Barlow Condensed","Arial Narrow",sans-serif`; let x = 0, y = Math.ceil([...HANZI].length / 10) * CELL;
+  [...HANZI].forEach((ch, i) => { const x = (i % PER) * CELL, y = Math.floor(i / PER) * CELL; g.fillText(ch, x + CELL / 2, y + (CELL - EM) / 2 + EM * 0.86); glyph[ch] = { u0: x / SIZE, v0: y / SIZE, u1: (x + CELL) / SIZE, v1: (y + CELL) / SIZE, w: CELL / EM, h: CELL / EM, adv: 1, cjk: 1 }; });
+  const fs = Math.round(EM / 0.7); g.font = `700 ${fs}px "LS Mark Cond","Barlow Condensed","Arial Narrow",sans-serif`; let x = 0, y = Math.ceil([...HANZI].length / PER) * CELL;
   for (const ch of LATIN) { const m = g.measureText(ch), w = Math.ceil(m.width) + 2 * LW_PAD; if (x + w > SIZE) { x = 0; y += CELL; } g.fillText(ch, x + w / 2, y + LW_PAD + EM); glyph[ch] = { u0: x / SIZE, v0: y / SIZE, u1: (x + w) / SIZE, v1: (y + CELL) / SIZE, w: w / EM, h: CELL / EM, adv: m.width / EM }; x += w; }
   if (y + CELL > SIZE - 20) console.warn('标记图集放不下了：减字或缩小一格');
   g.fillRect(SIZE - 24, SIZE - 24, 24, 24);                                // 实心的一块：线、框、斜纹用

@@ -1,7 +1,7 @@
 // Players, elites and the boss: smooths the 10 Hz state into motion, predicts the player's own unit, and turns events into poses and effects.
 import * as THREE from 'three';
 import { layout as L } from '../shared/layout.js';
-import { UNITS, FOES, PLAYERS, UPGRADES } from '../shared/constants.js';
+import { UNITS, FOES, PLAYERS, UPGRADES, ARSENALS } from '../shared/constants.js';
 import { moveUnit } from '../sim/units.js';
 import * as X from './models.js';
 import { SMOKE, SPARK } from './fx.js';
@@ -48,9 +48,9 @@ export function createActors(scene, fx, tier = () => 'high') {
     fragmentShader: `varying vec2 q;varying vec4 c;varying float w;void main(){float r=length(q),k=1.-smoothstep(w*.5,w,abs(r-1.));float d=dot(q/max(r,.01),vec2(sin(c.w),cos(c.w)));k+=.8*step(.2,max(c.g,c.r))*smoothstep(.93,.95,d)*(1.-smoothstep(w,w*1.8,abs(r-1.-w)));gl_FragColor=vec4(c.rgb*k*(c.r<.2&&c.r>.1?.6:${RING_NIGHT}),1.);}` }));
   rings.frustumCulled = false; rings.layers.set(1); rings.renderOrder = 3; scene.add(rings);
 
-  function dress(u, kind, team) {
-    const key = kind + team; if (u.key === key) return; if (u.model) u.model.removeFromParent(); u.shown = false; u.key = key;
-    if (!u.bank[key]) { const m = MAKE[kind](X.TEAM[team]); m.traverse(o => { o.castShadow = false; }); u.bank[key] = m; } u.model = u.bank[key]; if (u.kind !== kind) u.floor = undefined; u.kind = kind; u.team = team; u.y = kind === 'owl' ? UNITS.owl.y : 0;
+  function dress(u, kind, team, sys) {
+    const key = kind + team + sys; if (u.key === key) return; if (u.model) u.model.removeFromParent(); u.shown = false; u.key = key;
+    if (!u.bank[key]) { const m = MAKE[kind](X.TEAM[team], sys); m.traverse(o => { o.castShadow = false; }); u.bank[key] = m; } u.model = u.bank[key]; if (u.kind !== kind) u.floor = undefined; u.kind = kind; u.team = team; u.y = kind === 'owl' ? UNITS.owl.y : 0;
   }
   /** The flat of a roof: roofAt() adds room for the lift housing on the tallest houses. */
   const topAt = (x, z) => { let h = 0; for (const b of L.stand ?? L.buildings) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) h = Math.max(h, b.h + 1); return h; };
@@ -94,13 +94,13 @@ export function createActors(scene, fx, tier = () => 'high') {
     /** Dawn: every special one still standing topples as the light arrives. */
     fall(delay) { A.over = true; for (const o of foes.values()) { o.dieT = t + delay(o.x, o.z); dying.push(o); } foes.clear(); },
     /** Build every model once before the match so that nothing stutters later. */
-    *warm() { for (const k of Object.keys(MAKE)) for (const m of ['me', 'mate', 'other']) { MAKE[k](X.TEAM[m]); yield; } for (let i = 0; i < 6; i++) { pools.brute.push(spawn('brute')); pools.spitter.push(spawn('spitter')); } yield; pools.boss.push(spawn('boss')); yield; },
+    *warm(mine = ARSENALS[0]) { for (const k of Object.keys(MAKE)) for (const m of ['me', 'mate', 'other']) for (const s of ARSENALS) if (m !== 'me' || s === mine) { MAKE[k](X.TEAM[m], s).userData.lite?.(m !== 'me'); yield; } for (let i = 0; i < 6; i++) { pools.brute.push(spawn('brute')); pools.spitter.push(spawn('spitter')); } yield; pools.boss.push(spawn('boss')); yield; },
     sync, predict,
     update(dt, time, state, slot, focus, radius, camera) {
       t = time; const goal = latest + Math.min(3, (time - arrived) * 10) - 1.05; if (Math.abs(goal - play) > 8) play = goal; else play += dt * 10 + (goal - play - dt * 10) * Math.min(1, dt * 6);
       { const u = units[slot]; fx.guard?.(u.x, u.y + 1, u.z, u.kind === 'owl' ? 5 : 6); } fx.quality(tier()); anim.begin(t, tier(), fx.far.d > 420, units); arms.begin(t, focus, radius, state); const armed = state.phase === 'wave' || state.phase === 'boss', mine = state.players[slot], bot = mine.bot; rings.material.uniforms.uPx.value = fx.uT ? camera.userData.px : 0.001;
       for (let i = 0; i < units.length; i++) {
-        const u = units[i], p = state.players[i], own = i === slot; dress(u, p.kind, own ? 'me' : p.gate === mine.gate ? 'mate' : 'other');
+        const u = units[i], p = state.players[i], own = i === slot; dress(u, p.kind, own ? 'me' : p.gate === mine.gate ? 'mate' : 'other', p.arsenal);
         if (own && !bot && me.live) { u.x = me.x; u.z = me.z; u.ry = me.ry; u.aim = me.aim; } else { u.tr.at(play); u.x = u.tr.x; u.z = u.tr.z; u.ry = u.tr.ry; u.aim = u.tr.aim; }
         if (u.kind === 'owl') { const dx = u.x - L.TOWER.x, dz = u.z - L.TOWER.z, d = Math.hypot(dx, dz); if (d < 12) { const a = d > 0.5 ? Math.atan2(dx, dz) : u.ry; u.x = L.TOWER.x + Math.sin(a) * 12; u.z = L.TOWER.z + Math.cos(a) * 12; } }      // round the lighthouse, never through it
         if (Math.hypot(u.x - u.lx, u.z - u.lz) > 12) { u.lx = u.x; u.lz = u.z; } const idt = dt > 0 ? 1 / dt : 0, vx = (u.mx = u.x - u.lx) * idt, vz = (u.mz = u.z - u.lz) * idt; u.vx = ease(u.vx, vx, dt, 8); u.vz = ease(u.vz, vz, dt, 8); u.speed = Math.hypot(u.vx, u.vz); u.dist += Math.hypot(u.x - u.lx, u.z - u.lz); u.lx = u.x; u.lz = u.z;
@@ -109,7 +109,7 @@ export function createActors(scene, fx, tier = () => 'high') {
         const vis = Math.abs(u.x - focus.x) < radius * 1.9 && Math.abs(u.z - focus.z) < radius * 1.5; if (u.kind === 'owl') { const roof = roofAt(u.x, u.z, 5), top = roofAt(u.x, u.z, 9), here = roofAt(u.x, u.z); u.floor = here ? topAt(u.x, u.z) : groundY(u.x, u.z); u.flat = roof === here; u.over = ease(u.over ?? 0, here ? 1 : 0, dt, 3); ringA[o + 1] = u.floor + 0.1;
           if (on) { const low = p.supply === 1 && u.flat && u.speed < 1.5 && t - u.shotT > 1.5; const out = p.call === 'wick'; u.y = ease(u.y, out ? (roof || u.floor) + 2.4 : low ? u.floor + 2.4 : Math.max(UNITS.owl.y, top + 3.5), dt, low && !out ? 1.1 : 2.2);      // always at the same height, but for the lift housing on the tallest houses: that stands higher than it flies
             if (!fx.whole()) under(u, own); } } else u.y = groundY(u.x, u.z);
-        anim.notice(u, p, vis); show(u, vis); if (vis) { if (u.kind === 'wick') u.model.userData.lite(!own && (tier() === 'low' || abs(u.x - focus.x) + abs(u.z - focus.z) > 90)); anim.pose(u, p, dt, armed, state.zones[zoneCirc(u.x, u.z)]?.dark, own); }
+        anim.notice(u, p, vis); show(u, vis); if (vis) { u.model.userData.lite?.(!own && (u.kind === 'wick' && tier() === 'low' || abs(u.x - focus.x) + abs(u.z - focus.z) > 90)); anim.pose(u, p, dt, armed, state.zones[zoneCirc(u.x, u.z)]?.dark, own); }
       }
       for (let i = 0; i < units.length; i++) { const p = state.players[i]; units[i].up_r = p.kind === 'rain' ? UPGRADES.rain[0][p.upgrades?.[0]]?.r ?? 1 : 1; } ra.needsUpdate = rc.needsUpdate = true; arms.frame(dt, state.players); props.frame(dt, t, units, foes, state.players); depots.frame(dt, t, state, units, slot, focus, radius);
       A.boss = null;

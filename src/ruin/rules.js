@@ -5,7 +5,7 @@
 // Rubble is a whole number of decimetres in each 4 m cell of layout.grid. One unit is one decimetre in one cell, 1.6 cubic metres; units are never made or lost except by a collapse and by feet and tracks (`books`).
 import { layout } from '../shared/layout.js';
 
-const N = 160, C = N * N, { floor, min, max, round, sqrt, abs, ceil } = Math;
+const { floor, min, max, round, sqrt, abs, ceil } = Math;       // n: cells from one end of a map to the other (layout.grid.n)
 export const FLOOR = layout.FLOOR_H, UNIT = 1.6, DT = 0.1;                 // metres a floor, cubic metres a unit, seconds a tick
 export const RUIN = {
   share: 0.3,                                                        // of the volume that comes down is solid
@@ -29,9 +29,9 @@ const SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];                      // +x, -x,
 /** Cuts a length into 6 m pieces; what is left over goes to the middle one. A house whose sides are no multiple of 3 m gets equal pieces of 4.5 to 9 m. [number of pieces, length of one, which one is wider, by how much]; the shaders work with the same four numbers (cut.js). */
 function cuts(len) { if (len % 3) { const n = max(1, round(len / 6)); return [n, len / n, 0, 0]; } const n = max(1, floor(len / 6)); return [n, 6, n >> 1, len - n * 6]; }
 const edge = (o, i) => i * o[1] + (i > o[2] ? o[3] : 0);
-/** Which buildings can come down. Never the hospital, the station and the shrine: people find their way by them. A map can spare any other one with `breaks: false`. The picture is cut within 206 m and counts floors in four bits, so whatever does not fit that stands for good. */
-const LASTS = ['hospital', 'station', 'shrine'];
-export const breaks = b => b.breaks !== false && !LASTS.includes(b.kind) && b.floors >= 1 && b.floors <= 15 && [b.x0, b.x1, b.z0, b.z1].every(v => abs(v) <= 206);
+/** Which buildings can come down. Never the hospital, the station and the shrine: people find their way by them. A map can spare any other one with `breaks: false`. Nor anything of more than eight floors (CITIES.md 0.6, rule 6): a tower that falls would bury a whole avenue. The picture is cut up to `reach` metres from the middle; whatever lies further out stands for good as well. */
+export const MOST = 8; const LASTS = ['hospital', 'station', 'shrine'];
+export const breaks = (b, reach = 206) => b.breaks !== false && !LASTS.includes(b.kind) && b.floors >= 1 && b.floors <= MOST && [b.x0, b.x1, b.z0, b.z1].every(v => abs(v) <= reach);
 /* A house may stand askew (free.js of the cities: x, z middle, w along the front, d deep, f out of the door). Its bays are cut in its own directions: the ground turned about the middle of the house until the house lies along
  * the axes. For a house that does so anyway that is the map itself. h: { cx, cz, ax, az, turned }; [ax, az] is where its x runs to on the map. */
 export const toHouse = (h, x, z) => { if (!h.turned) return [x, z]; const u = x - h.cx, v = z - h.cz; return [h.cx + u * h.ax + v * h.az, h.cz - u * h.az + v * h.ax]; };
@@ -47,25 +47,25 @@ const plans = new WeakMap();
  * cellBay: the bay under the middle of a cell or -1. open: rubble may lie here. L: a layout, or anything made from one (src/sim/ruin.js): `root` leads back to the map itself.
  */
 export function planOf(L) {
-  L = L.root ?? L; let P = plans.get(L); if (P) return P; const houses = [], bays = [], houseOf = new Int16Array(L.buildings.length).fill(-1), cellBay = new Int16Array(C).fill(-1), open = new Uint8Array(C), at = v => (v + 320) / 4 - 0.5;
+  L = L.root ?? L; let P = plans.get(L); if (P) return P; const N = L.grid.n, C = N * N, mid = N * 2 - 2, houses = [], bays = [], houseOf = new Int16Array(L.buildings.length).fill(-1), cellBay = new Int16Array(C).fill(-1), open = new Uint8Array(C), at = v => (v + N * 2) / 4 - 0.5;
   L.buildings.forEach((b, n) => {
-    if (!breaks(b)) return; const turned = !!b.f && (b.f[0] !== 0 || b.f[1] !== 1), cx = b.f ? b.x : (b.x0 + b.x1) / 2, cz = b.f ? b.z : (b.z0 + b.z1) / 2, W = b.f ? b.w : b.x1 - b.x0, D = b.f ? b.d : b.z1 - b.z0, x0 = b.f ? cx - W / 2 : b.x0, z0 = b.f ? cz - D / 2 : b.z0, kx = cuts(W), kz = cuts(D), nx = kx[0], nz = kz[0];
+    if (!breaks(b, N * 2 - 114)) return; const turned = !!b.f && (b.f[0] !== 0 || b.f[1] !== 1), cx = b.f ? b.x : (b.x0 + b.x1) / 2, cz = b.f ? b.z : (b.z0 + b.z1) / 2, W = b.f ? b.w : b.x1 - b.x0, D = b.f ? b.d : b.z1 - b.z0, x0 = b.f ? cx - W / 2 : b.x0, z0 = b.f ? cz - D / 2 : b.z0, kx = cuts(W), kz = cuts(D), nx = kx[0], nz = kz[0];
     const h = { id: houses.length, b, nx, nz, first: bays.length, count: nx * nz, x0, x1: x0 + W, z0, z1: z0 + D, cx, cz, ax: turned ? b.f[1] : 1, az: turned ? -b.f[0] : 0, turned, kx, kz }; houseOf[n] = h.id; houses.push(h);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const at = (p, q) => (p < 0 || q < 0 || p >= nx || q >= nz ? -1 : h.first + q * nx + p), X0 = x0 + edge(kx, i), X1 = x0 + edge(kx, i + 1), Z0 = z0 + edge(kz, j), Z1 = z0 + edge(kz, j + 1), [mx, mz] = toMap(h, (X0 + X1) / 2, (Z0 + Z1) / 2); bays.push({ id: bays.length, house: h.id, i, j, x0: X0, x1: X1, z0: Z0, z1: Z1, floors: b.floors, area: (X1 - X0) * (Z1 - Z0), nb: [at(i + 1, j), at(i - 1, j), at(i, j + 1), at(i, j - 1)], mx, mz }); }
-    for (let j = max(0, ceil(at(b.z0))); j <= min(N - 1, at(b.z1)); j++) for (let i = max(0, ceil(at(b.x0))); i <= min(N - 1, at(b.x1)); i++) { const [x, z] = toHouse(h, i * 4 - 318, j * 4 - 318); for (let k = h.first; k < h.first + h.count; k++) { const q = bays[k]; if (x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1) { cellBay[j * N + i] = k; break; } } }
+    for (let j = max(0, ceil(at(b.z0))); j <= min(N - 1, at(b.z1)); j++) for (let i = max(0, ceil(at(b.x0))); i <= min(N - 1, at(b.x1)); i++) { const [x, z] = toHouse(h, i * 4 - mid, j * 4 - mid); for (let k = h.first; k < h.first + h.count; k++) { const q = bays[k]; if (x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1) { cellBay[j * N + i] = k; break; } } }
   });
   // Rubble lies where people can walk, where a house has gone, and in the yards behind the barricade line or shut in between houses; not on the approach roads, not on a barricade, not at the foot of the lighthouse, not in water.
   const solid = [...L.buildings.filter((b, n) => houseOf[n] < 0), ...(L.walls ?? [])], { grid } = L;
-  for (let c = 0; c < C; c++) { const x = c % N * 4 - 318, z = floor(c / N) * 4 - 318, dx = x - L.TOWER.x, dz = z - L.TOWER.z, yard = !grid.walk[c] && !grid.solid[c] && (L.free ? !!L.closed?.[c] : (abs(x) > L.LINE || abs(z) > L.LINE) && abs(x) < L.EDGE + 4 && abs(z) < L.EDGE + 4);
+  for (let c = 0; c < C; c++) { const x = c % N * 4 - mid, z = floor(c / N) * 4 - mid, dx = x - L.TOWER.x, dz = z - L.TOWER.z, yard = !grid.walk[c] && !grid.solid[c] && (L.free ? !!L.closed?.[c] : (abs(x) > L.LINE || abs(z) > L.LINE) && abs(x) < L.EDGE + 4 && abs(z) < L.EDGE + 4);
     open[c] = (cellBay[c] >= 0 || (grid.walk[c] && !grid.outside[c] && grid.gate[c] === 255) || yard) && sqrt(dx * dx + dz * dz) > L.TOWER.r + 3 && !solid.some(b => x > b.x0 - 2 && x < b.x1 + 2 && z > b.z0 - 2 && z < b.z1 + 2 && touches(b, x, z, 1)) ? 1 : 0; }
   const cells = bays.map(() => []); cellBay.forEach((b, c) => { if (b >= 0) cells[b].push(c); }); let volume = 0; for (const b of bays) volume += b.area * b.floors * FLOOR * RUIN.share / UNIT;
-  const home = []; for (let c = 0; c < C; c++) if (grid.walk[c]) { const x = c % N * 4 - 318 - L.TOWER.x, z = floor(c / N) * 4 - 318 - L.TOWER.z; if (sqrt(x * x + z * z) < L.TOWER.r + 4) home.push(c); }
+  const home = []; for (let c = 0; c < C; c++) if (grid.walk[c]) { const x = c % N * 4 - mid - L.TOWER.x, z = floor(c / N) * 4 - mid - L.TOWER.z; if (sqrt(x * x + z * z) < L.TOWER.r + 4) home.push(c); }
   /* cells: under each bay. volume: units of rubble if everything came down. home: the cells at the foot of the lighthouse. */
-  P = { L, houses, bays, houseOf, cellBay, open, cells, BAYS: bays.length, volume, home }; plans.set(L, P); return P;
+  P = { L, N, C, around: aroundOf(N), houses, bays, houseOf, cellBay, open, cells, BAYS: bays.length, volume, home }; plans.set(L, P); return P;
 }
 /** Cells by distance, for finding the nearest free place. */
 const RINGS = []; for (let j = -14; j <= 14; j++) for (let i = -14; i <= 14; i++) RINGS.push([i, j, i * i + j * j]); RINGS.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
-const NB8 = [1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1];
+const aroundOf = N => [1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1];
 /** Windows side by side in a wall of this length: a hole is as wide as one of them. */
 export const panes = len => max(1, round(len / 3));
 export const tough = (b, k) => RUIN.tough[0] + RUIN.tough[1] * (b.floors - k);
@@ -84,7 +84,7 @@ function rnd() { rs = (rs + 0x6D2B79F5) | 0; let t = Math.imul(rs ^ (rs >>> 15),
  * may(bay, by): asked before a hit brings a floor down; false: it only cracks (src/sim/ruin.js keeps the books of a match).
  */
 export class Ruin {
-  constructor(on = null, plan = planOf(layout)) { this.on = on; this.plan = plan; const { BAYS, houses } = plan; this.left = new Uint8Array(BAYS); this.wear = new Uint8Array(BAYS); this.hole = new Uint8Array(BAYS); this.spot = new Uint8Array(BAYS); this.held = new Uint16Array(BAYS); this.doom = new Uint8Array(BAYS); this.gone = new Uint8Array(houses.length); this.high = new Uint8Array(C); this.dead = new Uint32Array(C); this.reset(); }
+  constructor(on = null, plan = planOf(layout)) { this.on = on; this.plan = plan; const { BAYS, houses, C, N } = plan; if (inQ.length < C + 2 * N) inQ = new Uint8Array(C + 2 * N); this.left = new Uint8Array(BAYS); this.wear = new Uint8Array(BAYS); this.hole = new Uint8Array(BAYS); this.spot = new Uint8Array(BAYS); this.held = new Uint16Array(BAYS); this.doom = new Uint8Array(BAYS); this.gone = new Uint8Array(houses.length); this.high = new Uint8Array(C); this.dead = new Uint32Array(C); this.reset(); }
   // left: floors standing. wear: damage to the floor hit last, in halves. hole: floor + 1 of a hole in the wall, with its side in the upper half (0: none). spot: which 3 m piece of that side. held: units lying on a stump.
   // doom: floors it is about to drop to, 255 if none. gone: the house is falling as a whole. high: rubble, decimetres.
   reset() { this.tick = 0; this.plan.bays.forEach((b, i) => { this.left[i] = b.floors; }); this.wear.fill(0); this.hole.fill(0); this.spot.fill(0); this.held.fill(0); this.doom.fill(255); this.gone.fill(0); this.high.fill(0); this.falls = []; this.drops = []; this.books = { made: 0, worn: 0 }; this.news = []; this.levels = new Set(); this.changed = 0; }
@@ -149,12 +149,12 @@ export class Ruin {
     if (to === 0) for (const c of this.plan.cells[i]) this.settle(c);                                                       // the ground it stood on is open now: heaps beside it may slide in
     if (!follow) this.support(houses[b.house], f.by);
   }
-  nearest(x, z) { const i = floor((x + 320) / 4), j = floor((z + 320) / 4); for (const [a, b] of RINGS) { const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= N || q >= N) continue; const t = q * N + p; if (this.free(t)) return t; } return -1; }
-  land(d) { const c = this.free(d.cell) ? d.cell : this.nearest(d.cell % N * 4 - 318, floor(d.cell / N) * 4 - 318); this.put(c, d.units); this.changed++; this.say({ t: 'land', cell: c, units: d.units, tick: this.tick, by: d.by, bay: d.bay }); this.settle(c); }
+  nearest(x, z) { const { N } = this.plan, i = floor((x + N * 2) / 4), j = floor((z + N * 2) / 4); for (const [a, b] of RINGS) { const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= N || q >= N) continue; const t = q * N + p; if (this.free(t)) return t; } return -1; }
+  land(d) { const { N } = this.plan, c = this.free(d.cell) ? d.cell : this.nearest(d.cell % N * 4 - N * 2 + 2, floor(d.cell / N) * 4 - N * 2 + 2); this.put(c, d.units); this.changed++; this.say({ t: 'land', cell: c, units: d.units, tick: this.tick, by: d.by, bay: d.bay }); this.settle(c); }
   put(c, u) { while (u > 0) { const k = min(u, 255 - this.high[c]); this.high[c] += k; u -= k; if (u) { this.settle(c); if (this.high[c] === 255) throw new Error('rubble over 25 m'); } } }
   /** Lets a heap slide until no two neighbouring cells differ by more than the slope allows. Whole units, fixed order. */
   settle(c) {
-    if (!this.free(c)) return; const H = this.high, Q = queue; let a = 0, z = 0; Q[z++] = c; inQ[c] = 1; for (const d of NB8) if (!inQ[c + d]) { Q[z++ & QM] = c + d; inQ[c + d] = 1; }
+    if (!this.free(c)) return; const H = this.high, Q = queue, NB8 = this.plan.around; let a = 0, z = 0; Q[z++] = c; inQ[c] = 1; for (const d of NB8) if (!inQ[c + d]) { Q[z++ & QM] = c + d; inQ[c + d] = 1; }
     while (a < z) { const p = Q[a++ & QM]; inQ[p] = 0; if (!H[p] || !this.free(p)) continue;
       for (;;) { let to = -1, most = 0; for (let k = 0; k < 8; k++) { const t = p + NB8[k], lim = k < 4 ? RUIN.slope : 40, e = H[p] - H[t] - lim; if (e > most && this.free(t) && (k < 4 || this.free(p + NB8[k === 4 || k === 6 ? 0 : 1]) && this.free(p + NB8[k < 6 ? 2 : 3]))) { most = e; to = t; } }
         if (to < 0) break; const m = (most + 1) >> 1; H[p] -= m; H[to] += m; if (this.treading) { this.levels.add(p); this.levels.add(to); } if (!inQ[to]) { inQ[to] = 1; Q[z++ & QM] = to; } for (const d of NB8) if (H[p + d] > H[p] && !inQ[p + d]) { inQ[p + d] = 1; Q[z++ & QM] = p + d; } } }
@@ -177,30 +177,30 @@ export class Ruin {
 
   /* ---------- feet, tracks, shovels ---------- */
   /** Wears a heap down by so many decimetres. The server keeps doing this under a crowd or a tank and tells the pages the new height. */
-  tread(c, dm = 1) { const k = min(dm, this.high[c]); if (!k) return 0; this.high[c] -= k; this.books.worn += k; this.changed++; this.levels.add(c); for (const d of NB8) if (this.high[c + d] - this.high[c] > RUIN.slope) { this.treading = true; this.settle(c + d); this.treading = false; } return k; }
-  total() { let n = 0; for (let c = 0; c < C; c++) n += this.high[c]; for (let i = 0; i < this.held.length; i++) n += this.held[i]; for (const d of this.drops) n += d.units; return n; }
+  tread(c, dm = 1) { const k = min(dm, this.high[c]); if (!k) return 0; this.high[c] -= k; this.books.worn += k; this.changed++; this.levels.add(c); for (const d of this.plan.around) if (this.high[c + d] - this.high[c] > RUIN.slope) { this.treading = true; this.settle(c + d); this.treading = false; } return k; }
+  total() { let n = 0; for (let c = 0; c < this.high.length; c++) n += this.high[c]; for (let i = 0; i < this.held.length; i++) n += this.held[i]; for (const d of this.drops) n += d.units; return n; }
 
   /* ---------- on the wire ---------- */
   /** Everything that has happened since the last call, or null. Encode it once for everybody. */
   takeNews() { const f = [], w = new Map(); for (const e of this.news) if (e.t === 'warn') f.push(e); else w.set(e.bay, e); if (!f.length && !w.size && !this.levels.size) return null;
-    const o = new Out(); o.vu(f.length); for (const e of f) o.u16(e.bay).u8(e.to | e.dir << 4).u8(e.tick - this.tick).u8(e.by); o.vu(w.size); for (const e of w.values()) o.u16(e.bay).u8(e.wear).u8(e.hole).u8(e.spot); o.vu(this.levels.size); for (const c of this.levels) o.u16(c).u8(this.high[c]); this.news.length = 0; this.levels.clear(); return o.done(); }
+    const o = new Out(); o.vu(f.length); for (const e of f) o.u16(e.bay).u8(e.to | e.dir << 4).u8(e.tick - this.tick).u8(e.by); o.vu(w.size); for (const e of w.values()) o.u16(e.bay).u8(e.wear).u8(e.hole).u8(e.spot); o.vu(this.levels.size); const wide = this.plan.C > 65536; for (const c of this.levels) (wide ? o.vu(c) : o.u16(c)).u8(this.high[c]); this.news.length = 0; this.levels.clear(); return o.done(); }
   /** On a page: take over what takeNews() sent. Call it after step(tick) of the same tick. */
-  apply(bytes) { const r = new In(bytes); for (let n = r.vu(); n > 0; n--) { const bay = r.u16(), q = r.u8(), t = this.tick + r.u8(), by = r.u8(), e = { t: 'warn', bay, to: q & 15, dir: q >> 4, tick: t, by }; this.doom[bay] = e.to; this.falls.push(e); this.say(e); } for (let n = r.vu(); n > 0; n--) { const i = r.u16(); this.wear[i] = r.u8(); this.hole[i] = r.u8(); this.spot[i] = r.u8(); this.say({ t: 'hurt', bay: i }); } for (let n = r.vu(); n > 0; n--) { const c = r.u16(); this.high[c] = r.u8(); this.changed++; } }
+  apply(bytes) { const r = new In(bytes); for (let n = r.vu(); n > 0; n--) { const bay = r.u16(), q = r.u8(), t = this.tick + r.u8(), by = r.u8(), e = { t: 'warn', bay, to: q & 15, dir: q >> 4, tick: t, by }; this.doom[bay] = e.to; this.falls.push(e); this.say(e); } for (let n = r.vu(); n > 0; n--) { const i = r.u16(); this.wear[i] = r.u8(); this.hole[i] = r.u8(); this.spot[i] = r.u8(); this.say({ t: 'hurt', bay: i }); } const wide = this.plan.C > 65536; for (let n = r.vu(); n > 0; n--) { const c = wide ? r.vu() : r.u16(); this.high[c] = r.u8(); this.changed++; } }
   /** The state in full, for somebody who joins late: bays that are not whole, what is on its way down, and the rubble. */
   snapshot() {
     const o = new Out(), { bays, BAYS } = this.plan; o.vu(this.tick).vu(this.books.made).vu(this.books.worn); let last = -1, n = 0; const touched = i => this.left[i] !== bays[i].floors || this.wear[i] || this.hole[i] || this.held[i] || this.doom[i] !== 255; for (let i = 0; i < BAYS; i++) if (touched(i)) n++; o.vu(n);
     for (let i = 0; i < BAYS; i++) if (touched(i)) { o.vu(i - last - 1); last = i; const more = this.wear[i] || this.hole[i] || this.held[i] || this.doom[i] !== 255; o.u8(this.left[i] | (more ? 16 : 0)); if (more) o.u8(this.wear[i]).u8(this.hole[i]).u8(this.spot[i]).u8(this.doom[i]).vu(this.held[i]); }
     const g = []; this.gone.forEach((v, i) => { if (v) g.push(i); }); o.vu(g.length); for (const i of g) o.vu(i);
-    o.vu(this.falls.length); for (const f of this.falls) o.u16(f.bay).u8(f.to | f.dir << 4).vu(f.tick - this.tick).u8(f.by); o.vu(this.drops.length); for (const d of this.drops) o.vu(d.tick - this.tick).u16(d.cell).vu(d.units).u8(d.by).u16(d.bay);
-    for (let c = 0; c < C;) { let s = c; while (s < C && !this.high[s]) s++; if (s === C) break; let e = s; while (e < C && this.high[e]) e++; o.vu(s - c + 1).vu(e - s); for (let k = s; k < e; k++) o.u8(this.high[k]); c = e; } o.vu(0); return o.done();
+    o.vu(this.falls.length); for (const f of this.falls) o.u16(f.bay).u8(f.to | f.dir << 4).vu(f.tick - this.tick).u8(f.by); o.vu(this.drops.length); for (const d of this.drops) (this.plan.C > 65536 ? o.vu(d.tick - this.tick).vu(d.cell) : o.vu(d.tick - this.tick).u16(d.cell)).vu(d.units).u8(d.by).u16(d.bay);
+    const { C } = this.plan; for (let c = 0; c < C;) { let s = c; while (s < C && !this.high[s]) s++; if (s === C) break; let e = s; while (e < C && this.high[e]) e++; o.vu(s - c + 1).vu(e - s); for (let k = s; k < e; k++) o.u8(this.high[k]); c = e; } o.vu(0); return o.done();
   }
   restore(bytes) {
     const r = new In(bytes), on = this.on; this.on = null; this.reset(); this.tick = r.vu(); this.books.made = r.vu(); this.books.worn = r.vu(); let at = -1; for (let n = r.vu(); n > 0; n--) { at += r.vu() + 1; const q = r.u8(); this.left[at] = q & 15; if (q & 16) { this.wear[at] = r.u8(); this.hole[at] = r.u8(); this.spot[at] = r.u8(); this.doom[at] = r.u8(); this.held[at] = r.vu(); } }
-    for (let n = r.vu(); n > 0; n--) this.gone[r.vu()] = 1; for (let n = r.vu(); n > 0; n--) { const bay = r.u16(), q = r.u8(); this.falls.push({ t: 'warn', bay, to: q & 15, dir: q >> 4, tick: this.tick + r.vu(), by: r.u8() }); } for (let n = r.vu(); n > 0; n--) this.drops.push({ tick: this.tick + r.vu(), cell: r.u16(), units: r.vu(), by: r.u8(), bay: r.u16() });
+    for (let n = r.vu(); n > 0; n--) this.gone[r.vu()] = 1; for (let n = r.vu(); n > 0; n--) { const bay = r.u16(), q = r.u8(); this.falls.push({ t: 'warn', bay, to: q & 15, dir: q >> 4, tick: this.tick + r.vu(), by: r.u8() }); } for (let n = r.vu(); n > 0; n--) this.drops.push({ tick: this.tick + r.vu(), cell: this.plan.C > 65536 ? r.vu() : r.u16(), units: r.vu(), by: r.u8(), bay: r.u16() });
     for (let c = 0;;) { const s = r.vu(); if (!s) break; c += s - 1; for (let n = r.vu(); n > 0; n--) this.high[c++] = r.u8(); } this.on = on; this.changed++; return this;
   }
 }
-const QM = 65535, queue = new Uint16Array(QM + 1), inQ = new Uint8Array(C + 2 * N);
+const QM = 65535, queue = new Uint32Array(QM + 1); let inQ = new Uint8Array(0);
 class Out { constructor() { this.a = []; } u8(v) { this.a.push(v & 255); return this; } u16(v) { this.a.push(v & 255, v >> 8 & 255); return this; } vu(v) { while (v > 127) { this.a.push(v & 127 | 128); v >>>= 7; } this.a.push(v); return this; } done() { return Uint8Array.from(this.a); } }
 class In { constructor(b) { this.b = b; this.n = 0; } u8() { return this.b[this.n++]; } u16() { return this.b[this.n++] | this.b[this.n++] << 8; } vu() { let x = 0; for (let s = 0; s < 35; s += 7) { const c = this.u8(); x |= (c & 127) << s; if (c < 128) break; } return x >>> 0; } }
 
@@ -218,7 +218,7 @@ const VEHICLE = { anvil: true, rain: true };
 /** Cost of a cell for a kind of mover. A cell where a house has come down altogether can be crossed like any heap. */
 export function cost(ruin, kind, c) { const { cellBay, L } = ruin.plan, b = cellBay[c]; if (b >= 0) { if (ruin.left[b] > 0) return Infinity; } else if (!L.grid.walk[c]) return Infinity; else if (VEHICLE[kind] && !L.grid.nav[c] && !beside(ruin, c)) return Infinity; return pace(kind, ruin.high[c]); }
 /** A cell next to a wall is too tight for a vehicle unless that wall is gone. */
-function beside(ruin, c) { const { cellBay, L } = ruin.plan; for (const d of NB8) { const b = cellBay[c + d]; if (b >= 0) { if (ruin.left[b] > 0) return false; } else if (!L.grid.walk[c + d]) return false; } return true; }
+function beside(ruin, c) { const { cellBay, L, around } = ruin.plan; for (const d of around) { const b = cellBay[c + d]; if (b >= 0) { if (ruin.left[b] > 0) return false; } else if (!L.grid.walk[c + d]) return false; } return true; }
 
 /**
  * The quickest way to a set of cells, weighed with cost(). Works in slices, so a page can spread one search over several frames: start(), then work(cells) until it returns true. No garbage.
@@ -226,12 +226,12 @@ function beside(ruin, c) { const { cellBay, L } = ruin.plan; for (const d of NB8
  */
 const SX = [1, -1, 0, 0, 1, 1, -1, -1], SZ = [0, 0, 1, -1, 1, -1, 1, -1], B = 512;
 export class Way {
-  constructor(kind) { this.kind = kind; this.dist = new Int32Array(C).fill(0x7fffffff); this.next = new Int32Array(C).fill(-1); this.D = new Int32Array(C); this.T = new Int32Array(C); this.w = new Float32Array(C); this.head = new Int32Array(B); this.fwd = new Int32Array(C); this.back = new Int32Array(C); this.busy = false; }
-  start(ruin, seeds) { this.D.fill(0x7fffffff); this.T.fill(-1); this.head.fill(-1); for (let c = 0; c < C; c++) this.w[c] = cost(ruin, this.kind, c); this.at = 0; this.held = 0; this.busy = true; for (const c of seeds) { this.D[c] = 0; this.link(c, 0); } }
+  constructor(kind, C = layout.grid.walk.length) { this.kind = kind; this.C = C; this.n = Math.sqrt(C); this.dist = new Int32Array(C).fill(0x7fffffff); this.next = new Int32Array(C).fill(-1); this.D = new Int32Array(C); this.T = new Int32Array(C); this.w = new Float32Array(C); this.head = new Int32Array(B); this.fwd = new Int32Array(C); this.back = new Int32Array(C); this.busy = false; }
+  start(ruin, seeds) { this.D.fill(0x7fffffff); this.T.fill(-1); this.head.fill(-1); for (let c = 0; c < this.C; c++) this.w[c] = cost(ruin, this.kind, c); this.at = 0; this.held = 0; this.busy = true; for (const c of seeds) { this.D[c] = 0; this.link(c, 0); } }
   link(c, d) { const q = d % B, h = this.head[q]; this.fwd[c] = h; this.back[c] = -1 - q; if (h >= 0) this.back[h] = c; this.head[q] = c; this.held++; }
   drop(c) { const f = this.fwd[c], b = this.back[c]; if (b < 0) this.head[-1 - b] = f; else this.fwd[b] = f; if (f >= 0) this.back[f] = b; this.held--; }
   work(budget = 1e9) {
-    if (!this.busy) return true; const { D, T, w } = this;
+    if (!this.busy) return true; const { D, T, w, n: N } = this;
     while (this.held && budget > 0) { const c = this.head[this.at % B]; if (c < 0) { this.at++; continue; } this.drop(c); budget--; const i = c % N, j = (c / N) | 0, d = D[c];
       for (let k = 0; k < 8; k++) { const x = i + SX[k], z = j + SZ[k]; if (x < 0 || z < 0 || x >= N || z >= N) continue; const t = z * N + x, m = w[t]; if (m === Infinity || k > 3 && (w[c + SX[k]] === Infinity || w[c + SZ[k] * N] === Infinity)) continue; const e = d + round((k < 4 ? 10 : 14) * (m + (w[c] === Infinity ? m : w[c])) / 2); if (e >= D[t]) continue; if (D[t] !== 0x7fffffff) this.drop(t); D[t] = e; T[t] = c; this.link(t, e); } }
     if (this.held) return false; this.busy = false; const a = this.dist, b = this.next; this.dist = this.D; this.next = this.T; this.D = a; this.T = b; return true;

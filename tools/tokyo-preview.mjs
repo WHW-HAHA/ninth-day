@@ -1,113 +1,109 @@
 // 东京素材的预览页（docs/play/draft/tokyo/preview.html）的源码，由 tools/tokyo-build.mjs 打包。只给素材册和验收图用，不进游戏。
-// 这里的布局是**示意**：照 CITIES.md §0.1 的草图随手摆的（S 形高架、六岔路口、弯街、斜穿的商店街、带角度的参道），真正的布局由 src/shared 的布局数据给。
+// 布局用 C-078 的东京（src/shared/city/tokyo.js）：路、街坊多边形、地标、路灯的位置都从那里来；楼的底面由 city-lots.js 从街坊切出来，地面由 city-ground.js 铺。
+// ?only=ground 只画地面。
 // 用的是游戏自己的材质和灯光（src/game/look.js、stage.js），所以这里看到的明暗就是接进游戏以后的明暗。
 // ?time=day|night  ?tier=high|pad  ?sheet=pencil|machiya|konbini|station|tower|props（只摆一排变体）  ?dark=0（不关任何街坊）
 import * as THREE from 'three';
+import { C } from '../src/art/tokens.js';
 import { Builder, rng } from '../src/builder.js';
 import { G, M, VOL, bakeLights, lampCones, streaks, C_TOWER, C_OFF } from '../src/game/look.js';
 import { createStage, TIERS } from '../src/game/stage.js';
 import { DAY, DU } from '../src/game/day.js';
 import { TK, DIM, pencil, wedge, machiya, konbini, station, pole, wires, vending, guardRail, holoSign, farBlock, droneGate, roofGear } from '../src/art/make/tokyo.js';
-import { curve, viaduct, train, platform, silentTower, scramble, zebra, torii, sando, shrine, shotArch, lanternString } from '../src/art/make/tokyo-land.js';
+import { curve, viaduct, train, platform, silentTower, scramble, zebra, torii, toro, camphor, shrine, shotArch, lanternString } from '../src/art/make/tokyo-land.js';
+import { perimeterLots, innerLots, footprints, overlaps, inside, edgeDist } from '../src/art/make/city-lots.js';
+import { cityGround } from '../src/art/make/city-ground.js';
+import PLAN from './tokyo-plan.json';
+import { tokyoFort } from '../src/art/make/tokyo-city.js';
+import { fortClass } from '../src/art/make/tokyo-fort.js';
+import { planCables, buildCables, zoneTexture, Lamps } from '../src/art/make/style-cables.js';
+import { loadMarkFonts, Marks, onWall, flat as mflat, LAYER } from '../src/art/make/style-marks.js';
+import { surface } from '../src/game/look.js';
+import { mass } from '../src/art/make/tokyo.js';
+import { sc } from '../src/art/make/tokyo-kit.js';
 import { SignList, signMesh, atlasTexture, paintAtlas, H } from '../src/art/make/tokyo-signs.js';
 import { box, flat, ribbon, prism, count } from '../src/art/make/tokyo-kit.js';
 
 const Q = new URLSearchParams(location.search), tier = TIERS[Q.get('tier')] ? Q.get('tier') : 'high', SHEET = Q.get('sheet'), PI = Math.PI;
-const NIGHT = NIGHT_SKY, SKY = DAY ? { bg: '#c3ccd2', fog: '#c3ccd2', sky: '#e6eef6', soil: '#8f8a84', hemi: 1.5, sun: '#fff3df', sunK: 3.0, ex: 0.92, fogK: 0.0011 } : NIGHT;   // 昼：雨后的白亮天（示意，正式的由接入的人定）
+const FORTM = !SHEET && Q.get('v1') !== '1', DUSK = Q.get('dusk') === '1';
+// 天色（预览里的示意，接入时写进这座城的天色表）。STYLE 0.3：白昼是高亮白灰 + 钴蓝的影子 + 深蓝天；黄昏是橙红天、深紫蓝的城、亮橙的受光边；夜是青黑到深蓝绿的底，一层冷青天光把受光面和背光面分成两级
+const T_DAY = { bg: '#2f62ad', fog: '#35588f', sky: '#8fb6ff', soil: '#5f7fc4', hemi: 1.55, sun: '#fff8ea', sunK: 3.6, ex: 0.9, fogK: 0.00025 }, T_DUSK = { bg: '#e8643a', fog: '#4a1f33', sky: '#6a4f9c', soil: '#2c2452', hemi: 1.05, sun: '#ff9440', sunK: 4.2, ex: 0.95, fogK: 0.00035 }, T_NIGHT = { bg: '#0b1017', fog: '#0e141b', sky: '#a9b6c6', soil: '#252d3a', hemi: 1.5, sun: '#c6d2e2', sunK: 2.0, ex: 1.42, fogK: 0.0008 };
+const NIGHT = FORTM ? T_NIGHT : NIGHT_SKY, SKY = DAY && FORTM ? (DUSK ? T_DUSK : T_DAY) : DAY ? { bg: '#c3ccd2', fog: '#c3ccd2', sky: '#e6eef6', soil: '#8f8a84', hemi: 1.5, sun: '#fff3df', sunK: 3.0, ex: 0.92, fogK: 0.0011 } : NIGHT;   // 昼：雨后的白亮天（示意，正式的由接入的人定）
 const stage = createStage(tier), { scene, camera, rig, renderer, look } = stage; stage.resize(); addEventListener('resize', stage.resize);
 scene.background = new THREE.Color(SKY.bg); scene.fog = new THREE.FogExp2(SKY.fog, SKY.fogK); const hemi = new THREE.HemisphereLight(SKY.sky, SKY.soil, SKY.hemi), sun = new THREE.DirectionalLight(SKY.sun, SKY.sunK); scene.add(hemi, sun); look.ex.value = SKY.ex; look.vg.value = DAY ? 0.42 : 0.85; look.day.value = DAY ? 1 : 0; look.sat.value = DAY ? 1 : 0.92; G.uDay.value = 0;
-sun.position.set(...(DAY ? [-150, 260, 170] : [170, 230, -120])); sun.castShadow = DAY; Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 800 }); sun.shadow.mapSize.setScalar(4096); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.12; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+sun.position.set(...(DAY ? (DUSK ? [-340, 80, 60] : [-150, 260, 170]) : [170, 230, -120])); sun.castShadow = DAY; Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 800 }); sun.shadow.mapSize.setScalar(4096); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.12; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 Object.assign(VOL, { min: [-264, 0, -264], size: [528, 20, 528], cell: 2 });
 const px4 = (...v) => { const t = new THREE.DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; }; G.tBlood.value = px4(0, 0, 0, 0);            // 游戏里这几张图由别的模块填；默认值的不透明度是 1，会被当成满街的血
-if (DAY) { DU.tGround.value = px4(255, 255, 0, 255); DU.tStain.value = px4(0, 0, 0, 0); DU.uHaze.value.set(SKY.bg); }
+if (DAY) { DU.tGround.value = px4(255, 255, 0, 255); DU.tStain.value = px4(0, 0, 0, 0); DU.uHaze.value.set(FORTM ? SKY.fog : SKY.bg); }
 
-const P = TK(DAY), b = new Builder(), R = rng(2050), S = new SignList(), out = { lights: [], lamps: [], pads: [], gables: [], hooks: [] }, o = { signs: S, out };
-let zoneOf = () => 0, beacon = [2, 60, 0], views = {};
+const P = TK(DAY); if (DUSK) P.lost = '#0e0914'; const b = new Builder(), R = rng(2050), S = new SignList(), out = { lights: [], lamps: [], pads: [], gables: [], hooks: [] }, o = { signs: S, out };
+let zoneOf = () => 0, beacon = [2, 60, 0], views = {}; const info2 = {};
 
-/* ================= 示意布局 ================= */
+/* ================= 布局：C-078 的东京（src/shared/city/tokyo.js）。路 = 中心线 + 宽，街坊 = 多边形；楼的底面由 city-lots.js 切出来 ================= */
 function city() {
-  const T = [2, 0], line = (pts, half, kind = '') => ({ cv: curve(pts, 3), half, kind });
-  const arms = [[[2, 0], [12, -52], [26, -100], [34, -150], [40, -230]], [[2, 0], [66, -22], [130, -34], [230, -56]], [[2, 0], [44, 46], [84, 104], [112, 230]], [[2, 0], [-10, 64], [-4, 140], [-22, 230]], [[2, 0], [-66, 24], [-138, 16], [-230, 44]], [[2, 0], [-44, -40], [-78, -104], [-104, -230]]].map((q, i) => line(q, i === 0 || i === 3 ? 7.5 : 6.5, 'arm'));
-  const lanes = [[[-150, -60], [-96, -50], [-44, -40]], [[30, -64], [70, -62], [108, -44], [130, -34]], [[130, -34], [150, 28], [122, 80], [84, 104]], [[-138, 16], [-150, 90], [-108, 150], [-22, 160], [30, 176]], [[44, 46], [98, 38], [150, 28]], [[-110, -168], [-30, -150], [40, -150], [124, -128], [190, -120]],
-    [[20, 28], [26, 60], [8, 84]], [[-58, -8], [-98, -2], [-112, 14]], [[70, -62], [74, -100], [70, -150]], [[108, -44], [116, -96], [124, -128]], [[-150, -60], [-158, -130], [-150, -200]], [[-66, 24], [-84, -20], [-96, -50]], [[150, 28], [200, 20]], [[84, 104], [140, 100], [200, 108]], [[-108, 150], [-120, 204]], [[-4, 140], [40, 138], [70, 150]]].map(q => line(q, 3.6, 'lane'));
-  const shoten = line([[-112, 52], [-62, 78], [-10, 100], [44, 114], [84, 104]], 3.6, 'shoten'), roads = [...arms, ...lanes, shoten];
-  const via = curve([[-250, -152], [-160, -130], [-82, -108], [-20, -95], [36, -100], [100, -90], [160, -74], [250, -58]], 2);
-  // 路口：高架和路相交的地方就是桥洞
-  const gaps = []; for (const r of roads) for (const q of r.cv.pts) { let d = 1e9; for (const v of via.pts) d = Math.min(d, Math.hypot(v[0] - q[0], v[1] - q[1])); if (d < 2.2 && !gaps.some(g => Math.hypot(g.x - q[0], g.z - q[1]) < 30)) gaps.push({ x: q[0], z: q[1], half: r.half }); }
-  // 街坊：二十四个，随手撒的种子，谁近归谁
-  const seeds = []; { const Z = rng(77); for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) if (i * 5 + k !== 12) seeds.push([-160 + k * 80 + Z.range(-22, 22), -160 + i * 80 + Z.range(-22, 22)]); }
-  zoneOf = (x, z) => { if (Math.abs(x) > 206 || Math.abs(z) > 206) return 255; let best = 0, bd = 1e9; for (let i = 0; i < seeds.length; i++) { const d = (seeds[i][0] - x) ** 2 + (seeds[i][1] - z) ** 2; if (d < bd) { bd = d; best = i; } } return best; };
-  const dark = Q.get('dark') === '0' ? [] : [5, 10, 15, 16, 3, 20, 22, 8];
+  const L = PLAN, T = [2, 0], ONLY = Q.get('only'), lm = t => L.landmarks.filter(q => q.type === t), hyp = Math.hypot, road = Object.fromEntries(L.roads.map(r => [r.id, r]));
+  { const zb = L.blocks.map((bl, i) => L.zones.find(z => z.blocks?.includes(i))?.id ?? 0), memo = new Map(); zoneOf = (x, z) => { if (Math.abs(x) > 206 || Math.abs(z) > 206) return 255; const key = Math.round(x / 4) * 1000 + Math.round(z / 4); let v = memo.get(key); if (v === undefined) { let bd = 1e9; v = 0; L.blocks.forEach((bl, i) => { const d = inside(x, z, bl) ? -1 : edgeDist(x, z, bl)[0]; if (d < bd) { bd = d; v = zb[i]; } }); memo.set(key, v); } return v; }; } const dark = Q.get('dark') === '0' ? [] : [3, 7, 12, 17, 21, 24, 9, 14, 5];
+  /* 地面：一张底、人行道、沥青、旧中线；路口、站前广场、神社院子是圆面 */
+  const court = lm('court')[0], fore = lm('station')[0], cross = lm('crossing')[0], G0 = cityGround(b, { lot: P.lot, walk: P.side, road: P.asphalt, paint: P.lane, court: P.gravel }, { roads: L.roads, bounds: L.bounds, discs: [{ x: T[0], z: T[1], r: cross.r, of: 'road' }, { x: fore.x, z: fore.z, r: fore.r, of: 'walk' }, { x: court.x, z: court.z, r: court.r, of: 'court' }] });
+  for (const [a, c] of cross.stripes) zebra(b, P, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, Math.atan2(c[1] - a[1], c[0] - a[0]) - PI / 2, hyp(c[0] - a[0], c[1] - a[1]) / 2, 4, G0.y.paint);
+  for (const a of [PI / 4, 3 * PI / 4]) for (const s of [-1, 1]) zebra(b, P, T[0] + Math.cos(a + PI / 2) * 21 * s, T[1] + Math.sin(a + PI / 2) * 21 * s, a, 11, 4, G0.y.paint);
+  info2.ground = count(b); views.tower = T; views.shrine = [court.x, court.z]; views.station = [fore.x, fore.z + 6];
+  const shop = curve(road.shop.pts, 3); views.shoten = (() => { const q = shop.pose(shop.len * 0.45); return [q.x, q.z]; })();
+  const vl = lm('viaduct'), via = curve(vl.find(q => q.kind === 'brick').pts, 3), gaps = vl.filter(q => q.kind === 'girder').map(q => ({ x: q.x, z: q.z, half: q.len / 2 }));
+  views.via = (() => { let best = [0, -90], bd = 1e9; for (let t = 20; t < via.len - 20; t += 6) { const q = via.pose(t); if (Math.abs(q.x) > 150) continue; let g = 1e9; for (const gp of gaps) g = Math.min(g, hyp(gp.x - q.x, gp.z - q.z)); const d = Math.abs(g - 26) + Math.abs(q.x + 30) * 0.2; if (d < bd) { bd = d; best = [q.x, q.z]; } } return best; })(); views.via2 = views.via;
+  { const keep = new Set(['shoten', 'via', 'tower', 'station', 'shrine'].flatMap(k => [zoneOf(views[k][0], views[k][1]), zoneOf(views[k][0], views[k][1] + 16), zoneOf(views[k][0], views[k][1] - 16)])); for (let t = 0; t < shop.len; t += 8) { const q = shop.pose(t); keep.add(zoneOf(q.x, q.z)); } const d2 = dark.filter(z => !keep.has(z)).slice(0, 5); dark.length = 0; dark.push(...d2); }
+  if (ONLY === 'ground') return { dark: [], nB: 0 };
 
-  /* 地面 */
-  b.box('ground', P.side, 0, -0.5, 0, 800, 0.5, 800);
-  for (const r of roads) { const w = r.half * 2 - (r.kind === 'arm' ? 3.6 : 0), n = Math.ceil(r.cv.len / 3); for (let i = 0; i < n; i++) { const a = r.cv.pose(i * 3 - 0.4), c = r.cv.pose(i * 3 + 3.4); ribbon(b, 'ground', P.asphalt, [a.x, 0.012, a.z], [c.x, 0.012, c.z], w); } }
-  prism(b, 'ground', P.asphalt, T[0], 0.013, T[1], 23, 0.001, 20);
-  const armAt = arms.map(r => { const q = r.cv.pose(20); return { a: Math.atan2(q.z - T[1], q.x - T[0]), half: r.half - 1.8 }; });
-  b.push(T[0], 0, T[1]); const corners = scramble(b, P, armAt, { r: 16 }); silentTower(b, P, { legs: corners, footR: 21, out }); b.pop(); beacon = out.beacon;
-
-  /* 占位：不许盖楼的地方 */
-  const pads = [], polys = [], inPoly = (x, z, pts) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; if ((c[0] - a[0]) * (z - a[1]) - (c[1] - a[1]) * (x - a[0]) > 0) return false; } return true; };
-  const rs = roads.flatMap(r => r.cv.pts.filter((q, i) => i % 1 === 0).map(q => [q[0], q[1], r.half])), vs = via.pts;
-  const clear = (x, z, m = 0.5) => { if (Math.hypot(x - T[0], z - T[1]) < 25) return false; for (const q of rs) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < (q[2] + m) ** 2) return false; for (const q of vs) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 8.2 ** 2) return false; for (const q of polys) if (inPoly(x, z, q)) return false; return true; };
-  const rect = (x, z, ry, w, d) => { const cs = Math.cos(ry), sn = Math.sin(ry); return [[-w / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]].map(([lx, lz]) => [x + cs * lx + sn * lz, z - sn * lx + cs * lz]); };
-  const placed = [], hit = (A, Bq) => {
-    // 分离轴：两边各自的边法线
-    for (const [p, q] of [[A, Bq], [Bq, A]]) for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length], nx = -(c[1] - a[1]), nz = c[0] - a[0]; let pl = 1e9, ph = -1e9, ql = 1e9, qh = -1e9; for (const v of p) { const t = v[0] * nx + v[1] * nz; pl = Math.min(pl, t); ph = Math.max(ph, t); } for (const v of q) { const t = v[0] * nx + v[1] * nz; ql = Math.min(ql, t); qh = Math.max(qh, t); } if (ph < ql + 0.05 || qh < pl + 0.05) return false; } return true; };
-  const free = (x, z, ry, w, d, m) => { if (Math.abs(x) > 198 || Math.abs(z) > 198) return null; const c = rect(x, z, ry, w, d); for (const [px, pz] of [...c, [x, z], ...c.map((q, i) => [(q[0] + c[(i + 1) % 4][0]) / 2, (q[1] + c[(i + 1) % 4][1]) / 2])]) if (!clear(px, pz, m)) return null; for (const q of placed) if (Math.abs(q.x - x) + Math.abs(q.z - z) < 44 && hit(c, q.c)) return null; return c; };
-  const put = (x, z, ry, w, d, c) => placed.push({ x, z, c });
-
-  /* 车站和站台、列车：贴着高架南侧 */
-  { const s = via.near(60, -96), q = via.pose(s), nx = Math.sin(q.ry), nz = Math.cos(q.ry), sg = nz > 0 ? 1 : -1, w = 34, d = 15, cx = q.x + sg * nx * (6.6 + d / 2), cz = q.z + sg * nz * (6.6 + d / 2), ry = Math.atan2(sg * nx, sg * nz);
-    b.push(cx, 0, cz, ry); station(b, P, R, w, d, o); b.pop(); polys.push(rect(cx, cz, ry, w + 2, d + 2), rect(cx + sg * nx * 14, cz + sg * nz * 14, ry, w, 14)); views.station = [cx + sg * nx * 12, cz + sg * nz * 12];
-    b.push(q.x, DIM.viaH, q.z, q.ry); platform(b, P, R, 46, o); b.pop(); train(b, P, R, via, s - 70, 6, { track: sg }); }
-  /* 神社和参道：和路网成一个角度 */
-  { const a0 = [118, 132], dir = Math.atan2(170 - 132, 172 - 118), len = 34, ry = Math.atan2(-Math.cos(dir), -Math.sin(dir)), ex = a0[0] + Math.cos(dir) * len, ez = a0[1] + Math.sin(dir) * len, w = 40, d = 38, cx = ex + Math.cos(dir) * d / 2, cz = ez + Math.sin(dir) * d / 2;
-    b.push(a0[0], 0, a0[1], ry); sando(b, P, R, len, o); b.pop(); b.push(cx, 0, cz, ry); shrine(b, P, R, w, d, o); b.pop(); polys.push(rect(cx, cz, ry, w + 1, d + 1), rect((a0[0] + ex) / 2, (a0[1] + ez) / 2, ry, 10, len + 2)); views.shrine = [cx - 6, cz - 4]; }
-  /* 路口的转角楼：两条路夹出来的楔形地块 */
-  { const as = [...armAt].sort((a, c) => a.a - c.a); as.forEach((m, i) => { const n2 = as[(i + 1) % as.length], a1 = m.a, a2 = n2.a + (i + 1 === as.length ? 2 * PI : 0), dl = a2 - a1, h1 = m.half + 3.4, h2 = n2.half + 3.4, r1 = Math.max(27, (h1 + h2 + 5) / (2 * Math.sin(dl / 2))), r2 = r1 + 17, pt = (r, a, lat) => [T[0] + Math.cos(a) * r - Math.sin(a) * lat, T[1] + Math.sin(a) * r + Math.cos(a) * lat];
-      let pts = [pt(r1, a1, h1), pt(r2, a1, h1), pt(r2, a2, -h2), pt(r1, a2, -h2)]; let ar = 0; pts.forEach((q, k) => { const c = pts[(k + 1) % 4]; ar += q[0] * c[1] - c[0] * q[1]; }); if (ar > 0) pts.reverse();
-      wedge(b, P, R, pts, pts.reduce((n, q) => n + q[1], 0) / 4 > T[1] + 4 ? 3 : 6 + Math.floor(R() * 4), o); polys.push([...pts]); }); }   // 塔南面的楼压低：镜头从南往北看，高楼会挡住路口
-  for (const q of polys) { let ar = 0; q.forEach((v, k) => { const c = q[(k + 1) % q.length]; ar += v[0] * c[1] - c[0] * v[1]; }); if (ar > 0) q.reverse(); }   // inPoly 要的方向
-
-  /* 沿街的楼：顺着每条路两侧一栋挨一栋排过去，朝向跟着路弯 */
-  const build = (x, z, ry, w, d, kind, fl, extra = {}) => { b.push(x, 0, z, ry); if (kind === 'machiya') machiya(b, P, R, w, d, { ...o, ...extra }); else if (kind === 'konbini') konbini(b, P, R, w, d, { ...o, ...extra }); else pencil(b, P, R, w, d, fl, { ...o, ...extra }); b.pop(); };
-  let nB = 0, nK = 0;
-  for (const r of [shoten, ...arms, ...lanes]) for (const sd of [-1, 1]) { let s = 5, prev = false; while (s < r.cv.len - 5) {
-    const q0 = r.cv.pose(s + 4), south = Math.cos(q0.ry) * sd > 0.4 && r.kind !== 'arm', old = Math.hypot(q0.x + 110, q0.z - 110) < 95 || q0.z < -120, km = r.kind !== 'arm' && R() < (south ? 0.8 : r.kind === 'shoten' ? 0.2 : old ? 0.55 : 0.12), kk = !km && r.kind !== 'shoten' && R() < 0.035, w = km ? R.pick([6, 7.5, 9]) : kk ? 12 : R.pick(r.kind === 'arm' ? [7.5, 9, 9, 12, 12] : [6, 6, 7.5, 9]), d = km ? R.pick([8, 9, 10]) : kk ? 11 : R.pick([11, 12, 13, 15]);
-    const q = r.cv.pose(s + w / 2), nx = Math.sin(q.ry) * sd, nz = Math.cos(q.ry) * sd, off = r.half + 0.7 + d / 2, x = q.x + nx * off, z = q.z + nz * off, ry = Math.atan2(-nx, -nz), c = free(x, z, ry, w, d, 0.4);
-    if (!c) { s += 1.5; prev = false; continue; }
-    const near = Math.hypot(x - T[0], z - T[1]), fl = south ? 2 : r.kind === 'arm' ? (z > T[1] + 12 && near < 75 ? 3 + Math.floor(R() * 2) : 5 + Math.floor(R() * (near < 90 ? 5 : 4))) : r.kind === 'shoten' ? 3 + Math.floor(R() * 2) : 3 + Math.floor(R() * R() * 5);
-    build(x, z, ry, w, d, km ? 'machiya' : kk ? 'konbini' : 'pencil', fl, kk ? { brand: nK++ % 3, above: R() < 0.5 ? 2 + Math.floor(R() * 3) : 0 } : km ? { open: r.kind === 'shoten' ? true : undefined } : { open: { l: !prev }, sign: r.kind === 'shoten' ? 2 : r.kind !== 'lane' ? 1 : undefined }); put(x, z, ry, w, d, c); nB++; prev = true; s += w + (R() < 0.12 ? R.range(0.6, 2) : 0.15);
-    if (r.kind !== 'arm' && R() < 0.07) { const vq = r.cv.pose(s - w - 0.2); b.push(vq.x + nx * (r.half + 0.25), 0, vq.z + nz * (r.half + 0.25), ry); vending(b, P, R, 2 + Math.floor(R() * 3), o); b.pop(); }
-  } }
-  /* 街坊里面：矮房子填进去 */
-  { const Z = rng(9); for (let x = -192; x < 196; x += 9.5) for (let z = -192; z < 196; z += 9.5) { const px = x + Z.range(-3, 3), pz = z + Z.range(-3, 3); let ry = 0, bd = 1e9; for (const r of roads) { const s = r.cv.near(px, pz), q = r.cv.pose(s), dd = Math.hypot(q.x - px, q.z - pz); if (dd < bd) { bd = dd; ry = q.ry + (Z() < 0.5 ? 0 : PI); } }
-      const km = Z() < 0.5, w = km ? 7 : Z.pick([6, 7.5, 9]), d = km ? 8 : 10, c = free(px, pz, ry, w + 0.6, d + 0.6, 0.6); if (!c) continue; build(px, pz, ry, w, d, km ? 'machiya' : 'pencil', 2 + Math.floor(Z() * 3), { sign: 0, open: false, floors: 1 + (Z() < 0.4) }); put(px, pz, ry, w, d, c); nB++; } }
-
-  /* 高架、无人机灯架 */
-  viaduct(b, P, R, via, { gaps, signs: S, out });
+  /* 地标 */
+  const arms = L.roads.flatMap(r => [r.pts[0], r.pts[r.pts.length - 1]].filter(q => hyp(q[0] - T[0], q[1] - T[1]) < cross.r + 6).map(q => Math.atan2(q[1] - T[1], q[0] - T[0]))).sort((a, c) => a - c), mids = arms.map((a, i) => { const c = arms[(i + 1) % arms.length] + (i === arms.length - 1 ? 2 * PI : 0); return (a + c) / 2; });
+  const legs = [0, 1, 2, 3].map(k => { const want = PI / 4 + k * PI / 2; let best = want, bd = 0.5; for (const m of mids) { const d = Math.abs(Math.atan2(Math.sin(m - want), Math.cos(m - want))); if (d < bd) { bd = d; best = m; } } return best; });
+  b.push(T[0], 0, T[1]); silentTower(b, P, { out, legs }); b.pop(); beacon = out.beacon;
+  viaduct(b, P, R, via, { gaps, signs: S, out }); { const tr = lm('train')[0]; if (tr) { const cv = curve(tr.pts, 3); train(b, P, R, cv, 1, Math.max(2, Math.floor((cv.len - 2) / 20.2))); } }
   for (let s = 40; s < via.len; s += 74) { const q = via.pose(s); if (Math.abs(q.x) > 215) continue; b.push(q.x, 0, q.z, q.ry + 0.5 * Math.sin(s)); droneGate(b, P, R, { span: 15, tilt: 0.9 }); b.pop(); }
+  const st = L.buildings.find(q => q.kind === 'station'), solid = []; const rect = (x, z, ry, w, d) => { const cs = Math.cos(ry), sn = Math.sin(ry); return [[-w / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]].map(([lx, lz]) => [x + cs * lx + sn * lz, z - sn * lx + cs * lz]); };
+  if (st) { b.push(st.x, 0, st.z, st.ry); station(b, P, R, st.w - 4, Math.max(st.d, 11), o); b.pop(); solid.push(rect(st.x, st.z, st.ry, st.w + 2, Math.max(st.d, 11) + 2)); const q = via.pose(via.near(st.x, st.z)); b.push(q.x, DIM.viaH, q.z, q.ry); platform(b, P, R, 46, o); b.pop(); }
+  const tg = lm('torii'), sd = tg[0]?.d ?? [0, 1]; tg.forEach((q, i) => { b.push(q.x, 0, q.z, Math.atan2(q.d[0], q.d[1])); torii(b, P, { s: i ? 0.8 : 1.15 }); b.pop(); });
+  b.push(court.x, 0, court.z, Math.atan2(-sd[0], -sd[1])); shrine(b, P, R, 30, 28, o); b.pop(); solid.push(rect(court.x, court.z, Math.atan2(-sd[0], -sd[1]), 34, 32));
+  lm('archgate').forEach((q, i) => { b.push(q.x, 0, q.z, Math.atan2(q.d[0], q.d[1])); shotArch(b, P, R, q.w, { ...o, i: i ? H.arch2 : H.arch }); b.pop(); });
+  for (let s = 14; s < shop.len - 12; s += 13) { const q = shop.pose(s), q2 = shop.pose(s + 7), h = road.shop.half + 0.2, [x0, z0] = [q.x + Math.sin(q.ry) * h, q.z + Math.cos(q.ry) * h], [x1, z1] = [q2.x - Math.sin(q2.ry) * h, q2.z - Math.cos(q2.ry) * h]; lanternString(b, P, [x0, 7.6, z0], [x1, 7.6, z1], 7); out.lights.push({ p: [(x0 + x1) / 2, 3.2, (z0 + z1) / 2], c: '#ff9a62', k: 120, r: 14 }); }
 
-  /* 商店街：两端拱门，上空灯笼串 */
-  for (const [s, i] of [[5, H.arch], [shoten.cv.len - 5, H.arch2]]) { const q = shoten.cv.pose(s); b.push(q.x, 0, q.z, q.ry + PI / 2); shotArch(b, P, R, shoten.half * 2, { ...o, i }); b.pop(); }
-  for (let s = 16; s < shoten.cv.len - 14; s += 13) { const q = shoten.cv.pose(s), q2 = shoten.cv.pose(s + 8), [x0, z0] = [q.x + Math.sin(q.ry) * 4.2, q.z + Math.cos(q.ry) * 4.2], [x1, z1] = [q2.x - Math.sin(q2.ry) * 4.2, q2.z - Math.cos(q2.ry) * 4.2]; lanternString(b, P, [x0, 7.6, z0], [x1, 7.6, z1], 7); out.lights.push({ p: [(x0 + x1) / 2, 3.2, (z0 + z1) / 2], c: '#ff9a62', k: 120, r: 14 }); }
-  views.shoten = (() => { const q = shoten.cv.pose(shoten.cv.len * 0.42); return [q.x, q.z]; })();
+  /* 楼：每个街坊沿边切一排临街地块，里面填矮房。一个街坊一种主屋面色 */
+  const keepOut = [...L.depots.map(d => [d.x, d.z, d.r + 1.5]), [L.helipad.x, L.helipad.z, L.helipad.r + 1.5], [fore.x, fore.z, fore.r + 1], [T[0], T[1], cross.r + 1], ...lm('archgate').map(q => [q.x, q.z, 5.5]), ...tg.map(q => [q.x, q.z, 6])];
+  const free = lot => { for (const q of [...lot.pts, [lot.x, lot.z]]) { for (const k of keepOut) if (hyp(q[0] - k[0], q[1] - k[1]) < k[2]) return false; const v = via.pose(via.near(q[0], q[1])); if (hyp(v.x - q[0], v.z - q[1]) < 6.6) return false; if (Math.abs(q[0]) > 206 || Math.abs(q[1]) > 206) return false; } return !solid.some(s => overlaps(lot.pts, s)); };
+  const themes = [[P.roof], [P.roofs[2]], [P.tile[0]]]; let nB = 0, nK = 0; const fp = [];
+  L.blocks.forEach((bl, bi) => { const zone = L.zones.find(z => z.blocks?.includes(bi)); if (!zone || zone.kind === 'core') return;
+    if (zone.kind === 'shrine') { const Z = rng(77 + bi); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of bl) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } for (let i = 0, n = 0; i < 400 && n < 16; i++) { const x = x0 + Z() * (x1 - x0), z = z0 + Z() * (z1 - z0); if (!inside(x, z, bl) || edgeDist(x, z, bl)[0] < 5 || hyp(x - court.x, z - court.z) < court.r + 6) continue; camphor(b, P, Z, x, z, 0.7 + Z() * 0.5); n++; } return; }
+    const ti = (bi * 7 + 3) % 5, th = ti < 2 ? 0 : ti < 4 ? 1 : 2, old = th === 2, Pb = { ...P, roofs: themes[th] }, front = perimeterLots(bl, { depth: old ? 10 : 12, minW: 6, maxW: old ? 9 : 11.5, seed: bi + 1, roads: L.roads, free }), back = innerLots(bl, front, { size: 7.4, seed: bi + 1, free, skip: 0.08 });
+    for (const lot of front) { const rk = road[lot.road]?.kind ?? 'alley', south = lot.n[1] < -0.4, near = hyp(lot.x - T[0], lot.z - T[1]), low = lot.z > T[1] + 12 && near < 100; fp.push(lot.pts);
+      if (lot.corner) { let fl = rk === 'avenue' ? 6 + Math.floor(R() * 3) : old ? 2 + Math.floor(R() * 2) : 4 + Math.floor(R() * 3); if (south && rk !== 'avenue') fl = Math.min(fl, 3); if (low) fl = Math.min(fl, 4); const pts = [...lot.pts]; let ar = 0; pts.forEach((q, k) => { const c = pts[(k + 1) % pts.length]; ar += q[0] * c[1] - c[0] * q[1]; }); if (ar > 0) pts.reverse(); wedge(b, Pb, R, pts, fl, o); nB++; continue; }
+      const shopSt = rk === 'shop', km = lot.w <= 10 && (shopSt ? south : R() < (old ? 0.75 : rk === 'alley' ? (south ? 0.7 : 0.25) : 0)), kk = !km && !shopSt && rk !== 'alley' && lot.w >= 9.5 && R() < 0.06;
+      const db = km ? Math.min(lot.d, 10) : kk ? Math.min(lot.d, 11) : lot.d, sh = (lot.d - db) / 2; b.push(lot.x + lot.n[0] * sh, 0, lot.z + lot.n[1] * sh, lot.ry);
+      if (km) machiya(b, Pb, R, lot.w, db, { ...o, open: shopSt ? true : undefined }); else if (kk) konbini(b, Pb, R, lot.w, db, { ...o, brand: nK++ % 3, above: R() < 0.5 ? 2 + Math.floor(R() * 3) : 0 });
+      else { let fl = shopSt ? 3 + Math.floor(R() * 2) : rk === 'avenue' ? 5 + Math.floor(R() * (near < 110 ? 5 : 4)) : rk === 'alley' ? 2 + Math.floor(R() * 3) : 3 + Math.floor(R() * 4); if (old) fl = Math.min(fl, 4); if (south) fl = Math.min(fl, rk === 'avenue' ? 6 : rk === 'alley' || shopSt ? 2 : 4); if (low) fl = Math.min(fl, 4); pencil(b, Pb, R, lot.w, db, fl, { ...o, sign: shopSt ? 2 : rk === 'alley' ? undefined : 1 }); }
+      b.pop(); nB++; if (rk === 'alley' && R() < 0.05) { b.push(lot.x + lot.n[0] * (lot.d / 2 + 0.55), 0, lot.z + lot.n[1] * (lot.d / 2 + 0.55), lot.ry); vending(b, P, R, 2 + Math.floor(R() * 3), o); b.pop(); } }
+    for (const lot of back) { fp.push(lot.pts); b.push(lot.x, 0, lot.z, lot.ry); if (old || R() < 0.55) machiya(b, Pb, R, lot.w, lot.d, { ...o, floors: 1 + (R() < 0.4), open: false }); else pencil(b, Pb, R, lot.w, lot.d, 2 + Math.floor(R() * 2), { ...o, sign: 0 }); b.pop(); nB++; } });
 
-  /* 电线杆：小街两侧交错，隔一根带路灯；杆子之间拉旧电线。大路只有带灯的杆子 */
-  for (const r of roads) { const lane = r.kind !== 'arm', step = lane ? 24 : 30; let last = [null, null];
-    for (let s = 12, k = 0; s < r.cv.len - 6; s += step / 2, k++) { const sd = k % 2 ? 1 : -1, q = r.cv.pose(s), nx = Math.sin(q.ry) * sd, nz = Math.cos(q.ry) * sd, off = lane ? r.half - 0.35 : r.half - 1.5, x = q.x + nx * off, z = q.z + nz * off; if (Math.abs(x) > 200 || Math.abs(z) > 200 || Math.hypot(x - T[0], z - T[1]) < 26) { last[k % 2] = null; continue; } let d = 1e9; for (const v of vs) d = Math.min(d, Math.hypot(v[0] - x, v[1] - z)); if (d < 9) { last[k % 2] = null; continue; }
-      let cross = false; for (const r2 of roads) if (r2 !== r) for (const v of r2.cv.pts) if ((v[0] - x) ** 2 + (v[1] - z) ** 2 < (r2.half + 1) ** 2) { cross = true; break; } if (cross) { last[k % 2] = null; continue; }
-      b.push(x, 0, z, Math.atan2(-nx, -nz)); const tp = pole(b, P, R, { out, arm: (lane ? k % 4 === 0 : k % 3 !== 2) ? 0 : undefined, box: lane ? undefined : false }); b.pop(); if (lane && last[k % 2]) wires(b, P, last[k % 2], tp); last[k % 2] = tp; } }
-  /* 大路边的护栏 */
-  for (const r of arms) for (let s = 34; s < r.cv.len - 20; s += 26) for (const sd of [-1, 1]) { const q = r.cv.pose(s), x = q.x + Math.sin(q.ry) * sd * (r.half - 1.7), z = q.z + Math.cos(q.ry) * sd * (r.half - 1.7); if (Math.abs(x) > 200 || Math.abs(z) > 200) continue; let d = 1e9; for (const v of vs) d = Math.min(d, Math.hypot(v[0] - x, v[1] - z)); if (d < 14) continue; b.push(x, 0, z, q.ry); guardRail(b, P, 10); b.pop(); }
-  /* 场地外：黑的方碑，零星冷白光点 */
-  { const Z = rng(5); for (let i = 0; i < 150; i++) { const a = Z() * 2 * PI, rr = 232 + Z() * 110, x = Math.cos(a) * rr * 1.15, z = Math.sin(a) * rr * 1.15; if (Math.abs(x) < 222 && Math.abs(z) < 222) continue; let d = 1e9; for (const v of vs) d = Math.min(d, Math.hypot(v[0] - x, v[1] - z)); if (d < 22) continue; b.push(x, 0, z, Z() * 0.6); farBlock(b, P, Z, 16 + Z() * 26, 16 + Z() * 26, z > 150 ? 8 + Z() * 14 : 18 + Z() * Z() * 90, { dots: Z() < 0.5 ? 1 + Math.floor(Z() * 3) : 0 }); b.pop(); } }
-  views.via = (() => { let best = null, bd = 1e9; for (let t = 20; t < via.len - 20; t += 6) { const q = via.pose(t); if (Math.abs(q.x) > 150 || dark.includes(zoneOf(q.x, q.z + 8))) continue; let g = 1e9; for (const gp of gaps) g = Math.min(g, Math.hypot(gp.x - q.x, gp.z - q.z)); const d = Math.abs(g - 26) + Math.abs(q.x + 30) * 0.2; if (d < bd) { bd = d; best = q; } } return [best.x, best.z]; })();
-  views.viaCam = (() => { const free = (x, z) => !polys.some(q => inPoly(x, z, q)); let best = null, bd = 1e9; for (let t = 20; t < via.len - 20; t += 3) { const q = via.pose(t); if (Math.abs(q.x) > 150 || dark.includes(zoneOf(q.x, q.z + 8))) continue; for (const dd of [34, 28, 22]) for (const dx of [-14, 0, 14]) { const cx = q.x + dx, cz = q.z + dd; let ok = true; for (let k = 0; k <= 12 && ok; k++) ok = free(cx + (q.x - cx) * k / 14, cz + (q.z + 5 - cz) * k / 14); if (!ok) continue; const sc2 = Math.abs(q.x + 20) * 0.2 - dd; if (sc2 < bd) { bd = sc2; best = [cx, cz, q.x, q.z]; } } } if (best) views.via2 = [best[2], best[3]]; return best ?? views.via; })(); views.tower = T; views.gap = (() => { const g = gaps.find(q => Math.abs(q.x - 26) < 30) ?? gaps[0]; return [g.x, g.z]; })();
-  { let d2; const keep = new Set(['shoten', 'via', 'via2', 'tower', 'station', 'shrine', 'gap'].filter(k => views[k]).flatMap(k => [zoneOf(views[k][0], views[k][1]), zoneOf(views[k][0], views[k][1] + 16)]));
-    for (let t = 0; t < shoten.cv.len; t += 8) { const q = shoten.cv.pose(t); keep.add(zoneOf(q.x, q.z)); keep.add(zoneOf(q.x, q.z - 14)); } d2 = dark.filter(z => !keep.has(z)).slice(0, 5); dark.length = 0; dark.push(...d2); }
-  return { dark, nB, gaps: gaps.length, roads: roads.length };
+  /* 路灯、石灯笼、树：布局给的位置；小街两侧再补不带灯的电线杆，拉旧电线 */
+  for (const q of L.props) { if (q.type === 'lamp' && q.kind === 'stone') { b.push(q.x, 0, q.z, q.ry ?? 0); toro(b, P, true); b.pop(); out.lights.push({ p: [q.x, 2, q.z], c: '#ff9d45', k: 14, r: 8 }); } else if (q.type === 'lamp') { b.push(q.x, 0, q.z, q.ry ?? 0); pole(b, P, R, { out, arm: 0, box: q.kind === 'street' && R() < 0.4 }); b.pop(); } else if (q.type === 'tree') camphor(b, P, R, q.x, q.z, q.kind === 'camphor' ? 1 : 0.6); }
+  for (const r of L.roads) { if (r.half > 5) continue; const cv = curve(r.pts, 3), last = [null, null]; for (let s = 9, k = 0; s < cv.len - 6; s += 12, k++) { const sd2 = k % 2 ? 1 : -1, q = cv.pose(s), x = q.x + Math.sin(q.ry) * sd2 * (r.half - 0.3), z = q.z + Math.cos(q.ry) * sd2 * (r.half - 0.3), v = via.pose(via.near(x, z));
+      if (hyp(v.x - x, v.z - z) < 9 || hyp(x - T[0], z - T[1]) < cross.r + 2 || L.roads.some(r2 => r2 !== r && edgeDist(x, z, [...r2.pts, ...[...r2.pts].reverse()])[0] < r2.half + 1)) { last[k % 2] = null; continue; } b.push(x, 0, z, Math.atan2(-Math.sin(q.ry) * sd2, -Math.cos(q.ry) * sd2)); const tp = pole(b, P, R, { out, box: R() < 0.3 }); b.pop(); if (last[k % 2]) wires(b, P, last[k % 2], tp); last[k % 2] = tp; } }
+  for (const r of L.roads) { if (r.half < 8) continue; const cv = curve(r.pts, 3); for (let s = 20; s < cv.len - 14; s += 26) for (const sd2 of [-1, 1]) { const q = cv.pose(s), x = q.x + Math.sin(q.ry) * sd2 * (r.half - 1.9), z = q.z + Math.cos(q.ry) * sd2 * (r.half - 1.9), v = via.pose(via.near(x, z)); if (hyp(v.x - x, v.z - z) < 14 || hyp(x - T[0], z - T[1]) < cross.r + 4) continue; b.push(x, 0, z, q.ry); guardRail(b, P, 10); b.pop(); } }
+  /* 场地外：又高又大的黑影，零星冷白光点 */
+  { const Z = rng(5); for (let i = 0; i < 150; i++) { const a = Z() * 2 * PI, rr = 232 + Z() * 110, x = Math.cos(a) * rr * 1.15, z = Math.sin(a) * rr * 1.15; if (Math.abs(x) < 222 && Math.abs(z) < 222) continue; const v = via.pose(via.near(x, z)); if (hyp(v.x - x, v.z - z) < 24) continue; b.push(x, 0, z, Z() * 0.6); farBlock(b, P, Z, 16 + Z() * 26, 16 + Z() * 26, z > 150 ? 8 + Z() * 14 : 18 + Z() * Z() * 90, { dots: Z() < 0.5 ? 1 + Math.floor(Z() * 3) : 0 }); b.pop(); } }
+  info2.footprints = footprints(fp.map(pts => ({ pts }))).length;
+  return { dark, nB, gaps: gaps.length, roads: L.roads.length, blocks: L.blocks.length };
+}
+
+
+/* ================= 层叠要塞（默认；?v1=1 看第一版的旧城）：搭法在 src/art/make/tokyo-city.js，这里只管把它放进场景 ================= */
+const MK = [], lostB = new Builder(); let FORT = null;
+function fort() {
+  fortClass(Q.get('cls') ?? 'soft'); const res = tokyoFort(b, PLAN, P, R, { cls: Q.get('cls') ?? 'soft', out, signs: S, groundCls: Q.get('g') ?? 'soft', lost: lostB, lostCls: 'lost', cut: Q.get('cut')?.split(',').map(Number) });
+  FORT = res; zoneOf = res.zoneOf; beacon = res.beacon ?? beacon; Object.assign(views, res.views); Object.assign(info2, res.info); MK.push(...res.marks);
+  /* 占位单位（?units=tower,under,…）：证明街上的单位看得见。两辆坦克大小的盒子、两个四人班 */
+  for (const name of (Q.get('units') ?? '').split(',').filter(Boolean)) { const v = views[name]; if (!v) continue; [[-5, -3], [6, 4]].forEach(([dx, dz], i) => { b.push(v[0] + dx, 0, v[1] + dz, 0.3 + i); box(b, 'metal', '#4c5646', 0, 0.5, 0, 6.8, 1.3, 3.3); box(b, 'metal', '#3c4438', 0.4, 1.8, 0, 3, 0.9, 2.4); box(b, 'metal', '#3c4438', -3, 2.05, 0, 4.4, 0.3, 0.3); b.pop(); });
+    [[-11, 5], [1, -6]].forEach(([dx, dz]) => { for (let k = 0; k < 4; k++) { b.push(v[0] + dx + (k % 2) * 1.6, 0, v[1] + dz + (k >> 1) * 1.6, 0); box(b, 'metal', '#c9c4b4', 0, 0, 0, 0.6, 1.75, 0.5); box(b, 'glow', P.lamp, 0, 1.75, 0, 0.5, 0.25, 0.5); b.pop(); } }); }
+  return { dark: [], nB: res.info.buildings };
 }
 
 /* ================= 素材图：一排变体 ================= */
@@ -125,12 +121,12 @@ function sheet(kind) {
 }
 
 /* ================= 合并成块（和 world.js 的 addTiles 同一个办法：134 米一块，镜头外的整块不画） ================= */
-const TILE = +(Q.get('tile') ?? 268);
-function addTiles(power) {
+const TILE0 = +(Q.get('tile') ?? (FORTM ? 402 : 268));   // 堡垒版：大类切 2×2 四块，不到 8000 三角形的小类整城一块，全城俯视 ≤ 30 次绘制
+function addTiles(power, src = b, TILE = TILE0) {
   const by = {}; let all = 0;
-  for (const cls of Object.keys(b.parts)) {
-    const { p, n, c } = b.parts[cls], bins = new Map(), mat = M[cls] ?? M.soft, needZ = cls === 'glow' || cls === 'facade' || cls === 'tower'; by[cls] = p.length / 9; all += p.length / 9;
-    for (let t = 0; t < p.length; t += 9) { const x = (p[t] + p[t + 3] + p[t + 6]) / 3, z = (p[t + 2] + p[t + 5] + p[t + 8]) / 3, k = Math.floor((x + 402) / TILE) * 100 + Math.floor((z + 402) / TILE); let a = bins.get(k); if (!a) bins.set(k, a = []); a.push(t); }
+  for (const cls of Object.keys(src.parts)) {
+    const { p, n, c } = src.parts[cls], bins = new Map(), mat = M[cls] ?? M.soft, needZ = cls === 'glow' || cls === 'facade' || cls === 'tower', T2 = FORTM && p.length / 9 < 8000 ? 1e6 : TILE; by[cls] = p.length / 9; all += p.length / 9;
+    for (let t = 0; t < p.length; t += 9) { const x = (p[t] + p[t + 3] + p[t + 6]) / 3, z = (p[t + 2] + p[t + 5] + p[t + 8]) / 3, k = Math.floor((x + 402) / T2) * 100 + Math.floor((z + 402) / T2); let a = bins.get(k); if (!a) bins.set(k, a = []); a.push(t); }
     for (const list of bins.values()) {
       const V = list.length * 3, gp = new Float32Array(V * 3), gn = new Int8Array(V * 4), gc = new Uint16Array(V * 4), gz = needZ ? new Uint8Array(V) : null; let v = 0;
       for (const t of list) { const zc = needZ ? power(cls, (p[t] + p[t + 3] + p[t + 6]) / 3, (p[t + 1] + p[t + 4] + p[t + 7]) / 3, (p[t + 2] + p[t + 5] + p[t + 8]) / 3) : 0; for (let k = 0; k < 3; k++, v++) { const s = t + k * 3; for (let q = 0; q < 3; q++) { gp[v * 3 + q] = p[s + q]; gn[v * 4 + q] = Math.round(n[s + q] * 127); gc[v * 4 + q] = Math.min(1, c[s + q]) * 65535; } gc[v * 4 + 3] = 65535; if (gz) gz[v] = zc; } }
@@ -141,7 +137,7 @@ function addTiles(power) {
   return { by, all };
 }
 
-const info = SHEET ? sheet(SHEET) : city(), tr = addTiles((cls, x, y, z) => (cls === 'tower' ? C_TOWER : Math.hypot(x - beacon[0], z - beacon[2]) < 9 && y > 30 ? C_TOWER : zoneOf(x, z) === 255 ? C_OFF : zoneOf(x, z)));
+const info = SHEET ? sheet(SHEET) : FORTM ? fort() : city(), tr = addTiles((cls, x, y, z) => (cls === 'tower' ? C_TOWER : Math.hypot(x - beacon[0], z - beacon[2]) < 9 && y > 30 ? C_TOWER : zoneOf(x, z) === 255 ? C_OFF : zoneOf(x, z)));
 const atlas = paintAtlas(), signs = signMesh(S, (x, y, z) => { const q = zoneOf(x, z); return q === 255 ? C_OFF : q; }, { map: atlasTexture(atlas), tCirc: G.tCirc, uClk: G.uClk, day: DAY ? 1 : 0, k: DIM.neon }); for (const m of signs) scene.add(m);
 const circ = (x, z) => { const q = zoneOf(x, z); return q === 255 ? C_OFF : q; };
 const baked = [...out.lamps.map(l => ({ p: l.p, circ: circ(l.p[0], l.p[2]), c: '#ff9d45', k: 275, r: 34, to: [l.p[0], 0, l.p[2]], ang: 1.35, pen: 0.733 })), ...out.lights.map(l => ({ p: l.p, circ: l.tower ? C_TOWER : circ(l.p[0], l.p[2]), c: l.c, k: l.k, r: l.r }))];
@@ -150,15 +146,49 @@ let power = null; if (!DAY) { power = bakeLights(baked, zoneOf); for (const z of
 
 /* ================= 镜头和量数 ================= */
 let free = null;
-function frame() { if (free) { camera.fov = free.fov ?? 30; camera.position.set(...free.pos); camera.lookAt(...free.look); camera.near = 2; camera.far = 1400; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); scene.fog.density = SKY.fogK * 190 / Math.max(120, Math.hypot(free.pos[0] - free.look[0], free.pos[1] - free.look[1], free.pos[2] - free.look[2])); } else { camera.fov = 30; rig.update(0.016, at.x, at.z, true); scene.fog.density = SKY.fogK * 190 / rig.d; } stage.render(); }
+function frame() { if (free) { camera.fov = free.fov ?? 30; camera.position.set(...free.pos); camera.lookAt(...free.look); camera.near = 2; camera.far = 5000; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); scene.fog.density = SKY.fogK * 190 / Math.max(120, Math.hypot(free.pos[0] - free.look[0], free.pos[1] - free.look[1], free.pos[2] - free.look[2])); } else { camera.fov = 30; rig.update(0.016, at.x, at.z, true); scene.fog.density = SKY.fogK * 190 / rig.d; } stage.render(); }
 const at = { x: 2, z: 0 };
 window.__view = v => { free = null; rig.wantMap = false; rig.zoom = v.zoom ?? 1; if (v.mode === 'map') rig.wantMap = true; else if (v.mode === 'free') free = v; if (v.at) { const q = typeof v.at === 'string' ? views[v.at] : v.at; at.x = q[0]; at.z = q[1]; } if (v.mode === 'free' && typeof v.look === 'string') { const q = views[v.look]; free = { ...v, look: [q[0] + (v.dl?.[0] ?? 0), v.dl?.[1] ?? 3, q[1] + (v.dl?.[2] ?? 0)], pos: v.from && views[v.from] ? [views[v.from][0], v.pos[1], views[v.from][1]] : [q[0] + v.pos[0], v.pos[1], q[1] + v.pos[2]] }; } frame(); frame(); return true; };
 window.__count = () => { const c = stage.census(), sc = c.calls.filter(q => q.k.startsWith('scene')); return { draws: sc.reduce((n, q) => n + q.calls, 0), tris: sc.reduce((n, q) => n + q.tris, 0), city: sc.filter(q => / city | tokyo-/.test(q.k)).reduce((n, q) => n + q.calls, 0), cityTris: sc.filter(q => / city | tokyo-/.test(q.k)).reduce((n, q) => n + q.tris, 0) }; };
 /** 有彩度的像素占多少（STYLE.md §2 的颜色纪律）：最大通道比最小通道高出 0.22 以上、且不太暗的算有彩度。 */
 window.__chroma = () => { frame(); const c = document.createElement('canvas'), w = c.width = 480, h = c.height = Math.round(480 * innerHeight / innerWidth), g = c.getContext('2d'); g.drawImage(renderer.domElement, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let n = 0, am = 0, lum = []; for (let i = 0; i < d.length; i += 4) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mx > 64 && (mx - mn) / 255 > 0.22) { n++; const r = d[i], g2 = d[i + 1], b2 = d[i + 2], hue = mx === r ? ((g2 - b2) / (mx - mn)) * 60 : 999; if (hue >= 16 && hue <= 55) am++; } lum.push(mx); } lum.sort((a, c2) => a - c2); return { chroma: +(n / (w * h) * 100).toFixed(2), amber: +(am / (w * h) * 100).toFixed(2), other: +((n - am) / (w * h) * 100).toFixed(2), median: +(lum[lum.length >> 1] / 255).toFixed(3) }; };
 window.__atlas = () => atlas.toDataURL('image/png');
-window.__info = { ...info, tris: tr, signs: S.n, signQuads: S.n / 2, lights: out.lights.length, lamps: out.lamps.length, pads: out.pads.length, gables: out.gables.length, hooks: out.hooks.length, total: count(b) + S.n };
+/* 玩法自检（CITIES 0.6 #4）：沿所有街每 14 米放一个游戏镜头，数有几栋 30 米以上的楼挡在镜头和街面之间（进游戏会被淡出的）。 */
+window.__fade = () => { const tall = window.__info.tall ?? [], hist = {}; let max = 0, worst = null, nView = 0; for (const r of PLAN.roads) { const cv = curve(r.pts, 3); for (let s2 = 4; s2 < cv.len; s2 += 14) { const q = cv.pose(s2); free = null; rig.wantMap = false; rig.zoom = 1; rig.update(0.016, q.x, q.z, true); camera.updateMatrixWorld(); const cp = camera.position; let n = 0;
+  for (const t of tall) { let hit = false; for (const [dx, dz] of [[0, 0], [10, 0], [-10, 0], [0, 8], [0, -8], [18, 0], [-18, 0]]) { const gx = q.x + dx, gz = q.z + dz; if (Math.hypot(gx - t.x, gz - t.z) < t.r + 1) continue; const u0 = Math.max(0, 1 - t.h / cp.y), ax = cp.x + (gx - cp.x) * u0, az = cp.z + (gz - cp.z) * u0, ex = gx - ax, ez = gz - az, l2 = ex * ex + ez * ez || 1, u = Math.max(0, Math.min(1, ((t.x - ax) * ex + (t.z - az) * ez) / l2)); if (Math.hypot(ax + ex * u - t.x, az + ez * u - t.z) < t.r) { hit = true; break; } } if (hit) n++; }
+  hist[n] = (hist[n] ?? 0) + 1; nView++; if (n > max) { max = n; worst = [Math.round(q.x), Math.round(q.z)]; } } } return { views: nView, max, worst, hist, tall: tall.length, camY: Math.round(camera.position.y) }; };
+window.__info = { ...info, ...info2, tris: tr, signs: S.n, signQuads: S.n / 2, lights: out.lights.length, lamps: out.lamps.length, pads: out.pads.length, gables: out.gables.length, hooks: out.hooks.length, total: count(b) + S.n };
 if (Q.get('map') === '1') rig.wantMap = true; if (Q.get('at')) [at.x, at.z] = Q.get('at').split(',').map(Number);
 addEventListener('wheel', e => { rig.zoom = Math.min(3, Math.max(0.4, rig.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); }); let drag = null; addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; }); addEventListener('pointerup', () => { drag = null; }); addEventListener('pointermove', e => { if (!drag) return; const k = rig.d * 0.0011; at.x -= (e.clientX - drag[0]) * k; at.z -= (e.clientY - drag[1]) * k * 1.3; drag = [e.clientX, e.clientY]; }); addEventListener('keydown', e => { if (e.key === 'm') rig.wantMap = !rig.wantMap; });
 let t0 = performance.now(); (function loop() { const t = performance.now(); G.uClk.value = (t / 1000) % 1000; t0 = t; if (!window.__still) frame(); requestAnimationFrame(loop); })();
-frame(); frame(); window.__ready = true;
+/* ---- 要塞的几样不进合并网格的东西：墙外失守区（一次绘制）、粗电缆、探照灯、方碑和天轨、注视 ---- */
+if (FORT) {
+  const lt = addTiles(() => 0, lostB, 1e6); window.__info.lostTris = lt.all;
+  const zt = zoneTexture(64); zt.set(new Array(64).fill(1)); window.__cable = FORT.cable; const plan = planCables({ ...FORT.cable, maxSpan: 46, weight: (a, c) => (a.y < 12.9 || c.y < 12.9 ? 0.7 : 1) }), cl = new Lamps(), cb = buildCables(plan, { circ: zt.uniform, day: DAY, lamps: cl, width: 0.24, maxWires: 4, sag: 1.2 }); cb.mesh.name = 'city'; scene.add(cb.mesh); if (cl.count) scene.add(cl.build({ circ: zt.uniform, day: DAY })); window.__info.cables = { spans: plan.spans.length, missed: plan.missed.length, tris: cb.tris, len: Math.round(cb.length) };
+  if (!DAY || DUSK) { const v = [], c = [], col = new THREE.Color(C.tkSearch).multiplyScalar(DUSK ? 0.1 : 0.11); for (const bm of FORT.beams) { const [dx, dy, dz] = bm.d, l = Math.hypot(dx, dz) || 1, sx = -dz / l, sz = dx / l, Lb = 62, e = [bm.p[0] + dx * Lb, bm.p[1] + dy * Lb, bm.p[2] + dz * Lb]; for (const [ox, oy, oz] of [[sx, 0, sz], [0, 1, 0]]) { const w0 = 0.4, w1 = 3.6, A = [bm.p[0] - ox * w0, bm.p[1] - oy * w0, bm.p[2] - oz * w0], Bq = [bm.p[0] + ox * w0, bm.p[1] + oy * w0, bm.p[2] + oz * w0], Cq = [e[0] + ox * w1, e[1] + oy * w1, e[2] + oz * w1], D = [e[0] - ox * w1, e[1] - oy * w1, e[2] - oz * w1]; v.push(...A, ...Bq, ...Cq, ...A, ...Cq, ...D); c.push(col.r, col.g, col.b, col.r, col.g, col.b, 0, 0, 0, col.r, col.g, col.b, 0, 0, 0, 0, 0, 0); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.name = 'city'; m.frustumCulled = false; scene.add(m); window.__info.beams = FORT.beams.length; }
+  /* 灰烬层的面片（STYLE 0.5）：烟柱一批、火和余烬一批，都是交叉面片，不加后处理。?ash=1：外环一段失守后的样子。 */
+  { const A = FORT.ash, sv = [], sc4 = [], fv = [], fc = [], NIGHTK = DAY && !DUSK ? [0.05, 0.053, 0.06] : DUSK ? [0.02, 0.012, 0.03] : [0.024, 0.027, 0.033]; let nSmoke = 0, nFire = 0;
+    const smoke = (x, z, h, w) => { nSmoke++; for (const [ox, oz] of [[1, 0], [0, 1], [0.7, -0.7]]) for (let i = 0; i < 5; i++) { const t0 = i / 5, t1 = (i + 1) / 5, w0 = w * (0.35 + t0 * 1.15), w1 = w * (0.35 + t1 * 1.15), zig = () => 0, l0 = h * 0.24 * t0 * t0 + zig(i), l1 = h * 0.24 * t1 * t1 + zig(i + 1), a0 = 0.86 * (1 - t0 * 0.7), a1 = i === 4 ? 0 : 0.86 * (1 - t1 * 0.7), P4 = [[x + l0 - ox * w0, h * t0, z - oz * w0, a0], [x + l0 + ox * w0, h * t0, z + oz * w0, a0], [x + l1 + ox * w1, h * t1, z + oz * w1, a1], [x + l1 - ox * w1, h * t1, z - oz * w1, a1]]; for (const k of [0, 1, 2, 0, 2, 3]) { sv.push(P4[k][0], P4[k][1], P4[k][2]); sc4.push(...NIGHTK, P4[k][3]); } } };
+    const fire = (x, z, sz) => { nFire++; for (const [ox, oz] of [[1, 0], [0, 1], [0.7, 0.7]]) { fv.push(x - ox * sz * 0.5, 0.3, z - oz * sz * 0.5, x + ox * sz * 0.5, 0.3, z + oz * sz * 0.5, x + sz * 0.25, sz * 1.9, z); fc.push(1, 0.36, 0.08, 1, 0.36, 0.08, 0.5, 0.03, 0.0); } const g2 = sz * 1.9; for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { fv.push(x + ax * g2, 0.5, z + az * g2); fc.push(0, 0, 0); } const n0 = fv.length / 3 - 6; fv.splice(n0 * 3, 18); fc.splice(n0 * 3, 18); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2, c = (i + 1) / 6 * PI * 2; fv.push(x, 0.5, z, x + Math.cos(c) * g2, 0.5, z + Math.sin(c) * g2, x + Math.cos(a) * g2, 0.5, z + Math.sin(a) * g2); fc.push(0.6, 0.1, 0.025, 0, 0, 0, 0, 0, 0); } };
+    const ember = (x, y, z) => { nFire++; const e = 0.7; fv.push(x - e, y, z - e, x + e, y, z + e, x + e, y, z - e, x - e, y, z - e, x - e, y, z + e, x + e, y, z + e); for (let i = 0; i < 6; i++) fc.push(0.9, 0.12, 0.03); };
+    for (const [x, z] of A.far) smoke(x, z, 190, 13); for (const e of A.embers) ember(...e);
+    if (Q.get('ash') === '1') { const tl = FORT.info.tall ?? [], far2 = q => Math.min(...tl.map(t => Math.hypot(t.x - (q.x - q.dx * 40), t.z - (q.z - q.dz * 40)))), g = A.gates.filter(q => q.ring).sort((a, c) => far2(c) - far2(a))[+(Q.get('ashGate') ?? 0)], ix = -g.dx, iz = -g.dz, sx = -g.dz, sz2 = g.dx, at2 = (t, o2) => [g.x + ix * t + sx * o2, g.z + iz * t + sz2 * o2], hit = new Set(); for (let t = 10; t <= 90; t += 8) for (let o2 = -60; o2 <= 60; o2 += 8) { const [x, z] = at2(t, o2), zn = zoneOf(x, z); if (zn !== 255) hit.add(zn); } if (power) { for (const zn of hit) power.set(zn, 0); power.flush(); }
+      const F = [at2(30, 2), at2(60, -8), at2(46, 28)]; F.forEach(([x, z], i) => fire(x, z, 9 - i)); smoke(F[0][0], F[0][1], 120, 7); smoke(F[2][0], F[2][1], 95, 6); smoke(g.x + g.dx * 30, g.z + g.dz * 30, 60, 5);
+      const dv = [], blob = (x, z, r2, k) => { for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2, c = (i + 1) / 9 * PI * 2, ra = r2 * (0.7 + 0.3 * Math.abs(Math.sin(i * 2.7 + k))), rc = r2 * (0.7 + 0.3 * Math.abs(Math.sin((i + 1) % 9 * 2.7 + k))); dv.push(x, 0.34, z, x + Math.cos(c) * rc, 0.34, z + Math.sin(c) * rc, x + Math.cos(a) * ra, 0.34, z + Math.sin(a) * ra); } }; F.forEach(([x, z], i) => blob(x, z, 13 - i * 2, i)); for (let t = 4; t < 70; t += 13) blob(...at2(t, (t % 3 - 1) * 3), 7, t);
+      const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dv, 3)); const dm = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ color: '#040506', transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); dm.name = 'city'; dm.frustumCulled = false; scene.add(dm);
+      const hb = new Builder(), [hx, hz] = at2(52, -30); for (let i = 0; i < 5; i++) box(hb, 'soft', ['#4a4d52', '#55585d', '#3e4146', '#5d6065', '#46494e'][i], hx + (i % 2 ? 1.5 : -1) * i * 0.6, i * 1.5, hz + (i % 3 - 1) * 1.2, 22 - i * 4.2, 1.5, 17 - i * 3.2); for (let i = 0; i < 7; i++) box(hb, 'soft', '#3a3d42', hx + Math.cos(i * 2.4) * (11 + i), 0, hz + Math.sin(i * 2.4) * (9 + i * 0.6), 3.2, 1.1 + (i % 3) * 0.5, 2.6); addTiles(() => 0, hb, 1e6);
+      const [lx, lz] = at2(34, 0); window.__ashView = { mode: 'free', pos: [lx + sx * 40 - ix * 215, 235, lz + sz2 * 40 - iz * 215], look: [lx + ix * 12, 6, lz + iz * 12], fov: 30 }; window.__info.ashZones = hit.size; }
+    const mk = (v, c, n, add) => { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(c, n)); const m = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.name = 'city'; m.frustumCulled = false; m.renderOrder = add ? 4 : 3; scene.add(m); };
+    if (sv.length) mk(sv, sc4, 4, false); if (fv.length) mk(fv, fc, 3, true); window.__info.ash = { smoke: nSmoke, fires: nFire }; }
+  if (Q.get('omen') === '1') { const blk = new THREE.MeshBasicMaterial({ color: '#000000', fog: false }), wht = new THREE.MeshBasicMaterial({ color: DUSK ? '#fff1e0' : '#dff4f2', fog: false }), az = +(Q.get('omenAt') ?? 0), R0 = 1500; for (let i = -2; i <= 2; i++) { const a = az + i * 0.2, x = Math.sin(a) * R0, z = -Math.cos(a) * R0, mono = new THREE.Mesh(new THREE.BoxGeometry(64, 1700, 40), blk); mono.position.set(x, 850, z); mono.rotation.y = -a; scene.add(mono); const edge = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1700, 1.6), wht); edge.position.set(x - Math.cos(a) * 32.5 - Math.sin(a) * 21, 850, z - Math.sin(a) * 32.5 + Math.cos(a) * 21); scene.add(edge); }
+    if (!DAY || DUSK) { const rail = new THREE.Mesh(new THREE.BoxGeometry(9000, 2.2, 2.2), wht); rail.position.set(Math.sin(az) * 2100, +(Q.get('railY') ?? 600), -Math.cos(az) * 2100); rail.rotation.y = -az; rail.rotation.z = 0.07; scene.add(rail); } }
+  if (Q.get('gaze') === '1' && power) { const a = +(Q.get('gazeA') ?? -0.66), cx = 14, cz = 6, ux = Math.cos(a), uz = Math.sin(a), hw = 21, Lg = 520, v = [], hit = new Set(); for (let t = -260; t <= 260; t += 8) for (const o2 of [-12, 0, 12]) { const z = zoneOf(cx + ux * t - uz * o2, cz + uz * t + ux * o2); if (z !== 255) hit.add(z); } for (const z of hit) power.set(z, 0.12); power.flush();
+    // 「注视」：一道冷白的光从天上斜着落下来，扫过城的一条带子。预览里的做法是把城再画一遍（只留带子里的那一截，冷白、叠加），再加一面往上淡出的光幕；进游戏应当写成着色器里的一个平面参数。
+    renderer.localClippingEnabled = true; const nrm = new THREE.Vector3(-uz, 0, ux), d0 = -(nrm.x * cx + nrm.z * cz), slab = (w, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color('#dff4f2').multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, clippingPlanes: [new THREE.Plane(nrm.clone(), d0 + w), new THREE.Plane(nrm.clone().negate(), -d0 + w)] }), m1 = slab(hw, 0.05), m2 = slab(hw * 0.35, 0.06), src = []; scene.traverse(o2 => { if (o2.isMesh && o2.name === 'city' && o2.material && !o2.material.transparent && o2.geometry.attributes.position) src.push(o2); });
+    for (const o2 of src) for (const mm of [m1, m2]) { const c2 = new THREE.Mesh(o2.geometry, mm); c2.matrixAutoUpdate = false; c2.matrix.copy(o2.matrixWorld); c2.frustumCulled = false; c2.renderOrder = 5; scene.add(c2); }
+    { const col = new THREE.Color('#dff4f2').multiplyScalar(0.03), c = [], H = 420, lean = 110; for (const o2 of [-hw, hw]) { const A = [cx + ux * -Lg - uz * o2, 0, cz + uz * -Lg + ux * o2], Bq = [cx + ux * Lg - uz * o2, 0, cz + uz * Lg + ux * o2], Cq = [Bq[0] - uz * lean, H, Bq[2] + ux * lean], D = [A[0] - uz * lean, H, A[2] + ux * lean]; v.push(...A, ...Bq, ...Cq, ...A, ...Cq, ...D); const k = Math.abs(o2) < hw ? 0.5 : 0.28; c.push(col.r * k, col.g * k, col.b * k, col.r * k, col.g * k, col.b * k, col.r * k * 0.5, col.g * k * 0.5, col.b * k * 0.5, col.r * k, col.g * k, col.b * k, col.r * k * 0.5, col.g * k * 0.5, col.b * k * 0.5, col.r * k * 0.5, col.g * k * 0.5, col.b * k * 0.5); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; scene.add(m); } window.__info.gazeZones = hit.size; }
+}
+
+if (MK.length) loadMarkFonts().then(() => { const mk = new Marks(); for (const m of MK) { const F = m.n ? onWall(m.n[0], m.n[1]) : mflat(m.hd ?? 0), layer = m.n ? LAYER.wall : m.p?.[1] > 3 ? LAYER.roof : LAYER.road; if (m.kind === 'hazard') mk.hazard(m.p, m.w, m.hh, 1.1, { ...F, layer: LAYER.wall, wear: 0.15 }); else if (m.kind === 'line') mk.line(m.a, m.c, m.w, { layer: LAYER.road, wear: 0.25 }); else mk.text(m.text, m.p, { ...F, h: m.h, layer, wear: m.tag === 'gate' || m.tag === 'tower' ? 0.05 : 0.18 }); } const mesh = mk.build(surface, { k: [1, 1, 1], glow: DAY ? [0, 0, 0] : [0.03, 0.03, 0.03] }); mesh.name = 'city'; scene.add(mesh); window.__info.marks = MK.length; frame(); frame(); window.__ready = true; }); else { frame(); frame(); window.__ready = true; }

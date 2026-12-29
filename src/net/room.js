@@ -35,7 +35,7 @@ export class Room {
   begin(seed = newSeed()) {
     this.seed = seed >>> 0; this.sim = createSim({ seed: this.seed, players: PLAYERS, city: this.city, difficulty: this.difficulty, ...(this.botSkill === undefined ? {} : { botSkill: this.botSkill }) });
     this.model = new Model(this.sim.state, this.layout); this.model.capture(this.sim.state, true); this.ended = 0; this.matches++;
-    this.seats.forEach((s, slot) => { if (s?.client) this.sim.join(slot, { name: s.name }); });       // a new match: everybody on foot again, nobody keeps a unit or merit
+    this.seats.forEach((s, slot) => { if (s?.client) this.sim.join(slot, { name: s.name, arsenal: s.arsenal }); });       // a new match: everybody on foot again, nobody keeps a unit or merit
     for (const c of this.clients) { c.full = true; c.vital = []; c.conn.send(new Writer(16).u8(SERVER.match).u32(this.seed).f32(this.difficulty).done()); }
   }
 
@@ -55,12 +55,12 @@ export class Room {
     this.#wake();
   }
   #bye(conn, why) { conn.onmessage = conn.onclose = () => {}; try { conn.send(new Uint8Array([SERVER.bye, why])); } catch { /* gone already */ } conn.close(why); }
-  #seat(conn, { name, token }) {
+  #seat(conn, { name, token, arsenal }) {
     const key = token && hex(token); let slot = key ? this.seats.findIndex(s => s?.key === key) : -1, resumed = slot >= 0, seat = this.seats[slot];
-    if (resumed) { if (seat.client) { this.#bye(seat.client.conn, BYE.replaced); this.clients.delete(seat.client); } if (name) seat.name = name; }
-    else { slot = this.#pickSlot(); if (slot < 0) { this.#bye(conn, BYE.full); return; } seat = this.seats[slot] = { key: hex(random(TOKEN)), name, client: null, until: 0 }; }
+    if (resumed) { if (seat.client) { this.#bye(seat.client.conn, BYE.replaced); this.clients.delete(seat.client); } if (name) seat.name = name; seat.arsenal = arsenal; }
+    else { slot = this.#pickSlot(); if (slot < 0) { this.#bye(conn, BYE.full); return; } seat = this.seats[slot] = { key: hex(random(TOKEN)), name, arsenal, client: null, until: 0 }; }
     const c = { conn, slot, seat, full: true, ack: 0, seq: 0, heard: this.now, allow: BURST, strikes: 0, flight: [], bytes: 0, vital: [], skipped: 0 };
-    seat.client = c; seat.until = 0; this.clients.add(c); if (this.sim.state.players[slot].bot) this.sim.join(slot, { name: seat.name });       // the unit and the merit are the seat's, whoever sits in it
+    seat.client = c; seat.until = 0; this.clients.add(c); if (this.sim.state.players[slot].bot) this.sim.join(slot, { name: seat.name, arsenal });       // the unit and the merit are the seat's, whoever sits in it
     conn.onmessage = b => this.#message(c, b); conn.onclose = () => this.#drop(c, this.grace);
     conn.send(new Writer(96).u8(SERVER.welcome).u8(slot).u8(resumed ? 1 : 0).u32(this.seed).f32(this.difficulty).raw(Uint8Array.from(seat.key.match(/../g), x => parseInt(x, 16))).str(this.id).done());
   }
@@ -112,7 +112,7 @@ export class Room {
 
   #broadcast(events) {
     const m = this.model, s = this.sim.state, { body, ev } = this; m.capture(s);
-    const fell = s.ruin.takeNews() ?? NOTHING; ev.reset(); writeEvents(ev, events); body.reset(); m.writeDelta(body, BUDGET - ev.n - fell.length);      // fell: what the houses do (C.27)
+    const fell = s.ruin.takeNews() ?? NOTHING; ev.reset(); writeEvents(ev, events, this.sim.debug.L.size); body.reset(); m.writeDelta(body, BUDGET - ev.n - fell.length);      // fell: what the houses do (C.27)
     const sum = this.frame % CHECK === 0 ? (m.checksum() ^ ruinSum(s.ruin)) >>> 0 : null, tail = this.tail ??= new Writer(16384); tail.reset(); if (sum !== null) tail.u32(sum); tail.vu(ev.n).raw(ev.b.subarray(0, ev.n)).vu(fell.length).raw(fell).raw(body.b.subarray(0, body.n));
     const vital = events.filter(e => !isEffect(e)); let whole = null;
     for (const c of this.clients) {
@@ -123,7 +123,7 @@ export class Room {
       msg.f32(p.x).f32(p.z).f32(p.ry).f32(p.aim).f32(p.kills).f32(p.stamina);        // own unit exactly: the client predicts from it, and rounding could put it inside a wall
       if (c.full) {
         if (!whole) { const all = s.ruin.snapshot(); body.reset().vu(all.length).raw(all); m.writeFull(body); whole = body.done(); }
-        const e = new Writer(1024); writeEvents(e, c.vital.length ? [...c.vital, ...events] : events); msg.vu(e.n).raw(e.b.subarray(0, e.n)).raw(whole); c.full = false; c.skipped = 0; c.vital = [];
+        const e = new Writer(1024); writeEvents(e, c.vital.length ? [...c.vital, ...events] : events, this.sim.debug.L.size); msg.vu(e.n).raw(e.b.subarray(0, e.n)).raw(whole); c.full = false; c.skipped = 0; c.vital = [];
       } else msg.raw(tail.b.subarray(0, tail.n));
       const b = msg.done(); c.flight.push({ frame: this.frame, bytes: b.length }); c.bytes += b.length; try { c.conn.send(b); } catch { /* its close event follows */ }
     }

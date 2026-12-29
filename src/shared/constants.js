@@ -43,6 +43,14 @@ export const BEAM = { apart: 25, hold: 10, better: 1.3, least: 15, turn: 20, eas
 
 export const GATE = { hp: 1200, repair: 6, rebuild: 11, repairRange: 17, sealAt: 0.3, clearR: 9, clearN: 16, low: 0.35,
   lull: 3, lullClearN: 60 };                 // between waves barricades go up this much faster and with more stragglers about
+/**
+ * Lines of defence, where a map has more than one (CITIES.md 0.5; src/sim/lines.js). How many there are is up to the map: line 0 is the outer one, the last one is round the lighthouse. hp: of the barricades of the first (they stand across avenues 27 metres wide, so more hands get at them), of those between and of the last
+ * line, times GATE.hp. detour: tenths of open street a shut one costs the horde on its way, per cell, so that it turns to a breach nearby; firm: one it has given up on. hold: packed before a barricade that has more than `hp` left it gives up after `after`
+ * seconds, for `rest` seconds; at the outer line `turn` of what comes there goes to the gate next door instead. silence: every line holds an equal share of the lighthouse's silence, it goes with the share of its barricades that are down; haste: so much
+ * faster the horde is with all of it gone. lost, back: a line counts as lost when this share of its barricades is down, and as won back when fewer than that are. weigh: what all barricades of the lines further in together count for in the director's mood.
+ * most: barricades and heaps on one map. reseal: merit for having a fallen one up again at once. post: a heap across a street, set up by a squad: merit, strength, metres in front of it, widest street, room to other barricades.
+ */
+export const LINES = { hp: [1.6, 1, 1], detour: 120, firm: 250, hold: { after: 20, rest: 40, hp: 0.35, turn: 0.6 }, haste: 0.25, lost: 0.34, back: 0.25, weigh: 0.3, most: 40, reseal: 120, post: { price: 150, hp: 500, ahead: 7, wide: 30, gap: 22 } };
 export const ZONE = {
   crowd: 80, crowdCore: 165,                 // bodies in the zone that kill its light in `fall` seconds
   relayCrowd: 16, relayR: 9,                 // fewer do it if they stand at the relay box
@@ -97,6 +105,8 @@ export const UNITS = {
     ability: { w: 'strike', cd: 20, count: 8, draw: 0.1, every: 0.11, min: 22, range: 100, spread: 8, velocity: 95, r: 5.5, foe: 35 } },      // eight rockets from the two pods in turn, to the place aimed at (shared/strike.js)
 };
 export const KINDS = ['anvil', 'rain', 'wick', 'owl'];
+/** Whose equipment a player fights with (STYLE.md 7): it changes how the units look and nothing in the rules. The first one is what somebody gets who says nothing. */
+export const ARSENALS = ['cn', 'us', 'ru'], arsenalOf = s => (ARSENALS.includes(s) ? s : ARSENALS[0]);
 export const CAPS = { anvil: 6, rain: 4, wick: PLAYERS, owl: 6 };       // most units of a kind on the field at once
 /**
  * Everybody starts as wick. Heavy units are called in with merit, one load at a time, and an empty one turns back into wick (src/sim/supply.js).
@@ -128,6 +138,13 @@ export const FOES = {
   boss: { hp: 92000, chest: 7, speed: 2.35, r: 6, gate: 1e9, unit: 110, tower: 480, period: 2.2, reach: 12, dimTime: 1.5, pack: 14, packN: 45,
     gloom: 0.6, shell: 0.43,                 // it feeds on the dark: with every lamp out it would take 60 % less damage; at the lighthouse it closes its shell and takes less than half
     hurl: { period: 3, range: 58, unit: 80, splash: 5, flight: 1.1 } },        // lumps of slag at whoever is near, flyers first
+  // The beasts of the cities (GDD C.32, src/sim/beasts.js; which city has how many: CITY.beasts). None of them eats at a barricade like the horde: dogs wait for a breach, chargers ram it, the siege beast breaks it.
+  // soft: any explosion, shell or pellet that reaches it kills it, like the crowd. lane: what a lane costs a pack on its way, a quiet street being about 1.3 and a square 2. shy: metres they keep from the guns of those they are not after, if there is a way round. most: alive at once. unit: one bite
+  dog: { hp: 22, soft: true, beast: true, chest: 0.5, speed: 3.9, r: 0.6, reach: 1.6, unit: 13, tower: 4, period: 1.2, lane: 0.3, shy: 26, most: 42 },
+  // gate: what one of them does to a barricade at the end of a charge; butt: pushing at it without one. weak: damage it takes while it gets its breath back. charge: line, inner: metres before an outer and an inner barricade it starts from, gap: between two of them, paw, halt: seconds, far: metres it runs at most, push: metres a squad is thrown, reach: how far off it goes for somebody inside
+  charger: { hp: 620, hide: 0.4, beast: true, chest: 1.2, speed: 2.4, trot: 4, r: 1.5, gate: 200, butt: 30, unit: 95, gore: 45, tower: 60, weak: 1.6, charge: { line: 34, inner: 24, gap: 3.2, paw: 2, speed: 11, far: 48, halt: 3, push: 6, reach: 38 } },
+  // rage: at every third of its strength it has lost it rears up, strikes within `reach` and runs for `run` seconds at `pace` times its speed. gate: one ram. pack, packN: every so many seconds so many runners come up behind it
+  siege: { hp: 92000, beast: true, chest: 3, speed: 2.2, r: 4.5, gate: 700, unit: 110, tower: 480, period: 2.2, reach: 11, push: 5, dimTime: 1.5, pack: 14, packN: 45, gloom: 0.6, shell: 0.43, ram: { time: 1.8, at: 0.85 }, rage: { time: 2.6, reach: 15, run: 5, pace: 2.6 } },
 };
 
 export const WAVES = {
@@ -150,12 +167,12 @@ export const WAVES = {
 
 /**
  * What differs from map to map, and nothing else does: units, weapons and rules are the same everywhere. flow: on top of WAVES.flow. gates: how much of a wave each barricade gets, in the order of layout.GATES (1: as much as any).
- * hot: main-assault gates per wave, where a map has not ten of them (WAVES.hot). wave, lull: seconds, in place of MATCH. A city that is not listed plays like Block 8.
+ * by: the same per wave, for a map that wants to begin more gently or end harder. hot: main-assault gates per wave, where a map has not ten of them (WAVES.hot). wave, lull: seconds, in place of MATCH. boss: its strength, as difficulty would change it: where many streets lead to the lighthouse more guns reach it. way: metres it walks from where it appears to the lighthouse. beasts: packs and herds per wave, how many heads each has, siege: the siege beast comes in place of the lamp eater. A city that is not listed plays like Block 8.
  */
 export const CITY = {
   block8: {},
-  shanghai: { flow: 1, gates: [1, 1, 1, 1, 1, 1, 1, 1] },
-  tokyo: { flow: 1, gates: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+  'shanghai.1': { flow: 1, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 1.12, wave: 60, lull: 20, gates: [1, 1, 1, 1, 1, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 8, siege: true } },
+  'tokyo.1': { flow: 0.9, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 0.8, wave: 60, lull: 20, gates: [1, 1, 1, 1, 0.85, 0.85, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 6, siege: true } },
 };
 
 // row: bodies in the front row beyond which it is all the same to a rifle squad where it aims
@@ -171,9 +188,9 @@ export const AUTO = { cone: 0.105, wide: 0.21, first: 15, guard: 8, pace: 1 / 1.
 /**
  * Light gives sight (GDD C.28, src/shared/sight.js): units pick their own targets only where one of these falls; where a player points they fire in the dark too. Metres, and radians to each side.
  * near: round every unit, lamp or no lamp. lamp: round the head of a street lamp, which hangs `arm` metres from its post over the road. gate: the searchlights of a standing barricade, so far out along its road (getting `wide` metres wider a metre)
- * and so far round it inside. plaza, depot: round the lighthouse and the crates. torch: on the rifles, along the aim; run: at a sprint. pool: the drone's lamp, its middle ahead of the squad; round: while it circles.
+ * and so far round it inside; lines: out, by line, where a map has several. plaza, depot: round the lighthouse and the crates. torch: on the rifles, along the aim; run: at a sprint. pool: the drone's lamp, its middle ahead of the squad; round: while it circles.
  * head: headlights of tank and rocket truck. search: the falcon's lamp, round the place it aims at, held between min and max metres from it. glow: elites that are seen in any dark. torch and pool are drawn with the same numbers (src/game/squad-light.js)
  */
-export const SIGHT = { near: 10, lamp: 16, arm: 2.3, gate: { out: 95, in: 20, wide: 0.3 }, plaza: 45, depot: 12, torch: { reach: 40, half: Math.PI / 9, run: 16 }, pool: { ahead: 13, r: 16, round: 30 }, head: { reach: 45, half: Math.PI * 25 / 180 }, search: { r: 14, min: 20, max: 48 }, glow: ['boss', 'spitter'] };
+export const SIGHT = { near: 10, lamp: 16, arm: 2.3, gate: { out: 78, in: 20, wide: 0.3, lines: [78, 48, 40] }, plaza: 45, depot: 12, torch: { reach: 40, half: Math.PI / 9, run: 16 }, pool: { ahead: 13, r: 16, round: 30 }, head: { reach: 45, half: Math.PI * 25 / 180 }, search: { r: 14, min: 20, max: 48 }, glow: ['boss', 'spitter', 'siege'] };
 /* one score so that kinds with different jobs can be compared: bodies + the work that is not bodies */
 export const SCORE = { foe: 0.09, repair: 0.04, relight: 15 };

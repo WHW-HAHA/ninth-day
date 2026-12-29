@@ -12,7 +12,7 @@ import { DAY, DAYPAL, SUN } from '../game/day.js';
 import { STYLES } from '../styles.js';
 import * as X from '../game/models.js';
 import { CATALOG, byId } from './catalog.js';
-import { arsenalRig } from './arsenal-rig.js';                  // 军械体系的车辆（C-085）：部件名照现役单位，接进游戏前由素材台自己装上动作
+import { arsenalRig } from './arsenal-rig.js';                  // 己方单位：和游戏同一份动作代码
 import { loadModels, override, proto } from './baked.js';
 import { stamp, MAT } from '../game/kit.js';
 import { beast } from './make/beast-pack.js';                 // 变异兽：游戏里的 models.js 还没有它们时，素材台自己装上材质和动作
@@ -24,7 +24,7 @@ const stage = createStage('high'), { scene, renderer, camera, look, rig, compose
 const hemi = new THREE.HemisphereLight(NIGHT.sky, NIGHT.soil, NIGHT.hemi), sun = new THREE.DirectionalLight(NIGHT.sun, NIGHT.sunK), rim = new THREE.DirectionalLight('#ffffff', 0); scene.background = new THREE.Color(NIGHT.bg); scene.fog = new THREE.FogExp2(NIGHT.fog, NIGHT.fogK); scene.add(hemi, sun, rim, rim.target);
 sun.position.set(170, 230, -120); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 700 }); sun.shadow.mapSize.setScalar(4096); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.12; renderer.shadowMap.autoUpdate = false;
 const root = new THREE.Group(), eye = new THREE.PerspectiveCamera(30, 1, 1, 2000), black = new THREE.MeshBasicMaterial({ color: '#000', fog: false }); scene.add(root); eye.layers.enable(1);
-let fx, world, sunny = null, S = { id: 'unit.anvil', v: null, light: DAY ? 'day' : 'night', size: 'near', team: 'me', yaw: 35, pitch: 27, zoom: 1, live: false, patch: null }, model = null, dirty = 3, clock = 0.6, spot = [0, 0], held = null;
+let fx, world, sunny = null, S = { id: 'unit.anvil.cn', v: null, light: DAY ? 'day' : 'night', size: 'near', team: 'me', yaw: 35, pitch: 27, zoom: 1, live: false, patch: null }, model = null, dirty = 3, clock = 0.6, spot = [0, 0], held = null;
 
 /* ---------- 摆在哪 ---------- */
 const shaded = (x, z) => { for (let s = 2; s < 60; s += 2) if (roofAt(x + SUN.x * s, z + SUN.z * s) > SUN.y * s + 0.5) return true; return false; };

@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { DAY, CAST } from './day.js';
 import { SEEN } from './look.js';
+import { GRID } from '../shared/layout.js';
+const HALF = GRID.n * 2;
 
 const put = (src, tag, code) => { if (!src.includes(tag)) throw new Error('crowd carpet: missing ' + tag); return src.replace(tag, code); };
 // glow: at night the district view shows the crowd as a dull red pressure on the dark streets, the way a map would. Street view never glows.
@@ -17,14 +19,14 @@ export function createCarpet(base, uniforms, { max = 7000, cast = false } = {}) 
     base.onBeforeCompile(sh, r); Object.assign(sh.uniforms, uniforms);
     let v = put(sh.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aCell;varying vec2 vAt;');
     // lit as if at chest height, because that is where a crowd catches the light
-    sh.vertexShader = put(v, '#include <project_vertex>', 'transformed=vec3((aCell.x+position.x)*4.-320.,.235,(aCell.y+position.z)*4.-320.);vAt=transformed.xz;vWP=vec3(vAt.x,1.3,vAt.y);vWN=vec3(0.,1.,0.);\n#include <project_vertex>');
+    sh.vertexShader = put(v, '#include <project_vertex>', `transformed=vec3((aCell.x+position.x)*4.-${HALF}.,.235,(aCell.y+position.z)*4.-${HALF}.);vAt=transformed.xz;vWP=vec3(vAt.x,1.3,vAt.y);vWN=vec3(0.,1.,0.);\n#include <project_vertex>`);
     const f = put(sh.fragmentShader, '#include <common>', `#include <common>
       ${SEEN}#define SEEN SEEN_AT(vWP.xz)
       varying vec2 vAt;uniform sampler2D tDen,f1,f2;uniform vec4 uWin;uniform float uMap,uT,uFill;float gM;
       float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
       float heads(vec2 p,float s,float d){vec2 g=p/s,c=floor(g),o=vec2(h21(c),h21(c+7.3))*.6+.2;return step(h21(c+3.1),d*1.25)*(1.-smoothstep(.18,.46,distance(g-c,o)));}`);
     sh.fragmentShader = put(put(f, '#include <color_fragment>', `
-      vec2 cu=(vAt+320.)/640.,cw=(vAt-uWin.xy)/uWin.z;float mass=textureLod(f2,cu,0.).g,crowd=textureLod(tDen,cw,0.).g;
+      vec2 cu=(vAt+${HALF}.)/${HALF * 2}.,cw=(vAt-uWin.xy)/uWin.z;float mass=textureLod(f2,cu,0.).g,crowd=textureLod(tDen,cw,0.).g;
       ${cast ? `crowd=max(crowd,textureLod(tDen,cw-vec2(${CAST[0].toFixed(3)},${CAST[1].toFixed(3)})*1.0/uWin.z,0.).g*.8);` : ''}
       float foot=1.-exp(-crowd*${DAY ? 1.3 : "2.4"}*uFill),body=smoothstep(.015,.42,mass),al=mix(foot*${DAY ? .78 : .96},body*${LOOK.top},uMap);${DAY ? 'al*=mix(.3,1.,SEEN);' : ''}if(al<.02)discard;
       vec3 tone=${LOOK.near};gM=0.;

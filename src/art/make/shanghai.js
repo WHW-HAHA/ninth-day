@@ -24,7 +24,7 @@ export const SKY = {
 
 const NAMES = ['Stone', 'StoneDark', 'StonePale', 'BrickGrey', 'BrickGrey2', 'BrickRed', 'BrickDark', 'Deco', 'DecoPale', 'DecoGrey', 'TileRed', 'TileGrey', 'Roof', 'RoofRib', 'Copper', 'Iron', 'Slot', 'Steel', 'SteelDark', 'Concrete', 'ConcreteDark',
   'Bark', 'BarkDark', 'LeafA', 'LeafB', 'LeafC', 'ClothA', 'ClothB', 'ClothC', 'Bamboo', 'Solar', 'Asphalt', 'Lane', 'Side', 'Paving', 'Gravel', 'Grass', 'Rail', 'Water', 'River', 'Quay', 'Hull', 'Cabin', 'Train',
-  'Lamp', 'Win', 'NeonRed', 'NeonGold', 'Wash', 'Clock', 'Vigil', 'Tip', 'Maglev', 'FarDot', 'Holo', 'Cross', 'Far1', 'Far2', 'Far3', 'Refl', 'OuterA', 'OuterB', 'OuterWall', 'Board'];
+  'Lamp', 'Win', 'NeonRed', 'NeonGold', 'Wash', 'Clock', 'Vigil', 'Tip', 'Maglev', 'FarDot', 'Edge', 'Hazard', 'Warn', 'Lost', 'Mast', 'Stele', 'SteleEdge', 'Wreck', 'DuskStele', 'DuskFar2', 'Ours', 'Theirs', 'Ash', 'Fire', 'FireDeep', 'Ember', 'DuskBg', 'DuskFog', 'DuskSky', 'DuskSoil', 'DuskSun', 'DuskFar', 'Holo', 'Cross', 'Far1', 'Far2', 'Far3', 'Refl', 'OuterA', 'OuterB', 'OuterWall', 'Board'];
 /** 上海的调色板：夜一套、昼一套，名字相同（P.stone、P.brickGrey……），全部来自颜色表的 shanghai 组。 */
 export function shanghaiPal(day) {
   const P = { day: !!day }; for (const k of NAMES) P[k[0].toLowerCase() + k.slice(1)] = C[(day ? 'shD' : 'shN') + k];
@@ -262,22 +262,22 @@ export function flatiron(b, P, R, w, d, floors = 8, o = {}) {
 
 /* ================= 四、江岸石楼 ================= */
 /**
- * 正面（+z）朝江。墙是 'tower' 材质：街坊有电时整面被暖色的洗墙灯照亮，没电就黑。
+ * 正面（+z）朝江。只有底座和柱廊是 'tower' 材质（有电时被洗墙灯照亮）；上面的墙是普通的墙，只吃路灯的光，没灯的面沉进黑里。
  * o.v：0 柱廊和山花、1 穹顶、2 钟楼、3 尖顶塔楼、4 石板斜顶的府邸。
  */
 export function bund(b, P, R, w, d, floors = 6, o = {}) {
-  const v = pickV(R, o, 5), W = w, D = d, bh = K.base + 1.2, h = floors * FLOOR, stone = R.pick([P.stone, P.stone, P.stonePale]), at = h - FLOOR, opt = { cls: 'tower', rib: stone, wall: stone, w: 1.1, proud: 0.6, gap: 0.7 }, nb = len => Math.max(1, Math.round(len / 4.6));
+  const v = pickV(R, o, 5), W = w, D = d, bh = K.base + 1.2, h = floors * FLOOR, stone = R.pick([P.stone, P.stone, P.stonePale]), at = h - FLOOR, opt = { cls: 'wall', rib: stone, wall: stone, w: 1.1, proud: 0.6, gap: 0.7 }, nb = len => Math.max(1, Math.round(len / 4.6));
   // 厚底座（两级），封死；楼身的墙是暗的窗带色，石头是贴在外面的肋和顶层
   slab(b, 'tower', P.stoneDark, 0, 0, 0, W + 2.2, 1.3, D + 2.2); slab(b, 'tower', P.stoneDark, 0, 1.3, 0, W + 1.0, bh - 1.3, D + 1.0);
-  sides(b, W + 1, D + 1, (len, id) => { const n = Math.max(1, Math.round(len / 8)); for (let i = 0; i < n; i++) { const x = -len / 2 + len * (i + 0.5) / n, door = id === 'f' && i === (n >> 1); pane(b, 'tower', P.iron, x, 1.3, 0.04, door ? 3.6 : 2.6, door ? bh - 1.8 : bh - 2.6); } });
-  ring(b, 'tower', stone, 0, bh, 0, W, D, at + 0.01); ring(b, 'tower', stone, 0, at, 0, W + 0.5, D + 0.5, h + 1.0);
+  sides(b, W + 1, D + 1, (len, id) => { const n = Math.max(1, Math.round(len / 8)); for (let i = 0; i < n; i++) { const x = -len / 2 + len * (i + 0.5) / n, door = id === 'f' && i === (n >> 1); pane(b, 'wall', P.iron, x, 1.3, 0.04, door ? 3.6 : 2.6, door ? bh - 1.8 : bh - 2.6); } });
+  ring(b, 'wall', stone, 0, bh, 0, W, D, at + 0.01); ring(b, 'wall', stone, 0, at, 0, W + 0.5, D + 0.5, h + 1.0);
   sides(b, W, D, (len, id) => { const colon = id === 'f' && (v === 0 || v === 1) && len > 20, n = nb(len);
     if (!colon) { bays(b, P, R, len, bh, at, n, opt); return; }
     const cw = Math.min(len - 9, v === 1 ? 17 : 22), sw = (len - cw) / 2, sn = Math.max(1, Math.round(sw / 4.6));        // 中间是柱廊，两边是肋
     for (const s of [-1, 1]) { b.push(s * (cw + sw) / 2, 0, 0); bays(b, P, R, sw, bh, at, sn, opt); b.pop(); }
     pane(b, 'tower', P.slot, 0, bh, 0.03, cw, at - bh); const nc = Math.max(4, Math.round(cw / 3.6)); for (let i = 0; i < nc; i++) lathe(b, 'tower', stone, -cw / 2 + cw * (i + 0.5) / nc, bh, 1.0, [[0.72, 0], [0.6, at - bh - 0.9], [0.9, at - bh - 0.9], [0.9, at - bh]], 6);
     slabless(b, 'tower', stone, 0, at - 0.01, 0.95, cw + 0.4, 1.0, 1.9); slabless(b, 'tower', P.stoneDark, 0, bh - 0.01, 0.95, cw + 1.2, 0.3, 1.9);
-    if (v === 0) { b.push(0, h + 1.0, 0.6, Math.PI / 2); gable(b, 'wall', P.roofRib, 0, 0, 0, 1.4, cw + 1.6, cw * 0.17, ['tower', stone]); b.pop(); }
+    if (v === 0) { b.push(0, h + 1.0, 0.6, Math.PI / 2); gable(b, 'wall', P.roofRib, 0, 0, 0, 1.4, cw + 1.6, cw * 0.17, ['wall', stone]); b.pop(); }
   });
   slab(b, 'wall', P.stonePale, 0, h + 1.0, 0, W + 1.5, 0.35, D + 1.5, P.roofRib);                              // 檐口
   if (seen(b, 0, 1)) slabless(b, 'glow', P.wash, 0, h + 1.4, D / 2 + 0.6, W + 0.6, 0.16, 0.2);                  // 2050 年加的洗墙灯带
@@ -285,23 +285,23 @@ export function bund(b, P, R, w, d, floors = 6, o = {}) {
   const y = h + 1.35; let pad = { x: 0, y: y + 0.03, z: -D * 0.12, w: W - 4, d: D * 0.6 }, top = y;
   deck(b, 'wall', P.roof, 0, y + 0.01, 0, W + 0.6, D + 0.6);
   if (v === 1) {                                                         // 穹顶：鼓座、铜绿的顶、顶上的小亭
-    const r = Math.min(W, D) * 0.2, z = D * 0.18; slab(b, 'tower', stone, 0, y, z, r * 2.9, 2.2, r * 2.9, P.roofRib, 'wall'); lathe(b, 'tower', stone, 0, y + 2.2, z, [[r * 1.08, 0], [r * 1.08, 3.2], [r, 3.2]], 10);
+    const r = Math.min(W, D) * 0.2, z = D * 0.18; slab(b, 'wall', stone, 0, y, z, r * 2.9, 2.2, r * 2.9, P.roofRib, 'wall'); lathe(b, 'wall', stone, 0, y + 2.2, z, [[r * 1.08, 0], [r * 1.08, 3.2], [r, 3.2]], 10);
     lathe(b, 'wall', P.copper, 0, y + 5.4, z, [[r, 0], [r * 0.93, r * 0.36], [r * 0.72, r * 0.68], [r * 0.4, r * 0.9], [r * 0.16, r * 0.98], [0, r * 0.98]], 10); lathe(b, 'glow', P.vigil, 0, y + 5.4 + r * 0.98, z, [[0.7, 0], [0.7, 1.5]], 6); lathe(b, 'wall', P.copper, 0, y + 6.9 + r * 0.98, z, [[1.0, 0], [0, 1.6]], 6);
-    for (let i = 0; i < 10; i += 1) { const a = (i + 0.5) / 10 * TAU; if (Math.cos(a) > -0.2) { b.push(Math.sin(a) * r * 1.08, y + 2.6, z + Math.cos(a) * r * 1.08, a); pane(b, 'tower', P.slot, 0, 0, 0.03, r * 0.36, 2.4); b.pop(); } }
+    for (let i = 0; i < 10; i += 1) { const a = (i + 0.5) / 10 * TAU; if (Math.cos(a) > -0.2) { b.push(Math.sin(a) * r * 1.08, y + 2.6, z + Math.cos(a) * r * 1.08, a); pane(b, 'wall', P.slot, 0, 0, 0.03, r * 0.36, 2.4); b.pop(); } }
     pad = { x: 0, y: y + 0.03, z: -D * 0.26, w: W - 4, d: Math.max(8, D * 0.42) }; top = y + 8.5 + r;
   } else if (v === 2 || v === 3) {                                       // 钟楼 / 尖顶塔楼：从正面中间升起来
     const tw = Math.max(8, Math.min(11, W * 0.34)), z = D / 2 - tw / 2 - 0.5, th = v === 2 ? 20 : 15; b.push(0, y, z);
-    ring(b, 'tower', stone, 0, 0, 0, tw, tw, th * 0.62); sides(b, tw, tw, len => { ribs(b, 'tower', stone, len, 0, th * 0.62 + 1, 2, 1.2, 0.5); pane(b, 'tower', P.slot, -len / 4, 1, 0.03, 1.4, th * 0.62 - 2); pane(b, 'tower', P.slot, len / 4, 1, 0.03, 1.4, th * 0.62 - 2); });
-    slab(b, 'wall', P.stonePale, 0, th * 0.62, 0, tw + 1, 0.4, tw + 1, P.roofRib); const t2 = tw - 2.4; ring(b, 'tower', stone, 0, th * 0.62 + 0.4, 0, t2, t2, th);
+    ring(b, 'wall', stone, 0, 0, 0, tw, tw, th * 0.62); sides(b, tw, tw, len => { ribs(b, 'wall', stone, len, 0, th * 0.62 + 1, 2, 1.2, 0.5); pane(b, 'wall', P.slot, -len / 4, 1, 0.03, 1.4, th * 0.62 - 2); pane(b, 'wall', P.slot, len / 4, 1, 0.03, 1.4, th * 0.62 - 2); });
+    slab(b, 'wall', P.stonePale, 0, th * 0.62, 0, tw + 1, 0.4, tw + 1, P.roofRib); const t2 = tw - 2.4; ring(b, 'wall', stone, 0, th * 0.62 + 0.4, 0, t2, t2, th);
     if (v === 2) { sides(b, t2, t2, () => { b.push(0, th * 0.82, 0.08, 0, Math.PI / 2); lathe(b, 'glow', P.clock, 0, 0, 0, [[2.3, 0], [0, 0]], 12); b.pop(); slabless(b, 'wall', P.iron, 0, th * 0.82 - 0.1, 0.12, 0.22, 1.9, 0.06); slabless(b, 'wall', P.iron, 0.6, th * 0.82 - 0.1, 0.12, 1.4, 0.2, 0.06); }, true);
-      slab(b, 'wall', P.stonePale, 0, th, 0, t2 + 0.8, 0.4, t2 + 0.8, P.roofRib); ring(b, 'tower', stone, 0, th + 0.4, 0, t2 - 2, t2 - 2, th + 3.6); hip(b, 'wall', P.copper, 0, th + 3.6, 0, t2 - 1.4, t2 - 1.4, 4.2, 0, 0); top = y + th + 7.8; }
+      slab(b, 'wall', P.stonePale, 0, th, 0, t2 + 0.8, 0.4, t2 + 0.8, P.roofRib); ring(b, 'wall', stone, 0, th + 0.4, 0, t2 - 2, t2 - 2, th + 3.6); hip(b, 'wall', P.copper, 0, th + 3.6, 0, t2 - 1.4, t2 - 1.4, 4.2, 0, 0); top = y + th + 7.8; }
     else { hip(b, 'wall', P.copper, 0, th, 0, t2 + 0.6, t2 + 0.6, 11, 0, 0); lathe(b, 'glow', P.wash, 0, th + 11, 0, [[0.35, 0], [0.35, 0.8]], 4); top = y + th + 11; }
     beam(b, 'metal', P.steelDark, [0, top - y, 0], [0, top - y + 6, 0], 0.26, 0.26, 0.08, 0.08); b.pop(); top += 6;
     pad = { x: 0, y: y + 0.03, z: -D * 0.2, w: W - 4, d: Math.max(8, D - tw - 6) };
   } else if (v === 4) {                                                  // 石板斜顶，两头各一个小亭
-    hip(b, 'wall', P.tileGrey, 0, y, 0, W - 1, D - 1, 3.4, W - 8, D - 8, ['wall', P.roof]); for (const s of [-1, 1]) { const x = s * (W / 2 - 3.2), z = D / 2 - 3.2; slab(b, 'tower', stone, x, y, z, 4.4, 3.6, 4.4, P.roofRib, 'wall'); hip(b, 'wall', P.copper, x, y + 3.6, z, 4.8, 4.8, 2.6, 0, 0); }
+    hip(b, 'wall', P.tileGrey, 0, y, 0, W - 1, D - 1, 3.4, W - 8, D - 8, ['wall', P.roof]); for (const s of [-1, 1]) { const x = s * (W / 2 - 3.2), z = D / 2 - 3.2; slab(b, 'wall', stone, x, y, z, 4.4, 3.6, 4.4, P.roofRib, 'wall'); hip(b, 'wall', P.copper, x, y + 3.6, z, 4.8, 4.8, 2.6, 0, 0); }
     pad = { x: 0, y: y + 3.43, z: 0, w: W - 9, d: D - 9 }; top = y + 6.2;
-  } else { slab(b, 'tower', stone, 0, y, -D * 0.05, W * 0.5, 2.6, D * 0.4, P.roof, 'wall'); pad = { x: 0, y: y + 2.63, z: -D * 0.05, w: W * 0.5 - 1, d: D * 0.4 - 1 }; top = y + 2.6; }
+  } else { slab(b, 'wall', stone, 0, y, -D * 0.05, W * 0.5, 2.6, D * 0.4, P.roof, 'wall'); pad = { x: 0, y: y + 2.63, z: -D * 0.05, w: W * 0.5 - 1, d: D * 0.4 - 1 }; top = y + 2.6; }
   if (pad.w < 12 || pad.d < 8) { pad.w = Math.max(pad.w, Math.min(12, W - 3)); pad.d = Math.max(pad.d, Math.min(8, D - 3)); }
   const r = info(b, W + 1, D + 1, h + 1, pad, [{ x: -W / 2 - 0.5, y: bh / 2 + 0.6, z: 0, nx: -1, nz: 0, w: D, h: bh - 1.3 }, { x: W / 2 + 0.5, y: bh / 2 + 0.6, z: 0, nx: 1, nz: 0, w: D, h: bh - 1.3 }]); r.top = top; return r;
 }

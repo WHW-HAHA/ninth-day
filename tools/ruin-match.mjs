@@ -1,7 +1,7 @@
 // node tools/ruin-match.mjs     houses that fall in a real match (GDD C.27): who breaks them, whom they bury, how the ground changes, and that every page sees the same. The rules by themselves: tools/ruin-test.mjs
 import assert from 'node:assert/strict';
 import { createSim, buildFlow } from '../src/sim/index.js';
-import { layoutOf, CITY_IDS as ALL } from '../src/shared/layout.js';
+import { layoutOf, MAP_IDS as ALL } from '../src/shared/layout.js';
 import { UNITS, DT } from '../src/shared/constants.js';
 import { Ground, RULES, follower, follow, ruinSum } from '../src/sim/ruin.js';
 import { planOf, FLOOR } from '../src/ruin/rules.js';
@@ -19,7 +19,7 @@ function empty(city, kind = 'anvil') { const sim = createSim({ seed: 5, city, di
 const wreck = (r, h) => { r.S.ruin.books.spent = -1e9; for (let i = h.first; i < h.first + h.count; i++) r.ruin.drop(r.plan.bays[i], 0, r.ruin.tick + 1 + i % 3, i % 16, 0); };
 const inside = (L, h, m = 30) => Math.max(Math.abs(h.cx), Math.abs(h.cz)) < L.LINE - m;
 
-test('every city has houses that can fall, and some that cannot', () => CITY_IDS.map(id => { const L = layoutOf(id), p = planOf(L); assert(p.houses.length > L.buildings.length * 0.6, `${id}: ${p.houses.length} of ${L.buildings.length}`); assert(p.bays.every(b => b.x1 - b.x0 <= 9 && b.z1 - b.z0 <= 9 && b.x1 - b.x0 >= 4 && b.z1 - b.z0 >= 4), id + ' ' + JSON.stringify(p.bays.find(b => !(b.x1 - b.x0 <= 9 && b.z1 - b.z0 <= 9 && b.x1 - b.x0 >= 4 && b.z1 - b.z0 >= 4)))); assert(p.cells.filter(c => !c.length).length < p.BAYS * 0.05); return `${id} ${p.houses.length} of ${L.buildings.length}`; }).join(', '));
+test('every city has houses that can fall, and some that cannot', () => CITY_IDS.map(id => { const L = layoutOf(id), p = planOf(L); assert(p.houses.length > 60 && p.houses.length > L.buildings.filter(b => b.breaks !== false).length * 0.6, `${id}: ${p.houses.length} of ${L.buildings.length}`); assert(p.bays.every(b => b.x1 - b.x0 <= 9 && b.z1 - b.z0 <= 9 && b.x1 - b.x0 >= 4 && b.z1 - b.z0 >= 4), id + ' ' + JSON.stringify(p.bays.find(b => !(b.x1 - b.x0 <= 9 && b.z1 - b.z0 <= 9 && b.x1 - b.x0 >= 4 && b.z1 - b.z0 >= 4)))); assert(p.cells.filter(c => !c.length).length < p.BAYS * 0.05); return `${id} ${p.houses.length} of ${L.buildings.length}`; }).join(', '));
 
 test('a tank whose player points at a house brings it down; at a crowd it shoots the crowd first', () => {
   const r = empty(), { p, S, sim, plan, ruin, L } = r; let shells = 0, seen = 0;
@@ -66,6 +66,11 @@ test('a page that only gets the messages has the same rubble, the same ground an
     assert.equal(ruinSum(me.ground.ruin), ruinSum(room.sim.state.ruin)); copy(V).forEach((g, i) => assert.deepEqual(g, copy(L)[i])); assert.deepEqual(me.flow.flow, room.sim.state.field.flow); };
   for (let k = 0; k < 1500; k++) { const { S = room.sim.debug } = {}, h = S.ruin.ground.plan.houses[k * 7 % 80]; if (k % 40 === 5) for (let q = 0; q < 12; q++) S.blasts.push({ t: 0, x: h.cx + q % 3, y: 2, z: h.b.z1, r: 1, foe: 0, slot: 40, w: 'strike', house: true }); if (k === 700 || k === 1203) join(); room.step(); if (k % 25 === 0 || k > 1490) pages.forEach(same); } falls = room.sim.state.ruin.books.made; assert(falls > 700, String(falls)); room.close(); return `${falls} units fell; ${(pages[0].bytes / pages[0].n).toFixed(2)} bytes a frame, at most ${pages[0].most}`;
 });
+test('until the first house is hit a match is, bit for bit, the one without falling houses', () => [2, 5].map(seed => {
+  const on = createSim({ seed, city: 'block8' }), off = createSim({ seed, city: 'block8', ruins: false }), pick = ({ state: s }) => JSON.stringify([s.players.map(p => [p.x, p.z, p.ry, p.hp, p.ammo, p.kind]), s.foes, s.gates.map(g => g.hp), s.zones.map(z => z.light), s.tower.hp, s.phase, s.wave, s.stats]); let n = 0;
+  for (; n < 4000; n++) { on.step(); off.step(); const r = on.debug.ruin.ruin; if (r.falls.length || r.wear.some(v => v)) break; assert.equal(pick(on), pick(off), `seed ${seed}, tick ${n}`); if (n % 50 === 0) for (const k of ['walkers', 'runners']) assert.deepEqual(on.state.field[k], off.state.field[k]); }
+  assert(n > 300 && n < 4000, `seed ${seed}: first hit at ${n}`); assert(!off.debug.ruin.ruin.wear.some(v => v)); return `seed ${seed}: first shell in a wall at tick ${n}`;
+}).join(', '));
 if (!process.argv.includes('--quick')) test('whole matches in every city: the same seed gives the same match; what computer players bring down by themselves', () => {
   const out = []; for (const city of CITY_IDS) { const play = () => { const sim = createSim({ seed: 11, city }), s = sim.state; let ms = 0, worst = 0, n = 0, buried = 0; while (s.phase !== 'dawn' && s.phase !== 'lost') { const t = performance.now(); sim.step(); const d = performance.now() - t; ms += d; if (s.tick > 100) worst = Math.max(worst, d); n++; for (const e of sim.drainEvents()) if (e.t === 'kills' && e.w === 'rubble') buried += e.n; } return { s, sim, note: `${city}: ${s.phase} after ${s.time.toFixed(0)} s, ${sim.debug.ruin.books.houses.size} houses, ${s.ruin.books.made} units, ${buried.toFixed(0)} buried, ${(ms / n).toFixed(2)} ms a step, worst ${worst.toFixed(1)}` }; }; const a = play(); if (city === 'block8') assert.equal(summary(a.s), summary(play().s)); out.push(a.note); } return '\n     ' + out.join('\n     ');
 });

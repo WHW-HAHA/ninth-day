@@ -22,7 +22,7 @@ export const TK = day => { const n = k => C['tk' + k + (day ? 'D' : 'N')], c = k
   walls: [1, 2, 3, 4, 5, 6, 7].map(i => n('Wall' + i)), base: n('Base'), shutter: n('Shutter'), roof: n('Roof'), roofs: [n('Roof'), n('Roof'), n('Roof2')], trim: n('Trim'), tile: [n('Tile'), n('Tile2')], wood: n('Wood'), plaster: n('Plaster'), brick: [n('Brick'), n('Brick2')], stone: n('Stone'), steel: n('Steel'), ballast: n('Ballast'), rail: n('Rail'),
   train: n('Train'), trainTop: n('TrainTop'), band: p.trainBand, line: c('TrainLine'), copper: n('Copper'), gravel: n('Gravel'), lantStone: n('LantStone'), leaf: [n('Leaf'), n('Leaf2')], pole: n('Pole'), xfmr: n('Xfmr'), asphalt: n('Asphalt'), lane: n('Lane'), side: n('Side'), curb: n('Curb'),
   capsule: [n('Capsule'), n('Capsule2')], ac: n('AC'), tank: [n('Tank'), n('Tank2')], stair: n('Stair'), torii: n('Torii'), toriiTop: c('ToriiTop'), far: n('Far'), shop: n('Shop'), canopy: n('Canopy'), dark: n('Dark'), glass: n('Glass'), trunk: c('Trunk'), wire: c('Wire'), rope: c('Rope'), towerRed: c('TowerRed'), towerWhite: c('TowerWhite'),
-  neon: [c('NeonPink'), c('NeonBlue'), c('NeonMint'), c('NeonYellow'), c('NeonRed')], bone: sc(c('Bone'), 0.5), warm: sc(c('Warm'), p.warm), win: sc(c('Warm'), p.warm * 0.2), lantern: sc(c('Lantern'), p.lantern), lanternPale: sc(c('LanternPale'), p.lantern * 0.75), vendGlow: [sc(c('Warm'), 0.6), sc(c('VendGreen'), 0.5)], vend: [c('VendRed'), c('VendBlue'), c('VendPale')],
+  neon: [c('NeonRed'), c('NeonRed'), c('NeonYellow'), c('NeonYellow'), c('Warm'), c('NeonMint')], lot: n('Lot'), towerDeck: c('TowerDeck'), towerSteel: c('TowerSteel'), conc: n('Conc'), conc2: n('Conc2'), conc3: n('Conc3'), armor: n('Armor'), girder: n('Girder'), deck: n('Deck'), seam: n('Seam'), pit: n('Pit'), lost: n('Lost'), patch: c('Patch'), signGreen: c('SignGreen'), search: c('Search'), roofF: n('RoofF'), caution: c('Caution'), bone: sc(c('Bone'), 0.5), warm: sc(c('Warm'), p.warm), win: sc(c('Warm'), p.warm * 0.2), lantern: sc(c('Lantern'), p.lantern), lanternPale: sc(c('LanternPale'), p.lantern * 0.75), vendGlow: [sc(c('Warm'), 0.6), sc(c('VendGreen'), 0.5)], vend: [c('VendRed'), c('VendBlue'), c('VendPale')],
   brands: [[c('BrandA'), c('BrandA2'), MODE.pale], [c('BrandB'), c('BrandB2'), MODE.pale], [c('BrandC'), c('BrandC2'), MODE.ink]], board: c('Board'), noren: [c('Noren'), c('NorenRed')], holo: [c('HoloA'), c('HoloB')], beacon: c('Beacon'), lamp: c('StreetLamp'), arch: c('Arch'), platform: c('Platform') }; };
 
 /* ---------------- 共用的小件 ---------------- */
@@ -45,6 +45,8 @@ const yaw = b => Math.atan2(b.top.elements[8], b.top.elements[10]);
 const pad = (b, o, x, y, z, w, d) => { if (o.out?.pads && w >= 3.5 && d >= 3.5) o.out.pads.push({ p: at(b, x, y, z), w, d, ry: yaw(b) }); };
 const hook = (b, o, x, y, z) => o.out?.hooks?.push({ p: at(b, x, y, z) });
 const light = (b, o, x, y, z, c, k, r) => o.out?.lights?.push({ p: at(b, x, y, z), c, k, r });
+/** 招牌打到地上的光只留暖色（STYLE：不许比我们的灯抢眼）：红招牌打红光，金和暖白打暖白，青绿的不往地上打光。 */
+const ground = c => (c === C.tkNeonMint || c === C.tkHoloA ? null : c === C.tkNeonRed ? C.tkLantern : C.tkWarm);
 const gable = (b, o, x, y, z, nx, nz, w, h) => { if (!o.out?.gables) return; const e = b.top.elements; o.out.gables.push({ p: at(b, x, y, z), n: [e[0] * nx + e[8] * nz, e[2] * nx + e[10] * nz], w, h }); };
 
 /** 屋顶上的一件大设备（每栋最多一两件）。kind: tank 水箱 / ac 室外机组 / hut 楼梯间 / pods 胶囊住宅。 */
@@ -94,7 +96,7 @@ export function pencil(b, P, R, w, d, floors, o = {}) {
   if (S && !back && R() < (want >= 2 ? 1 : want ? 0.7 : 0.25)) { const [m, c] = style(P, R); S.add(b, 'h', R.pick(H.shop), m, c, Math.min(w - 1.4, 5), 0.8, 0, y0 - 0.5, d / 2 + 0.06); if (m !== MODE.ink) lit ??= c; }
   if (S && back && !wedge && R() < 0.18 * (want ? 2 : 1)) { const [m, c] = style(P, R), bw = Math.min(wr - 1.4, 6); S.add(b, 'h', R.pick(H.shop), m, c, bw, bw / 4, sk, h + 2.1, zr + 0.5, PI); quad(b, 'metal', P.dark, [sk - bw / 2, h + 1.1, zr + 0.55], [sk + bw / 2, h + 1.1, zr + 0.55], [sk + bw / 2, h + 3.1, zr + 0.55], [sk - bw / 2, h + 3.1, zr + 0.55]); for (const s of [-1, 1]) beam(b, 'metal', P.dark, [sk + s * bw * 0.35, h, zr + 0.5], [sk + s * bw * 0.35, h + 1.2, zr + 0.5], 0.1, 3); }
   if (S && floors >= 6 && !wedge && R() < p.holoRate) holoSign(b, P, R, { signs: S, x: 0, y: h + 0.4, z: zf - cut - 0.6, w: Math.min(w - 1.5, 5), h: 5 });
-  if (lit) light(b, o, 0, 3.6, d / 2 + 2.6, lit, want >= 2 ? 60 : 34, 12);
+  if (lit && ground(lit)) light(b, o, 0, 3.6, d / 2 + 2.6, ground(lit), want >= 2 ? 60 : 34, 12);
   hook(b, o, -w / 2 + 0.3, Math.min(h, 12.8), d / 2 - 0.3);
   if (o.open?.l) gable(b, o, -(w + w2) / 4 + sk / 2 + 0.25, (y0 + h) / 2, 0, -1, 0, d - 1, h - y0); if (o.open?.r) gable(b, o, (w + w2) / 4 + sk / 2 - 0.25, (y0 + h) / 2, 0, 1, 0, d - 1, h - y0);
 }
@@ -104,7 +106,7 @@ export function wedge(b, P, R, pts, floors, o = {}) {
   let cx = 0, cz = 0; for (const q of pts) { cx += q[0] / pts.length; cz += q[1] / pts.length; }
   for (let i = 0; i < body.length; i++) { const a = body[i], c = body[(i + 1) % body.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < 4) continue; const ux = (c[0] - a[0]) / l, uz = (c[1] - a[1]), nx = -uz / l, nz = ux, ry = Math.atan2(nx, nz); b.push((a[0] + c[0]) / 2 + nx * 0.03, 0, (a[1] + c[1]) / 2 + nz * 0.03, ry);
     if (b.top.elements[10] > -0.35) { for (let f = 1; f < floors; f++) box(b, 'metal', P.glass, 0, f * FL + 1.15, 0, l - 2, 1.2, 0.06, 's'); box(b, 'metal', P.shutter, 0, 0.15, 0.25, Math.min(3.4, l - 3), 2.6, 0.08, 's');
-      if (S && R() < 0.6) { const [m, c2] = style(P, R); S.add(b, 'h', R.pick(H.shop), m, c2, Math.min(l - 2, 6), 0.9, 0, y0 - 0.5, 0.3); if (m !== MODE.ink) light(b, o, 0, 3.6, 2.6, c2, 30, 12); } }
+      if (S && R() < 0.6) { const [m, c2] = style(P, R); S.add(b, 'h', R.pick(H.shop), m, c2, Math.min(l - 2, 6), 0.9, 0, y0 - 0.5, 0.3); if (m !== MODE.ink) if (ground(c2)) light(b, o, 0, 3.6, 2.6, ground(c2), 30, 12); } }
     b.pop(); }
   const r = Math.min(...pts.map(q => Math.hypot(q[0] - cx, q[1] - cz))); pad(b, o, cx, h + 0.06, cz, r * 1.1, r * 1.1); for (const q of pts) hook(b, o, q[0] + (cx - q[0]) * 0.08, Math.min(h, 12.8), q[1] + (cz - q[1]) * 0.08);
 }
@@ -192,7 +194,7 @@ export function holoSign(b, P, R, o = {}) {
 }
 /** 场地外的楼：一块黑的方碑，朝镜头的一面零星几粒冷白光点（用现有的 eyes 材质：常亮的白，不归任何街坊）。 */
 export function farBlock(b, P, R, w, d, h, o = {}) {
-  box(b, 'wall', P.far, 0, 0, 0, w, h, d); for (let i = 0, n = o.dots ?? Math.floor(R() * 3); i < n; i++) { const x = (R() - 0.5) * (w - 3), y = 6 + R() * (h - 9); box(b, 'eyes', P.far, x, y, d / 2 + 0.05, 0.9, 0.7, 0.05, 's'); }
+  box(b, 'soft', P.far, 0, 0, 0, w, h, d); for (let i = 0, n = o.dots ?? Math.floor(R() * 3); i < n; i++) { const x = (R() - 0.5) * (w - 3), y = 6 + R() * (h - 9); box(b, 'eyes', P.far, x, y, d / 2 + 0.05, 0.9, 0.7, 0.05, 's'); }
 }
 /** 废弃的无人机航道灯架：两根桅杆撑着一个六角环，环上的灯都灭了。架在高架上方，纯景。o: { span 两根桅杆的间距, hgt } */
 export function droneGate(b, P, R, o = {}) {

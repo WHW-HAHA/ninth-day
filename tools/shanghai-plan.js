@@ -53,9 +53,15 @@ export function sketchPlan(R) {
   for (const [deg, r, w, d, fl, v] of [[64, 110, 18, 24, 7, 1], [84, 118, 26, 18, 6, 2], [108, 124, 24, 18, 7, 0]]) { const [x, z] = pol(r, deg); put({ kind: 'deco', x, z, a: face(x, z, T.x, T.z) + Math.PI * (deg > 80 ? 0 : 0), w, d, floors: fl, v }); }
   /* ---- 老城厢：圆环里面是朝着圆心乱摆的小铺面，中间一棵大树 ---- */
   for (let i = 0; i < 7; i++) { const a = (i / 7 * 360 + 12) * D2R, r = 26, x = O.x + Math.cos(a) * r, z = O.z + Math.sin(a) * r; put({ kind: 'lilong', x, z, a: face(x, z, O.x, O.z) + Math.PI, w: 17, d: 9, floors: 2 + (i % 3 === 0), v: 2 }, false); }
+  /* ---- 沿街连成墙：顺着每条路的两边一栋挨一栋排，正面朝路。塔下一圈和江岸背后是装饰艺术楼，往外是里弄的沿街铺面 ---- */
+  const clear = it => { const c = Math.cos(it.a), s = Math.sin(it.a), nu = Math.max(3, Math.ceil(it.w / 2.5)), nv = Math.max(3, Math.ceil(it.d / 2.5)); for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) { const u = (i / nu - 0.5) * (it.w - 4.4), v = (k / nv - 0.5) * (it.d - 4.4), x = it.x + u * c + v * s, z = it.z - u * s + v * c, q = cell(x, z); if (q < 0 || taken[q] || !field(x, z) || onRoad(x, z, 0.8) || Math.hypot(x - T.x, z - T.z) < 33 || (x > 0 && Math.hypot(x - T.x, z - T.z) > 128)) return false; } return true; };
+  for (const r of [...roads].sort((p, q) => (q.main ?? 0) - (p.main ?? 0))) for (const side of [-1, 1]) { const pts = walk(r.pts, 1, 0); let i = 4; while (i < pts.length - 8) {
+    const [px, pz] = pts[i], rr = Math.hypot(px - T.x, pz - T.z), dc = rr < 104 && !(px < -40 && rr > 72), w = dc ? 13 + Math.floor(R() * 3) * 4 : 13.2 + Math.floor(R() * 4) * 4.4, d = dc ? 15 : 9.6, j = Math.min(pts.length - 1, i + Math.round(w / 2)), [mx, mz, mt] = pts[j], nx = Math.cos(mt) * side, nz = -Math.sin(mt) * side, off = r.half + 2.2 + d / 2;
+    const it = { kind: dc ? 'deco' : 'lilong', x: mx + nx * off, z: mz + nz * off, a: Math.atan2(-nx, -nz), w, d, floors: dc ? 5 + Math.floor(R() * 4) : 2 + (R() < 0.3 ? 1 : 0), v: dc ? Math.floor(R() * 4) : 2, front: 1 };
+    if (clear(it)) { take(it, 0.1); items.push(it); i += Math.round(w); } else i += 2; } }
   /* ---- 里弄：一片一片平行的联排，和主路成一个小角度；每 44 米一条支弄 ---- */
   const gates = [], laneLamps = [], fieldRows = (deg, pred, pitch = 14.5, vOf = () => 0) => {
-    const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R), a = Math.atan2(-s, c), ok = (x, z) => field(x, z) && pred(x, z, ...polar(x, z)) && !onRoad(x, z, 2.8) && !taken[cell(x, z)], rows = [];
+    const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R), a = Math.atan2(-s, c), ok = (x, z) => field(x, z) && pred(x, z, ...polar(x, z)) && !onRoad(x, z, 2.4) && !taken[cell(x, z)], rows = [];
     for (let v = -400; v < 400; v += pitch) { let run = null; for (let u = -400; u <= 400; u += 2) { const x = u * c - v * s, z = u * s + v * c, in_ = ok(x, z) && ok(x - s * 4.6, z + c * 4.6) && ok(x + s * 4.6, z - c * 4.6) && ((u % 44) + 44) % 44 > 4.4; if (in_) run ??= u; if (run != null && (!in_ || u === 400)) { if (u - run >= 10) rows.push({ v, u0: run, u1: u - 2 }); run = null; } } }
     for (const r of rows) { const u = (r.u0 + r.u1) / 2, it = { kind: 'lilong', x: u * c - r.v * s, z: u * s + r.v * c, a, w: r.u1 - r.u0, d: 9.6, floors: R() < 0.25 ? 3 : 2, v: vOf(r) }; items.push(it); r.it = it; }
     for (const r of rows) take(r.it, 1.6);
@@ -67,6 +73,9 @@ export function sketchPlan(R) {
   fieldRows(-9, (x, z, r, t) => r > 70 && t > 124 && t < 186 && ring(x, z), 13.4, () => 0);
   fieldRows(8, (x, z, r, t) => r > 70 && t > 70 && t < 124 && ring(x, z), 13.4, () => 1);
   fieldRows(-14, (x, z, r, t) => r > 70 && t > 232 && t < 284, 13.4, () => 1);
+  // 剩下的空地：同一个朝向、同一个行距，用一户户短排填满（和长排对齐，挨着就连成一排）
+  const fill = (deg, pred, v) => { const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R), a = Math.atan2(-s, c); for (let q = -400; q < 400; q += 13.4) for (let u = -400; u < 400; u += 13.2) { const x = u * c - q * s, z = u * s + q * c; if (!pred(x, z, ...polar(x, z))) continue; const it = { kind: 'lilong', x, z, a, w: 13.2, d: 9.6, floors: 2, v }; if (clear(it)) { take(it, 0.1); items.push(it); } } };
+  fill(18, (x, z, r, t) => r > 60 && t > 186 && t < 232, 0); fill(-9, (x, z, r, t) => r > 60 && t > 124 && t <= 186, 0); fill(8, (x, z, r, t) => r > 60 && t > 70 && t <= 124, 1); fill(-14, (x, z, r, t) => r > 60 && t >= 232 && t < 290, 1); fill(24, (x, z, r, t) => r > 60 && (t >= 290 || t <= 70), 2);
   items.push(...gates);
 
   /* ---- 路灯、梧桐、公告柱 ---- */
@@ -79,10 +88,10 @@ export function sketchPlan(R) {
 
   /* ---- 线外：黑的一片屋顶 ---- */
   const outer = [];
-  for (const [deg, pitch] of [[6, 17], [-11, 19]]) { const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R); for (let v = -330; v < 330; v += pitch) for (let u = -330; u < 330;) { const w = R.range(16, 40), x = (u + w / 2) * c - v * s, z = (u + w / 2) * s + v * c, far = !field(x, z) && land(x, z) && (deg > 0 ? z > -100 + (x < -188 ? -400 : 0) : z < -100) && Math.abs(x) < 322 && Math.abs(z) < 322; const it = { kind: 'outer', x, z, a: Math.atan2(-s, c), w, d: R.range(9, 13), floors: 1 + Math.floor(R() * R() * 4) }; if (far && !(x > -226 && x < -200) && R() < 0.86 && fits(it, 2.5)) { take(it, 1); outer.push(it); } u += w + (R() < 0.3 ? 7 : 3); } }
+  for (const [deg, pitch] of [[6, 14.2], [-11, 14.6]]) { const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R); for (let v = -330; v < 330; v += pitch) for (let u = -330; u < 330;) { const w = R.range(16, 40), x = (u + w / 2) * c - v * s, z = (u + w / 2) * s + v * c, far = !field(x, z) && land(x, z) && (deg > 0 ? z > -100 + (x < -188 ? -400 : 0) : z < -100) && Math.abs(x) < 322 && Math.abs(z) < 322; const it = { kind: 'outer', x, z, a: Math.atan2(-s, c), w, d: R.range(9, 13), floors: 1 + Math.floor(R() * R() * 4) }; if (far && !(x > -226 && x < -200) && R() < 0.97 && fits(it, 2.2)) { take(it, 0.4); outer.push(it); } u += w + (R() < 0.12 ? 6 : 1.2); } }
 
   const zoneAt = (x, z) => { if (!field(x, z) && !(Math.hypot(x - T.x, z - T.z) < BANK + 4 && x > 0)) return 255; const [r, t] = polar(x, z), sec = [284, 232, 186, 124, 70, 0].findIndex(a => t >= a), band = r < 65 ? 0 : r < 100 ? 1 : r < 150 ? 2 : 3; return (sec < 0 ? 0 : sec) * 4 + band; };
   lamps.push(...laneLamps);
   return { missed, T, O, BANK, roads, bridges, items, lamps, trees, holos, outer, landA, landB, bankS, bankN, bankArc, bankSE, land, field, zoneAt, onRoad, polar, pier: pol(BANK, 0),
-    skyline: { x: T.x, z: T.z, r: 430, a0: -64 * D2R, a1: 66 * D2R, water: BANK }, maglev: { a: [-216, -330], c: [-208, 330], train: 0.52, side: 1 } };
+    skyline: { x: T.x, z: T.z, r: 350, a0: -64 * D2R, a1: 66 * D2R, water: BANK }, maglev: { a: [-216, -330], c: [-208, 330], train: 0.52, side: 1 } };
 }

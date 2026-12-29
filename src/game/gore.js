@@ -8,10 +8,10 @@ import { STATE_GLSL } from './crowd-sim.js';
 import { AIR, NIGHT, airUniforms } from './airlight.js';
 import { NOISE_LITE } from '../lite.js';
 import { N3, G } from './look.js';
-import { DU } from './day.js';
+import { DU, BOX, across } from './day.js';
 import { layout as L } from '../shared/layout.js';
 
-const BOX = 528, HALF = BOX / 2, SLOTS = 24, BURSTS = 6, BEAT = 0.1, LAND = 0.36;
+const HALF = BOX / 2, N = L.grid.n, OUT = L.size / 2, SLOTS = 24, BURSTS = 6, BEAT = 0.1, LAND = 0.36;
 // spray: bodies that may spray at once. bursts: explosions at once, each with `mist` clouds and `bits` pieces. map: texels along a side
 const LIMIT = { high: { spray: 220, bursts: 6, mist: 9, bits: 27, map: 2048 }, mid: { spray: 110, bursts: 5, mist: 6, bits: 14, map: 2048 }, pad: { spray: 36, bursts: 3, mist: 4, bits: 7, map: 1024 }, low: { spray: 0, bursts: 0, mist: 0, bits: 0, map: 1024 } };
 const FADE = [1, 9, 3];                                                   // out of 255, every two seconds: gathered (every third time), wet, single stains
@@ -107,7 +107,7 @@ export function createGore({ renderer, scene, fx, tier }) {
   const air = new THREE.Mesh(tri, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: au, vertexShader: AIR_V, fragmentShader: AIR_F }));
   air.frustumCulled = false; air.layers.set(1); air.renderOrder = 4; air.name = 'gore'; air.visible = false; scene.add(air);
 
-  const cc = new THREE.Color(), queue = [], far = new Float32Array(160 * 160), born = new Float64Array(BURSTS).fill(-99), fresh = new Float32Array(10); let time = 0, since = 0, wait = 0, busy = 0, faded = 0, turn = 0, share = 1, freshT = 0;
+  const cc = new THREE.Color(), queue = [], far = new Float32Array(N * N), born = new Float64Array(BURSTS).fill(-99), fresh = new Float32Array(10); let time = 0, since = 0, wait = 0, busy = 0, faded = 0, turn = 0, share = 1, freshT = 0;
   function pass(what) {
     const target = renderer.getRenderTarget(), auto = renderer.autoClear, shadow = renderer.shadowMap.needsUpdate, alpha = renderer.getClearAlpha(); renderer.getClearColor(cc); renderer.shadowMap.needsUpdate = false; renderer.autoClear = false; renderer.setRenderTarget(rt);
     if (what) renderer.render(what, cam); else { renderer.setClearColor(0, 0); renderer.clear(true, false, false); renderer.setClearColor(cc, alpha); } renderer.setRenderTarget(target); renderer.autoClear = auto; renderer.shadowMap.needsUpdate = shadow;
@@ -125,7 +125,7 @@ export function createGore({ renderer, scene, fx, tier }) {
     /** One kill of the match. n: in bodies shown. seen: they fall in the picture, so each of them prints his own stain. */
     kill(x, z, r, n, blast, power, dx, dz, seen) {
       if (n < 0.05 || self.still) return; busy = time;
-      if (!seen) { const i = Math.floor((x + 320) / 4), j = Math.floor((z + 320) / 4), c = j * 160 + i; if (i < 0 || j < 0 || i > 159 || j > 159) return; const m = far[c] += n; if (m > 5) { far[c] = 0; blot(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, Math.max(2.8, Math.min(6, r)), 0, Math.min(1, m / 16)); } }
+      if (!seen) { const i = Math.floor((x + OUT) / 4), j = Math.floor((z + OUT) / 4), c = j * N + i; if (i < 0 || j < 0 || i >= N || j >= N) return; const m = far[c] += n; if (m > 5) { far[c] = 0; blot(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, Math.max(2.8, Math.min(6, r)), 0, Math.min(1, m / 16)); } }
       else fresh[freshT | 0] += n;
       if (!blast) return; blot(x + dx * r * 0.3, z + dz * r * 0.3, r * 1.15, 2, Math.min(1, 0.25 + n / 30)); if (!seen || !Q.bursts) return;
       let i = 0; for (let k = 0; k < Q.bursts; k++) { const b = au.uB0.value[k]; if (time - born[k] < 0.12 && Math.hypot(b.x - x, b.y - z) < r * 0.5) { au.uB1.value[k].z = Math.min(1, au.uB1.value[k].z + n / 26); return; } if (born[k] < born[i]) i = k; }
@@ -148,7 +148,7 @@ export function createGore({ renderer, scene, fx, tier }) {
     /** A new match: clean streets, or as they must look after `killed` have fallen, for whoever joins in the middle. */
     reset(killed = 0) {
       self.still = false; queue.length = 0; far.fill(0); born.fill(-99); fresh.fill(0); pass(null); busy = killed ? time : -99; const k = Math.min(1, killed / 9000); if (!k) return;
-      for (const q of L.GATES) for (let i = 0, n = Math.round(4 + 30 * k); i < n; i++) { const v = 1.5 + Math.random() ** 1.5 * 26, w = (Math.random() * 2 - 1) * (q.half + 2); blot(q.x + q.d[0] * v + Math.abs(q.d[1]) * w, q.z + q.d[1] * v + Math.abs(q.d[0]) * w, 3.5 + Math.random() * 3, 0, 0.3 + 0.6 * k); }
+      for (const q of L.GATES) if (!q.line) for (let i = 0, n = Math.round(4 + 30 * k); i < n; i++) { const v = 1.5 + Math.random() ** 1.5 * 26, w = (Math.random() * 2 - 1) * (q.half + 2); blot(q.x + q.d[0] * v + across(q)[0] * w, q.z + q.d[1] * v + across(q)[1] * w, 3.5 + Math.random() * 3, 0, 0.3 + 0.6 * k); }
     },
     dispose() { scene.remove(air); rt.dispose(); dots.dispose(); one.dispose(); tri.dispose(); for (const m of [print, wipe, air]) m.material.dispose(); },
   };

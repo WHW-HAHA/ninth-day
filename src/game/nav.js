@@ -1,9 +1,11 @@
 // Drives the player's own unit to a place on the map. Pure client side: it only fills cmd.mx / cmd.mz, so the simulation and the server see an ordinary stick.
 import { UNITS } from '../shared/constants.js';
+import { layout as MAP } from '../shared/layout.js';
 import { weigh, rough } from './ruin-nav.js';
 
-const S = 1.5, X0 = -202.5, Z0 = -202.5, W = 271, H = 233, N = W * H;        // nodes on multiples of 1.5 m: buildings stand on a 3 m lattice, so there is a node down the middle of every alley
-const ROOM = 1, SKIN = 0.1, OUT = 236;                                        // clearance a route likes to keep, clearance it must have, how far out the gunship may be sent
+const S = 1.5, dn = v => Math.floor(v / S) * S, box = MAP.free ? MAP.bounds : null;
+const X0 = box ? dn(box.x0) : -202.5, Z0 = box ? dn(box.z0) : -202.5, W = box ? Math.ceil((box.x1 - X0) / S) + 1 : 271, H = box ? Math.ceil((box.z1 - Z0) / S) + 1 : 233, N = W * H;        // nodes on multiples of 1.5 m: buildings stand on a 3 m lattice, so there is a node down the middle of every alley
+const ROOM = 1, SKIN = 0.1, OUT = MAP.free ? MAP.EDGE + 30 : 236;                                        // clearance a route likes to keep, clearance it must have, how far out the gunship may be sent
 const nx = c => X0 + (c % W) * S, nz = c => Z0 + Math.floor(c / W) * S;
 
 export function createNav(L) {
@@ -20,7 +22,7 @@ export function createNav(L) {
   /** Cells of 4 m where rubble has come down or gone (ruin.js). Only noted: the nodes around them are worked out again when somebody next asks for a way. */
   const refresh = cells => { for (const m of maps.values()) for (const k of cells) m.old.add(k); };
   function renew(m) {
-    const near = new Set(); for (const k of m.old) { const x = k % 160 * 4 - 318, z = Math.floor(k / 160) * 4 - 318, i0 = Math.max(0, Math.ceil((x - 7 - X0) / S)), i1 = Math.min(W - 1, Math.floor((x + 7 - X0) / S)), j0 = Math.max(0, Math.ceil((z - 7 - Z0) / S)), j1 = Math.min(H - 1, Math.floor((z + 7 - Z0) / S)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) near.add(j * W + i); }
+    const near = new Set(); for (const k of m.old) { const x = L.cellX(k), z = L.cellZ(k), i0 = Math.max(0, Math.ceil((x - 7 - X0) / S)), i1 = Math.min(W - 1, Math.floor((x + 7 - X0) / S)), j0 = Math.max(0, Math.ceil((z - 7 - Z0) / S)), j1 = Math.min(H - 1, Math.floor((z + 7 - Z0) / S)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) near.add(j * W + i); }
     m.old.clear(); for (const c of near) m.cost[c] = m.at(c); join(m);
   }
   function step(cost, c, k) {                                       // neighbour k, or -1; a diagonal may not clip a corner

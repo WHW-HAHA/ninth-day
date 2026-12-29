@@ -1,5 +1,6 @@
 // The markup of the match interface (C-087, look: docs/design/hud/sheet.html). Pure text, no page needed: hud.js puts it on the page, tools/hud-sheet.mjs draws the design sheet from the same lines.
 // Ids are what hud.js, ammo.js, callin.js, the lab and the tests in tools/ hold on to: do not rename them.
+import { C } from '../art/tokens.js';
 const ARROW = '<svg viewBox="0 0 24 24"><path d="M21 12l-10-8v5H3v6h8v5z"/></svg>';
 /** The ability key: a square, and the cool-down runs once round its edge (path length 132, like the ring it replaces). */
 export const keyBox = id => `<rect x="2.5" y="2.5" width="43" height="43" fill="rgb(4 6 8 / .8)" stroke="rgb(233 226 208 / .32)"/><path id="${id}" d="M24 2.5H45.5V45.5H2.5V2.5H24" fill="none" stroke="#ffb25a" stroke-width="3" pathLength="132" stroke-dasharray="0 132"/>`;
@@ -19,5 +20,7 @@ export const hudHTML = (T, zones) => `
     <div id="offer"><div class="cap">${T.pick} <span class="n" id="ot"></span></div><div class="cards"></div></div>
     <div id="fall"><b>${T.down}</b><span></span></div>
     <div class="stick" id="sl"><i></i></div><div class="stick" id="sr"><i></i></div>`;
+/** The arsenals' own colours (STYLE.md 0.3): a solid block stands for the arsenal, never a word for a country. An empty colour hides it. */
+export const HUE = { cn: C.arsIdCn, us: C.arsIdUs, ru: C.arsIdRu }, badge = (e, hue) => { e.style.background = hue; e.hidden = !hue; };
 /** City and block the match is in, and the arsenal the player wears: from the address (city=, arsenal=), block 8 when nothing is said. */
-export const where = (T, q) => { const city = T.ui.place[q.get('city')] ? q.get('city') : 'block8', [name, sub, no] = T.ui.place[city], [mark, arsenal] = T.ui.mark[q.get('arsenal')] ?? ['', '']; return { city, name, sub, no, roman: city !== 'block8', mark, arsenal }; };
+export const where = (T, q) => { const city = T.ui.place[q.get('city')] ? q.get('city') : 'block8', [name, sub, no] = T.ui.place[city], k = q.get('arsenal'), mark = HUE[k] ?? '', arsenal = T.ui.mark[k] ?? ''; return { city, name, sub, no, roman: city !== 'block8', mark, arsenal }; };

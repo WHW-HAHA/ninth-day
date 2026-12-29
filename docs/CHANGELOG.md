@@ -85,6 +85,133 @@
 
 ## 记录
 
+### C-090 上海和东京接进游戏画面
+- 时间：2026-12-29　谁做的：Opus agent　状态：待验收
+- 加了：`?city=shanghai|tokyo` 进对局就是那座城（本机和联网都传），按正式布局建楼、三道线、门楼、连廊、江河、地面、口子、补给点；缺省和 `block8` 是第八街区，画面逐像素不变。
+- 加了：材质类「干净 + 能切开 + 能塌」（`wall`）和「挡镜头时沉下去的高塔」（`hi`）；每座城自己的夜和白昼；城市小地图、街坊名、关口编号（外 / 中 / 塔下）；测试空间「城市」一栏，`items.js` 一行（`ready: false`）。
+- 加了：影子只罩镜头附近的一块（`shadow-area.js`），口子和配电箱合成几个网格（`bank.js`）。白昼塌楼只重画这一块。
+- 改了：写死的 160 / 320 / 640 改读布局：`horde.js`、`crowd-sim.js`、`swarm.js`（只换常量）、`gore.js`、`walker.js`、`sight-view.js`、`nav.js`、`stage.js`、`cam.js`、`world.js`、`day.js`、`day-scene.js`。白昼着色罩到整张图。
+- 改了：城市白昼离地 5 米以下多一份偏暖的反光，关口楼影里的人和尸群才看得清；东京外线的远照灯 ×2.2；白昼的「风沙」在两座城里写成「黑烟」。
+- 修了：中途进对局时，血迹和尸堆铺在所有关口，里层没破也有尸体。城市里只铺外线；斜的街按街的方向铺。
+- 修了：`main.js` 的 `NIGHT` 恢复成 `style-build`、`art-check` 认得的写法。
+- 加了（第二轮，主会话看图后）：屋顶和街面一层东西（新文件 `city-dress.js`）——屋顶框线、街坊号、空调排、机房和管道、太阳能板、停机坪、炮位、退台；街上路边线、停止线、斑马线、口子黑黄条、箭头、射界虚线、塔下环路、「集结」车位、楼间黑电缆、黑牌白字。沉下去的高塔露出的平台也有这些，且不再是死蓝的一块。里弄大多换成红瓦。镜头永远看不到的朝北面不再建，省下的面数拿来做这些。
+- 修了：上海画面偶尔全黑（瞬移、快进后头几帧）。原因：`bank.js` 合成口子和配电箱时，把 4 个一组的压缩法线按 3 个一组抄，法线成了零，着色算出无效数，泛光把它抹到整屏。改对以后 200 多次瞬移没有一帧黑；把旧错放回去就能重现。
+- 数字（pad 档，走遍全部口子、补给点、塔下取最坏）：上海 夜 67 次 / 14.6 万面，昼 81 / 21.8 万；东京 夜 75 / 13.8 万，昼 85 / 19.0 万。脚本 3.0–3.8 毫秒/帧（CPU 降速 2 倍）。白昼塌一栋楼最坏帧：上海 80 / 23.0 万，东京 88 / 22.5 万。首次下载多约 83 KB（gzip 后 822 → 905 KB）。
+- 没确认的：真 iPad 没测（只有模拟的 pad 档和 WebKit 内核，两座城昼夜都过；第二轮以后只重跑了第八街区）。第八街区白昼仍超预算（109 次 / 40.2 万，塌楼最坏帧 313 / 94.7 万），没顺手压下来。一次塌 14 栋以上时三角形 28.2–29.1 万，超出一小会儿。仓库的烟囱楼塌后还立着；有的瓦砾落在河面上；墙面凸出 1.7 / 0.45 米的规矩没有逐栋量。白昼全图视图里关口编号是深底深字（三张图都这样，原有样式）。灰烬组件没做。
+- 图：docs/play/draft/city-game/v6_{shanghai,tokyo}_{day,night}_{gate,tower}.jpg，另有 v6_{shanghai,tokyo}_{day,night}_street.jpg、v6_shanghai_{day,night}_creek.jpg、v6_tokyo_{day,night}_rail.jpg
+- 提交：
+
+### C-092 三种兽进了上海和东京：犬群、冲阵兽、攻城兽（GDD C.32）
+- 时间：2026-12-29　谁做的：Opus agent　状态：待验收
+- 加了：犬群从第 3 波起，关着时在探照灯外面等，哪里破了从哪里进，挑落单、步兵、血少的咬，绕开枪口走窄街和巷。冲阵兽第 4、6、8 波，关口外排成一横排刨地 2 秒，地上亮红线，直线冲，撞停后喘 3 秒（这时受伤 ×1.6）。攻城兽每局一头，取代这两座城的噬灯者，一下 700 砸口子，每掉三分之一血发怒一次。原来的丧尸都在。
+- 加了：画面 `src/game/beasts.js`，三种一共 6 次绘制；子弹打死侧着倒，爆炸才飞；攻城兽砸墙先后仰再往前扑约 6 米，落点扬尘、震屏，走过的路灯和树会倒。小地图画出每一只。
+- 加了：公报提示（中英文）：犬吠、列队、攻城兽进场、发怒、进广场；测试空间三个按钮「放一群犬 / 一只冲阵兽 / 一只攻城兽」，`items.js` 一行（`ready: false`）。
+- 改了：兽的颜色按 STYLE 0.5 压到暗红褐，全身只有眼睛一处饱和的红；犬放大到 1.3 倍，俯视才看得见。
+- 改了：上海攻城兽倍数 0.99 → 1.12，东京 0.68 → 0.8；武器数值一个没动。第八街区的规则结果逐位不变。
+- 修了：`zoneName` 在两座城里会报错停住（`text.js`，街坊没有格子坐标）。
+- 协议号 `last-street/8` → `last-street/9`：新状态、短编码的 `foeDie`、犬的位置隔一步发。
+- 文件：新 `src/sim/beasts.js`、`src/game/beasts.js`、`tools/beast-game-shots.mjs`；改 `src/sim/{foes,director,sim,lines,beams,bots,weapons,field}.js`、`src/shared/constants.js`、`src/net/protocol.js`、`src/game/{main,hud,text,arms}.js`、`src/ui/fonts.js`（重打字体）、`src/art/tokens.js`、`assets/params/foe.*.json`、`src/lab/{ground,lab,items}.js`、`tools/{sim-test,net-test,lab-check,balance}.mjs`。
+- 平衡（普通难度，32 局没用来调过的种子）：上海 56%，东京 53%；外线平均第 5.7 / 6.3 分钟失守；一局 14.8 分钟；只用步兵各 12 局全败。
+- 数字：960 米图满街 1.4 万只加三种兽全在场，规则每步平均 上海 1.52、东京 1.79 毫秒（同一次测里没有兽 1.38 / 1.35）；每步的包平均 629 / 646 字节（没有兽 516 / 519）。面数：犬看得见的约 115（两个品种合在一批里，显卡过 226–238），冲阵兽 350–358，攻城兽 2,118–2,134。
+- iPad 档（1133×744@2，处理器放慢 2 / 4 倍，上海）：夜 58 / 57、昼 58 / 56 帧，脚本每帧 3.8 / 7.7–9.0 毫秒；首次下载 `game.js` 压缩后 900 KB、模型 569 KB。
+- 怎么确认的：`build`、`sim-test` 77（新增 5 条）、`net-test` 17（新增兽过线一条）、`city-check`、`lab-check`（新增三个按钮）、`call-check`、`controls-test`、`pad-bench`、Safari 内核（第八街区和上海）都过；第八街区三个种子整局逐步比对，状态和事件和改动前逐位一致。
+- 没确认的：没有在真的 iPad 上跑过；两座城的巷都在第二道防线里面，犬大多在外圈就被打光，整局里几乎走不到巷（规则能走，测试里走了）；犬吠没有单独的声音，只有公报一行字；几头冲阵兽同时被炸死时「击倒冲阵兽」的字会叠在一起；攻城兽踩过瓦砾不会把它踩平（`src/sim/ruin.js` 只认 `boss`）。
+- 图：`docs/play/draft/beasts-game/`
+- 说明：GDD C.32、TECH 8.16、`ls-combat`「加一种新敌人」
+- 提交：
+
+### C-091 中、美、俄三个体系的军械进了游戏：坦克、火箭车、直升机、步兵四人组共十二件
+- 时间：2026-12-29　谁做的：Opus agent　状态：待验收
+- 加了：按玩家选的体系画模型（网址 `arsenal=cn|us|ru`，不写就是中系）。同一局里每个人可以不同；电脑队友每个关口三队正好中、美、俄各一套；联网时所有人看到的一样。体系只换外观，数值一个没动。
+- 加了：呼叫卡上的头像按体系换（三套 × 昼夜，每人只下载自己那一套）；测试空间「调场地」里可以选体系、选队友混编还是和我一样。
+- 改了：炮口、枪口、机枪、火箭管口、抛壳、冒烟点、履带半距、轴距、跪姿全部由模型自己给，动画和开火代码里不再写死米数。火箭车按管子一根一根地打（中 8、美 6、俄 32 管轮着来）；中系火箭车第四轴会滚，前两轴转向。
+- 改了：新军械用干净漆面（材质 `clean`），没有斑驳和雨痕，只有下部成块的烟灰，挨打以后才焦黑。
+- 改了：界面不再写国别字。单位卡和开始页的「中 / 美 / 俄」方框换成一块实心识别色（朱砂红、钴蓝、铬黄），文字用体系代号：持久系、精确系、量大系（英文 Endurance / Precision / Mass arsenal），测试空间的选择也一样。门户页还是原来的字，没有动。
+- 修了：坦克原地转弯时左右履带滚的方向是反的（第一版就有）。
+- 改了：第一版四件单位退役，不进下载包，只在素材台留档。协议号 `last-street/7` → `last-street/8`（没有多占字节）。
+- 文件：`src/game/{models,actors,unit-anim,kit,arms}.js`、`src/art/{catalog,baked,arsenal-rig,view}.js`、`src/art/make/{arsenal-kit,arsenal-tank,arsenal-truck,anvil-us,owl-arsenal,wick-arsenal}.js`、`src/lab/{ground,lab,items}.js`、`tools/{muzzle-check,bake,art-sheet,art-check,net-test}.mjs`；共用的只加了几行：`src/shared/constants.js`、`src/sim/sim.js`、`src/net/{protocol,room,client}.js`、`src/game/{main,session,start}.js`。
+- 数字（iPad 档 1133×744@2，30 个单位三体系混在一起，对比第一版）：绘制次数 夜 136 → 136、昼 151 → 151；三角形 夜 14.0 万 → 13.3 万、昼 34.1 万 → 33.4 万；开局做模型在电脑上多约 0.11 秒，打起来以后不再做。
+- 首次下载：十二件模型约 235 KB（第一版四件约 58 KB，已拿掉），头像多 2–26 KB；整页合并别人的改动后 夜 1696 / 昼 1721 KB，预算 2048 KB。
+- 怎么确认的：`build`、`sim-test` 72、`net-test` 16（新增一条体系过线）、`lab-check`、`call-check`、`controls-test`、`muzzle-check` 63 项（昼、夜各一遍）、`hud-check`、Safari 内核昼夜两遍都过；同一个种子跑第八街区三局，结果和改动前逐位一致。`art-check` 还有 4 个问题，都是兽的模型还没出新图，不是这一条的。
+- 没确认的：没有在真的 iPad 上跑过；中系步兵夜里的可读性只在 1080p 截图里看过。
+- 图：`docs/play/draft/arsenal-game/{cn,us,ru}-{day,night}.jpg`；素材图 `docs/art/sheets/unit.*.{cn,us,ru}/v4-*.jpg`
+- 提交：
+
+### C-078 三张地图共用一套规则：第八街区、上海 · 河口、东京 · 高架下；梯次防守
+- 时间：2026-12-29　谁做的：Opus agent　状态：规则和数据完成，**画面还没接**（`src/game/` 没有动），待主会话审
+- 加了：按编号选地图（`useCity`、`layoutOf`、`createSim({ city })`、`Room({ city })`、`connect({ city })`），同一个进程能同时跑几张。不选就是第八街区。
+- 加了：上海（960 米见方，41 个街坊、306 栋楼、防线 9 / 9 / 8 个口子、13 个补给点）和东京（960 米见方，45 个街坊、512 栋楼、10 / 9 / 9 个口子、14 个补给点）。自由街网，三级街道；每座城 7–8 组成对的 20 层以上装甲塔楼、门楼、空中连廊、巷、射界、杀伤区。
+- 加了：梯次防守（`src/sim/lines.js`）——里层口子、一层失守和夺回、啃不动就转向、丢一层静默就弱一截、临时路障和立刻重封两个接口（还没有按钮，不走网络）。`state.lines` 给画面查哪一层丢了。
+- 加了：坦克、火箭车、冲阵兽、攻城兽进不了巷。
+- 改了：第八街区的开场照射距离按 CITIES 要求从 95 米改到 78 米；**第八街区的布局一个数字没变**（32 张表逐项核对，写进 `city-check`）。
+- 取舍：地图取 960 米，不取 1280（平均一步会超过 2 毫秒，重算流场 16–18 毫秒）；街宽上限放到 18 米；上海少一个外闸、东京少两个（墙内空地和守的人手）；门楼的墩是固定体，不会升降；外线第一层口子血量 1.6 倍，因为大道有 24–32 米宽。
+- 文件：新 `src/shared/city/{bake,block8,free,shanghai,tokyo}.js`、`src/sim/lines.js`、`tools/city-{geo,shanghai,tokyo,make,check,table,plan}.mjs`；改 `src/shared/{layout,constants,sight}.js`、`src/sim/*`、`src/net/{protocol,room,client}.js`、`server/node.mjs`、`src/ruin/rules.js`（格数不写死）、`tools/{balance,sim-test,net-test}.mjs`。
+- 平衡（普通 / 高手，都是没用来调过的种子，各 64 局）：上海 64% / 70%，东京 61% / 81%；第八街区 50% / 79%（各 24 局）。只用步兵：上海、东京各 12 局全败。外线平均在第 6 分钟左右失守，一局约 14 分钟。
+- 数字：整局平均每步 第八街区 0.60、上海 1.00、东京 1.08 毫秒；满街时的包不比第八街区大（795、787 对 857 字节）。两座城的数据让 `game.js` 压缩后多约 75 KB。
+- 怎么确认的：`build`、`sim-test` 72、`net-test` 15、`city-check` 全过（约 25 秒）、`lab-check` 76、`call-check` 164、`controls-test`（不含截图那组）、`muzzle-check` 13、`hud-check`、`art-check`、Safari 内核、`ruin-test` 25、`ruin-match` 11、`pad-bench`（都是第八街区的画面）。
+- 没确认的：两座城没有在画面里打开过；镜头遮挡只按「楼往北挡 0.7 倍楼高」算过；`server/worker.js` 的房间还只有第八街区。
+- 图：`docs/play/draft/city/plan_{shanghai,tokyo}_v2.png`
+- 说明：TECH.md 第 10 节
+- 提交：
+
+### C-083 楼会塌：接进对局、联网和测试空间，塌下来的是「灰烬」（GDD C.27 第二步）
+- 时间：2026-12-29　谁做的：Opus agent　状态：待验收（测试空间那一项 `ready:false`）
+- 加了：坦克主炮、连枷火箭、游隼空袭、火箭筒、Boss 砸地能打坏 8 层以下的楼（第八街区 86 栋里 79 栋）。坏哪层，上面全掉；先有 0.6 秒裂缝和掉灰，再落。落点里的普通丧尸全死，自己人 3 秒内最多扣一半血、不会死。
+- 加了：瓦砾挡路——尸群先绕后翻，步兵减速翻过，坦克压过矮的，连枷绕路；高过 1.6 米的挡子弹和灯；右键前往会自己绕。脚踩、履带压、波次间歇会把它变低，街道永远封不死。
+- 加了：一局的上限——全城会塌的楼体积的 15%，且不超过 14000 份瓦砾（每份 1.6 立方米），电脑队友最多用掉四成。理由：尸潮的路和守点要一直成立；瓦砾格数和碎块数有上限才不卡；玩家总有楼可拆。
+- 加了：同步——每帧只发「哪个开间在哪一步塌到几层」和被踩低的格子，平均 2 字节、最多 23 字节（TECH 8.14）；协议号 `last-street/7`。
+- 加了：开裂、垮塌、落地三段声音（`sound.ruin_{crack,fall,land}`）；小地图画出瓦砾；`tools/ruin-{match,game,page,online,bench}.mjs`；测试空间「一栋楼前」和「楼会塌 / 楼不会塌」。
+- 改了：原型的画面——碎块加厚，断面按楼的材质取色，底层留残墙，路灯、树、摊位被压倒，塌过的楼窗户和招牌全灭。塌下来的部分在落下时变成炭灰和焦黑的成块混凝土，大板留一点原楼的颜色；两三处暗红余烬、一根细烟、外沿焦痕（STYLE.md 0.5）。没塌的楼不变脏。
+- 改了：Boss 砸塌的楼不伤它自己，它在瓦砾上不减速（不然普通水平胜率从 57% 变成 67%）。
+- **第八街区同一个种子的整局结果变了**：只因为现在真的有楼被打中。第一发炮弹、火箭或 Boss 砸中楼之前，和改造前逐位一致（种子 1–6 查过：第一次打中在第 998–1556 步）；关掉开关 `createSim({ ruins: false })` 则整局一致。
+- 文件：新 `src/sim/ruin.js`、`src/game/ruin{,-walls,-nav}.js`、`src/ruin/{matter,ash}.js`、`assets/params/sound.ruin_*.json`、`tools/ruin-*.mjs`；改 `src/ruin/*`；其余文件只加挂钩（`src/sim/{sim,field,units,weapons,foes,bots}.js`、`src/shared/{strike,sight}.js`、`src/shared/city/{free,bake}.js`、`src/net/{protocol,room,client}.js`、`src/game/{main,world,actors,crowd-sim,horde,nav,hud,cues,sight-view,day-scene,audio}.js`、`src/audio/{director,bank}.js`、`src/lab/{ground,lab,items}.js`、`tools/{sim-test,net-test,lab-check}.mjs`）。规则写进 `ls-scene-design`「破坏」、`ls-combat`、GDD C.27、TECH 8.14。
+- 数字（平板档，处理器放慢 2 倍，电脑显卡，三次取中位）：没塌楼时脚本 夜 3.5→3.2 毫秒、昼 3.2→3.3；绘制 夜 88→90、昼 107→109；三角形 夜 16.9 万→17.2 万、昼 39.0 万→39.4 万。附近四栋同时塌：夜最多 97 次绘制、24.9 万三角形，脚本中位 3.5 毫秒，最长一帧 18 毫秒。白昼本来就超预算（107 次、39 万），这次又加 2 次；塌楼时整片固定阴影要重画，那一两帧 317 次绘制。
+- 平衡：普通水平 200 局，胜率 57%（关）对 60%（开），在误差里。
+- 怎么确认的：`sim-test` 72、`net-test` 15、`ruin-test` 25、`ruin-match` 11（新增：第一次打中楼之前开和关逐位一致）、`ruin-page` 12、`ruin-online` 7、`lab-check` 76（含开关）、`call-check` 164 全过；`audio-check` 过；`v5_*` 逐张打开看过。
+- 没确认的：三段声音只量过响度和频谱，没有人听过；真 iPad 没测，数字不含显卡；触屏没有「指着楼打」的手势；上海、东京只在规则里测过塌楼，画面还没接进游戏；高手难度的胜率在改 Boss 规则之后没重跑。
+- 图：`docs/play/draft/ruin/v5_*.png`
+- 提交：
+
+### C-088 门户第三版：天轨、夺回的街区、复灯、灰烬陆地（12-29）
+- 状态：主会话图审通过，等用户看。未进 docs/test。
+- 改动：`src/portal/`（globe.js、war.js、main.js、text.js、portal.css）。`war.state` 多了 `relit`。工厂说明改成挂机版。
+- 已知：`portal-check` 偶发报「刷新后坐标行不同」，旧版也有，未修。
+
+### C-089 风格基准改为 五成 EVA、三成《灰烬战争》、两成 40k（12-29 晚，用户）
+- STYLE.md 0.5、CLAUDE.md、REVIEW A2、ls-art-style、ls-scene-design。军械第二版十二件图审通过（未接入）。上海 v7、东京 v4 墙内通过，灰烬层改由接入时做通用组件。
+
+### C-087 对局界面按「公报与祷文」重做（开始页、对局、倒地、结算、触屏、测试空间面板）
+- 时间：2026-12-29　谁做的：Fable agent　状态：待验收（规则和操作没改，只换样子、排版和文案）
+- 加了：界面字体——思源宋体 Heavy 子集（只含界面上会出现的 227 个字，35 KB）和 Barlow Condensed 500/700（各约 7.5 KB），随 `game.js` 打包，第一帧之后用 FontFace 异步换上，不挡开局；换上前后开始页各块位置差不超过 1 像素。
+- 加了：「这场仗在哪、用谁的装备」的显示位——小地图上方的门牌（第八街区 8 · 训练；`city=shanghai|tokyo` 时是罗马数字 I / II 加城名和关卡名）、单位面板名字前的体系牌（`arsenal=cn|us|ru`：中 / 美 / 俄）、开始页和结算页同样的位置。没有参数时是第八街区、不显示体系牌。
+- 加了：结算页改成一张战报——红或琥珀顶线、宋体大字、方印（守 / 陷）、三个数字、一句祷文、最后一刻的小地图（「最后的灯光」）。
+- 改了：全部界面的样子——圆角、圆环、发光描边 → 墨底板（夜 82%、昼 86%）+ 骨白字 + 直角 + 细线；琥珀只给「我们的」、红只给警报；队伍色职责不变。技能键和呼叫卡的冷却由圆环改成方框描边。小地图：守住的街坊是琥珀薄填充加灯点，失守的是纯黑加暗红边，关口直角条。
+- 改了：顶部状态并成一条（第几波 · 还剩 · 静默塔十格 · 尸潮数），触屏上去掉尸潮数和「还剩」二字，排在呼叫卡和小地图之间。
+- 改了：名词——灯塔 → 静默塔，喘口气 → 间歇，在场 → 尸潮，你的击杀 → 击杀；英文同步（Spire、Lull、Horde）。新增中英文案见 `src/game/text.js` 的 `ui` 组。
+- 改了：`src/art/tokens.js` 的 `ui` 组三个已有值：`uiRed #ff5a48 → #ff4a26`、`uiInk #eef2f5 → #e9e2d0`、`uiDim #aab6c2 → #a9a69b`（和门户的红、骨白、次要字对齐）；新增 `uiGround`、`uiLampDot`、`uiLostEdge`。
+- 改了：全图视角下看不见的技能键不再接收点击（原来新排版里它正好压在地图左下，右键点那里的移动命令被吃掉；`controls-test` 的 anvil 用例查出来的）。
+- 文件：`docs/play/index.html`（全部界面样式都在这里，`callin.js`、`ammo.js` 不再自带样式）、`src/game/{hud,text,callin,ammo,kill-pop}.js`、新 `src/game/ui-frame.js`、`ui-shell.js`、`src/ui/fonts.js`（生成物）、`src/lab/lab.js`（只换样式字符串）、`src/lab/items.js`（加一行）、`src/art/tokens.js`、`tools/hud-{shots,sheet,check}.mjs`、`tools/hud-font.py`、`docs/design/hud/`、`.claude/skills/ls-ui-design/SKILL.md`。
+- 怎么确认的：`tools/controls-test.mjs` 57 项全过；`tools/call-check.mjs` 164 项全过；`tools/lab-check.mjs` 全过；`tools/hud-check.mjs --base` 全过——界面占屏：电脑 13.5%、iPad 20.1%、手机横屏 19.1%（摇杆另算）；中间（宽 32%–68%、高 30%–72%）没有界面；正文在底板上、底板垫着画面最亮的 1%：夜 11.6:1、昼 12.9:1，最低的是夜里的红 4.7:1；每秒 DOM 写入 36 → 35、排版 7.1 → 7.1；体积 gzip：字体 +53.0 KB、`index.html` +3.6 KB，合计 55.3 KB（上限 120）。三种尺寸、夜和昼、五种状态的图逐张看过。
+- 没确认的：真机 iPad 和手机、Safari 内核没测；`city=` 目前只换界面上的名字（地图由别的任务接）；游戏里本来没有暂停和设置页，只有静音和全屏两个键，这次只换了样子；设计图只有中文；`tools/goto-check.mjs`、`webkit-test.mjs` 没跑。
+- 图：`docs/play/draft/hud/v1_compare_{pc,pad,phone}.jpg`（前后对比）、`v1_{pc,pad,phone}_{night,day}_{menu,play,alert,down,end}.png`、`v1t_pc_night_*.png`（东京 + 俄系参数）、`v1_*_en_*.png`（英文）、设计图 `docs/design/hud/sheet.html` 和 `v1_sheet_all.png`
+- 提交：
+
+### C-081 第二轮：野猪和棕熊返工、犬的后腿、刨地预警加大、冲阵兽合批、Safari 内核补测
+- 时间：2026-12-29　谁做的：Fable agent　状态：待验收（主会话第一轮验收后要求的返工；还没有接进游戏）
+- 改了：**野猪**重做——前高后低的楔子，头占身长约四成，从头顶过肩到背中一道连续的深色脊片（不是一排刺），平吻盘，獠牙先外翻再上翘，小尖耳，后腿细短。358 / 400 个三角形。
+- 改了：**棕熊**——肩峰加高、腰收窄，圆耳朵放大外移，前掌加宽外八（爪跟着外撇），口鼻改成整块浅色加黑鼻头。2134 / 2500。
+- 改了：**犬**——后腿做成 Z 字（膝往前、跗关节往后）；肩和胯加宽、颈和腰收窄、头加大，俯视是头、肩、胯三节。野狗、貉 113，野犬、狐 119（上限 120；尾尖没有面积的三角形剔掉了，所以加了后腿还在上限里）。貉的毛色压暗一档（`tanukiFur`）。
+- 改了：眼睛保留、压暗——犬的眼自发光 1.5 → 1.1，暗处不加亮（巨汉是 2.6，暗处再乘 2）；大兽的眼和巨汉同一类，但没有巨汉那段「暗处放大」，所以不会比巨汉亮。
+- 改了：冲阵兽 `paw`（刨地蓄力）——身体后坐下沉、头压到地面、前蹄大幅刨，频率两秒里从每秒 1.3 次加到 3.5 次。
+- 加了：冲阵兽合批 `createHerd`（`beast-pack.js`）——一座城的冲阵兽身体 1 次绘制 + 贴地暗斑 1 次，不管几头（原来每头 2 次）。犬群也有了贴地暗斑（整群 1 次绘制）。
+- 加了：姿态表的半浮点后备（`half: true`）；`tools/beast-webkit.mjs`（Safari 内核里验浮点和半浮点）。
+- 数字：pad 档、60 只犬 + 8 头冲阵兽 + 1 头攻城兽 = 6 次绘制、约 2 万三角形（夜东京 +19,996，昼上海 +19,196，另含参照用的一个巨汉 2 次绘制）。开局算姿态表：犬每座城 3–7 毫秒，冲阵兽 3–5 毫秒（桌面 Chrome；WebKit 里 3–6 毫秒，半浮点 5–17 毫秒）。WebKit 27.2：浮点、半浮点都画得出，合批的野猪和单独摆的剪影差不到 1%。
+- 文件：`src/art/make/beast-{boar,bear,dog,pose,pack}.js`、`assets/params/foe.{boar,bear}.json`、`src/art/tokens.js`（只改自己的 `tanukiFur`、`bearMuzzle`）、`src/art/catalog.js`（只改自己两行的说明）、`tools/beast-{page.js,shots.mjs,webkit.mjs}`、`.claude/skills/ls-unit-design/SKILL.md`
+- 怎么确认的：`node tools/beast-shots.mjs turn turn2 dog charger siege black game pad`（真实显卡）、`node tools/beast-webkit.mjs`（全部通过）、`node tools/bake.mjs`、`node tools/art-sheet.mjs foe.boar foe.bear`（第 2 版）、`node tools/art-check.mjs`（全部通过）。
+- 没确认的：真 iPad 上的帧时间；动作仍只看了关键帧；刨地在游戏大小下靠的是整个姿势（后坐、低头），蹄子本身看不清，要再醒目得靠游戏加扬尘和声音；野猪在白昼的阴影里仍是一团深色，不如水牛好认；犬正对镜头仍很窄。合批的冲阵兽不投真实阴影。
+- 图：docs/play/draft/beasts/v2_*.png（v1 没有覆盖）
+- 提交：
+
 ### C-085 军械体系：铁砧、连枷的中 / 美 / 俄三版（99A / M1A2 / T-90M；PHL-16 / M142 / 龙卷风-G）
 - 时间：2026-12-29　谁做的：Fable agent　状态：待验收（还没有接进游戏；素材台里的「已验收」是出图工具给第一版的默认值，不是用户点过头）
 - 加了：六辆车的模型。共用骨架 `src/art/make/arsenal-tank.js`（履带车）、`arsenal-truck.js`（轮式发射车）；每辆一个文件 `anvil-cn / us / ru.js`、`rain-cn / us / ru.js`，参数 `assets/params/unit.anvil.{cn,us,ru}.json`、`unit.rain.{cn,us,ru}.json`。素材台登记六条 `unit.anvil.cn` … `unit.rain.ru`（分类「军械体系（待接入）」），各有近处和远处（`{lite:1}`）两版。
@@ -142,8 +269,19 @@
 - 时间：2026-12-29　谁做的：Fable agent　状态：待验收（还没有接进游戏；素材台里的「已验收」是出图工具给第一版的默认值，不是用户点过头）
 - 加了：`src/art/make/shanghai.js`（楼）、`shanghai-marks.js`（地标和远景）、`shanghai-street.js`（树、灯、招牌图集、公告柱、弄堂口）、`shanghai-city.js`（统一入口 `shanghaiItem`），参数 `assets/params/city.shanghai.json`，颜色 `tokens.js` 的 `shanghai` 组（只加了这一组）。素材台登记 8 条：`city.shanghai`、`building.sh-lilong / sh-deco / sh-bund / sh-godown`、`landmark.sh-tower / sh-truss`、`prop.sh-street`。
 - 加了：预览 `docs/play/draft/shanghai/index.html`（`node tools/shanghai-build.mjs`），示意布局 `tools/shanghai-plan.js`（只给预览用，不是真布局），出图 `tools/shanghai-shots.mjs`，图 `docs/play/draft/shanghai/v1_*.png`，数字 `v1_numbers.json`。
-- 实测（pad 档，示意布局）：整城 51,615 三角形（预算 14 万）、16 次绘制（预算 30）、一张 1024² 招牌图集、代码和参数压缩后 17.2 KB（预算 60）。
+- 实测（pad 档，示意布局）：整城 51,627 三角形（预算 14 万）、16 次绘制（预算 30）、一张 1024² 招牌图集、代码和参数压缩后 17.5 KB（预算 60）。
 - 没有改 `src/game/**`、`src/shared/**`。接入时要做的：`tower` 类的墙给街坊电路号、`sky` 类用单独的不受光材质、`look.js` 的 `outside()` 边界按城市给、白天地面要一张路面图。
+- **第四版（江防要塞，同一天）**：第一版被用户否定（「顶多是个不知名小镇」），按 STYLE.md 1.1 和 CITIES.md 0.2 重做。加了 `src/art/make/shanghai-fort.js`：`fortPlan(plan)`（定 11 座塔楼、清掉被压住的旧楼、把沿街和零散的里弄换成 18–60 米的装甲街墙楼、把空地塞满）、`fortress(b, P, plan, F, labels, out)`（江防堤和 12 个编号炮位、4 座门机炮架、三种职能的装甲塔楼和桁架廊桥、双层高架内环、西南两面的墙和装甲门楼、桥头门楼和防潮闸、石楼的钢箍和炮塔、跨街平台、悬空管线、升降井口、射界线）、`farBank(b, P, o)`（对岸黑影，`sky` 类一次绘制）、`inside(plan)`（墙内范围）。颜色加了 `shNEdge/shDEdge`（巨构的轮廓灯带）。图 `docs/play/draft/shanghai/v4_*.png`。
+- 第四版实测（示意布局，high 档全开）：整城 37,867 三角形（预算 14 万）、16 个网格、地图视角 17 次绘制（预算 30）；181 盏烘进灯光的灯；墙内硬质占地 84.1%（楼和巨构 51.7% + 路、人行道、广场 32.4%，2 米一格量的），低层旧城占 3.0%；夜里有彩度的像素 0.8–1.6%（上限 5%）；代码和参数压缩后 25.4 KB（预算 60）。
+- 第四版接入时还要做的：昼的墙、金属、地面着色里有沙漠街区的黄沙（朝上的面积沙）和地面贴图，城市里要一个「城市」开关关掉（预览页是用字符串替换关的，地面用了一种普通受光材质）；`sky` 类的材质要双面；大字现在是预览页自己的画布图集，`style-glyphs.js` 缺「外、甲、河、结」等字，补了字才能换成 `style-marks.js`；70–130 米的塔楼在游戏镜头（约 155 米高）下会挡住脚下的街，要靠墙体的透视淡出（`xray`）或别的办法，没有验证。
+- **第五版（风格，STYLE 0.1–0.3）**：结构不动。塔楼改成上海装饰艺术摩天楼的语法（扶壁裙座、通高壁柱、三层退台、收分塔冠，炮塔坐在退台上；8 座退台式、3 座弹药井楼带黑黄警示条），裙座以上进 `hi` 类（接入时可单独淡出）；街墙楼加裙座、屋顶设备、按 60 米一格对齐檐口、每组一个「坊-NN」；西南里弄头顶一片格构钢罩棚；北面河边的墙加到和西、南同一分量；闸门楼黑黄边框、路面箭头和「限高4.5米」「止」「射界」；塔冠每层一圈琥珀灯带和成列的朱红障碍灯、堤上每个炮位一束探照灯；从静默塔到塔楼和各组街墙楼的粗电缆（`style-cables.js`）；大字换成共用的骨白图集（`style-marks.js`），往 `style-glyphs.js` 加了「外甲结集弄二三四限高」十个字（图集现在 70 个汉字，已满）。
+- 第五版颜色：昼是白灰预制板加钴蓝影子和深蓝天，墙外失守区压成暗的红紫；新增颜色 `Hazard`、`Warn`、`Mast`、`Lost`、`Edge` 和黄昏一组 `Dusk*`（都在 `shanghai` 组里）。预览页用字符串替换把沙漠街区的昼间着色换成了「预制大板缝 + 只在板缝边上的锈水痕」，关掉了泥砖洞、积沙和大面积污渍——接入时这些要做成城市开关。
+- 第五版实测（示意布局，high 档）：46,686 三角形、20 个网格、地图视角 21 次绘制，另加大字、电缆、探照灯束各一次（预算 30）；207 盏灯；墙内硬质占地 85.2%（楼和巨构 56.3% + 路和铺装 28.9%），低层旧城 2.5%；夜里有彩度的像素 0.9–3.1%；`fortPlan` 现在读 `plan.fort { towers, walls, inside, canopies }`，没有就用默认值。图 `docs/play/draft/shanghai/v5_*.png`（含黄昏展示图 `v5_dusk.png`）。
+- **第六版（夜景、墙外、神性，STYLE 0.3–0.4）**：夜的底改成青黑（天光 0.62→1.5、月光 0.16→0.75、暗角 0.85→0.55，街面比楼的暗部亮一档）；障碍灯缩成 0.42 米的小点、只在上面两层退台和塔冠，轮廓灯带细一半暗一些；墙外失守区加「整齐」（四行废车、三排等高瓦砾方堆、九根朝同一方向折断的路灯）；对岸改成有两个面的三塔暗影，绕城一圈 12 座纯黑方碑（一条棱冷白），天上一条笔直的冷白细线（天轨），都在 `sky` 类里一次绘制；堤后 9 座格构电塔，电缆成排拉向静默塔；石楼改浅石色、楼脚四盏矮灯；罩棚格子加大到 14 米、杆件变细；预览页加了 `units=x,z`（占位单位）、`gaze=1`（「注视」示意，是盖在画面上的一层，不是实现）、`dusk=1`。新颜色 `Stele`、`SteleEdge`、`Wreck`。
+- 第六版实测（示意布局，high 档）：49,600 三角形、20 个网格、地图视角 25 次绘制（含大字、电缆、光束；预算 30）；217 盏灯；硬质占地 85.2%；夜里有彩度的像素 0.5–2.5%；代码和参数压缩后见报告。图 `docs/play/draft/shanghai/v6_*.png`。
+- **v7（收尾 + 灰烬层，STYLE 0.5）**：新文件 `src/art/make/city-shade.js`（城市模式的墙、金属、地面着色片段，预览页不再用字符串替换改着色，只剩场地边界一处）；新文件 `src/art/make/shanghai-ash.js`（墙外焦痕、关口前杀伤区、火、烟柱、对岸火光带、「打到后面」的失守段；两个新材质类 smoke 正片叠底、fire 加色，各一次绘制）。
+- v7：方碑改成离城 3.3 公里、宽 64 米高 5 公里的 7 座，底沉进雾里；对岸三座塔改成棱柱体（收分超高塔、顶部开口、球塔），离塔 875 米；天改成雾色到天色的远幕；夜色改成炭蓝灰；电缆变细变暗；探照灯 5 束；石楼脚下加洗光灯；街墙楼统一成装甲裙、卷帘窗带、黑色设备带、坊号沿楼边；占位单位琥珀和朱红。
+- v7 实测（预览页，高画质档）：52,856 三角形、22 个网格、俯视 29 次绘制；火 16 处、烟柱 4 根、余烬 25 点；源码 gzip 合计 48.3 KB。图在 `docs/play/draft/shanghai/v7_*.png`。没做到：外墙朝外面的烟熏只在闸墩上看得见。
 - 经验写进 `ls-scene-design`「城市套件」一节。
 - 怎么撤：删上面四个 `shanghai*.js`、参数文件、`tools/shanghai-*`、`docs/play/draft/shanghai/`，去掉 `catalog.js` 里 C-079 的 8 行和一行 import、`tokens.js` 的 `shanghai` 一行，再跑 `node tools/bake.mjs`。
 
@@ -178,6 +316,8 @@
 - 实测（pad 档，预览的示意布局，660 栋）：静态模型 70,308 + 招牌 2,796 = 73,104 个三角形（预算 14 万）；绘制：不分块 9 次，268 米分块时游戏镜头 20–25 次、全城入镜 46 次（预算 30）；代码加参数压缩后 15.3 KB（预算 60 KB）；图集 1 张。
 - 图：`docs/play/draft/tokyo/v1_*.png`（夜昼全景、游戏镜头五处、近景四张、六张素材排图）、数字 `v1_numbers.json`；预览页 `docs/play/draft/tokyo/preview.html`（`node tools/tokyo-build.mjs`、`node tools/tokyo-shots.mjs v1`）。
 - 检查：`node tools/art-check.mjs` 里东京 9 行合格；没有在 iPad / WebKit 上跑过；没有接进游戏，游戏本身没动。
+- 灰模（层叠要塞，STYLE 1.1 / CITIES 0.2）：新增 `src/art/make/tokyo-fort.js`（叠层高速环、塔楼级巨物、廊桥、巨柱厅、围墙、装甲列车、屋顶炮位）、通用组件 `city-lots.js`、`city-ground.js`；预览 `preview.html?grey=1`，布局用快照 `tools/tokyo-plan.json`；图 `docs/play/draft/tokyo/v3_grey_*.png`。只到体块、防线、大字编号，细节等主会话点头。静默塔参数改为高 108、平台 20、塔脚 30。
+- C-080 第四版（堡垒东京，细节）：新文件 `src/art/make/tokyo-city.js`（`tokyoFort` 按布局数据拼整座城）和重写的 `tokyo-fort.js`（叠层高速、门楼、六座退台塔楼、中塔群、街墙楼、下沉坑和站口、钢罩棚、街口闸、失守区）。屋顶改成浅色屋面加女儿墙和设备；夜色改成炭蓝灰；墙外是炭灰、焦痕、弹坑、烟柱（STYLE 0.5）；预览页加黄昏、方碑和天轨、注视、外环失守四种展示。字形图集从每行 10 个改成每行 14 个（72 像素一格），能放 140 个汉字，取字方式不变；字体数据压缩后 13.9 → 16.9 KB（含上海加的字）。全城静态约 6.5 万三角形，加失守区、大字、电缆约 8.9 万；全城俯视 26–28 次绘制。图在 `docs/play/draft/tokyo/v4_*.png`。没有接进游戏，没有提交。
 
 ### C-084 共用风格套件 + 第八街区按新风格重做（样板间，只在预览页）
 - 时间：2026-12-29　谁做的：Fable agent　状态：待验收（**没有接进游戏**，`src/game/**` 一个字没动）
@@ -188,7 +328,8 @@
 - 数字（pad 档，静态模型 + 标记 + 电缆 + 车）：**33,346 三角形**（预算 140,000）。旧的第八街区同一口径：夜 177,074，昼 630,022。一帧（绘制调用 / 三角形，同机位）：夜 关口 79/115k → 32/52k，塔 93/154k → 33/42k，全图 230/237k → 97/92k；昼 关口 93/326k → 29/65k，塔 95/367k → 29/38k，全图 300/679k → 93/88k。静态部分 16 次绘制（10 个类 + 车 + 标记 + 电缆 + 灯点 + 光锥 + 光条），其余来自 27 个配电箱、10 道路障等会动的东西。标记 256 片 1,156 三角形；电缆 111 跨、1,280 三角形（上限 6,000）；塔 604（上限 2,500）。贴图：标记图集 1 张 1024² 单通道。打包：代码 gzip 16.2 KB（上限 60），字体 gzip 13.3 KB（目标 ≤ 40）。pad 档帧时间 1.7–4.1 毫秒（桌面显卡，同时有别的 agent 在跑，只作参考）。
 - 文件：`src/art/make/style-glyphs.js`、`style-font.js`（生成的）、`style-marks.js`、`style-cables.js`、`style-shrine.js`、`style-fort.js`、`block8.js`；`src/style-test/world.js`、`page.js`；`tools/style-build.mjs`、`style-font.mjs`、`style-shots.mjs`、`style-sheet.py`；`docs/play/style-test.html`、`.js`；`src/art/tokens.js`；`build.mjs`。
 - 怎么确认的：`node tools/style-shots.mjs all`（真实显卡 Chromium），三轮出图自己看过原大；夜里屋顶号量得亮度 0.067（要求 0.06–0.08）；电缆没有漏掉的街坊。
-- 没确认的：WebKit（iPad 的内核）没跑；真 iPad 没测；没接进游戏所以没和僵尸、视野切开（C-077）、楼塌（C-083）一起看过；`node build.mjs` 整体没跑（只跑了 `tools/style-build.mjs`）；白昼里电缆灯点仍是亮的琥珀色，偏显眼。
+- 没确认的：真 iPad 没测（WebKit 返工时跑过了）；没接进游戏所以没和僵尸、视野切开（C-077）、楼塌（C-083）一起看过；白昼里电缆灯点仍是亮的琥珀色，偏显眼。
+- 返工（12-29，主会话验收后）：屋顶号改成每个街坊只在最大的屋面写一次（原来 86 个 → 27 个）；电缆小灯只留在挂点上、变小变暗，白昼不发光（灯点 386 → 195）；树换成枯树和树桩，七个树位留两个（叶子类没有了）；白昼的楼按体形拉开明度，每个街坊最多一栋有一大片旧砖；关口两侧山墙一边方位字一边关口号，只挑前面没楼挡着的墙；100、150 米刻度加了微光。加了 `src/art/make/style-adapt.js`（和上海、东京的 `{ pad, walls, anchors }` 对接）和 `tools/style-webkit.mjs`。返工后数字：静态合计 **31,096**（夜）/ 31,186（昼）三角形，标记 196 片 914 三角形，电缆 1,258，代码 gzip 约 17 KB。`node tools/style-webkit.mjs`（WebKit 27.2，夜昼）没有报错，字体和单通道图集可用；`node build.mjs` 跑通。图：`docs/play/draft/style/v2_*`。
 - 接进游戏要改的地方（`src/game/world.js` 的 `worldSteps`，另派人做）：
   1. 开头 `await loadMarkFonts()`（`worldSteps` 是生成器，放在调用它之前的异步处）。
   2. 把楼、灯塔（现第 82 行 `lighthouse(b, P, T)`）、路灯、树、集装箱、围墙、地面这些调用换成 `block8City(b, L, P, F, R, zoneOf)`，颜色用 `palette(DAY)`；它返回的 `lamps` 接着喂给现有的 `bakeLights` / `lampCones`（第 110–111 行），`beacon` 给现有的两道光。
