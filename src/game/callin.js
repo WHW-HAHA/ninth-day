@@ -31,9 +31,11 @@ export function createCallIn({ input, going, say, click, chime }) {
   const refuse = (k, why) => { const f = T.callin.no[why]; if (f) say(f(name(k), why === 'merit' ? short(k) : '')); };
   const ask = k => { input.tap.kind = k; asked = t; askedFor = k; want = ''; input.nav.stop(); };
 
+  /** To the nearest lit depot, and calls there. False if there is no way to one. */
+  const setOut = k => { const key = 'call:' + k; if (going.key !== key) going.press(key); if (going.key !== key) return false; want = k; since = -1; return true; };
   function press(k) {
     if (!live() || p.kind !== 'wick' || !document.body.classList.contains('play')) return; click(); const key = 'call:' + k; if (going.key === key) { going.press(key); want = ''; say(T.callin.stopped); return; }      // again: stay here
-    if (p.call) { refuse(k, 'busy'); return; } if (askedFor && t - asked < 1) return; const why = callable(s, L, p, k); if (!why) ask(k); else if (why === 'place') { going.press(key); if (going.key === key) { want = k; since = -1; } } else refuse(k, why);
+    if (p.call) { refuse(k, 'busy'); return; } if (askedFor && t - asked < 1) return; const why = callable(s, L, p, k); if (!why) ask(k); else if (why === 'place') setOut(k); else refuse(k, why);
   }
   /** On the way to a depot: calls as soon as the squad is well inside; any order of the player's own has taken the key away by then. */
   function walk() {
@@ -60,7 +62,7 @@ export function createCallIn({ input, going, say, click, chime }) {
       for (const e of list) if (e.slot === me) switch (e.t) {
         case 'call': askedFor = e.kind; asked = 1e9; input.nav.stop(); say(T.callin.wait(name(e.kind)), 'ok'); break;
         case 'callOff': askedFor = ''; say(T.callin.off[e.why] ?? T.callin.off.place); break;
-        case 'refused': if (CALLS.includes(e.kind)) break; askedFor = ''; if (p) refuse(e.kind, e.why); break;
+        case 'refused': { if (CALLS.includes(e.kind)) break; const mine = askedFor === e.kind; askedFor = ''; if (p && !(mine && e.why === 'place' && live() && setOut(e.kind))) refuse(e.kind, e.why); break; }      // on the move it was out of the depot by the time the rules looked (0.65 m a step, more online): the same as a press just outside, it goes back in and calls (C-158)
         case 'bail': out = true; say(e.why === 'dry' ? T.callin.dry : T.callin.leave, 'ok'); break;
         case 'kind': askedFor = ''; want = ''; warned = 0; if (e.kind === 'wick') { if (out) guard = t; } else { say(T.callin.here(name(e.kind)), 'ok'); chime(); } out = false; break;
         case 'playerDown': askedFor = want = ''; out = false; break;
