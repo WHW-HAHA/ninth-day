@@ -74,7 +74,6 @@
 | 开发 agent（Opus） | F12-C 尸潮近黑（C-167） | nd-creatures | `src/game/walker.js`、`day.js`、`swarm.js` | 23:14 |
 | 开发 agent（Opus） | F5 中间出生（C-162） | — | `src/sim/sim.js`、`src/net/room.js`、`tools/sim-test.mjs`、`GDD.md` | 23:04 |
 | 查错 agent（Opus） | F4 尸海耗时，只写方案和补丁 | — | `.tmp/f4/` | 22:55 |
-| 开发 agent（Opus） | F15 Blender 流水线（工具和灯光台） | — | `src/portal/make/`、`tools/blender.mjs` | 22:55 |
 
 ## 排队（因为占用或负载没派出去的）
 
