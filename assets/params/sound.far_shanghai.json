@@ -7,6 +7,7 @@
   "level": 0.4,
   "length": 5,
   "variants": 2,
+  "rate": 16000,
   "carry": 150,
   "pitch": 0.03,
   "tail": {"mix": 0.6, "time": 2.4, "low": 900, "echoes": [[0.4, 0.5], [0.9, 0.4]]},

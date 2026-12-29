@@ -1,0 +1,19 @@
+{
+  "id": "monolith_hum",
+  "name": "方碑的低鸣（从塔声的断口漏进来）",
+  "group": "城市的底噪",
+  "note": "静默外面的方碑发出的声音：很低的几个纯音，整数比，不颤、不变，像很远的管风琴。只在塔受伤、塔声断掉的那一小会儿听得见，塔伤得越重越清楚。",
+  "version": 1,
+  "level": 0.14,
+  "length": 1,
+  "rate": 16000,
+  "loop": true,
+  "carry": 400,
+  "layers": [
+    { "name": "根音", "type": "hum", "f0": 62, "harmonics": 1, "gain": 0.6 },
+    { "name": "八度", "type": "hum", "f0": 124, "harmonics": 1, "gain": 0.55 },
+    { "name": "五度", "type": "hum", "f0": 186, "harmonics": 1, "gain": 0.4 },
+    { "name": "再八度，平板的小喇叭也放得出来", "type": "hum", "f0": 248, "harmonics": 1, "gain": 0.3 },
+    { "name": "上面一点光", "type": "hum", "f0": 372, "harmonics": 1, "gain": 0.12 }
+  ]
+}

@@ -47,15 +47,12 @@ export function createMixer(ctx, bank, opt = {}) {
   /** Makes room for a warning: for s seconds everybody else's weapons, the background and explosions step back; one's own weapon does not. Its own handle, so that a dip in between does not undo it. */
   let open = 0; function clear(s) { const t = now(), C = MIX.clear; if (t + s <= open) return; open = t + s; for (const k of ['other', 'amb', 'blast']) { const g = bus[k].gain, v = MIX.buses[k]; g.cancelScheduledValues(t); g.setTargetAtTime(v * C[k], t, 0.02); g.setTargetAtTime(v, t + s, C.back); } }
 
-  /** Not a sound for s seconds, whatever is playing; then everything again, at once. */
-  function still(s) { const g = pre.gain, t = now(); g.cancelScheduledValues(t); g.setValueAtTime(LM.pre, t); g.linearRampToValueAtTime(0, t + 0.09); g.setValueAtTime(0, t + s); g.linearRampToValueAtTime(LM.pre, t + s + 0.04); }
-
   /** Keeps a looping sound running under `key`. Calling it every frame is fine: it only touches the graph when something moved audibly. */
   function loop(key, id, { cls = 'amb', g = 1, rate = 1, fc = 0, pan = 0, up = 0.3, from = rate, filter = false, wait = 0 } = {}) {
-    const s = bank.get(id); if (!s?.takes.length) return null; let o = loops.get(key); const t = now() + (o ? 0 : wait);
+    const s = bank.get(id); if (!s?.takes.length) return null; let o = loops.get(key); if (o && o.takes !== s.takes && !wait) { endLoop(key, 0.3); o = null; }       /* a stand-in whose recording has come: over to it */ const t = now() + (o ? 0 : wait);
     if (!o) {
       const q = node('source', ctx.createBufferSource()), v = head(cls, 0, filter ? Math.min(14000, fc || 14000) : 0, pan || (cls === 'other' ? 0.001 : 0), t); q.buffer = s.takes[0]; q.loop = true; q.playbackRate.setValueAtTime(from, t); if (from !== rate) q.playbackRate.linearRampToValueAtTime(rate, t + up); q.connect(v.first); q.start(t, rand() * s.takes[0].duration * 0.9);
-      o = { ...v, q, cls, was: {}, count: v.count + 1, ramp: t + up }; loops.set(key, o); stats.voices++; stats.played++;
+      o = { ...v, q, cls, takes: s.takes, was: {}, count: v.count + 1, ramp: t + up }; loops.set(key, o); stats.voices++; stats.played++;
     }
     const set = (name, param, x, tau) => { if (!param || (o.was[name] !== undefined && Math.abs(o.was[name] - x) <= 0.03 * Math.max(Math.abs(x), 0.05))) return; o.was[name] = x; stats.automation++; param.setTargetAtTime(x, t, tau); };
     set('g', o.g.gain, g * (o.p ? Math.SQRT2 : 1), up / 3); if (t >= o.ramp) set('rate', o.q.playbackRate, rate, 0.12); else o.was.rate ??= rate; if (o.f) set('fc', o.f.frequency, fc, 0.1); if (o.p) set('pan', o.p.pan, clamp(pan, -1, 1) * MIX.distance.side, 0.05); return o;
@@ -65,7 +62,7 @@ export function createMixer(ctx, bank, opt = {}) {
     if (opt.clock) release(o); else o.q.onended = () => release(o);
   }
   return {
-    play, loop, endLoop, dip, clear, still, stats, now, get caps() { return caps; }, get pad() { return pad; }, loops,
+    play, loop, endLoop, dip, clear, stats, now, get caps() { return caps; }, get pad() { return pad; }, loops,
     volume(v, tau = 0.03) { vol.gain.setTargetAtTime(v, now(), tau); },
     close() { vol.disconnect(); },
     setPad(on) { pad = on; caps = on ? MIX.capsPad : MIX.caps; },

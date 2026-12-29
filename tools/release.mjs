@@ -27,6 +27,10 @@ const pages = PAGES.filter(p => { if (has(p.src)) return true; console.log(`这�
 git('archive', '--format=tar', `--output=${work}/src.tar`, rev, 'src', 'docs/play/index.html', 'docs/play/assets', 'assets', 'package.json', ...(pages.length ? ['tools'] : []), ...(has('docs/play/portal.html') ? ['docs/play/portal.html'] : []));
 execFileSync('tar', ['-xf', '../src.tar'], { cwd: tree });
 mkdirSync(stage, { recursive: true }); mkdirSync(`${tree}/docs/art`, { recursive: true }); cpSync(`${play}/assets`, `${stage}/assets`, { recursive: true });      // before the portal's bake can rewrite tree's models.js: the game gets the committed one
+if (existsSync(`${tree}/src/audio/stamp.js`)) {      // the recordings are a built file under an ignored name: without the matching one the game would play stand-ins for the whole match and say nothing
+  const want = /'(\w+)'/.exec(readFileSync(`${tree}/src/audio/stamp.js`, 'utf8'))?.[1], pack = `${stage}/assets/recordings.js`;
+  if (!existsSync(pack) || !readFileSync(pack, 'utf8').slice(0, 400).includes(want)) { console.error('docs/play/assets/recordings.js is missing from the commit or does not belong to src/audio/stamp.js: git add -f it. Nothing was released.'); process.exit(1); }
+}
 const bundle = (a, b) => build({ entryPoints: [`${tree}/${a}`], bundle: true, minify: true, format: 'iife', outfile: `${stage}/${b}`, logLevel: 'error' }), why = e => `打包失败\n${String(e.stderr || e.message || e).slice(0, 2000)}`;
 try {
   await Promise.all([bundle('src/game/main.js', 'game.js'), bundle('src/net/client.js', 'net.js'), ...(lab ? [bundle('src/lab/lab.js', 'lab.js')] : [])]);

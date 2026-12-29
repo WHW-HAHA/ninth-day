@@ -1,12 +1,12 @@
-"""Recorded gunshots -> assets/samples/*.wav (16 bit, for listening and editing) and src/audio/samples.js (8 bit mu-law, base64, what the page carries).
+"""Recorded gunshots -> assets/samples/*.wav (16 bit, for listening and editing) and docs/play/assets/recordings.js (8 bit mu-law, squeezed, what the page fetches behind the start screen; read by src/audio/samples.js). After it: node build.mjs, or the game refuses the new file and keeps its synthetic stand-ins.
 python -I tools/make-samples.py <folder with the unpacked library> [rifle mg pistol gun gatling]     cut these again (without names: all of them), then pack
 python -I tools/make-samples.py --pack     only repack the wav files, after somebody edited or replaced one
-python -I tools/make-samples.py assets/samples/source hmg chain mule carrier     the two newer vehicles: their originals are kept next to the samples
+python -I tools/make-samples.py assets/samples/source hmg chain mule carrier tower     the two newer vehicles and the tower: their originals are kept next to the samples
 Sources: The Free Firearm Sound Library, CC0, https://opengameart.org/content/the-free-firearm-sound-library, and public domain footage of the U.S. armed forces (see assets/samples/README.md)."""
-import sys, subprocess, base64, wave, glob, os, json
+import sys, subprocess, base64, wave, glob, os, json, hashlib
 import numpy as np
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); OUT = os.path.join(ROOT, 'assets/samples'); RATE = 32000; HI = 48000
-RATES = {'gun': 24000, 'hmg': 24000, 'chain': 20000, 'mule': 12000, 'carrier': 12000}; LOOPS = {'gatling', 'mule', 'carrier'}     # gun: nothing left above 12 kHz worth carrying. LOOPS: end joins start; resampled in a circle, and `length` in the parameter file has to be the length of the wav
+RATES = {'gun': 24000, 'hmg': 24000, 'chain': 20000, 'mule': 12000, 'carrier': 12000, 'tower': 16000}; LOOPS = {'gatling', 'mule', 'carrier', 'tower'}     # gun: nothing left above 12 kHz worth carrying. LOOPS: end joins start; resampled in a circle, and `length` in the parameter file has to be the length of the wav
 def load(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '2', '-ar', str(HI), '-'], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
 def shot(d, t, c, sec=0.62):          # one shot, starting a millisecond before the bang, highest sample 1
     s = d[int((t - .04) * HI):int((t + .04 + sec) * HI), c]; k = int(np.argmax(np.abs(s) > np.abs(s).max() * .08)); s = s[max(0, k - 48):][:int(sec * HI)]; return s / np.abs(s).max()
@@ -54,12 +54,15 @@ def chain(lib):                       # C-107, the autocannon of the carrier: a 
     for i, t in enumerate([.075, .353, .628]):
         a = shot(d['a'], t, 0, .26); a = np.pad(a * np.clip((.26 - np.arange(len(a)) / HI) / .04, 0, 1), (0, int(.2 * HI))); c = slow(crack[i % 2], .82)
         x = add((1, slow(a, .82)), (1.2, fall(band(slow(a, .41), hi=170), .07, .05, .34))); x[:len(c)] += .35 * c; save(f'chain-{i}', fall(press(band(x, lo=36), 2.2), .13, .07, .36))
-def engine(x, at, seconds, name):     # a loop out of a steady stretch: the end is laid over what came before the beginning, at the length (within a tenth) where the two look most alike
-    n, m, a = int(seconds * HI), int(.25 * HI), int(at * HI); b = band(x, lo=60, hi=900); w = b[a - m:a]
-    k = max(range(int(-.06 * n), int(.06 * n), 6), key=lambda k: float(np.dot(w, b[a + n + k - m:a + n + k])) / np.linalg.norm(b[a + n + k - m:a + n + k])); n += k; n -= n % 4      # whole samples at 12 kHz
-    y = x[a:a + n].copy(); u = np.linspace(0, 1, m); y[-m:] = y[-m:] * np.sqrt(1 - u) + x[a - m:a] * np.sqrt(u); print(name, 'length', n / HI, 'alike', round(float(np.dot(w, b[a + n - m:a + n]) / np.linalg.norm(w) / np.linalg.norm(b[a + n - m:a + n])), 2)); save(name, y)
+def engine(x, at, seconds, name, lo=60, hi=900, whole=4, even=.5):     # a loop out of a steady stretch: the end is laid over what came before the beginning, at the length (within a tenth) where the two look most alike. even: .5 for a joint of unlike noises, 1 where they are nearly the same and would add up to a swell
+    n, m, a = int(seconds * HI), int(.25 * HI), int(at * HI); b = band(x, lo=lo, hi=hi); w = b[a - m:a]
+    k = max(range(int(-.06 * n), int(.06 * n), 6), key=lambda k: float(np.dot(w, b[a + n + k - m:a + n + k])) / np.linalg.norm(b[a + n + k - m:a + n + k])); n += k; n -= n % whole      # whole samples at 12 kHz (4) or 16 kHz (3)
+    y = x[a:a + n].copy(); u = np.linspace(0, 1, m); y[-m:] = y[-m:] * (1 - u) ** even + x[a - m:a] * u ** even; print(name, 'length', n / HI, 'alike', round(float(np.dot(w, b[a + n - m:a + n]) / np.linalg.norm(w) / np.linalg.norm(b[a + n - m:a + n])), 2)); save(name, y)
 def mule(lib): engine(band(load(lib + '/isv-engine.flac').mean(1), lo=45, hi=4500), 1.6, 2.2, 'mule-0')            # C-107, the jeep: an M1301 squad vehicle on a dirt track, the microphone in the open cab
 def carrier(lib): engine(band(load(lib + '/bradley-engine.flac').mean(1), lo=38, hi=4500), .9, 2.2, 'carrier-0')   # C-107, the carrier: an M2 Bradley driving past, diesel, tracks and the whine of the gears
+def tower(lib):                       # C-118, the Silence Spire: a small substation, everything below 380 Hz taken out (the low chord belongs to the monoliths, WORLD.md), so what is left is the even hundred-a-second rasp of the current; over it, quietly, the fine crackle of a 765 kV line
+    a, b = load(lib + '/substation.flac').mean(1), load(lib + '/line-765kv.flac').mean(1); n = min(len(a), len(b)); rms = lambda x: x / np.sqrt(np.square(x).mean())
+    engine(band(add((1, rms(band(a[:n], lo=380, hi=5000, n=3))), (.3, rms(np.tanh(rms(band(b[:n], lo=2200, hi=7000, n=3)) * .5)))), lo=380, n=3), 1.2, 2.6, 'tower-0', 380, 2500, 3, 1)
 def rifle(lib):
     near, mid = load(lib + '/AR-15/D_32P.wav'), load(lib + '/AR-15/D_24P.wav')           # passed by the user on 12-28: leave it alone
     # the microphone at the gun has only the crack, ten milliseconds of it; the one down the range has the body and the echo. Neither alone sounds like a rifle
@@ -108,30 +111,17 @@ def pack():
         k = os.path.basename(f)[:-6]; rate = RATES.get(k, RATE); x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '1', '-ar', str(HI if k in LOOPS else rate), '-'], capture_output=True, check=True).stdout, np.float32); x = slow(x, HI / rate) if k in LOOPS else x; x = x / np.abs(x).max()
         u = np.sign(x) * np.log1p(255 * np.abs(x)) / np.log(256); sets.setdefault(k, []).append(np.round(u * 127 + 128).astype(np.uint8).tolist())
     data = ''.join(f"  {k}: [{json.dumps([len(t) for t in v])}, '{squeeze(v)}'],\n" for k, v in sets.items())
-    with open(ROOT + '/src/audio/samples.js', 'w', encoding='utf-8', newline='\n') as o:
-        o.write('// Made by tools/make-samples.py from assets/samples; do not edit. Recordings: The Free Firearm Sound Library (CC0) and public domain footage of the U.S. armed forces; every source in assets/samples/README.md.\n' + f'const RATE = {RATE}, RATES = {json.dumps(RATES)}, DATA = {{\n' + data + '};\n' + READ)
+    what = f'rate:{RATE},rates:{json.dumps(RATES)},data:{{\n{data}}}'; stamp = hashlib.sha256(what.encode()).hexdigest()[:10]      # the stamp is in the game's script and in the file: an old one out of a browser's cache is not mixed with a new one
+    with open(ROOT + '/docs/play/assets/recordings.js', 'w', encoding='utf-8', newline='\n') as o:
+        o.write('// Made by tools/make-samples.py from assets/samples; do not edit. Recordings: The Free Firearm Sound Library (CC0) and public domain footage of the U.S. armed forces; every source in assets/samples/README.md.\n' + f"(globalThis.LSPACK??={{}}).recordings={{version:'{stamp}',{what}}};\n")
+    with open(ROOT + '/src/audio/stamp.js', 'w', encoding='utf-8', newline='\n') as o: o.write(f"// Made by tools/make-samples.py; do not edit. Which docs/play/assets/recordings.js belongs to this script.\nexport const PACK = '{stamp}';\n")
     def total(t):
         h = 0
         for v in t: h = (h * 31 + v) & 0xffffffff
         return [len(t), h]
     with open(OUT + '/sums.json', 'w', newline='\n') as o: o.write(json.dumps({k: [total(t) for t in v] for k, v in sets.items()}) + '\n')      # what the decoder has to give back: tools/audio-check.mjs compares
-    print({k: [len(v), sum(map(len, v))] for k, v in sets.items()}, os.path.getsize(ROOT + '/src/audio/samples.js') // 1024, 'KB')
-READ = r"""const open = new Map(), level = i => (Math.pow(256, Math.abs(i - 128) / 127) - 1) / 255 * Math.sign(i - 128), TABLE = Float32Array.from({ length: 256 }, (_, i) => level(i)), LIN = Int32Array.from({ length: 256 }, (_, i) => Math.sign(i - 128) * Math.floor(Math.abs(level(i)) * 32768 + 0.5));
-/** Unpacks all takes of a sound: base 91, then the range coder, bit by bit (squeeze() in tools/make-samples.py is the other half). A few milliseconds, once, while the page loads. */
-export function unpack(id) {
-  if (open.has(id)) return open.get(id); const [sizes, text] = DATA[id], back = new Int8Array(128); for (let c = 33, k = 0; c < 127; c++) if (c !== 39 && c !== 92 && c !== 60) back[c] = k++;
-  const src = new Uint8Array(text.length), P = new Uint16Array(44 * 256).fill(32768), Q = P.slice(); let acc = 0, bits = 0, n = 0; for (let i = 0; i < text.length; i += 2) { const x = back[text.charCodeAt(i)] + 91 * back[text.charCodeAt(i + 1)], w = (x & 8191) > 88 ? 13 : 14; acc |= x << bits; bits += w; while (bits > 7) { src[n++] = acc & 255; acc >>>= 8; bits -= 8; } }
-  let at = 4, code = ((src[0] << 24) | (src[1] << 16) | (src[2] << 8) | src[3]) >>> 0, range = 0xffffffff; const takes = [];
-  for (let t = 0; t < sizes.length; t++) { const d = new Uint8Array(sizes[t]); let a = 128, b = 128; for (let i = 0; i < d.length; i++) {
-    const A = LIN[a], p = A + ((A - LIN[b]) >> 1), m = (p < 0 ? -p : p) + 64, e = 31 - Math.clz32(m), h = (e - 6) * 2 + ((m >> (e - 1)) & 1), c = ((h > 21 ? 21 : h) + (p > 0 ? 22 : 0)) << 8; let v = 1;
-    while (v < 256) { const k = c + v, x = P[k], y = Q[k], z = (x + y) >> 5, bound = (range >>> 12) * (z < 32 ? 32 : z > 4063 ? 4063 : z); if (code < bound) { range = bound; P[k] = x + ((65536 - x) >> 4); Q[k] = y + ((65536 - y) >> 7); v += v + 1; } else { code -= bound; range -= bound; P[k] = x - (x >> 4); Q[k] = y - (y >> 7); v += v; } while (range < 16777216) { range *= 256; code = code * 256 + src[at++]; } }
-    b = a; a = v & 255; d[i] = a; } takes.push(d); } open.set(id, takes); return takes;
-}
-/** Take v of a recorded sound, as an AudioBuffer of its own rate. */
-export function sample(ctx, id, v) { const list = unpack(id), s = list[v % list.length], b = ctx.createBuffer(1, s.length, RATES[id] ?? RATE), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = TABLE[s[i]]; return b; }
-export const SETS = Object.keys(DATA);
-"""
-ALL, NEW = dict(rifle=rifle, mg=mg, pistol=pistol, gun=gun, gatling=gatling), dict(hmg=hmg, chain=chain, mule=mule, carrier=carrier)
+    print({k: [len(v), sum(map(len, v))] for k, v in sets.items()}, os.path.getsize(ROOT + '/docs/play/assets/recordings.js') // 1024, 'KB')
+ALL, NEW = dict(rifle=rifle, mg=mg, pistol=pistol, gun=gun, gatling=gatling), dict(hmg=hmg, chain=chain, mule=mule, carrier=carrier, tower=tower)
 if '--pack' not in sys.argv:
     for name in sys.argv[2:] or ALL: (ALL | NEW)[name](sys.argv[1])
 pack()

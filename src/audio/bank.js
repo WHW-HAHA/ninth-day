@@ -53,6 +53,7 @@ import chain from '../../assets/params/sound.chain.json';
 import engine_mule from '../../assets/params/sound.engine_mule.json';
 import engine_herd from '../../assets/params/sound.engine_herd.json';
 import tower_hum from '../../assets/params/sound.tower_hum.json';
+import monolith_hum from '../../assets/params/sound.monolith_hum.json';
 import place_shanghai_night from '../../assets/params/sound.place_shanghai_night.json';
 import place_shanghai_day from '../../assets/params/sound.place_shanghai_day.json';
 import place_tokyo_night from '../../assets/params/sound.place_tokyo_night.json';
@@ -73,7 +74,7 @@ export const SOUNDS = [
   engine, feet, alarm, light_on, light_off, click, ping, dawn,
   lost,
   flare, jet_pass, jet_gun, shell_in, blast_xl,
-  hmg, chain, engine_mule, engine_herd, tower_hum,
+  hmg, chain, engine_mule, engine_herd, tower_hum, monolith_hum,
 ];
 /** What each city sounds like when nothing happens (C-107): a bed by night, a bed by day, and one thing far off now and then. Only the city that is played is baked: [...SOUNDS, ...placeSounds(city, day)]. */
 export const PLACES = { shanghai: { night: place_shanghai_night, day: place_shanghai_day, far: far_shanghai }, tokyo: { night: place_tokyo_night, day: place_tokyo_day, far: far_tokyo }, block8: { night: place_block8_night, day: place_block8_day, far: far_block8 } };
