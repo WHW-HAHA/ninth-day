@@ -13,11 +13,12 @@ const load = async (ms = 3000) => { const a = ticks(); await sleep(ms); const b 
 const running = () => fs.readdirSync(DIR).filter(f => f.endsWith('.json')).flatMap(f => { const p = path.join(DIR, f); try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (alive(j.pid) || j.child && alive(j.child)) return [j]; fs.rmSync(p, { force: true }); } catch { /* being written or just removed */ } return []; });
 let args = process.argv.slice(2); const alone = args[0] === '--alone'; if (alone) args = args.slice(1);
 if (args[0] === '--status' || !args.length) { const l = await load(); console.log(`load ${l.toFixed(0)} %`); for (const j of running()) console.log(`${j.alone ? 'alone ' : ''}${Math.round((Date.now() - j.at) / 1000)} s  ${j.cmd}`); process.exit(0); }
+const quick = /^node (build|tools\/(portal|forge)-build)\.mjs$/.test(args.join(' '));      // a build takes seconds: it may use two extra places instead of waiting behind long tests
 const mine = path.join(DIR, process.pid + '.json'), note = { pid: process.pid, child: 0, at: Date.now(), alone, cmd: args.join(' ').slice(0, 160) }, t0 = Date.now(); let said = 0;
 const enter = () => { try { fs.mkdirSync(DOOR); return true; } catch { try { if (Date.now() - fs.statSync(DOOR).mtimeMs > 30000) fs.rmdirSync(DOOR); } catch { /* someone else did */ } return false; } }, leave = () => { try { fs.rmdirSync(DOOR); } catch { /* gone */ } };
 for (;;) {
   if (enter()) {                                                       // one at a time looks at the load, so two never start on the same quiet moment
-    const others = running(), room = alone ? !others.length : others.length < SLOTS && os.freemem() > FREE && !others.some(j => j.alone), l = room ? await load() : 0;
+    const others = running(), room = alone ? !others.length : (quick ? others.length < SLOTS + 2 : others.length < SLOTS) && os.freemem() > FREE && !others.some(j => j.alone), l = room ? await load() : 0;
     if (room && l < START) { note.at = Date.now(); fs.writeFileSync(mine, JSON.stringify(note)); break; }
     leave(); if (Date.now() - said > 60000) { said = Date.now(); console.error(`[heavy] waiting: ${others.length} running${room ? `, load ${l.toFixed(0)} %` : ''}`); }
   }
