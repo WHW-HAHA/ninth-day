@@ -4,12 +4,11 @@
 import * as THREE from 'three';
 import { layout as L } from '../shared/layout.js';
 import { UNITS } from '../shared/constants.js';
-import { STYLES } from '../styles.js';
 import { M } from './look.js';
-import { groundY } from './world.js';
+import { groundY, TRUNKS } from './world.js';
 import { SPARK, DUST } from './fx.js';
 
-const { sin, cos, hypot, min, max } = Math, FALL = 0.55, TRUNKS = [STYLES.A.pal.trunk, '#7d6244', '#8a6f50', '#735a3f'];
+const { sin, cos, hypot, min, max } = Math, FALL = 0.55;
 
 export function createProps(scene, { fx }) {
   const t0 = performance.now();

@@ -6,6 +6,9 @@ import { groundY } from './world.js';
 import { rng } from '../builder.js';
 import { AIR, airUniforms } from './airlight.js';
 import { PREMUL } from './pool.js';
+import { layout } from '../shared/layout.js';
+
+const DARK = !DAY && layout.free ? 'c/=1.+c*(1.-k.z)*32.;' : '';             // the roads of the big cities are nearly black at night: burnt ground may not come out lighter than they are, however strong the lamp above it
 
 const R = rng(311), TAU = Math.PI * 2, SOOT = 0, CRATER = 2, PITS = 5, CASES = 6;
 const CAP = { high: 400, mid: 250, low: 120 }, SHELLS = 0.22, FADE = 2.5;   // SHELLS: the part of the limit kept for empty cases, so that a machine gun cannot wipe out the craters
@@ -37,7 +40,7 @@ export function createMarks(scene) {
       void main(){float age=uT-a1.w,out_=clamp((a2.y-uT)/${FADE.toFixed(1)},0.,1.);if(age<0.||out_<=0.||a1.x<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       float s=sin(a0.w),c=cos(a0.w);vec2 p=position.xz*a1.xy;vec3 w=vec3(a0.x+p.x*c+p.y*s,a0.y+.03,a0.z-p.x*s+p.y*c);L=air(w)*.3183;q=position.xz;uv2=(vec2(mod(a1.z,4.),floor(a1.z/4.))+vec2(q.x*.5+.5,q.y*.5+.5))*vec2(.25,.5);uv2.y=1.-uv2.y;
       k=vec4(a2.x*out_*smoothstep(0.,.08,age),a2.z*exp(-age*.75),a2.w,0.);vec4 m=viewMatrix*vec4(w,1.);m.xyz+=normalize(-m.xyz)*.3;gl_Position=projectionMatrix*m;}`,
-    fragmentShader: `varying vec2 q,uv2;varying vec3 L;varying vec4 k;uniform sampler2D map;void main(){vec4 t=texture2D(map,uv2);float l=t.r*t.r,a=t.a*k.x;vec3 c=mix(vec3(1.,.97,.92),vec3(.95,.62,.22)*1.6,k.z)*l*L*${DAY ? '1.6' : '2.2'};float e=k.y*t.a*smoothstep(.05,.012,l)*(1.-dot(q,q));gl_FragColor=vec4(c*a+vec3(1.5,.34,.05)*e*e,a);}` }));
+    fragmentShader: `varying vec2 q,uv2;varying vec3 L;varying vec4 k;uniform sampler2D map;void main(){vec4 t=texture2D(map,uv2);float l=t.r*t.r,a=t.a*k.x;vec3 c=mix(vec3(1.,.97,.92),vec3(.95,.62,.22)*1.6,k.z)*l*L*${DAY ? '1.6' : '2.2'};${DARK}float e=k.y*t.a*smoothstep(.05,.012,l)*(1.-dot(q,q));gl_FragColor=vec4(c*a+vec3(1.5,.34,.05)*e*e,a);}` }));
   mesh.frustumCulled = false; mesh.layers.set(1); mesh.renderOrder = 1; mesh.name = 'fx'; mesh.visible = false; scene.add(mesh);
   let cap = MAX, now = 0, alive = 0, dirty = false; const at = [0, 0];     // two rings in one buffer: marks, then empty cases
   const room = s => { const n = Math.round(cap * SHELLS); return s ? [cap - n, n] : [0, cap - n]; };

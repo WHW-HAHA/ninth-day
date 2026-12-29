@@ -2,7 +2,7 @@
 // The rules decide: callable() says why not, cmd.kind asks. Nothing here is worked out twice. Words ten times a second, the two arcs on the street every frame.
 import { MERIT, CAPS } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
-import { callable, loadOf } from '../sim/index.js';
+import { callable, loadOf, CALLS } from '../sim/index.js';
 import { ARC } from './guides.js';
 import { CROWD_X } from './horde.js';
 import { DAY } from './day.js';
@@ -36,7 +36,7 @@ export function createCallIn({ faces, input, going, say, click, chime }) {
     if (why === 'place') since = -1; else if (why) { const k = want; want = ''; going.press('call:' + k); refuse(k, why); } else if (since < 0) since = t; else if (t - since >= HOLD) ask(want);
   }
   function read() {
-    const foot = p.kind === 'wick' && s.phase !== 'dawn' && s.phase !== 'lost'; put(line, 'display', foot ? '' : 'none'); put(box, 'display', foot ? '' : 'none');
+    const foot = p.kind === 'wick' && s.phase !== 'dawn' && s.phase !== 'lost'; put(line, 'display', foot ? '' : 'none'); for (const c of cards) put(c.e, 'display', foot ? '' : 'none');       // the two beside them, jets and guns, are there for everybody (support-aim.js)
     if (!foot) {
       const load = loadOf(p), dry = p.ammo < 1 && !(p.kind === 'rain' && p.spare > 0); if (p.kind !== 'wick' && !p.call && !p.down) { if (dry && p.charges > 0 && warned < 2) { warned = 2; say(T.callin.rest(T.ability[p.kind]), 'hot'); } else if (load <= 0.25 && warned < 1) { warned = 1; say(T.callin.last, 'hot'); } } return;
     }
@@ -54,7 +54,7 @@ export function createCallIn({ faces, input, going, say, click, chime }) {
       for (const e of list) if (e.slot === me) switch (e.t) {
         case 'call': askedFor = e.kind; asked = 1e9; input.nav.stop(); say(T.callin.wait(name(e.kind)), 'ok'); break;
         case 'callOff': askedFor = ''; say(T.callin.off[e.why] ?? T.callin.off.place); break;
-        case 'refused': askedFor = ''; if (p) refuse(e.kind, e.why); break;
+        case 'refused': if (CALLS.includes(e.kind)) break; askedFor = ''; if (p) refuse(e.kind, e.why); break;
         case 'bail': out = true; say(e.why === 'dry' ? T.callin.dry : T.callin.leave, 'ok'); break;
         case 'kind': askedFor = ''; want = ''; warned = 0; if (e.kind === 'wick') { if (out) guard = t; } else { say(T.callin.here(name(e.kind)), 'ok'); chime(); } out = false; break;
         case 'playerDown': askedFor = want = ''; out = false; break;

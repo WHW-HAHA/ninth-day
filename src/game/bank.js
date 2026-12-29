@@ -4,12 +4,13 @@
 import * as THREE from 'three';
 
 /** The camera of the match looks north, always (stage.js: PITCH, MAP_PITCH, 30 degrees high, up to 21:9 wide). A triangle that turns its back on every line of sight is never drawn, so a city does not have to carry it: a third of all walls. n: any vector along its normal. */
-const SIGHT = []; for (const p of [38, 72]) for (const a of [-0.68, 0.68]) SIGHT.push([a, -Math.sin(p * Math.PI / 180), -Math.cos(p * Math.PI / 180)]);
-export const turned = (x, y, z) => SIGHT.every(s => s[0] * x + s[1] * y + s[2] * z >= 0);
+/** lo, hi: the steepest and the flattest look down that can happen, in degrees. */
+export const facing = (lo, hi) => { const sight = []; for (const p of [lo, hi]) for (const a of [-0.68, 0.68]) sight.push([a, -Math.sin(p * Math.PI / 180), -Math.cos(p * Math.PI / 180)]); return (x, y, z) => sight.every(s => s[0] * x + s[1] * y + s[2] * z >= 0); };
+export const turned = facing(38, 72);
 
 const NAMES = ['position', 'normal', 'color', 'aF', 'aS'], P = new THREE.Vector3(), I = new THREE.Matrix4();
 /** The two meshes of a model as it stands now, posed: { body: { attribute: array }, fx } */
-function bake(o) {
+export function bake(o) {
   o.updateMatrixWorld(true); const out = [];
   for (const m of [o.userData.body, o.userData.fx]) { if (!m) { out.push(null); continue; }
     m.skeleton.update(); const g = m.geometry, A = g.attributes, ix = g.index?.array, n = ix ? ix.length : A.position.count, r = { n, mat: m.material, sizes: {} }, mats = m.skeleton.bones.map((b, i) => (b ? new THREE.Matrix4().multiplyMatrices(b.matrixWorld, m.skeleton.boneInverses[i]) : I)), M = new THREE.Matrix4();

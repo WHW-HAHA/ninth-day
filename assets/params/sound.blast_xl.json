@@ -1,0 +1,22 @@
+{
+  "id": "blast_xl",
+  "name": "舰炮落地",
+  "group": "呼叫支援",
+  "note": "全游戏最大的一声：短促的裂响后整条街往下一沉，低频压两秒，土和碎石从高处哗啦啦落很久。待换：合成的。",
+  "version": 1,
+  "level": 1,
+  "length": 3.6,
+  "variants": 3,
+  "pitch": 0.05,
+  "carry": 170,
+  "drive": 2.4,
+  "tail": {"mix": 0.46, "time": 2.2, "low": 1000, "echoes": [[0.18, 0.7], [0.42, 0.5], [0.75, 0.3]]},
+  "layers": [
+    {"name": "沉到地里", "type": "tone", "f0": 82, "f1": 27, "sweep": 0.32, "attack": 0.001, "hold": 0.14, "decay": 1.9, "gain": 1.1, "drive": 2.2},
+    {"name": "胸口一震", "type": "tone", "wave": "triangle", "f0": 290, "f1": 74, "sweep": 0.16, "attack": 0.001, "hold": 0.06, "decay": 0.8, "gain": 0.8, "drive": 2.8},
+    {"name": "裂响", "type": "noise", "filter": "bandpass", "f0": 2600, "f1": 800, "sweep": 0.1, "q": 0.5, "attack": 0.0004, "hold": 0.014, "decay": 0.12, "gain": 1.0},
+    {"name": "滚开", "type": "noise", "filter": "lowpass", "f0": 2300, "f1": 140, "sweep": 1.0, "attack": 0.001, "hold": 0.1, "decay": 1.9, "gain": 1.45},
+    {"name": "第二口气", "type": "noise", "filter": "lowpass", "f0": 520, "f1": 130, "sweep": 1.2, "at": 0.22, "attack": 0.12, "hold": 0.12, "decay": 1.5, "gain": 0.7},
+    {"name": "土和碎石落下", "type": "grains", "count": 300, "span": 2.7, "early": 0.95, "f0": 320, "f1": 3600, "short": 0.005, "long": 0.034, "at": 0.35, "gain": 0.75}
+  ]
+}

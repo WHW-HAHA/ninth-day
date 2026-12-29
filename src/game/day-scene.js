@@ -5,6 +5,7 @@ import { Builder, rng } from '../builder.js';
 import { layout as L } from '../shared/layout.js';
 import { SKY, SUN, DU, DAYPAL, BOX, PALL, across } from './day.js';
 import { shadowArea } from './shadow-area.js';
+import { dark } from './strips.js';
 import { PYRES } from './day-town.js';
 import { M, look } from './look.js';
 import { FX } from './kit.js';
@@ -34,7 +35,7 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
   /* ---------- sun and its fixed shadows: drawn once, and again only when something that casts one has been moved ---------- */
   const S = SUN.clone().multiplyScalar(420), at = new THREE.Vector3(0, 0, -30); let sunDirty = true, sunAge = 9;
   function placeSun() { if (area) return area.place(); sun.position.copy(at).add(S); sun.target.position.copy(at); sun.target.updateMatrixWorld(); } let area = null;
-  scene.add(sun.target); placeSun(); Object.assign(sun.shadow.camera, { left: -262, right: 262, top: 190, bottom: -170, near: 60, far: 800 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.mapSize.set(stage.tier.shadow, stage.tier.shadow * 0.75); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.16; sun.shadow.radius = 1.4; if (L.free) area = shadowArea({ scene, stage, light: sun, dir: SUN });
+  scene.add(sun.target); placeSun(); const ALL = { left: -262, right: 262, top: 190, bottom: -170 }; Object.assign(sun.shadow.camera, { ...ALL, near: 60, far: 800 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.mapSize.set(stage.tier.shadow, stage.tier.shadow * 0.75); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.16; sun.shadow.radius = 1.4; if (L.free) area = shadowArea({ scene, stage, light: sun, dir: SUN }); else if (dark.lean = stage.tier.shadow <= 1024) area = shadowArea({ scene, stage, light: sun, dir: SUN, away: 420, far: 800, whole: { x: 0, z: -30, ...ALL } }); if (dark.lean) for (const o of world?.relays ?? []) o.traverse(q => { q.castShadow = false; });      // a small map covers what the camera sees (C-095); the big one of the better tiers has room for the whole district
 
   /* ---------- who holds what, as clear air and dust on a 4 m grid ---------- */
   const N = BOX / 4, OFF = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]], near = new Uint8Array(N * N * 5), reach = new Float32Array(N * N * 5), dustA = new Uint8Array(N * N), dustT = new THREE.DataTexture(dustA, N, N, THREE.RedFormat); dustT.unpackAlignment = 1; dustT.minFilter = dustT.magFilter = THREE.LinearFilter; dustT.needsUpdate = true; DU.tDust.value = dustT;

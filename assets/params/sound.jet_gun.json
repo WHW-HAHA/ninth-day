@@ -1,0 +1,19 @@
+{
+  "id": "jet_gun",
+  "name": "战机航炮",
+  "group": "呼叫支援",
+  "note": "每秒七八十发连成一声「嗡——」，是加特林的真枪录音放快一半，再压一层低频；尾巴在街上滚。",
+  "version": 1,
+  "level": 0.72,
+  "length": 1.25,
+  "variants": 1,
+  "pitch": 0.03,
+  "carry": 150,
+  "drive": 1.5,
+  "tail": {"mix": 0.3, "time": 0.9, "low": 1400},
+  "layers": [
+    {"name": "连发（录音，放快）", "type": "sample", "id": "gatling", "rate": 1.5, "gain": 0.8},
+    {"name": "连发（录音，放慢，垫底）", "type": "sample", "id": "gatling", "rate": 0.62, "gain": 0.5},
+    {"name": "街上的回响", "type": "noise", "filter": "lowpass", "f0": 700, "f1": 260, "sweep": 1.0, "q": 0.7, "attack": 0.04, "hold": 0.7, "decay": 0.4, "gain": 0.45}
+  ]
+}

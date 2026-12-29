@@ -1,7 +1,7 @@
 // One match. Runs the same in Node and in the browser; all randomness comes from the seed.
 import { layoutOf } from '../shared/layout.js';
 import { Sight } from '../shared/sight.js';
-import { DT, PLAYERS, MATCH, HORDE, GATE, LINES, ZONE, TOWER_HP, RESPAWN, MUSTER, REGEN, RUN, UNITS, KINDS, UPGRADES, FOES, SCORE, BOTS, AUTO, BULLET, WAVES, SIGHT, CITY, ARSENALS, arsenalOf } from '../shared/constants.js';
+import { DT, PLAYERS, MATCH, HORDE, GATE, LINES, ZONE, TOWER_HP, RESPAWN, MUSTER, REGEN, RUN, UNITS, KINDS, UPGRADES, FOES, SCORE, BOTS, AUTO, BULLET, WAVES, SIGHT, CITY, ARSENALS, arsenalOf, SUPPORT } from '../shared/constants.js';
 import { moveUnit, landing, behind } from './units.js';
 import { Field, towerField } from './field.js';
 import { createLines, innerDown, linesOf } from './lines.js';
@@ -12,6 +12,7 @@ import { fire, ability, drop, stepBlasts } from './weapons.js';
 import { stock, derive, silence, stepDepots, createKinds } from './supply.js';
 import { createBots } from './bots.js';
 import { createBeams } from './beams.js';
+import { createSupport } from './support.js';
 import { Ground, createRuin } from './ruin.js';
 
 const NAMES = ['Ash', 'Birch', 'Cedar', 'Dune', 'Ember', 'Flint', 'Gale', 'Heron', 'Iris', 'Jade', 'Kite', 'Lark', 'Moss', 'Nettle', 'Onyx', 'Pike', 'Quill', 'Reed', 'Sable', 'Thorn', 'Umber', 'Vale', 'Wren', 'Yarrow', 'Zinc', 'Brook', 'Clover', 'Drift', 'Fern', 'Slate'];
@@ -38,7 +39,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
   S.sees = (p, c) => sight.cell(c, S.priv[p.slot].cmd.day); S.spots = (p, f) => sight.foe(f, S.priv[p.slot].cmd.day) || Math.hypot(f.x - p.x, f.z - p.z) - FOES[f.type].r <= SIGHT.near;
   S.ev = e => { S.events.push(e); };
   S.say = (code, data = {}) => { const k = code + (data.gate ?? '') + '/' + (data.zone ?? ''); if ((said.get(k) ?? -1e9) > S.tick - 100) return; said.set(k, S.tick); S.ev({ t: 'callout', code, ...data }); };
-  const said = new Map();
+  const said = new Map(), CALLED = new Set(Object.values(SUPPORT.kinds).map(k => k.w));       // what comes from outside earns score and no merit: else a good strike would pay for the next one
 
   /* ---- upgrades ---- */
   /** Product of the unit's picked upgrades for one stat; 1 when none applies. */
@@ -61,12 +62,12 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
   const tally = (dead, x, z, r, slot, w) => {
     if (dead <= 0) return 0;
     state.stats.killed += dead; const p = state.players[slot];
-    if (p) { p.kills += dead; S.earn(p, dead); }
+    if (p) { p.kills += dead; if (CALLED.has(w)) p.score += dead; else S.earn(p, dead); }
     if (dead > 0.05) S.ev({ t: 'kills', x, z, r, n: dead, slot, w }); return dead;
   };
   S.hitFoe = (f, dmg, slot, w = '') => {
     const F = FOES[f.type]; if (f.hp <= 0 || (f.type === 'siege' && slot === 255)) return; if (F.hide && BULLET.light.includes(w)) dmg *= F.hide; if (F.weak && f.state === 'halt') dmg *= F.weak; if (chief(f.type)) { let dark = 0; for (const z of state.zones) dark += z.dark; dmg *= (1 - F.gloom * dark / state.zones.length) * (state.stats.bossInPlaza ? F.shell : 1); }
-    const d = Math.min(f.hp, dmg); f.hp -= d; const p = state.players[slot]; if (p) { S.earn(p, d * SCORE.foe); p.foeDmg += d; } if (chief(f.type)) state.stats.bossHurt += d;
+    const d = Math.min(f.hp, dmg); f.hp -= d; const p = state.players[slot]; if (p) { if (CALLED.has(w)) p.score += d * SCORE.foe; else S.earn(p, d * SCORE.foe); p.foeDmg += d; } if (chief(f.type)) state.stats.bossHurt += d;
     if (f.hp <= 0) { if (p) p.elites++; state.stats.foesKilled++; S.ev({ t: 'foeDie', id: f.id, type: f.type, x: f.x, z: f.z, slot, ...(F.beast ? { w: w || 'cannon' } : {}) }); }        // a beast's end says by what: bullets lay it down, explosions throw it
   };
   S.hitFoes = (x, z, r, dmg, slot, ok = null, w = '') => { for (const f of state.foes) if (Math.hypot(f.x - x, f.z - z) < r + FOES[f.type].r && (!ok || ok(f))) S.hitFoe(f, dmg, slot, w); };
@@ -104,7 +105,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
   const refreshFlow = () => { field.reroute(state.zones.map(z => z.dark), innerDown(L, state.gates), S.fort?.posts.length ? S.fort.cells() : null); state.field.flow = field.flow; state.field.flowVersion = field.version; S.stale = false; };
   const hunt = () => { field.hunt.update(state.players, state.gates, state.field); state.field.hunted = field.hunt.cells; state.field.drift = field.hunt.drift; state.field.driftVersion = field.hunt.version; };
   refreshFlow(); hunt(); sight.update(state);
-  S.kinds = createKinds(S); derive(state, L);
+  S.kinds = createKinds(S); createSupport(S); derive(state, L);
   const director = createDirector(S), bots = S.bots = createBots(S, botSkill), beams = S.beams = createBeams(S); S.coming = director.coming;
 
   function stepPlayer(p) {
@@ -192,10 +193,10 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     const s = state; S.tick = ++s.tick; s.time = s.tick * DT; S.ruin.step();
     if (S.done) { s.phaseT += DT; for (const p of s.players) if (!p.down) Object.assign(p, moveUnit(p, p.bot ? IDLE() : S.priv[p.slot].cmd, DT, L)); return; }       // epilogue: walk around, nothing fights
     director.step(); S.calm = s.phase === 'lull' || (s.phase === 'boss' && s.phaseT < MATCH.hush); field.toll = (S.calm ? HORDE.lullToll : 1) * (1 + HORDE.glare * s.zones.reduce((n, z) => n + z.dark, 0) / s.zones.length); field.ebb = S.calm ? HORDE.ebb : 1; s.field.haste = field.haste = WAVES.pace[Math.max(0, Math.min(MATCH.waves, s.wave) - 1)] * (L.lines ? 1 + LINES.haste * (1 - silence(s, L)) : 1);
-    clearVehicles(); S.kinds.step(); sight.update(s);
+    clearVehicles(); S.kinds.step(); sight.update(s); S.support.step();
     bots.step(); beams.step();
     for (const p of s.players) stepPlayer(p);
-    stepDepots(S); stepBlasts(S); stepFoes(S); stepMedics();
+    stepDepots(S); stepBlasts(S); S.support.land(); stepFoes(S); stepMedics();
     if (S.stale) refreshFlow();
     if (s.tick % HORDE.hunt.every === 1) hunt();
     field.step(s.tick);
@@ -210,7 +211,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     for (const c of parked) field.shut[c] &= ~2; parked = [];
     for (const p of state.players) if (p.kind === 'anvil' && !p.down) field.around(p.x, p.z, UNITS.anvil.block - 2, c => { field.shut[c] |= 2; parked.push(c); });
   }
-  const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; if (S.stale) refreshFlow(); for (const g of state.gates) g.hot = false; for (const p of state.players) { drop(S, p); p.supply = p.tend = 0; p.call = ''; p.callT = 0; } derive(state, L); S.ev({ t: phase }); };
+  const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; S.support.clear(); if (S.stale) refreshFlow(); for (const g of state.gates) g.hot = false; for (const p of state.players) { drop(S, p); p.supply = p.tend = 0; p.call = ''; p.callT = 0; } derive(state, L); S.ev({ t: phase }); };
 
   return {
     state, step, city: L.id, layout: L,
@@ -218,11 +219,11 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     /** A human takes over a slot as it stands: place, unit, ammunition and merit. Nobody brings a kind along: heavy units are called in during the match. */
     join(slot, { name, arsenal } = {}) { const p = state.players[slot]; if (!p) return false; p.bot = false; p.arsenal = arsenalOf(arsenal); bots.reset(p); if (name) p.name = String(name).slice(0, 16); S.priv[slot].cmd = IDLE(); derive(state, L); return true; },
     leave(slot) { const p = state.players[slot]; if (!p) return false; p.bot = true; p.name = NAMES[slot % NAMES.length]; p.arsenal = ARSENALS[slot % 3]; S.priv[slot].cmd = IDLE(); bots.reset(p); derive(state, L); return true; },
-    /** Latest command wins; taps (ability, ping, pick, kind) are latched so that a short press between two steps still counts. */
+    /** Latest command wins; taps (ability, ping, pick, kind, support) are latched so that a short press between two steps still counts. */
     input(slot, cmd) {
       const q = S.priv[slot], p = state.players[slot]; if (!q || !p || p.bot || !cmd) return; const c = q.cmd;
       c.mx = +cmd.mx || 0; c.mz = +cmd.mz || 0; c.ax = +cmd.ax || 0; c.az = +cmd.az || 0; c.ability = !!cmd.ability; c.run = !!cmd.run; c.manual = !!cmd.manual; c.wide = !!cmd.wide; c.hold = !!cmd.hold; if (cmd.day !== undefined) c.day = !!cmd.day; if (cmd.ability) q.tap = true;
-      if (cmd.ping >= 1 && cmd.ping <= 4) c.ping = cmd.ping | 0; if (cmd.pick === 1 || cmd.pick === 2) c.pick = cmd.pick; if (KINDS.includes(cmd.kind)) S.kinds.ask(slot, cmd.kind);
+      if (cmd.ping >= 1 && cmd.ping <= 4) c.ping = cmd.ping | 0; if (cmd.pick === 1 || cmd.pick === 2) c.pick = cmd.pick; if (KINDS.includes(cmd.kind)) S.kinds.ask(slot, cmd.kind); if (cmd.support) S.support.ask(slot, cmd.support);
     },
     /** Maps with lines of defence: pay to have a fallen barricade back, or to block the street ahead of the squad. True when it was done; an event `denied` says why not. Not on the wire yet. */
     reseal: (slot, gate) => S.fort?.reseal(slot, gate) ?? false, block: slot => S.fort?.block(slot) ?? false,

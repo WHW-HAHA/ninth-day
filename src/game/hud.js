@@ -6,6 +6,7 @@ import { T, zoneName, gateNo, upgradeLine } from './text.js';
 import { CROWD_X } from './horde.js';
 import { drawRuins } from './ruin.js';
 import { drawCityMap } from './city-map.js';
+import { drawSupport } from './support-view.js';
 import { badge, hudHTML } from './ui-frame.js';
 import { PLACE } from './ui-shell.js';
 const CHIEF = CITY[L.id]?.beasts?.siege ? T.siege : T.boss;             // what the match ends with here
@@ -54,7 +55,7 @@ export function createHud({ stage, input, on }) {
     g.globalAlpha = 0.7; g.lineWidth = 2; g.strokeRect(tx - 16, tz - 16, 32, 32); g.globalAlpha = 1; g.fillStyle = '#e9e2d0'; g.fillRect(tx - 7, tz - 7, 14, 14);
     L.GATES.forEach((q, i) => { const e = s.gates[i], hp = e.hp / e.maxHp, x = q.d[0] ? Math.sign(q.x) * 212 : q.x, z = q.d[1] < 0 ? -212 : q.d[1] > 0 ? 150 : q.z, v = !!q.d[0], N = 26, low = hp < GATE.low; const bar = (f, c) => { g.fillStyle = c; g.beginPath(); v ? g.rect(x - 3, z - N / 2, 6, N * f) : g.rect(x - N / 2, z - 3, N * f, 6); g.fill(); };
       bar(1, '#000a'); if (!e.broken) bar(Math.max(0.06, hp), low ? '#ff4a26' : '#e9e2d0'); else { g.strokeStyle = '#ff4a26'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(x - 7, z - 7); g.lineTo(x + 7, z + 7); g.moveTo(x + 7, z - 7); g.lineTo(x - 7, z + 7); g.stroke(); } if (e.hot && Math.sin(now * 7) > -0.2) { g.strokeStyle = '#ff4a26'; g.lineWidth = 2.5; g.strokeRect(x - 15, z - 15, 30, 30); } });
-    drawRuins(g, stage.ruins); const dot = (x, z, r, c) => { g.fillStyle = c; g.strokeStyle = '#040608'; g.lineWidth = 2; g.beginPath(); g.arc(clamp(x, -214, 214), clamp(z, -214, 154), r, 0, 7); g.fill(); g.stroke(); };
+    drawRuins(g, stage.ruins); drawSupport(g, s, 1, now); const dot = (x, z, r, c) => { g.fillStyle = c; g.strokeStyle = '#040608'; g.lineWidth = 2; g.beginPath(); g.arc(clamp(x, -214, 214), clamp(z, -214, 154), r, 0, 7); g.fill(); g.stroke(); };
     L.depots.forEach((d, i) => { if (d.air !== (s.players[me].kind === 'owl')) return; const on = s.depots[i]?.on ?? true, r = on ? 11 : 8; g.fillStyle = on ? '#e9e2d0' : '#5d5f60'; g.strokeStyle = '#040608'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(d.x, d.z - r); g.lineTo(d.x + r, d.z); g.lineTo(d.x, d.z + r); g.lineTo(d.x - r, d.z); g.closePath(); g.fill(); g.stroke(); });
     units.forEach((u, i) => { if (i !== me && !s.players[i].down) dot(u.x, u.z, 5.5, u.team === 'mate' ? '#39cdea' : '#e9e2d0'); }); const m = units[me]; dot(m.x, m.z, 8, '#ff8a2e'); g.strokeStyle = '#ff8a2e'; g.lineWidth = 2; g.beginPath(); g.arc(m.x, m.z, 15, 0, 7); g.stroke();
     if (beasts) { g.fillStyle = '#ff4a26'; for (const o of beasts.values()) if (o.type !== 'siege') { const r = o.type === 'dog' ? 2 : 3.5; g.fillRect(clamp(o.x, -214, 214) - r, clamp(o.z, -214, 154) - r, r * 2, r * 2); } }      // a pack runs in file: a thin red thread
@@ -81,8 +82,8 @@ export function createHud({ stage, input, on }) {
     const left = dx < 0 && Math.abs(dx * q) > mx * 0.6; hide(el, false); set(el, 'class', 'edge' + (left ? '' : ' rev')); set(el, 'transform', `translate(${X.toFixed(0)}px,${Y.toFixed(0)}px) translate(-50%,-50%)`); set(el.firstChild, 'transform', `rotate(${Math.atan2(dy, dx).toFixed(1)}rad)`); set(el.children[1], 'text', text);
   }
   function say(text, cls = '', go = '') { feed.unshift({ text, cls, go, t: now }); if (feed.length > 3) feed.length = 3; paintFeed(); }
-  const paintFeed = () => { set($('feed'), 'html', feed.map((f, i) => `<div class="${f.cls} ${i > 1 || now - f.t > 5 ? 'old' : ''}"${f.go ? ` data-go="${f.go}"` : ''}>${f.text.replace(/[<&]/g, '')}</div>`).join('')); };
-  const URGENT = new Set(['gateLow', 'gateBroken', 'zoneLost', 'towerHalf', 'towerLow', 'boss', 'bossPlaza', 'siege', 'siegePlaza', 'siegeRage', 'hot']);
+  const paintFeed = () => { set($('feed'), 'html', feed.map((f, i) => `<div class="${f.cls} ${/line|count/.test(f.cls) ? now - f.t > 9 ? 'old' : '' : i > 1 || now - f.t > 5 ? 'old' : ''}"${f.go ? ` data-go="${f.go}"` : ''}>${f.text.replace(/[<&]/g, '')}</div>`).join('')); };
+  const URGENT = new Set(['gateLow', 'gateBroken', 'zoneLost', 'towerHalf', 'towerLow', 'boss', 'bossPlaza', 'siege', 'siegePlaza', 'siegeRage', 'hot', 'lineLost']);
 
   /** The gate that needs hands most: about to break first, then broken ones close by. */
   function urgent(t, s, p, u, map) {
@@ -97,11 +98,13 @@ export function createHud({ stage, input, on }) {
 
   return {
     say,
-    call(code, e = {}) { const f = T.call[code]; if (f) say(f((e.gate ?? 0) + 1, e.zone !== undefined ? zoneName(e.zone) : ''), URGENT.has(code) ? 'hot' : code === 'brute' || code === 'spitter' || code === 'dog' || code === 'charger' ? '' : 'ok', code === 'zoneLit' || code === 'gateRepaired' || code === 'waveEnd' ? '' : e.zone !== undefined ? 'zone:' + e.zone : e.gate !== undefined ? 'gate:' + e.gate : code.startsWith('tower') || code === 'bossPlaza' || code === 'siegePlaza' ? 'tower:0' : ''); },
+    call(code, e = {}) { const f = T.call[code]; if (f) say(f((e.gate ?? 0) + 1, e.zone !== undefined ? zoneName(e.zone) : '', e.line), code === 'lineLost' ? 'hot line' : code === 'lineBack' ? 'ok line' : URGENT.has(code) ? 'hot' : code === 'brute' || code === 'spitter' || code === 'dog' || code === 'charger' ? '' : 'ok', code === 'zoneLit' || code === 'gateRepaired' || code === 'waveEnd' ? '' : e.zone !== undefined ? 'zone:' + e.zone : e.gate !== undefined ? 'gate:' + e.gate : code.startsWith('tower') || code === 'bossPlaza' || code === 'siegePlaza' ? 'tower:0' : ''); },
     /** The line that answers a click on a notice. */
     going(k) { const [t, v] = k.split(':'); say(T.going(t === 'gate' ? T.gate(+v + 1) : t === 'zone' ? zoneName(+v) : t === 'depot' ? (foot ? T.depot : T.mend) : t === 'call' ? T.callin.to(T.kind[v]) : t === 'tower' ? T.tower : T.there), 'ok'); },
     ping(e, p) { pings.push({ x: e.x, z: e.z, k: e.kind, t: now, n: p.name }); if (pings.length > 12) pings.shift(); },
     net(s) { set($('net'), 'text', s === 'live' ? '' : s === 'reconnecting' ? T.reconnect : T.offline); },
+    /** The Tally at the start of a wave: what the machine counts, and how many of that were ours tonight. */
+    tally(q) { say(T.tally.wave(fmt(q.n), q.less), 'count'); },
     clear() { feed.length = pings.length = 0; offerKey = ''; paintFeed(); },
     update(t, s, slot, actors, power, inp) {
       now = t; const p = s.players[slot]; foot = p.kind === 'wick'; const units = actors.units, u = units[slot], map = stage.rig.map > 0.5; used = 0; set($('hud'), 'class', (map ? 'whole' : '') + (inp.touch ? ' touch' : '') + (foot ? ' foot' : '')); if (touching !== inp.touch) { touching = inp.touch; clockT = mapT = -9; }
@@ -109,7 +112,7 @@ export function createHud({ stage, input, on }) {
         clockT = t; const boss = s.foes.find(f => f.type === 'boss' || f.type === 'siege'), end = s.phase === 'dawn' || s.phase === 'lost';
         { const w = s.phase === 'muster' ? T.muster : s.phase === 'wave' ? T.wave(s.wave) : s.phase === 'lull' ? T.lull : s.phase === 'boss' ? CHIEF : ''; set($('wv'), 'text', w); if (w) PLACE.wave = w; }      // the bulletin after the match says how far it got set($('wvs'), 'text', s.phase === 'muster' ? T.gate(p.gate + 1) : s.phase === 'wave' ? T.of(MATCH.waves) : s.phase === 'lull' ? T.next(s.wave + 1) : s.phase === 'boss' ? T.bossSub : '');
         set($('bar'), 'class', 'bar' + (s.phase === 'boss' ? ' red' : '')); set($('night'), 'class', s.phase === 'boss' ? 'boss' : ''); bar($('pg'), s.phase === 'boss' ? (boss ? boss.hp / boss.maxHp : 0) : s.phaseT / (s.phaseLen || 1)); set($('lf'), 'hide', s.phase === 'boss' || end); set($('tl'), 'text', clock(s.phaseLen - s.phaseT)); const tw = s.tower.hp / s.tower.maxHp; bar($('tw'), Math.ceil(tw * 100) / 100); set($('tw'), 'background', tw < 0.35 ? 'var(--red)' : 'var(--amber)'); set($('al'), 'text', fmt(s.stats.alive * CROWD_X));
-        set($('ki'), 'text', fmt(p.kills * CROWD_X)); set($('tk'), 'text', fmt(s.stats.killed * CROWD_X)); { const lit = s.zones.filter(z => !z.dark).length; set($('lit'), 'text', String(lit)); set($('mh'), '@data-lit', `${lit}/${s.zones.length}`); }
+        set($('ki'), 'text', fmt(p.kills * CROWD_X)); set($('tk'), 'text', fmt(s.stats.killed * CROWD_X)); { const lit = s.zones.filter((z, i) => !z.dark && !s.lines?.[L.zones[i].line]?.lost).length; set($('lit'), 'text', String(lit)); set($('mh'), '@data-lit', `${lit}/${s.zones.length}`); }
         set($('un'), 'text', T.kind[p.kind]); set($('ug'), 'text', T.gate(p.gate + 1)); set($('hv'), 'text', `${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}`); set($('aid'), 'class', !p.down && p.hp < p.maxHp && s.players.some(o => o.tend === slot + 1) ? 'on' : ''); bar($('hp'), p.hp / p.maxHp); set($('hp'), 'background', p.hp < p.maxHp * 0.35 ? 'var(--red)' : 'var(--ink)');
         set($('ai'), 'html', ICON[p.kind]); if (feed.length && t - feed.at(-1).t > 14) feed.pop(); paintFeed();
         const k = p.offer ?? -1, key = k >= 0 ? p.kind + k : ''; if (key !== offerKey) { offerKey = key; if (key) { cards.innerHTML = UPGRADES[p.kind][k].map((o, i) => `<button data-i="${i + 1}"><b>${T.up[o.id] ?? o.id}</b><span>${upgradeLine(p.kind, k, i)}</span><kbd>${'QE'[i]}</kbd></button>`).join(''); cards.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); inp.tap.pick = +b.dataset.i; })); } } set($('offer'), 'hide', !key || end);

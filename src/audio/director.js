@@ -2,8 +2,9 @@
 import { MIX } from './bank.js';
 import { heard } from './mixer.js';
 
-const SIZE = { s: 'blast_s', m: 'blast_m', l: 'blast_l', acid: 'acid_hit' }, ALIAS = { salvo: 'rocket', flare: 'rocket' };
+const SIZE = { s: 'blast_s', m: 'blast_m', l: 'blast_l', xl: 'blast_xl', acid: 'acid_hit' }, ALIAS = { salvo: 'rocket', flare: 'rocket' };
 const RUIN = { crack: 'ruin_crack', fall: 'ruin_fall', land: 'ruin_land' };
+const CALLED = { flare: ['flare', 'other', 0], pass: ['jet_pass', 'blast', 0.7], gun: ['jet_gun', 'blast', 0.5], shell: ['shell_in', 'blast', 0.2] };      // jets and naval guns (GDD C.30): which sound, which class, how far it pushes the rest down
 const RELOAD = { wick: ['reload_wick', 1], rain: ['reload_rain', 1], rain_done: ['reload_anvil', 0.86], anvil: ['reload_anvil', 1], owl: ['reload_wick', 0.8] };
 const RAPID = new Set(['rifle', 'pistol', 'mg', 'gun']);
 
@@ -23,7 +24,9 @@ export function createDirector(mix, bank, rand = Math.random) {
     round(w, d = 0, mine = false, pan = 0) {
       const s = bank.get(w); if (!s || s.p.loop) return; const v = mix.play(w, { cls: mine ? 'self' : 'other', d, pan }), t = T() + (mine ? 0 : heard(d, s.p.carry).late); if (mine) mix.dip(0.12); const c = s.p.cut ?? [0.06, 0.028]; if (v) v.g.gain.setTargetAtTime(0, t + c[0] * (mine ? 1 : 0.6), c[1] * (mine ? 1 : 0.6));
     },
-    blast(size = 'm', d = 0, pan = 0) { const id = SIZE[size] ?? 'blast_m'; mix.play(id, { cls: 'blast', d, pan }); if (size === 'l' || size === 'm') mix.dip(heard(d, 45).g * (size === 'l' ? 1 : 0.45) - MIX.duck.from * 0.3); },
+    /** What somebody called in: 'flare', 'pass' (the pair overhead), 'gun' (its cannon), 'shell' (one coming in, 1.15 s before it lands), 'warn' (the marked ground is near). */
+    jets(what, d = 0, pan = 0) { if (what === 'warn') { mix.play('alarm', { cls: 'alert', rate: 1.35, k: 0.8 }); return; } const [id, cls, dip] = CALLED[what] ?? []; if (!id) return; mix.play(id, { cls, d, pan }); if (dip) mix.dip(dip * heard(d, 120).g); },
+    blast(size = 'm', d = 0, pan = 0) { if (size === 'bomb') { mix.play('blast_l', { cls: 'blast', d, pan, k: 0.9, rate: 1.12 }); mix.dip(0.6 * heard(d, 60).g); return; } const id = SIZE[size] ?? 'blast_m'; mix.play(id, { cls: 'blast', d, pan }); if (size !== 's' && size !== 'acid') mix.dip(heard(d, size === 'xl' ? 90 : 45).g * (size === 'm' ? 0.45 : 1) - MIX.duck.from * 0.3); },
     incoming(d = 0, pan = 0) { if (d < 70) mix.play('incoming', { cls: 'blast', d, pan }); },
     /** on: spins up (0.3 s), then one unbroken roar; off: runs down (0.5 s). Call again with on=true to move it. id tells several squads apart. */
     gatling(on, d = 0, mine = false, pan = 0, id = mine ? 'me' : 'other') {
@@ -57,6 +60,8 @@ export function createDirector(mix, bank, rand = Math.random) {
     lightOn() { mix.play('light_on', { cls: 'alert' }); }, lightOff() { mix.play('light_off', { cls: 'alert' }); }, click() { mix.play('click', { cls: 'alert' }); },
     ping(k) { const p = bank.get('ping')?.p.pattern; mix.play('ping', { cls: 'alert', notes: p?.[k] ?? p?.[1] }); },
     dawn() { mix.play('dawn', { cls: 'self' }); }, lost() { mix.play('lost', { cls: 'self' }); mix.dip(1); },
+    /** The two seconds after the Gaze (STYLE.md 0.4): nothing at all, not even our own guns. */
+    still(s = 2) { mix.still(s); },
     weather(id, on, fade = 2) { on ? mix.loop('weather', id, { up: fade }) : mix.endLoop('weather', fade); },
     hush() { for (const k of [...guns.keys()]) me.gatling(false, 0, false, 0, k); mix.endLoop('rotor', 0.3); mix.endLoop('horde', 1); me.sprint(false); },
   };

@@ -53,6 +53,7 @@ export function createStage(tierName) {
   holder.updateMatrixWorld = () => { for (const o of holder.children) if (o.isGroup && live.has(o)) o.updateMatrixWorld(); }; const live = new Set();
   /** o: a mesh in place, or a group with its radius r in metres. moving: parts of it are animated, so its matrices are kept up while it is in view. */
   function keep(o, r = 0, moving = false) {
+    o.settle?.();                                                          // strips.js: from here on only what can be seen of it
     o.updateWorldMatrix(true, false); o.updateMatrixWorld(true);           // not updateWorldMatrix for the children: a skinned mesh only learns where it stands in updateMatrixWorld, and its skeleton is frozen below
     if (!r && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = r ? new THREE.Vector3().setFromMatrixPosition(o.matrixWorld) : o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
     still.push({ o, x: c.x, y: c.y, z: c.z, r: r || o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() }); scene.remove(o); o.parent = holder; if (moving) live.add(o); else o.traverse(q => { if (q.isSkinnedMesh && !q.skeleton.fixed) { q.skeleton.update(); q.skeleton.fixed = true; q.skeleton.update = () => {}; } });

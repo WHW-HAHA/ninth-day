@@ -44,6 +44,9 @@ export function createMixer(ctx, bank, opt = {}) {
   /** Pushes the background down for a moment: k 0..1. */
   function dip(k) { const D = MIX.duck, t = now(); if (k <= 0.05) return; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1 - (1 - D.to) * Math.min(1, k), t, 0.012); duck.gain.setTargetAtTime(1, t + D.hold, D.back); }
 
+  /** Not a sound for s seconds, whatever is playing; then everything again, at once. */
+  function still(s) { const g = pre.gain, t = now(); g.cancelScheduledValues(t); g.setValueAtTime(LM.pre, t); g.linearRampToValueAtTime(0, t + 0.09); g.setValueAtTime(0, t + s); g.linearRampToValueAtTime(LM.pre, t + s + 0.04); }
+
   /** Keeps a looping sound running under `key`. Calling it every frame is fine: it only touches the graph when something moved audibly. */
   function loop(key, id, { cls = 'amb', g = 1, rate = 1, fc = 0, pan = 0, up = 0.3, from = rate, filter = false, wait = 0 } = {}) {
     const s = bank.get(id); if (!s?.takes.length) return null; let o = loops.get(key); const t = now() + (o ? 0 : wait);
@@ -59,7 +62,7 @@ export function createMixer(ctx, bank, opt = {}) {
     if (opt.clock) release(o); else o.q.onended = () => release(o);
   }
   return {
-    play, loop, endLoop, dip, stats, now, get caps() { return caps; }, get pad() { return pad; }, loops,
+    play, loop, endLoop, dip, still, stats, now, get caps() { return caps; }, get pad() { return pad; }, loops,
     volume(v, tau = 0.03) { vol.gain.setTargetAtTime(v, now(), tau); },
     close() { vol.disconnect(); },
     setPad(on) { pad = on; caps = on ? MIX.capsPad : MIX.caps; },

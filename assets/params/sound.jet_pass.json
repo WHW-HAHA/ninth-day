@@ -1,0 +1,22 @@
+{
+  "id": "jet_pass",
+  "name": "战机通场",
+  "group": "呼叫支援",
+  "note": "两架从头顶过去：先是压着的低吼，过顶的一瞬撕开，音高往下掉，再滚着远去。待换：合成的，没有拿到可商用又不用登录的真录音。",
+  "version": 1,
+  "level": 0.72,
+  "length": 3.6,
+  "variants": 2,
+  "pitch": 0.04,
+  "carry": 190,
+  "drive": 1.7,
+  "tail": {"mix": 0.34, "time": 1.6, "low": 1500, "echoes": [[0.12, 0.6], [0.3, 0.4]]},
+  "layers": [
+    {"name": "来时的低吼", "type": "noise", "filter": "lowpass", "f0": 240, "f1": 900, "sweep": 0.95, "q": 0.8, "attack": 0.85, "hold": 0.18, "decay": 1.3, "gain": 0.8},
+    {"name": "过顶撕开", "type": "noise", "filter": "bandpass", "f0": 1700, "f1": 2900, "f2": 620, "sweep": 0.9, "sweep2": 0.7, "q": 0.55, "attack": 0.86, "hold": 0.07, "decay": 1.1, "gain": 1.15},
+    {"name": "空气裂开的边", "type": "noise", "filter": "highpass", "f0": 3200, "q": 0.7, "at": 0.72, "attack": 0.16, "hold": 0.03, "decay": 0.42, "gain": 0.3},
+    {"name": "发动机的尖叫", "type": "tone", "wave": "sawtooth", "f0": 1240, "f1": 1180, "f2": 640, "sweep": 0.9, "sweep2": 0.45, "attack": 0.8, "hold": 0.05, "decay": 0.5, "gain": 0.05, "fm": {"rate": 31, "depth": 60}},
+    {"name": "第二架", "type": "noise", "filter": "bandpass", "f0": 1100, "f1": 2100, "f2": 480, "sweep": 0.9, "sweep2": 0.7, "q": 0.6, "at": 0.2, "attack": 0.86, "hold": 0.06, "decay": 1.3, "gain": 0.7},
+    {"name": "胸口的压力", "type": "noise", "filter": "lowpass", "f0": 120, "f1": 70, "sweep": 2.2, "q": 0.9, "at": 0.5, "attack": 0.4, "hold": 0.35, "decay": 1.7, "gain": 0.9}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "shell_in",
+  "name": "舰炮来袭",
+  "group": "呼叫支援",
+  "note": "一发重炮弹从海上来：先远后近的呼啸，越来越低、越来越近，最后一下像撕布。待换：合成的。",
+  "version": 1,
+  "level": 0.6,
+  "length": 1.2,
+  "variants": 3,
+  "pitch": 0.08,
+  "carry": 85,
+  "layers": [
+    {"name": "撕开空气", "type": "noise", "filter": "bandpass", "f0": 1500, "f1": 520, "sweep": 1.05, "q": 2.2, "attack": 1.0, "hold": 0.04, "decay": 0.1, "gain": 0.9},
+    {"name": "哨音", "type": "tone", "f0": 980, "f1": 310, "sweep": 1.05, "attack": 0.95, "decay": 0.14, "gain": 0.22, "fm": {"rate": 23, "depth": 30}},
+    {"name": "沉的风", "type": "noise", "filter": "lowpass", "f0": 420, "f1": 190, "sweep": 1.0, "q": 0.8, "attack": 1.0, "hold": 0.04, "decay": 0.12, "gain": 0.75}
+  ]
+}

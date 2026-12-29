@@ -114,6 +114,22 @@ export const CAPS = { anvil: 6, rain: 4, wick: PLAYERS, owl: 6 };       // most 
  * guard: seconds nothing hurts the squad then. Merit comes from SCORE: kills and damage to elites on foot only, work on barricades and lamps always.
  */
 export const MERIT = { price: { owl: 350, anvil: 500, rain: 650 }, board: 3, bail: 2, guard: 1.5 };
+/**
+ * What can be called in from outside (GDD C.30, src/sim/support.js): two jets along a line, or the guns of the ships off the coast. price in bodies, like MERIT; cd: seconds until anybody can call it again, from the call;
+ * delay: from the call to the first one that lands; tail: so long the ground stays marked after the last. jets: a strip len x 2 half metres, a bomb every `step` metres, laid at `speed` metres a second. guns: `salvos` of `each` shells, `every` seconds and
+ * within a salvo `gap` seconds apart, somewhere within `spread` metres; flight: the page hears of a shell so long before. w, r: as in the events of a weapon. foe: damage to elites (whoever is not listed dies), boss: share of the full strength of a boss, a string
+ * of bombs counts once, every shell by itself; own: to units of ours, less towards the rim of a shell. wreck: what it does to houses, in the words of src/sim/ruin.js.
+ * keep: metres round the lighthouse where nothing may come down. sea: which way the ships lie, x and z. bots: how computer players use it: every so many steps they look, from this wave on, `rest` seconds after it is ready (`yield` when a person plays),
+ * with purse times the price saved up on foot, at `least` so many bodies, none of ours within `clear` metres; margin: so far out of the marked ground they run.
+ */
+export const SUPPORT = {
+  kinds: {
+    jets: { price: 300, cd: 90, delay: 4, tail: 1, len: 120, half: 12, step: 10, speed: 130, w: 'bomb', r: 9, foe: { brute: 700, charger: 450 }, boss: 0.08, own: 220, wreck: { w: 'strike', n: 1 } },
+    guns: { price: 400, cd: 120, delay: 6, tail: 1, spread: 40, salvos: 3, each: 3, every: 2.2, gap: 0.3, flight: 1.3, w: 'shell', r: 12, foe: { brute: 520, charger: 380 }, boss: 0.02, own: 240, wreck: { w: 'rocket', n: 2, y: 1 } },
+  },
+  keep: 30, sea: { block8: [0.94, 0.34], shanghai: [0.98, -0.2], tokyo: [0.77, 0.64] },
+  bots: { on: true, every: 20, from: 5, rest: 90, yield: 120, purse: 1.6, least: { jets: 170, guns: 260 }, clear: 8, margin: 5 },
+};
 const A = ['anvil', 'wick', 'owl'], B = ['wick', 'wick', 'rain'];
 export const KIT = [A, A, A, A, A, A, B, B, B, B];                      // by gate, the heavy unit a computer player in that seat saves up for; the wicks among them take what is free
 

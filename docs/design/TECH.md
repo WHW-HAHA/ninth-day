@@ -388,6 +388,18 @@ sim.drainEvents()                      // 本步产生的事件数组
 - **网络**：协议号 `last-street/9`。犬的位置隔一步发一次，画面按 0.24 秒以内的间隔补；其余每步都发。`foeDie` 带 `w` 的走单独的短编码（事件号 9）。
 - **画面**在 `src/game/beasts.js`：所有犬一次画完、所有冲阵兽一次画完、攻城兽一头，各带一层影子，一共 6 次绘制。它从 `actors.js` 手里把兽拿走（`split()`），别处要找兽就看 `actors.beasts.foes`；`arms.js` 经 `actors.foes.beasts` 找到它们，曳光才会打在身上。
 
+### 8.17 战机和舰炮（C-094，规则见 GDD C.30）
+
+- **叫法**：代码里这一类叫 `support`（`strike` 已经是游隼的火箭巢）。种类 `jets`、`guns`；打出来的武器名 `bomb`、`shell`。数值全在 `SUPPORT`，规则在 `src/sim/support.js`（`S.support`）。
+- **状态** `state.support[种类] = { ready, at, end, x, z, dir, slot, arsenal }`：`ready` 能再叫的那一步，`at` 第一颗落地的那一步（0 = 没有在路上），`end` 最后一颗。画面的红线和倒计时只看它，中途进来的人也看得到。
+- **指令** `cmd.support = { kind, x, z, dir }`，按一下。一人一步只算最后一个。被拒时发 `refused { slot, kind, why }`。能不能叫问 `supportReady(state, p, kind)`，这里行不行问 `supportPlace(L, sight, kind, x, z, dir, day)`，离红线多远问 `supportGap`；页面和服务器用同一份。
+- **事件**：`support { kind, slot, arsenal, x, z, dir }`（叫成了）；每颗炮弹落地前 1.3 秒一个 `shot { w: 'shell', tx, tz, ft }`；每颗落地一个 `blast { w: 'bomb' | 'shell' }`；人和兽照旧走 `wipe`、`hitFoe`，楼照旧走 `S.ruin.blast`（战机当 `strike` 算，舰炮当两枚火箭算）。
+- **没人叫时**：不取随机数、不动任何别的状态。第八街区、上海、东京四个种子整局 9000 步和 C-094 之前逐位一致；`sim-test` 里钉了一个参照值。
+- **网络**：协议号 `last-street/10`。`cmd` 的标志位 128 = 带一次呼叫，多 7 字节；快照头多 14 个整数列，两次呼叫之间不变，不占字节。
+- **画面**：`src/game/support-view.js`（红线、倒计时、信号弹、弹道、大爆炸、小地图）、`jets.js`（三个体系的战机，两架一次画完，影子是一整片，跟着下面的屋顶和街面平滑地升降，两架也是一次；贴着每个屋檐铺会碎成认不出的几块）、`support-aim.js`（两张卡、选地点）。红线用 `guides.js` 的 `BAND`、`ZONE`，和别的瞄准线同一次绘制。
+- **选地点时的指针**归 `input.grab`：有人设了它，左键和手指就不再开火、不再拖镜头；右键、Esc 调 `grab.stop()`。
+- **平衡工具**：`tools/balance.mjs … --quiet` 关掉电脑队友的支援，`--foot` 一样都不许叫。
+
 ## 9. 门户（C-076、C-082，`src/portal/`）
 
 世界和规则在 `EXPANSION.md` §3、§9、§10，文案在 `WORLD.md`，样子和文案的规则在 `.claude/skills/ls-portal/SKILL.md`。页面是 `docs/play/portal.html` + `portal.js` + `portal.css`，双击可开，不发任何网络请求。
@@ -519,7 +531,7 @@ useCity(new URLSearchParams(location.search).get('city'));      // 不认识的�
 
 ### 10.7 画面那边要改的（C-078 没有动 `src/game/`、`src/ruin/` 的画面）
 
-**C-090 已改完**，做法：`src/game/city.js` 是 `main.js` 的第一行引入，读 `?city=` 并 `useCity()`；`L.free` 为真就是城市（路不沿坐标轴、三道线），为假是第八街区，画面逐像素不变。城市的地面、楼、工事线、门楼、连廊、江河都由 `city-world.js` 按 `layout` 建，屋顶设备、街面标线、楼间电缆在 `city-dress.js`，小地图在 `city-map.js`。白昼和月光的影子贴图在城市里只罩镜头附近（`shadow-area.js`，走 26 米挪一次），塌楼时只重画这一块。口子和配电箱合成几个蒙皮网格（`bank.js`）。
+**C-090 已改完**，做法：`src/game/city.js` 是 `main.js` 的第一行引入，读 `?city=` 并 `useCity()`；`L.free` 为真就是城市（路不沿坐标轴、三道线），为假是第八街区，画面逐像素不变。城市的地面、楼、工事线、门楼、连廊、江河都由 `city-world.js` 按 `layout` 建，屋顶设备、街面标线、楼间电缆在 `city-dress.js`，小地图在 `city-map.js`。白昼和月光的影子贴图在城市里只罩镜头附近（`shadow-area.js`，走 26 米挪一次），塌楼时只重画这一块。口子和配电箱合成几个蒙皮网格（`bank.js`）。第八街区的白昼在平板和低档也用 `shadow-area.js`（C-095，`day-scene.js` 里的 `dark.lean`），中、高档仍是整街区一张大图；它的静态网格由 `strips.js` 切条，见 ls-scene-design「静态街区怎么画才便宜」。
 
 原来写死了 160 格 / 320 / 640 米的地方：`horde.js`（`N`、`ORG`、墙距图）、`crowd-sim.js`、`walker.js`、`swarm.js`、`sight-view.js`、`look.js`（`SEEN_AT`）、`gore.js`（`far`）、`nav.js`、`main.js`（`N`）、`world.js`（地面图、`BX/BZ` 的地块）。直接用方格名字的：`world.js`、`aim.js`、`arms.js`、`day-town.js`。镜头的边界、小地图、界面里的「10 个关口」和里层口子的提示也要按 `layout` 来。
 

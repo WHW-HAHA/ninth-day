@@ -76,6 +76,22 @@ case 'gatling': audio.gatling(e.on, dist(p.x, p.z), e.slot === me, pan(p.x, p.z)
 
 现在 `main.js` 给坦克炮末端的距离乘了 1.3（因为以前听起来太响），换成 `blast()` 后去掉。
 
+### 战机和舰炮（C-094，`src/game/support-view.js` 调）
+
+`audio.jets(what, d, pan)`，加上 `audio.blast('bomb' | 'xl', d, pan)`。
+
+| `what` | 什么时候 | 声音 | 来源 |
+|---|---|---|---|
+| `flare` | 信号弹出手 | `sound.flare` | 项目里的手枪真录音（CC0）放慢一半多，加合成的嘶嘶声。**待换** |
+| `warn` | 自己站在红线里 | 现有的警报 | |
+| `pass` | 两架过顶前约 1 秒 | `sound.jet_pass` | 合成。**待换** |
+| `gun` | 通场扫射 | `sound.jet_gun` | 项目里的加特林真录音（CC0）放快一半，垫一层慢的 |
+| `shell` | 每发炮弹落地前 1.3 秒 | `sound.shell_in` | 合成。**待换** |
+| `blast('bomb')` | 炸弹落地 | 现有的 `blast_l` | 原来就是合成的 |
+| `blast('xl')` | 舰炮落地 | `sound.blast_xl` | 合成。**待换** |
+
+找过真录音：Freesound 上有战机低空通场和炮弹来袭，但下载要登录，授权也没逐个核对过；OpenGameArt 的一条通场是 CC-BY，不是 CC0。都没有用。拿到 CC0 录音后放进 `assets/samples/`，在 README 记来源和授权，再把上面几个参数文件里的 `noise`、`tone` 层换成 `sample`。录音总量上限约 320 KB，现在 292 KB，换真录音前要先腾地方或放宽上限。
+
 ## 3. 混音规则（数字在 `sound.mix.json`）
 
 - 远近：响度 = 1 ÷ (1 + (距离 ÷ 这个声音能传多远)^1.6)；越远低通越低（100 米约 3300 赫兹，300 米约 690 赫兹）；按每秒 340 米晚到，最多 0.6 秒。画面不用等声音，晚到由声音这边做。

@@ -1,4 +1,4 @@
-// Keyboard, mouse and touch, all reduced to one command: { mx, mz, ax, az, run, manual, ability, ping, pick, kind, wide, hold }. ax, az: what is pointed at, in metres from the unit; 0, 0 = nothing (a tablet's right stick at rest).
+// Keyboard, mouse and touch, all reduced to one command: { mx, mz, ax, az, run, manual, ability, ping, pick, kind, support, wide, hold }. ax, az: what is pointed at, in metres from the unit; 0, 0 = nothing (a tablet's right stick at rest).
 // Mouse: the cursor aims, the right button sends the unit somewhere, the left button drags the picture, and a click with it holds fire or lets the guns go again (hold.js).
 import { UNITS } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
@@ -10,14 +10,15 @@ import { TOUCH } from './device.js';
 const SLOP = 5;                                                       // pixels a held button may wander before it counts as a drag
 
 export function createInput(stage, el, on) {
-  const keys = new Set(), mouse = { x: innerWidth / 2, y: innerHeight * 0.35 }, aim = { x: 0, z: 0 }, cmd = { mx: 0, mz: 0, ax: 0, az: -30, run: false, manual: false, wide: false, hold: false, ability: false, ping: 0, pick: 0, kind: null }, tap = { ability: false, ping: 0, pick: 0, kind: null };
+  const keys = new Set(), mouse = { x: innerWidth / 2, y: innerHeight * 0.35 }, aim = { x: 0, z: 0 }, cmd = { mx: 0, mz: 0, ax: 0, az: -30, run: false, manual: false, wide: false, hold: false, ability: false, ping: 0, pick: 0, kind: null, support: null }, tap = { ability: false, ping: 0, pick: 0, kind: null, support: null };
   const S = { l: { id: -1, x: 0, y: 0, el: el.sl }, r: { id: -1, x: 0, y: 0, el: el.sr } }; let touch = TOUCH;
   const nav = createNav(L), mark = createNavMark(stage.scene), cam = createCam(stage), left = { on: false, x: 0, y: 0 }, right = { on: false, drag: false, x: 0, y: 0, t: 0 }, spot = { x: 0, z: 0 }; let order = false, finger = false, seen = performance.now(); nav.warm();
-  const PING = ['KeyZ', 'KeyX', 'KeyC', 'KeyV'];                      // 1, 2, 3 call in a heavy unit (callin.js)
+  const PING = ['KeyZ', 'KeyX', 'KeyC', 'KeyV'];                      // 1, 2, 3 call in a heavy unit (callin.js), 4, 5 jets and naval guns (support-aim.js)
+  let grab = null, spotting = -1; const mine = b => { if (!grab) return false; if (b === 0) return true; grab.stop(); return true; };       // grab: { down, move, up, stop }, who has the pointer while a place on the street is being picked
   addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.ctrlKey && /^(Key[WASDFQEMZXCV]|Digit[1-3])$/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);   // Ctrl is a key of the game: no saving or searching while it is held
+    if (e.target.tagName === 'INPUT') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.ctrlKey && /^(Key[WASDFQEMZXCV]|Digit[1-5])$/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);   // Ctrl is a key of the game: no saving or searching while it is held
     touch = false;
-    if (e.code === 'Space') tap.ability = true; if (e.code === 'KeyM') on.map(true); if (e.code === 'KeyF' || e.code === 'Home') cam.home(); if (e.code === 'KeyQ') tap.pick = 1; if (e.code === 'KeyE') tap.pick = 2; if (PING.includes(e.code)) tap.ping = PING.indexOf(e.code) + 1; const n = /^(?:Digit|Numpad)([1-3])$/.exec(e.code); if (n) on.call(+n[1] - 1);
+    if (e.code === 'Escape') grab?.stop(); if (e.code === 'Space') tap.ability = true; if (e.code === 'KeyM') on.map(true); if (e.code === 'KeyF' || e.code === 'Home') cam.home(); if (e.code === 'KeyQ') tap.pick = 1; if (e.code === 'KeyE') tap.pick = 2; if (PING.includes(e.code)) tap.ping = PING.indexOf(e.code) + 1; const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (n) on.call(+n[1] - 1);
   });
   addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyM') on.map(false); });
   addEventListener('blur', () => { keys.clear(); on.map(false); release(); });
@@ -28,14 +29,15 @@ export function createInput(stage, el, on) {
   const view = stage.renderer.domElement, playing = () => document.body.classList.contains('play');
   // Mouse events, not pointer events: with one button already down a second one sends no pointerdown.
   function release() { left.on = right.on = false; cam.drop(); view.style.cursor = ''; }
-  view.addEventListener('mousedown', e => { if (finger || !playing()) return; const b = e.button === 0 ? left : e.button === 2 ? right : null; if (!b) return; b.on = true; b.x = e.clientX; b.y = e.clientY; if (b === right) { right.drag = false; order = true; } });
+  view.addEventListener('mousedown', e => { if (finger || !playing()) return; if (mine(e.button)) { if (e.button === 0) grab.down(e.clientX, e.clientY); return; } const b = e.button === 0 ? left : e.button === 2 ? right : null; if (!b) return; b.on = true; b.x = e.clientX; b.y = e.clientY; if (b === right) { right.drag = false; order = true; } });
   addEventListener('mousemove', e => {
+    if (grab) { grab.move(e.clientX, e.clientY); return; }
     if (left.on && !(e.buttons & 1) || right.on && !(e.buttons & 2)) release(); const far = b => Math.hypot(e.clientX - b.x, e.clientY - b.y) >= SLOP;
     if (left.on) { if (!cam.dragging && far(left) && cam.grab(left.x, left.y)) view.style.cursor = 'grabbing'; if (cam.dragging) cam.move(e.clientX, e.clientY); else if (far(left)) left.on = false; } if (right.on && far(right)) right.drag = true;
   });
-  addEventListener('mouseup', e => { if (e.button === 0) { if (left.on && !cam.dragging && playing()) { cmd.hold = !cmd.hold; on.hold?.(cmd.hold); } left.on = false; cam.drop(); view.style.cursor = ''; } if (e.button === 2) right.on = false; });
-  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; if (!TOUCH) touch = false; return; } for (const s of [S.l, S.r]) if (s.id === e.pointerId) drag(s, e); });
-  view.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; if (!finger) return; touch = true; if (e.clientY > innerHeight * 0.4) { const s = e.clientX < innerWidth * 0.45 ? S.l : e.clientX > innerWidth * 0.55 ? S.r : null; if (s) hold(s, e); } }); // a thumb that misses the ring still steers: the ring comes to it
+  addEventListener('mouseup', e => { if (grab && e.button === 0) { grab.up(); return; } if (e.button === 0) { if (left.on && !cam.dragging && playing()) { cmd.hold = !cmd.hold; on.hold?.(cmd.hold); } left.on = false; cam.drop(); view.style.cursor = ''; } if (e.button === 2) right.on = false; });
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; if (!TOUCH) touch = false; return; } if (grab && e.pointerId === spotting) { grab.move(e.clientX, e.clientY); return; } for (const s of [S.l, S.r]) if (s.id === e.pointerId) drag(s, e); });
+  view.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; if (!finger) return; touch = true; if (grab) { if (spotting < 0) { spotting = e.pointerId; grab.down(e.clientX, e.clientY); } return; } if (e.clientY > innerHeight * 0.4) { const s = e.clientX < innerWidth * 0.45 ? S.l : e.clientX > innerWidth * 0.55 ? S.r : null; if (s) hold(s, e); } }); // a thumb that misses the ring still steers: the ring comes to it
   addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }); view.addEventListener('wheel', e => { e.preventDefault(); stage.rig.zoom = Math.min(1.5, Math.max(0.35, stage.rig.zoom * Math.exp(e.deltaY * 0.0011))); }, { passive: false });
   /** Takes the thumb. The ring is measured here, once a touch, and not while it moves. */
   function hold(s, e, stay = false) {
@@ -44,11 +46,12 @@ export function createInput(stage, el, on) {
   }
   function drag(s, e) { const { R } = s; let x = (e.clientX - s.ox) / R, y = (e.clientY - s.oy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } s.x = x; s.y = y; s.el.firstChild.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; if (s === S.l) s.el.classList.toggle('run', l >= 0.95); }
   const letGo = s => { s.id = -1; s.x = s.y = 0; s.el.style.transform = s.el.firstChild.style.transform = ''; s.el.classList.remove('held', 'run'); };
+  for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId !== spotting) return; spotting = -1; if (k === 'pointerup') grab?.up(); else grab?.stop(); });
   for (const s of [S.l, S.r]) { s.el.addEventListener('pointerdown', e => { e.preventDefault(); hold(s, e, true); }); const end = e => { if (e.pointerId === s.id) letGo(s); }; addEventListener('pointerup', end); addEventListener('pointercancel', end); }
   el.ability.addEventListener('pointerdown', e => { e.preventDefault(); tap.ability = true; });
   const axis = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0);
   return {
-    cmd, mouse, aim, tap, cam, nav, get touch() { return touch; },
+    cmd, mouse, aim, tap, cam, nav, get touch() { return touch; }, set grab(g) { grab = g; spotting = -1; if (g) release(); },
     /** A new match, or a new seat: forget the route and look at the unit again. */
     reset() { nav.stop(); release(); cam.home(); order = false; cmd.hold = false; }, setHold(v) { cmd.hold = !!v; },
     /** Reads the devices; x, z is where the unit is now, idle says it cannot take orders. Returns true when something was tapped and should be sent at once. */
@@ -63,7 +66,7 @@ export function createInput(stage, el, on) {
         const m = UNITS[kind].main, far = m.range, near = m.min ?? 8, sl = Math.hypot(S.r.x, S.r.y);
         if (sl > 0.2) { const d = near + (far - near) * Math.min(1, (sl - 0.2) / 0.75); cmd.ax = S.r.x / sl * d; cmd.az = S.r.y / sl * d; } else cmd.ax = cmd.az = 0; cmd.manual = false; cmd.wide = true; aim.x = x + cmd.ax; aim.z = z + cmd.az;
       } else { if (!cam.dragging) stage.ground(mouse.x, mouse.y, aim); cmd.ax = aim.x - x; cmd.az = aim.z - z; cmd.wide = false; cmd.manual = keys.has('ControlLeft') || keys.has('ControlRight'); }
-      const hot = tap.ability || tap.ping || tap.pick || tap.kind; cmd.ability = tap.ability || keys.has('Space'); cmd.ping = tap.ping; cmd.pick = tap.pick; cmd.kind = tap.kind; tap.ability = false; tap.ping = tap.pick = 0; tap.kind = null; return !!hot;
+      const hot = tap.ability || tap.ping || tap.pick || tap.kind || tap.support; cmd.ability = tap.ability || keys.has('Space'); cmd.ping = tap.ping; cmd.pick = tap.pick; cmd.kind = tap.kind; cmd.support = tap.support; tap.support = null; tap.ability = false; tap.ping = tap.pick = 0; tap.kind = null; return !!hot;
     },
   };
 }

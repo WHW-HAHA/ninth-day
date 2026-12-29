@@ -240,6 +240,7 @@ export function createBots(S, skill) {
       b.dryT = p.kind !== 'wick' && p.ammo < 1 && !(p.reload > 0) ? b.dryT + 1 : 0; if (b.dryT > 150) { b.dryT = 0; S.kinds.ask(p.slot, 'wick'); }       // a last canister nobody comes near enough for
       if (S.tick >= b.nextT) { decide(p, b); b.nextT = S.tick + Math.round((1 + (1.2 - skill) * 3) * (0.8 + rand() * 0.4) / DT); }
       if ((S.tick + p.slot) % 3 === 0) { steer(p, b, c); if (L.free && p.kind !== 'owl') loosen(p, b, c); }
+      { const f = S.support.flee(p); if (f) { c.mx = f[0]; c.mz = f[1]; c.run = true; } }       // bombs or shells are about to come down here
       if ((S.tick + p.slot * 3) % Math.round(mix(BOTS.think)) === 0) target(p, b);
       if (b.tn > 0) { c.ax = b.tx - p.x; c.az = b.tz - p.z; if ((S.tick + p.slot) % 5 === 0 && !c.run) c.ability = wantAbility(p, b); } else watch(p, b, c);
       return c;

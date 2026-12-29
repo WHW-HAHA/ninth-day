@@ -37,6 +37,7 @@ function start() {
   const day = Q.get('time') === 'day', turn = t => { save('ls.lab.time', t); Q.set('time', t); location.search = Q.toString(); };
 
   const power = () => (set.tough === set.bite && set.bite === set.speed ? set.tough : Math.cbrt(set.tough * set.bite * set.speed)), troop = el('b'), rd = Object.fromEntries(['mates', 'rate', 'alive', 'near', 'hit', 'ms', 'hp'].map(k => [k, el('b')]));
+  const far = k => { g.merit(); window.__sim().debug.state.support[k].ready = 0; window.__strikes.aim.press(k); };                      // C-094: paid for and ready at once; the place is picked on the street as in a match
   const setup = el('div', {},
     el('h3', {}, '城市'), seg([['block8', '第八街区'], ['shanghai', '上海'], ['tokyo', '东京']], () => town, k => { if (k !== town) travel(k); }),
     el('h3', {}, '兵种'), seg([['wick', '步兵'], ['anvil', '坦克'], ['rain', '火箭车'], ['owl', '直升机']], () => g.kindNow, k => { set.kind = k; g.kind(k); const far = { wick: 45, anvil: 60, rain: 90, owl: 45 }[k]; if (far !== set.far) { set.far = far; g.clear(); g.fill(); } }),
@@ -49,6 +50,7 @@ function start() {
     el('div', { className: 'ck' }, flip('still', '站着不动当靶子'), flip('refill', '死了自动补'), btn('重新摆一批', () => { g.clear(); g.fill(); }), btn('清空', () => { set.n = 0; g.clear(); })),
     el('h3', {}, '加一只特殊的'), el('div', { className: 'seg' }, btn('巨汉', () => g.elite('brute')), btn('喷吐者', () => g.elite('spitter')), btn('Boss', () => g.elite('boss'))),
     el('div', { className: 'seg' }, btn('放一群犬', () => g.elite('dog')), btn('一只冲阵兽', () => g.elite('charger')), btn('一只攻城兽', () => g.elite('siege'))),
+    el('h3', {}, '从远处叫来'), el('div', { className: 'seg' }, btn('呼叫战机', () => far('jets')), btn('呼叫舰炮', () => far('guns'))),
     el('h3', {}, '我自己'), el('div', { className: 'ck' }, flip('god', '无敌'), flip('ammo', '无限弹药'), flip('cd', '技能无冷却'), flip('safe', '灯和路障不坏'), btn('战功加满', () => g.merit()), btn('战功清零', () => g.merit(0)), btn('受伤，剩一半血', () => g.wound(0.5)), btn('重伤，剩两成血', () => g.wound(0.2))),
     el('h3', {}, 'AI 小队', troop), el('div', { className: 'seg' }, ...[['wick', '＋步兵'], ['anvil', '＋坦克'], ['rain', '＋火箭车'], ['owl', '＋直升机']].map(([k, t]) => btn(t, () => { if (set.mates.length < 29) { set.mates = [...set.mates, k]; g.call(k); } }))),
     el('div', { style: 'height:2px' }), seg([['follow', '跟着我'], ['stay', '守在原地']], () => set.order, k => { set.order = k; g.hold(); }), el('div', { style: 'height:2px' }), el('div', { className: 'seg' }, btn('撤走一队', () => { if (set.mates.length) { set.mates = set.mates.slice(0, -1); g.dismiss(1); } }), btn('全部撤走', () => { set.mates = []; g.dismiss(); })),

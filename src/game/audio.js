@@ -5,9 +5,9 @@ import { createMixer } from '../audio/mixer.js';
 import { createDirector } from '../audio/director.js';
 import { DAY } from './day.js';
 
-const SOON = ['click', 'rain', 'wind', 'rifle', 'gun', 'cannon', 'mg', 'rocket', 'blast_m', 'blast_l', 'alarm'], LATE = ['boss_roar', 'boss_step', 'tower_hit', 'dawn', 'lost']; // the order of baking: what the first minute needs, the rest, what only the end needs
+const SOON = ['click', 'rain', 'wind', 'rifle', 'gun', 'cannon', 'mg', 'rocket', 'blast_m', 'blast_l', 'alarm'], LATE = ['boss_roar', 'boss_step', 'tower_hit', 'dawn', 'lost', 'flare', 'jet_pass', 'jet_gun', 'shell_in', 'blast_xl']; // the order of baking: what the first minute needs, the rest, what only the end needs
 const rank = p => (SOON.includes(p.id) ? SOON.indexOf(p.id) : LATE.includes(p.id) ? 99 : 50);
-const EVENTS = ['shot', 'round', 'blast', 'incoming', 'gatling', 'reload', 'empty', 'supply', 'rotor', 'sprint', 'hordeBed', 'bossStep', 'towerHit', 'roar', 'crash', 'ruin', 'alarm', 'lightOn', 'lightOff', 'click', 'ping', 'lost'];
+const EVENTS = ['shot', 'round', 'blast', 'incoming', 'jets', 'gatling', 'reload', 'empty', 'supply', 'rotor', 'sprint', 'hordeBed', 'bossStep', 'towerHit', 'roar', 'crash', 'ruin', 'alarm', 'lightOn', 'lightOff', 'click', 'ping', 'lost', 'still'];
 
 export function createAudio() {
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };

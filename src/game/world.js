@@ -6,8 +6,10 @@ import { lamp, tree } from '../city.js';
 import { layout as L } from '../shared/layout.js';
 import { M, VOL, G, GATE0, C_TOWER, C_ON, C_OFF, CIRCUITS, bakeLights, lampCones, streaks, surface } from './look.js';
 import * as X from './models.js';
-import { containers, fence, house as makeHouse, lighthouse, parkedCar } from '../art/make/town.js';
-import { DAY, DAYPAL } from './day.js';
+import { carShade, containers, fence, house as makeHouse, lighthouse, parkedCar } from '../art/make/town.js';
+import { DAY, DAYPAL, SUN } from './day.js';
+import { strips, herd, slim } from './strips.js';
+import { bake } from './bank.js';
 import { palm, shrub, dressStreets, pyres, createMarket, bakeGround } from './day-town.js';
 import { citySteps, cityY, within } from './city-world.js';
 
@@ -21,26 +23,14 @@ let lift = null; /** Rubble raises the ground (ruin.js). */ export const setLift
 export const groundY = (x, z) => (lift ? Math.max(flatY(x, z), lift(x, z)) : flatY(x, z));
 export function roofAt(x, z, r = 0) { let h = 0; for (const b of L.stand ?? L.buildings) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && (!b.f || within(b, x, z, r))) h = Math.max(h, b.h + (b.floors > 7 ? 7 : 1)); return h; }
 
-/* Builder output cut into 134 m tiles so that the frustum can skip most of the city; packed small because phones have to hold it. */
-const TILE = 134;
-function addTiles(scene, b, power) {
-  let tris = 0;
-  for (const cls of Object.keys(b.parts)) {
-    const { p, n, c } = b.parts[cls], bins = new Map(), mat = M[cls] ?? M.soft, needZ = cls === 'glow' || cls === 'facade' || cls === 'tower';
-    for (let t = 0; t < p.length; t += 9) { const x = (p[t] + p[t + 3] + p[t + 6]) / 3, z = (p[t + 2] + p[t + 5] + p[t + 8]) / 3, k = Math.floor((x + 402) / TILE) * 100 + Math.floor((z + 402) / TILE); let a = bins.get(k); if (!a) bins.set(k, a = []); a.push(t); }
-    for (const list of bins.values()) {
-      const V = list.length * 3, gp = new Float32Array(V * 3), gn = new Int8Array(V * 4), gc = new Uint16Array(V * 4), gz = needZ ? new Uint8Array(V) : null; let v = 0;
-      for (const t of list) {
-        const zc = needZ ? power(cls, (p[t] + p[t + 3] + p[t + 6]) / 3, (p[t + 1] + p[t + 4] + p[t + 7]) / 3, (p[t + 2] + p[t + 5] + p[t + 8]) / 3) : 0;
-        for (let k = 0; k < 3; k++, v++) { const s = t + k * 3; for (let q = 0; q < 3; q++) { gp[v * 3 + q] = p[s + q]; gn[v * 4 + q] = Math.round(n[s + q] * 127); gc[v * 4 + q] = Math.min(1, c[s + q]) * 65535; } gc[v * 4 + 3] = 65535; if (gz) gz[v] = zc; }
-      }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(gp, 3)); g.setAttribute('normal', new THREE.BufferAttribute(gn, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(gc, 4, true)); if (gz) g.setAttribute('aZ', new THREE.BufferAttribute(gz, 1));
-      const m = new THREE.Mesh(g, mat); m.castShadow = cls !== 'glow' && cls !== 'ground' && cls !== 'water'; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); tris += list.length; for (const a of Object.values(g.attributes)) a.onUpload(function () { this.array = null; });
-      g.computeBoundingSphere();
-    }
-  }
-  return tris;
-}
+/* Builder output cut into columns of 134 m (strips.js), so that a frame only draws the rows it shows. Kinds that hardly weigh anything are one strip across the whole map: a draw saved is worth more than their triangles. */
+const THIN = new Set(['facade', 'tower', 'water', 'glow', 'glass', 'ground']), SUNS = (DAY ? [SUN] : [new THREE.Vector3(170, 230, -120), new THREE.Vector3(250, 120, -90)]).map(v => v.clone().normalize());      // by night the moon and the sun of the last morning (main.js)
+/** What props.js knows a tree by. */
+export const TRUNKS = [STYLES.A.pal.trunk, '#7d6244', '#8a6f50', '#735a3f'];
+/** Lamps and trunks: what a vehicle can knock over (props.js). */
+const falling = () => { const wood = TRUNKS.map(c => new THREE.Color(c)), at = new Set(), key = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4); for (const p of L.props) if (p.type === 'lamp') for (const i of [-3, 0, 3]) for (const j of [-3, 0, 3]) at.add(key(p.x + i, p.z + j));
+  return (cls, x, y, z, r, g, b) => cls === 'soft' ? y < 11 && wood.some(w => Math.abs(r - w.r) + Math.abs(g - w.g) + Math.abs(b - w.b) < 0.002) : (cls === 'metal' || cls === 'glow' || cls === 'glass') && y < 7.9 && at.has(key(x, z)); };
+const addTiles = (scene, b, power) => strips(scene, b, { mats: cls => M[cls] ?? M.soft, wide: cls => THIN.has(cls) ? Infinity : 134, shade: cls => cls !== 'glow' && cls !== 'ground' && cls !== 'water', suns: SUNS, thin: DAY ? 0.16 : 0, falls: falling(), extra: (cls, x, y, z) => cls === 'glow' || cls === 'facade' || cls === 'tower' ? power(cls, x, y, z) : null });
 
 /** 一口气建完。 */
 export function buildWorld(scene, renderer) { const s = worldSteps(scene, renderer); for (;;) { const r = s.next(); if (r.done) return r.value; } }
@@ -99,7 +89,7 @@ export function* worldSteps(scene, renderer) {
 
   const inside = (x, z) => Math.abs(x) < EDGE + 1 && z > -EDGE - 1 && z < 146;
   yield; const stalls = DAY ? dressStreets(b, lamps) : null; if (DAY) { pyres(b); bakeGround(prints); } yield;
-  const tris = addTiles(scene, b, (cls, x, y, z) => cls === 'tower' ? C_TOWER : Math.hypot(x - T.x, z - T.z) < 8 && y > 30 ? C_TOWER : inside(x, z) ? zoneCirc(x, z) : C_OFF);
+  const tris = addTiles(scene, b, (cls, x, y, z) => cls === 'tower' ? C_TOWER : Math.hypot(x - T.x, z - T.z) < 8 && y > 30 ? C_TOWER : inside(x, z) ? zoneCirc(x, z) : C_OFF); b.parts = {};      // it is on the graphics card by now; the closures below would keep 130 MB of numbers alive
 
   /* ---------------- light ---------------- */
   const baked = lamps.map(({ p, circ }) => ({ p, circ, c: '#ff9d45', k: p[1] > 5 ? 275 : 90, r: 34, ...(p[1] > 5 ? { to: [p[0], 0, p[2]], ang: 1.35, pen: 0.733 } : {}) }));
@@ -122,8 +112,11 @@ export function* worldSteps(scene, renderer) {
   }
 
   /* ---------------- things that change ---------------- */
-  const gates = GATES.map(g => { const o = X.barricade(g.half * 2 + 8), u = o.userData; for (const s of ['broken', 'hurt', 'ok']) u.setState(s); o.position.set(g.x + g.d[0] * 0.7, 0, g.z + g.d[1] * 0.7); o.rotation.y = Math.atan2(g.d[0], g.d[1]); scene.add(o); o.traverse(q => { q.castShadow = DAY && !!q.isMesh && !q.material.transparent; }); return o; });
+  const gates = GATES.map(g => { const o = X.barricade(g.half * 2 + 8), u = o.userData; for (const s of ['broken', 'hurt', 'ok']) u.setState(s); o.position.set(g.x + g.d[0] * 0.7, 0, g.z + g.d[1] * 0.7); o.rotation.y = Math.atan2(g.d[0], g.d[1]); scene.add(o); o.traverse(q => { if (q.castShadow = DAY && !!q.isMesh && !q.material.transparent) slim(q, 0.16); }); return o; });
   const relays = L.zones.map(q => { const o = X.relay(); o.position.set(q.relay[0], groundY(...q.relay), q.relay[1]); scene.add(o); o.traverse(m => { m.castShadow = DAY && !!m.isMesh && !m.material.transparent; }); return o; });
+  if (DAY) { // the shadows of all relay boxes in one draw, for the small map of the sun (day-scene.js then switches off their own)
+    const o = X.relay(); o.userData.setLit(true); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(bake(o)[0].position, 3)); const h = herd(scene, [], relays.length, 6, [], [[g, M.soft]]); relays.forEach((q, i) => { q.updateMatrix(); h.set(i, q.matrix); });
+  }
   const mark = X.respawnMark(15.5, 0.2); mark.position.set(T.x, 0, T.z); mark.traverse(q => { q.castShadow = false; }); scene.add(mark);
   const fleet = createCars(scene, cars, R), market = DAY ? createMarket(scene, stalls) : null;
   return { market, power, gates, relays, mark, beacon, cones, wetLights, fleet, tris, lamps };
@@ -132,9 +125,9 @@ export function* worldSteps(scene, renderer) {
 /* ---------------- parked cars: solid enough to look right, light enough that a vehicle can shove them aside ---------------- */
 function createCars(scene, list, R) {
   const b = new Builder({ cyl: 'cyl6' }); parkedCar(b);
-  const n = list.length, meshes = Object.keys(b.parts).map(cls => { const m = new THREE.InstancedMesh(b.geometry(cls), M[cls], n); m.receiveShadow = true; m.castShadow = DAY; m.frustumCulled = false; scene.add(m); return [cls, m]; });
-  const col = new THREE.Color(), o = new THREE.Object3D(), put = i => { const c = list[i]; o.position.set(c.x, c.y, c.z); o.rotation.set(0, c.ry, c.tilt); o.scale.set(1, c.flat, 1); o.updateMatrix(); for (const [, m] of meshes) { m.setMatrixAt(i, o.matrix); m.instanceMatrix.needsUpdate = true; } };
-  list.forEach((c, i) => { c.y = groundY(c.x, c.z); c.tilt = 0; c.flat = 1; meshes.find(q => q[0] === 'metal')[1].setColorAt(i, col.set(R.pick(P.cars))); put(i); });
+  const n = list.length, all = new Builder(); all.parts.all = { p: Object.values(b.parts).flatMap(q => q.p), n: Object.values(b.parts).flatMap(q => q.n), c: Object.values(b.parts).flatMap(q => q.c) }; const cars = herd(scene, Object.keys(b.parts).map(cls => [b.geometry(cls), M[cls], cls === 'metal']), n, 4, DAY ? [[all.geometry('all'), M.soft]] : null, DAY ? [[carShade().geometry('soft'), M.soft]] : null);
+  const col = new THREE.Color(), o = new THREE.Object3D(), put = i => { const c = list[i]; o.position.set(c.x, c.y, c.z); o.rotation.set(0, c.ry, c.tilt); o.scale.set(1, c.flat, 1); o.updateMatrix(); cars.set(i, o.matrix); };
+  list.forEach((c, i) => { c.y = groundY(c.x, c.z); c.tilt = 0; c.flat = 1; cars.tint(i, col.set(R.pick(P.cars))); put(i); });
   let files = null; const near = () => { if (files) return files; files = new Map(); for (const c of list) for (let i = Math.floor((c.x - 3) / 8); i <= Math.floor((c.x + 3) / 8); i++) for (let k = Math.floor((c.z - 3) / 8); k <= Math.floor((c.z + 3) / 8); k++) { const q = i * 1000 + k; files.has(q) ? files.get(q).push(c) : files.set(q, [c]); } return files; };
   return {
     list,

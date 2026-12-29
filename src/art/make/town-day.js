@@ -1,5 +1,6 @@
 // 白昼小镇的零件：屋顶上的东西、阳台、棕榈、路边的东西、摊位。都往 Builder 里加形状；颜色来自白昼调色板（src/game/day.js 的 DAYPAL）。
 import * as THREE from 'three';
+import { Builder } from '../../builder.js';
 import { DAYPAL as P } from '../../game/day.js';
 
 /* ---------------- roofs: most of what this camera sees ---------------- */
@@ -66,3 +67,5 @@ export function stall(b, R) {
   b.box('soft', P.wood, 0, 0, 0.15, W - 0.3, 0.75, 1.25); for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) { const x = (i - 1.5) * 0.6, z = -0.12 + k * 0.6; b.box('soft', '#9a7348', x, 0.75 + (1 - k) * 0.14, z, 0.56, 0.16, 0.54, 0, 0.12); b.box('soft', R.pick(['#a8321f', '#c06a1f', '#5d7a2c', '#c9a03a', '#7d2f3f', '#6f8a3a']), x, 0.86 + (1 - k) * 0.14, z, 0.47, 0.1, 0.45, 0, 0.12); }
   b.box('soft', P.crate, W / 2 + 0.35, 0, 0.5, 0.6, 0.5, 0.6, 0.3);
 }
+/** The stall in a small map of the sun: its canopy as one slab with the valance, the table, the crate. Same outline, a ninth of the triangles. */
+export function stallShade() { const b = new Builder(), W = 2.7, D = 2.1, w = '#ffffff'; b.box('soft', w, 0, 2.3, 0.05, W, 0.05, D + 0.35, 0, 0.19); b.box('soft', w, 0, 1.88, D / 2 + 0.21, W, 0.27, 0.04); b.box('soft', w, 0, 0, 0.15, W - 0.3, 0.9, 1.25); b.box('soft', w, W / 2 + 0.35, 0, 0.5, 0.6, 0.5, 0.6, 0.3); return b; }

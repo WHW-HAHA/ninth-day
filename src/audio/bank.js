@@ -43,6 +43,11 @@ import click from '../../assets/params/sound.click.json';
 import ping from '../../assets/params/sound.ping.json';
 import dawn from '../../assets/params/sound.dawn.json';
 import lost from '../../assets/params/sound.lost.json';
+import flare from '../../assets/params/sound.flare.json';
+import jet_pass from '../../assets/params/sound.jet_pass.json';
+import jet_gun from '../../assets/params/sound.jet_gun.json';
+import shell_in from '../../assets/params/sound.shell_in.json';
+import blast_xl from '../../assets/params/sound.blast_xl.json';
 import MIX from '../../assets/params/sound.mix.json';
 
 export { MIX };
@@ -53,4 +58,5 @@ export const SOUNDS = [
   acid_hit, horde, horde_cry, boss_roar, boss_step, rain, wind, rotor,
   engine, feet, alarm, light_on, light_off, click, ping, dawn,
   lost,
+  flare, jet_pass, jet_gun, shell_in, blast_xl,
 ];

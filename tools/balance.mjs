@@ -3,7 +3,8 @@
 //   --into file.json            add these matches to the file and report on everything in it: large samples in runs of under a minute
 //   --set WAVES.flow=1.1        try another value of a constant without editing it (repeatable)
 //   --city tokyo                another map (block8 if left out); its own numbers are CITY in constants.js, --set CITY.tokyo.flow=0.9
-//   --foot                      nobody ever calls a heavy unit: what infantry can do alone (GDD C.25)
+//   --foot                      nobody ever calls a heavy unit, nor jets or shells: what infantry can do alone (GDD C.25)
+//   --quiet                     heavy units as usual, but nobody calls jets or shells (GDD C.30)
 //   --jobs 6                    so many worker threads at most (12 if left out)
 //   --brief                     three lines instead of the full report; on a map with several lines of defence two more: when each line first broke, was lost and was won back, and minute by minute how much of it stood open
 //   --sens                      ordinary win rate with the horde 10 % thinner, as is, and 10 % thicker
@@ -11,7 +12,7 @@
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism, setPriority } from 'node:os';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { createSim, loadOf } from '../src/sim/index.js';
+import { createSim, loadOf, supportGap } from '../src/sim/index.js';
 import { sight } from '../src/sim/weapons.js';
 import { layoutOf } from '../src/shared/layout.js';
 import * as K from '../src/shared/constants.js';
@@ -22,7 +23,7 @@ const [n = 60, skill = 0.5, difficulty = 1, seed0 = 1, nx = Math.round(n / 2)] =
 const L = layoutOf(city), { GATES } = L, BLOCKS = L.zones.length;
 const setConst = (path, v) => { const ks = path.replace(/^CITY\.([a-z]+)\./, 'CITY.$1~1.').split('.').map(k => k.replace('~', '.')), last = ks.pop(); let o = K; for (const k of ks) o = o[k]; if (!o || (o[last] === undefined && ks[0] !== 'CITY')) throw new Error('no constant ' + path); o[last] = v; };
 for (const s of sets) { const [p, v] = s.split('='); setConst(p, JSON.parse(v)); }
-if (flags.has('foot')) for (const k in K.MERIT.price) K.MERIT.price[k] = 1e6;
+if (flags.has('foot')) for (const k in K.MERIT.price) K.MERIT.price[k] = 1e6; if (flags.has('foot') || flags.has('quiet')) K.SUPPORT.bots.on = false;
 const mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1), pct = v => (v * 100).toFixed(0) + '%', f1 = v => v.toFixed(1);
 const inner = (x, z) => (L.lines ? Math.hypot(x - L.TOWER.x, z - L.TOWER.z) < 130 : Math.abs(x) < 110 && z > -110 && z < 100);       // the middle ring and inwards
 
@@ -33,7 +34,7 @@ function play({ seed, sk = skill, flow, force }) {
   const sim = createSim({ seed, city, botSkill: sk, difficulty }), s = sim.state, kills = new Float64Array(GATES.length), t0 = performance.now(), ends = [], lulls = [];
   let peak = 0, steps = 0, early = 0, fell = 0, back = 0, events = 0, worst = 0, bossT = 0, entry = null, bossAt = null, relitLull = 0, darkHalf = null, depotLost = 0, depotBack = 0;
   const kindly = () => Object.fromEntries(KINDS.map(k => [k, 0])), use = { up: kindly(), dry: kindly(), swap: kindly(), run: kindly(), trips: kindly(), far: kindly(), all: kindly(), wait: 0, served: 0, sight: 0, blocked: 0 }, was = s.players.map(p => ({ supply: 0, load: 0, got: false })), crates = new Set(L.depots.filter(d => !d.always).map(d => d.zone));
-  const seat = { score: kindly(), foe: kindly(), calls: kindly(), first: [] }, had = s.players.map(() => ({ score: 0, foe: 0, calls: 0 }));
+  const seat = { score: kindly(), foe: kindly(), calls: kindly(), first: [], out: { jets: 0, guns: 0, bodies: 0, own: 0 } }, had = s.players.map(() => ({ score: 0, foe: 0, calls: 0 }));
   /** Every step: who is out of ammunition, who has just been resupplied. Once a second: what stands before the tanks' guns. */
   function watch() {
     for (const p of s.players) {
@@ -51,7 +52,7 @@ function play({ seed, sk = skill, flow, force }) {
   while (s.phase !== 'dawn' && s.phase !== 'lost' && s.tick < 14000) {
     const t = performance.now(); sim.step(); worst = Math.max(worst, performance.now() - t); steps++; watch(); const ev = sim.drainEvents(); events += ev.length;
     for (const e of ev) {
-      if (wall) lines(e);
+      if (wall) lines(e); if (e.t === 'support') seat.out[e.kind]++; else if (e.t === 'kills' && (e.w === 'bomb' || e.w === 'shell')) seat.out.bodies += e.n; else if (e.t === 'playerDown') { const o = s.support; if (['jets', 'guns'].some(k => o[k].at && s.tick >= o[k].at && supportGap(k, o[k], e.x, e.z) < 2)) seat.out.own++; }
       if (e.t === 'kind' && e.kind !== 'wick') { seat.calls[e.kind]++; if (!had[e.slot].calls++) seat.first.push(s.time); }
       if (e.t === 'gateBreak') { if (s.phase !== 'boss') early++; } else if (e.t === 'zoneLit') { if (s.phase === 'lull') relitLull++; if (crates.has(e.zone)) depotBack++; } else if (e.t === 'zoneDark') { if (crates.has(e.zone)) depotLost++; }
       else if (e.t === 'waveEnd') ends.push([dark(), open()]); else if (e.t === 'waveStart') { if (e.boss) bossAt = s.tower.hp / s.tower.maxHp; else lulls.push([dark(), open()]); }
@@ -88,7 +89,7 @@ function seats(runs) {
   const sum = f => runs.reduce((n, r) => n + f(r), 0), H = ['owl', 'anvil', 'rain'], calls = k => sum(r => r.seat.calls[k]) || 1, per = f => H.map(k => (sum(r => f(r, k)) / calls(k)).toFixed(0)).join('/'), all = sum(r => r.killed) || 1, first = runs.flatMap(r => r.seat.first).sort((a, b) => a - b), late = r => r.seat.first.length;
   return [`calls a head ${(sum(r => H.reduce((n, k) => n + r.seat.calls[k], 0)) / 30 / runs.length).toFixed(2)} (owl/anvil/rain a match ${H.map(k => (sum(r => r.seat.calls[k]) / runs.length).toFixed(0)).join('/')}), first at ${(first[Math.floor(first.length * 0.1)] ?? 0).toFixed(0)}/${(first[first.length >> 1] ?? 0).toFixed(0)}/${(first[Math.floor(first.length * 0.9)] ?? 0).toFixed(0)} s (10/50/90 %), ${f1(30 - sum(late) / runs.length)} never`,
     `bodies a call ${per((r, k) => r.use.all[k])}, elite damage a call ${per((r, k) => r.seat.foe[k])}, seconds a call ${per((r, k) => r.use.up[k] / 10)}`, `kills by heavies ${pct(sum(r => H.reduce((n, k) => n + r.use.all[k], 0)) / all)} (${H.map(k => pct(sum(r => r.use.all[k]) / all)).join('/')})`,
-    `score a minute wick/owl/anvil/rain ${['wick', ...H].map(k => (sum(r => r.seat.score[k]) / (sum(r => r.use.up[k]) || 1) * 600).toFixed(0)).join('/')}`, `person's score p10/median/p90 ${['p10', 'mid', 'p90'].map(k => (sum(r => r.seat[k]) / runs.length).toFixed(0)).join('/')}, deaths ${(sum(r => r.seat.deaths) / runs.length).toFixed(2)}, merit left ${(sum(r => r.seat.unspent) / runs.length).toFixed(0)}`];
+    `score a minute wick/owl/anvil/rain ${['wick', ...H].map(k => (sum(r => r.seat.score[k]) / (sum(r => r.use.up[k]) || 1) * 600).toFixed(0)).join('/')}`, `person's score p10/median/p90 ${['p10', 'mid', 'p90'].map(k => (sum(r => r.seat[k]) / runs.length).toFixed(0)).join('/')}, jets/shells a match ${['jets', 'guns'].map(k => f1(sum(r => r.seat.out[k]) / runs.length)).join('/')}, ${pct(sum(r => r.seat.out.bodies) / all)} of the kills, ${f1(sum(r => r.seat.out.own) / runs.length)} of ours under them, deaths ${(sum(r => r.seat.deaths) / runs.length).toFixed(2)}, merit left ${(sum(r => r.seat.unspent) / runs.length).toFixed(0)}`];
 }
 /** Per kind: trips per unit, or shares of the time on its wheels / of its kills. */
 function usage(runs) {

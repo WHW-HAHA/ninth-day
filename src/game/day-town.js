@@ -5,7 +5,8 @@ import { Builder, rng } from '../builder.js';
 import { layout as L } from '../shared/layout.js';
 import { DAYPAL as P, DU, GROUND_SIZE } from './day.js';
 import { M } from './look.js';
-import { KERB, dayRoof, dayFront, gateBags, palm, pennant, pyre, shrub, stall } from '../art/make/town-day.js';
+import { herd } from './strips.js';
+import { KERB, dayRoof, dayFront, gateBags, palm, pennant, pyre, shrub, stall, stallShade } from '../art/make/town-day.js';
 
 export { dayRoof, dayFront, palm, shrub };
 
@@ -44,9 +45,9 @@ export function pyres(b) { const R = rng(5); for (const [x, z, s] of PYRES) { b.
 const STRIPE = ['#b8382a', '#2c6598', '#3b7d4a', '#c8912f', '#c9c0a8'];
 export function createMarket(scene, list) {
   const b = new Builder(); stall(b, rng(99));
-  const n = list.length, meshes = Object.keys(b.parts).map(cls => { const m = new THREE.InstancedMesh(b.geometry(cls), M[cls === 'dye' ? 'cloth' : cls], n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return [cls, m]; }), o = new THREE.Object3D(), col = new THREE.Color();
-  const put = i => { const c = list[i]; o.position.set(c.x, 0.19, c.z); o.rotation.set(c.flat ? 0.05 : 0, c.ry + (c.flat ? 0.35 : 0), c.flat ? -0.06 : 0); o.scale.set(c.flat ? 1.18 : 1, c.flat ? 0.10 : 1, c.flat ? 1.15 : 1); o.updateMatrix(); for (const [, m] of meshes) { m.setMatrixAt(i, o.matrix); m.instanceMatrix.needsUpdate = true; } };
-  list.forEach((c, i) => { meshes.find(q => q[0] === 'dye')[1].setColorAt(i, col.set(STRIPE[c.c % STRIPE.length])); put(i); });
+  const n = list.length, parts = Object.keys(b.parts).map(cls => [b.geometry(cls), M[cls === 'dye' ? 'cloth' : cls], cls === 'dye']), stalls = herd(scene, parts, n, 3, parts, [[stallShade().geometry('soft'), M.soft]]), o = new THREE.Object3D(), col = new THREE.Color();
+  const put = i => { const c = list[i]; o.position.set(c.x, 0.19, c.z); o.rotation.set(c.flat ? 0.05 : 0, c.ry + (c.flat ? 0.35 : 0), c.flat ? -0.06 : 0); o.scale.set(c.flat ? 1.18 : 1, c.flat ? 0.10 : 1, c.flat ? 1.15 : 1); o.updateMatrix(); stalls.set(i, o.matrix); };
+  list.forEach((c, i) => { stalls.tint(i, col.set(STRIPE[c.c % STRIPE.length])); put(i); });
   return { list, crush(x, z, r) { let hit = null; for (let i = 0; i < n; i++) { const c = list[i]; if (c.flat) continue; const dx = c.x - x, dz = c.z - z, q = r + 1.0; if (dx * dx + dz * dz < q * q) { c.flat = true; put(i); hit = c; } } return hit; }, reset() { list.forEach((c, i) => { if (c.flat) { c.flat = false; put(i); } }); } };
 }
 

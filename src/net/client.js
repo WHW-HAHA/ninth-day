@@ -14,7 +14,7 @@ class Session {
     const L = this.layout = layoutOf(city); Object.assign(this, { url, name, kind, arsenal, room, token, city: L.id }); this.me = -1; this.stepMs = STEP_MS; this.stateTime = 0; this.status = 'joining'; this.rtt = 0; this.lag = 0;
     this.state = createSim({ city: L.id }).state; this.ground = new Ground(L); Object.defineProperty(this.state, 'ruin', { value: follower(this.ground), configurable: true }); this.model = new Model(this.state, L); this.dark = this.state.zones.map(z => z.dark).join(); this.route = null;
     this.out = new Writer(64); this.list = []; this.queue = []; this.timer = 0; this.frame = 0; this.seq = 0; this.sentAt = new Float64Array(256); this.acked = -1;
-    this.held = { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, manual: false, wide: false, hold: false, day: false }; this.taps = { ability: false, ping: 0, pick: 0, kind: null }; this.last = ''; this.lastSend = 0; this.sendTimer = 0;
+    this.held = { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, manual: false, wide: false, hold: false, day: false }; this.taps = { ability: false, ping: 0, pick: 0, kind: null, support: null }; this.last = ''; this.lastSend = 0; this.sendTimer = 0;
     this.early = [Infinity, Infinity]; this.earlyAt = 0; this.wait = 0; this.ready = null; this.tries = 0; this.lostAt = 0;
     this.watch = setInterval(() => { if (this.ws && now() - this.heard > DEAD_MS) this.#lost(this.ws); }, 1000);
     this.leaving = () => { if (this.token && this.status === 'live') store.set({ room: this.room, token: this.token, city: this.city }); }; globalThis.addEventListener?.('pagehide', this.leaving);
@@ -24,7 +24,7 @@ class Session {
   events() { const e = this.list; this.list = []; return e; }
   input(cmd) {
     if (!cmd) return; const { held, taps } = this; held.mx = +cmd.mx || 0; held.mz = +cmd.mz || 0; held.ax = +cmd.ax || 0; held.az = +cmd.az || 0; held.ability = !!cmd.ability; held.run = !!cmd.run; held.manual = !!cmd.manual; held.wide = !!cmd.wide; held.hold = !!cmd.hold; held.day = !!cmd.day;
-    if (cmd.ability) taps.ability = true; if (cmd.ping) taps.ping = cmd.ping; if (cmd.pick) taps.pick = cmd.pick; if (cmd.kind) taps.kind = cmd.kind;      // a tap between two messages must not get lost
+    if (cmd.ability) taps.ability = true; if (cmd.ping) taps.ping = cmd.ping; if (cmd.pick) taps.pick = cmd.pick; if (cmd.kind) taps.kind = cmd.kind; if (cmd.support) taps.support = cmd.support;      // a tap between two messages must not get lost
     if (this.sendTimer) return; const wait = this.lastSend + SEND_MS - now(); if (wait <= 0) this.#flush(); else this.sendTimer = setTimeout(() => { this.sendTimer = 0; this.#flush(); }, wait);
   }
   close() { if (this.status === 'closed') return; this.#send(new Uint8Array([CLIENT.leave])); this.#end(); }
@@ -32,10 +32,10 @@ class Session {
   /* ---- sending ---- */
   #send(b) { const { ws } = this; if (ws?.readyState === 1) { ws.send(b); return true; } return false; }
   #flush(force = false) {
-    if (this.status !== 'live') return; const { held, taps } = this, cmd = { ...held, ability: held.ability || taps.ability, ping: taps.ping, pick: taps.pick, kind: taps.kind };
-    const same = [cmd.mx.toFixed(2), cmd.mz.toFixed(2), cmd.ax.toFixed(1), cmd.az.toFixed(1), cmd.ability, cmd.run, cmd.manual, cmd.wide, cmd.hold, cmd.day, cmd.ping, cmd.pick, cmd.kind].join(); if (same === this.last && !force) return;
+    if (this.status !== 'live') return; const { held, taps } = this, cmd = { ...held, ability: held.ability || taps.ability, ping: taps.ping, pick: taps.pick, kind: taps.kind, support: taps.support };
+    const same = [cmd.mx.toFixed(2), cmd.mz.toFixed(2), cmd.ax.toFixed(1), cmd.az.toFixed(1), cmd.ability, cmd.run, cmd.manual, cmd.wide, cmd.hold, cmd.day, cmd.ping, cmd.pick, cmd.kind, cmd.support && Object.values(cmd.support)].join(); if (same === this.last && !force) return;
     const seq = (this.seq + 1) & 255; if (!this.#send(input(this.out, seq, this.frame, cmd))) return;
-    this.seq = seq; this.sentAt[seq] = this.lastSend = now(); this.last = same; taps.ability = false; taps.ping = taps.pick = 0; taps.kind = null;
+    this.seq = seq; this.sentAt[seq] = this.lastSend = now(); this.last = same; taps.ability = false; taps.ping = taps.pick = 0; taps.kind = taps.support = null;
   }
 
   /* ---- receiving ---- */

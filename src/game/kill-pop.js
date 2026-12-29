@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CROWD_X } from './horde.js';
 
-const LIVE = 12, BLAST = new Set(['rocket', 'bazooka', 'strike', 'canister', 'cannon']), LIFE = 1.1;
+const CALLED = new Set(['bomb', 'shell']), LIVE = 12, BLAST = new Set(['rocket', 'bazooka', 'strike', 'canister', 'cannon']), LIFE = 1.1;
 /** Three splashes, drawn once as pictures: a ragged blot, thrown drops, runs downwards. */
 const splash = seed => { let a = seed; const r = () => (a = (a * 16807) % 2147483647) / 2147483647, N = 22, p = []; for (let i = 0; i < N; i++) { const w = i / N * 6.2832, d = (i % 2 ? 21 : 29) + r() * 13; p.push([50 + Math.cos(w) * d * 1.18, 44 + Math.sin(w) * d * 0.74]); }
   const mid = (q, s) => [(q[0] + s[0]) / 2, (q[1] + s[1]) / 2], f = q => q.map(n => n.toFixed(1)).join(' '); let d = 'M' + f(mid(p[N - 1], p[0])); p.forEach((q, i) => { d += 'Q' + f(q) + ' ' + f(mid(q, p[(i + 1) % N])); });
@@ -21,7 +21,7 @@ export function createKillPops(stage, names) {
   const pool = Array.from({ length: LIVE }, (_, i) => { const e = document.createElement('b'); e.style.display = 'none'; box.append(e); return { e, i: i % 3, on: false }; }), v = new THREE.Vector3(); let carry = 0;
   const free = () => pool.find(o => !o.on) ?? pool.reduce((a, b) => (a.hit < b.hit ? a : b));
   const show = (o, t) => { o.on = true; o.hit = t; o.e.style.display = ''; };
-  function paint(o) { o.e.textContent = o.text ?? '+' + o.n; o.e.className = `s${o.i} ` + (o.text ? 'big w' : o.n >= 60 ? 'big' : o.n >= 20 ? 'mid' : ''); o.size = o.text ? 24 : Math.min(40, 17 + 3.2 * Math.sqrt(o.n)); o.e.style.fontSize = o.size + 'px'; }
+  function paint(o) { o.e.textContent = o.text ?? '+' + o.n; o.e.className = `s${o.i} ` + (o.text ? 'big w' : o.n >= 60 ? 'big' : o.n >= 20 ? 'mid' : ''); o.size = o.text ? 24 : Math.min(CALLED.has(o.blast) ? 46 : 40, 17 + 3.2 * Math.sqrt(o.n)); o.e.style.fontSize = o.size + 'px'; }
   return {
     /** The events of one tick. */
     take(list, me, t) {
@@ -30,9 +30,9 @@ export function createKillPops(stage, names) {
         if (e.t === 'foeDie') { const o = free(); Object.assign(o, { text: names[e.type] ?? '', n: 0, x: e.x, y: 5, z: e.z, born: t, dx: 0, blast: false }); if (o.text) { paint(o); show(o, t); } continue; }
         if (e.t !== 'kills' || !(e.n > 0)) continue;
         carry += e.n * CROWD_X; const n = Math.floor(carry + 1e-6); if (n < 1) continue; carry -= n;
-        const blast = BLAST.has(e.w), hold = blast ? 0.3 : 0.7, near = blast ? 14 : 12;
-        let o = pool.find(o => o.on && !o.text && o.blast === blast && t - o.hit < hold && t - o.born < 2.5 && Math.hypot(o.x - e.x, o.z - e.z) < near);
-        if (o) o.n += n; else { o = free(); Object.assign(o, { text: null, n, x: e.x, y: 2.4, z: e.z, born: t, dx: (Math.random() - 0.5) * 26, blast }); }
+        const called = CALLED.has(e.w), blast = called ? e.w : BLAST.has(e.w), hold = called ? 2.6 : blast ? 0.3 : 0.7, near = called ? 150 : blast ? 14 : 12;       // a whole string of bombs, or all nine shells, is one number: a dozen of them would hide the street
+        let o = pool.find(o => o.on && !o.text && o.blast === blast && t - o.hit < hold && t - o.born < (called ? 8 : 2.5) && Math.hypot(o.x - e.x, o.z - e.z) < near);
+        if (o) o.n += n; else { o = free(); Object.assign(o, { text: null, n, x: e.x, y: called ? 15 : 2.4, z: e.z, born: t, dx: (Math.random() - 0.5) * 26, blast }); }
         paint(o); show(o, t);
       }
     },

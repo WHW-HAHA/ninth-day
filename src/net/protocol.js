@@ -4,7 +4,7 @@
 // once for everybody. WebSocket is reliable and ordered, so a client that got every frame can apply every difference; one that
 // joins late or was skipped because its link is slow gets a full picture instead (also encoded once per frame at most).
 import { layout, layoutOf } from '../shared/layout.js';
-import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, SIGHT, LINES, ARSENALS, arsenalOf } from '../shared/constants.js';
+import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, SIGHT, LINES, ARSENALS, arsenalOf, SUPPORT } from '../shared/constants.js';
 import { derive } from '../sim/supply.js';
 import { PRIORS } from './priors.js';
 import { planOf } from '../ruin/rules.js';
@@ -57,7 +57,7 @@ export class Reader {
 const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
 // One for every city: whoever holds another map is turned away as if he had another version.
 const versions = new Map(), versionFor = L => {
-  let h = 2166136261; for (const c of 'last-street/9' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES])) h = hash(h, c.charCodeAt(0));
+  let h = 2166136261; for (const c of 'last-street/10' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES, SUPPORT.kinds, SUPPORT.keep])) h = hash(h, c.charCodeAt(0));
   for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); return h;
 };
 export const versionOf = city => { const L = layoutOf(city); if (!versions.has(L.id)) versions.set(L.id, versionFor(L)); return versions.get(L.id); };
@@ -102,6 +102,8 @@ const HEAD = [
   c('phaseT', (s, t) => t - Math.round(s.phaseT / DT), (s, v, t) => { s.phaseT = (t - v) * DT; }), c('phaseLen', s => Math.round(s.phaseLen / DT), (s, v) => { s.phaseLen = v * DT; }),
   c('towerMax', s => Math.round(s.tower.maxHp), (s, v) => { s.tower.maxHp = v; }),
   ...beam(0), ...beam(1), c('haste', s => Math.round(s.field.haste * 100), (s, v) => { s.field.haste = v / 100; }),
+  // jets and shells (GDD C.30): the clock of each, and what is marked on the ground, for whoever joins while they are on their way. All of it stands still between two calls
+  ...Object.keys(SUPPORT.kinds).flatMap(k => [...['ready', 'at', 'end'].map(f => c(k + f, s => s.support[k][f], (s, v) => { s.support[k][f] = v; })), ...['x', 'z'].map(f => c(k + f, s => Math.round(s.support[k][f] * Q.pos), (s, v) => { s.support[k][f] = v / Q.pos; })), c(k + 'dir', s => ang(s.support[k].dir), (s, v) => { s.support[k].dir = unang(v); }), c(k + 'who', s => s.support[k].slot | ARSENALS.indexOf(s.support[k].arsenal) << 5, (s, v) => { s.support[k].slot = v & 31; s.support[k].arsenal = ARSENALS[v >> 5]; })]),
 ];
 
 /* ---------------- tables: rows of integers, sent as changes ---------------- */
@@ -190,7 +192,7 @@ function codeTile(io, from, to, base, next, n) {
 
 /* ---------------- events ---------------- */
 const EV = { shot: 1, acid: 2, blast: 3, kills: 4, gateHit: 5, offer: 6, json: 7, bore: 8, fall: 9 }, SAME_SLOT = 32, SAME_POS = 64, SAME_W = 128;
-export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone', 'rubble'];
+export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone', 'rubble', 'bomb', 'shell'];
 const FX = new Set(['shot', 'blast', 'kills', 'gateHit']);             // pure effects: a client that falls behind may miss them
 export const isEffect = e => FX.has(e.t);
 const enc12 = (v, size) => Math.max(0, Math.min(4095, Math.round((v + size / 2) / size * 4095))), dec12 = (q, size) => q / 4095 * size - size / 2;       // size: of the map, metres
@@ -330,13 +332,13 @@ export const TOKEN = 16;
 /** The byte after the kind: bit 0 a token follows, the bits above it the arsenal (constants.js). */
 export function hello({ name = '', kind, arsenal, token = null, city }) { const o = new Writer(96).u8(CLIENT.hello).u32(versionOf(city)).u8(KINDS.includes(kind) ? KINDS.indexOf(kind) : NONE).u8((token ? 1 : 0) | ARSENALS.indexOf(arsenalOf(arsenal)) << 1); if (token) o.raw(token); return o.str(cleanName(name), 64).done(); }
 export function readHello(i) { const version = i.u32(), k = i.u8(), f = i.u8(), token = f & 1 ? i.raw(TOKEN).slice() : null; return { version, kind: KINDS[k], arsenal: arsenalOf(ARSENALS[f >> 1]), token, name: cleanName(i.str(64)) }; }
-const s8 = v => Math.round(Math.max(-1, Math.min(1, +v || 0)) * 127), AIM = 90, s16 = v => Math.round(Math.max(-364, Math.min(364, +v || 0)) * AIM);       // rockets reach 350 m
-/** 11 bytes, 12 with a tap. seq comes back in snapshots; ack is the last frame the client holds. */
+const s8 = v => Math.round(Math.max(-1, Math.min(1, +v || 0)) * 127), CALLS = Object.keys(SUPPORT.kinds), m16 = v => Math.round(Math.max(-1000, Math.min(1000, +v || 0)) * Q.pos), AIM = 90, s16 = v => Math.round(Math.max(-364, Math.min(364, +v || 0)) * AIM);       // rockets reach 350 m
+/** 11 bytes, 12 with a tap, 7 more with a call for jets or shells (bit 128: which, where, which way). seq comes back in snapshots; ack is the last frame the client holds. */
 export function input(o, seq, ack, cmd) {
-  const extra = (cmd.ping & 7) | (cmd.pick & 3) << 3 | (KINDS.indexOf(cmd.kind) + 1) << 5;
-  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0) | (cmd.manual ? 8 : 0) | (cmd.wide ? 16 : 0) | (cmd.hold ? 32 : 0) | (cmd.day ? 64 : 0)); if (extra) o.u8(extra); return o.done();
+  const u = CALLS.includes(cmd.support?.kind) ? cmd.support : null, extra = (cmd.ping & 7) | (cmd.pick & 3) << 3 | (KINDS.indexOf(cmd.kind) + 1) << 5;
+  o.reset().u8(CLIENT.input).u8(seq).u16(ack & 65535).i8(s8(cmd.mx)).i8(s8(cmd.mz)).i16(s16(cmd.ax)).i16(s16(cmd.az)).u8((cmd.ability ? 1 : 0) | (extra ? 2 : 0) | (cmd.run ? 4 : 0) | (cmd.manual ? 8 : 0) | (cmd.wide ? 16 : 0) | (cmd.hold ? 32 : 0) | (cmd.day ? 64 : 0) | (u ? 128 : 0)); if (extra) o.u8(extra); if (u) o.u8(CALLS.indexOf(u.kind)).i16(m16(u.x)).i16(m16(u.z)).u16(ang(+u.dir || 0)); return o.done();
 }
 export function readInput(i) {
-  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, manual: false, wide: false, hold: false, day: false, ping: 0, pick: 0, kind: null }, f = i.u8(); cmd.day = !!(f & 64); cmd.hold = !!(f & 32); cmd.ability = !!(f & 1); cmd.run = !!(f & 4); cmd.manual = !!(f & 8); cmd.wide = !!(f & 16);
-  if (f & 2) { const e = i.u8(); cmd.ping = e & 7; cmd.pick = e >> 3 & 3; cmd.kind = KINDS[(e >> 5) - 1] ?? null; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; } return { seq, ack, cmd };
+  const seq = i.u8(), ack = i.u16(), cmd = { mx: i.i8() / 127, mz: i.i8() / 127, ax: i.i16() / AIM, az: i.i16() / AIM, ability: false, run: false, manual: false, wide: false, hold: false, day: false, ping: 0, pick: 0, kind: null, support: null }, f = i.u8(); cmd.day = !!(f & 64); cmd.hold = !!(f & 32); cmd.ability = !!(f & 1); cmd.run = !!(f & 4); cmd.manual = !!(f & 8); cmd.wide = !!(f & 16);
+  if (f & 2) { const e = i.u8(); cmd.ping = e & 7; cmd.pick = e >> 3 & 3; cmd.kind = KINDS[(e >> 5) - 1] ?? null; } if (f & 128) { const kind = CALLS[i.u8()], x = i.i16() / Q.pos, z = i.i16() / Q.pos, dir = unang(i.u16() % Q.ang); if (kind) cmd.support = { kind, x, z, dir }; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; } return { seq, ack, cmd };
 }

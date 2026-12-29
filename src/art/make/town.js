@@ -1,6 +1,7 @@
 // 街区里的建筑、地标和大件：都往 Builder 里加形状，由 world.js 摆放并合并成大块。
 // P：调色板（夜 STYLES.A.pal / 昼 DAYPAL）；R：随机数，调用顺序决定每栋楼的样子，改动顺序会让整座城换样。
 import { C } from '../tokens.js';
+import { Builder } from '../../builder.js';
 import { roof } from '../../city.js';
 import { dayRoof, dayFront } from './town-day.js';
 
@@ -38,3 +39,5 @@ export function parkedCar(b) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) b.add('soft', 'cyl', C.carTyre, x * 0.72, 0.36, z * 1.35, 0.72, 0.26, 0.72, 0, 0, -x * Math.PI / 2);
   for (const x of [-1, 1]) { b.box('glass', C.carLamp, x * 0.65, 0.66, 2.13, 0.36, 0.18, 0.08); b.box('glass', C.carTail, x * 0.65, 0.68, -2.13, 0.36, 0.16, 0.08); }
 }
+/** 车在小影子图里的样子：车身、车厢两个盒子（没有轮子和灯）。 */
+export function carShade() { const b = new Builder(); b.box('soft', C.white, 0, 0.36, 0, 1.88, 0.68, 4.35); b.add('soft', 'hull', C.white, 0, 1.02, -0.25, 1.72, 0.66, 2.6); return b; }

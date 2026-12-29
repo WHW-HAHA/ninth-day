@@ -14,6 +14,7 @@ import { createProps } from './props.js';
 import { createDepots } from './depots.js';
 import { RING, DISC } from './guides.js';
 import { DAY } from './day.js';
+import { createFxBatch } from './fx-batch.js';
 
 const { abs } = Math, TAU = Math.PI * 2, wrap = a => a - TAU * Math.floor(a / TAU + 0.5), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k));
 const MAKE = { anvil: X.anvil, rain: X.rain, wick: X.wick, owl: X.owl }, FOE = { brute: X.brute, spitter: X.spitter, boss: X.boss };
@@ -34,7 +35,7 @@ const RING_NIGHT = 0.045;
 /** tier: returns the quality now in force; the low one goes without spray, rotor wash and damage flames. */
 export function createActors(scene, fx, tier = () => 'high') {
   const ufx = createUnitFx(scene), anim = createUnitAnim(fx, ufx, tier, createBeams(scene));
-  const root = new THREE.Group(); scene.add(root); const v3 = new THREE.Vector3();
+  const root = new THREE.Group(), ground = createFxBatch(scene); scene.add(root); const v3 = new THREE.Vector3();
   const units = Array.from({ length: PLAYERS }, (_, slot) => ({ slot, tr: new Track(), x: 0, z: 0, y: 0, ry: 0, aim: 0, lx: 0, lz: 0, vx: 0, vz: 0, speed: 0, head: 0, dist: 0, fire: [-9, -9], side: 0, shotT: -9, model: null, key: '', bank: {}, rig: makeRig(), mx: 0, mz: 0, flat: true, shown: false, hurt: 0, hp: 0, seen: false }));
   const pools = { brute: [], spitter: [], boss: [] }, foes = new Map(), dying = [];
   let play = 0, latest = -1, arrived = 0, t = 0;
@@ -119,7 +120,7 @@ export function createActors(scene, fx, tier = () => 'high') {
         else if (o.type === 'spitter') fx.hold(o.x, 2.4, o.z, 11, 26, 0.42, 1, 0.08);
       }
       for (let k = dying.length - 1; k >= 0; k--) { const o = dying[k], s = time - o.dieT, end = o.type === 'boss' ? 1e9 : 5; if (!o.G.parent && s < 0.2) root.add(o.G); o.G.position.y = s > end - 1.5 ? -(s - end + 1.5) * 1.4 : 0; o.G.userData.pose(clamp(s, 0, 6), 'die'); if (s > end) { o.G.removeFromParent(); pools[o.type].push(o.G); dying.splice(k, 1); } }
-      anim.end();
+      anim.end(); ground.frame(tier() === 'low' ? units : []);
     },
     /** Puts one of everything in view for a frame; returns the function that clears it away. */
     showcase(at) { const all = [pools.brute[0], pools.spitter[0], pools.boss[0], ...units.slice(0, 1).flatMap(u => u.model ? [u.model] : [])], add = Object.keys(MAKE).map(k => MAKE[k](X.TEAM.other)); for (const m of [...all.slice(0, 3), ...add]) { m.position.set(at.x, 0, at.z); root.add(m); } return () => { for (const m of [...all.slice(0, 3), ...add]) m.removeFromParent(); }; },

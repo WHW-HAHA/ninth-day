@@ -8,6 +8,8 @@ import { M, VOL, G, GATE0, C_TOWER, C_ON, C_OFF, CIRCUITS, bakeLights, lampCones
 import * as X from './models.js';
 import { createBank, turned } from './bank.js';
 import * as dress from './city-dress.js';
+import { bakeAsh, ASH_PAINT } from './ash-map.js';
+import { wrecks } from './wrecks.js';
 import { DAY, SUN } from './day.js';
 import * as S from '../art/make/shanghai.js';
 import { shTower, hospital } from '../art/make/shanghai-marks.js';
@@ -158,7 +160,7 @@ function spanOf(b, s) { const [a, c] = s.pts, l = hypot(c[0] - a[0], c[1] - a[1]
 export function* citySteps(scene, tools) {
   const { createCars } = tools, R = rng(30303), R2 = rng(4242), R3 = rng(777), parts = [], say = [], late = [], lamps = [], cars = []; let fonts = false; loadMarkFonts().then(() => { fonts = true; }); outTexture(); cityY(0, 0); yield;
   const add = (to, circ, at, shade = true) => { const b = NB(); parts.push({ b, to, circ, at, shade }); return b; }, gr = add(null), city = add('wall', (x, z) => beyond(x, z) < 2 ? zoneCirc(x, z) : C_ON), st = add(null, (x, z) => beyond(x, z) < 6 ? zoneCirc(x, z) : C_OFF);
-  ground(gr, gr); yield;
+  ground(gr, gr); yield; yield* bakeAsh(beyond, wet);
 
   /* houses */
   const open = add('wall', zoneCirc); parts[parts.length - 1].open = true;     // what is left of a tower that stepped down: a deck in the sun, not in the shadow of what was taken away
@@ -195,6 +197,7 @@ export function* citySteps(scene, tools) {
   // the lost city outside: low dark stumps, none in the field of fire of a gate, none high enough to hide what comes
   { const free = (x, z, r) => !wet(x, z) && !wet(x + r, z) && !wet(x - r, z) && !L.kills.some(k => inPoly(x, z, k.pts) || k.pts.some(p => hypot(p[0] - x, p[1] - z) < r + 6)) && !L.roads.some(q => q.pts.some((a, i) => { const c = q.pts[i + 1]; if (!c) return false; const dx = c[0] - a[0], dz = c[1] - a[1], t = max(0, min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return hypot(a[0] + dx * t - x, a[1] + dz * t - z) < q.half + r + 2; })) && !outer.some(g => { const u = (x - g.x) * g.d[0] + (z - g.z) * g.d[1], v = abs(-(x - g.x) * g.d[1] + (z - g.z) * g.d[0]); return u > 0 && v < 24 + u * 0.25; }), c = SH ? P.lost ?? P.wreck : P.lost;
     for (let i = 0; i < 900; i++) { const x = R2.range(-470, 470), z = R2.range(-470, 470), o = beyond(x, z), w = R2.range(9, 24), d = R2.range(8, 18); if (o < 34 || o > 190 || !free(x, z, 12)) continue; const h = R2() < 0.12 ? R2.range(9, 16) : R2.range(2, 6); F.push(x, 0, z, R2.range(-0.3, 0.3) + atan2(x - T.x, z - T.z)); box(F, c, 0, 0, 0, w, h, d); if (R2() < 0.4) box(F, c, w * 0.2, h, 0, w * 0.4, R2.range(1.5, 5), d * 0.5); F.pop(); } }
+  wrecks(F, S, beyond, (x, z, r) => beyond(x, z) > 7 && !wet(x, z) && ![[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, c]) => wet(x + a, z + c)));
 
   /* the tower */
   const tb = add('tower', C_TOWER); let beacon; if (SH) { const r = shTower(tb, P, T); beacon = r.beacon ?? [T.x, 76, T.z]; } else { const out = {}; tb.push(T.x, 0, T.z); silentTower(tb, P, { out, footR: 12, leg: 1.8, waist: 6.4, shaft: 1.25, bar: 1.6, deck: P.armor }); tb.pop(); beacon = out.beacon ?? [T.x, 108, T.z]; }
@@ -220,7 +223,7 @@ export function* citySteps(scene, tools) {
   for (const g of L.GATES) if (g.line) { const n = g.line === 1 ? 12 : 9; mk.text((SH ? ['', '中闸', '塔闸'] : ['', '中関', '塔関'])[g.line] + '-' + p2(g.no), [g.x - g.d[0] * n, 0.09, g.z - g.d[1] * n], { h: g.line === 1 ? 2.8 : 2.2, wear: 0.45, ...flat(0) }); }
   for (const g of outer) { const x = g.x - g.d[0] * 21, z = g.z - g.d[1] * 21; mk.text((SH ? '外闸-' : '外関-') + p2(g.no), [x, 0.09, z], { h: 4, wear: 0.5, ...flat(0) }); for (const r of [20, 40, 60]) mk.text(r + 'm'.slice(1), [g.x + g.d[0] * r - g.d[1] * (g.half + 1.6), 0.09, g.z + g.d[1] * r + g.d[0] * (g.half + 1.6)], { h: 2.2, wear: 0.9, ...flat(0) }); const w = g.half * 2; mk.line([g.x + g.d[0] * 20 - g.d[1] * w / 2, 0.08, g.z + g.d[1] * 20 + g.d[0] * w / 2], [g.x + g.d[0] * 20 + g.d[1] * w / 2, 0.08, g.z + g.d[1] * 20 - g.d[0] * w / 2], 0.35, { wear: 0.9 }); }
   for (const f of late) f(mk); yield; dress.streets(mk, L, K, SH, { beyond, yOf: cityY, wet, R: R3 }); yield;
-  const marks = mk.build(surface, DAY ? { glow: [0, 0, 0], k: [0.8, 0.5, 0.9] } : { glow: [0.02, 0.05, 0.10], k: [0.7, 0.8, 0.9] }); M.marks = marks.material; scene.add(marks); yield;
+  const marks = mk.build((m, b, o) => surface(m, { ...b, color: b.color + ASH_PAINT }, o), DAY ? { glow: [0, 0, 0], k: [0.8, 0.5, 0.9] } : { glow: [0.02, 0.05, 0.10], k: [0.7, 0.8, 0.9] }); M.marks = marks.material; scene.add(marks); yield;
   const count = emit(scene, parts) + mk.quads * 2; for (const q of parts) q.b.parts = {}; yield;
 
   /* light */
