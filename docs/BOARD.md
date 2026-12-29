@@ -63,18 +63,13 @@
 | 谁 | 哪件活 | 占着哪个 skill | 占着哪些文件 | 几点派的 |
 |---|---|---|---|---|
 | 美术（Opus） | 特效收尾：震动归表、落弹圈改橙、队友色骨白（C-181） | nd-fx-audio | `src/game/` 的 `fx-level`、`main`、`actors`、`support-view`、`support-aim`、`ruin`（只震动） | 00:35 |
-| 美术评审（Fable） | 血压暗（C-171，补丁 `.tmp/blood/blood.patch`、`blood-walker.patch`，ART-370 起） | — | 只读 | 00:35 |
 | 美术（Fable） | Blender 样车返工（C-174） | nd-human-units | `src/portal/make/` | 00:20 恢复 |
 | 美术（Fable） | 兽身上只留一道红线（C-175） | nd-creatures | 兽的参数和模型 | 00:20 恢复 |
-| 美术（Fable） | 补给点三个方向小样（C-179） | nd-city | 原型在 `.tmp/depot/` | 00:21 |
-| 美术（Fable） | 第八街区小样返工一版，只改光（C-169 v2） | nd-env-light | `src/game/b8-dusk.js`、`look.js`、`src/art/tokens.js` | 00:35 |
+| 美术评审（Fable） | 补给点小样（C-179）和第八街区第二版光（C-169 v2），ART-390 起 | — | 只读 | 00:42 |
+| 设计评审（Opus） | 补给点：能不能走进去、压不压车道、找不找得到，GD-210 起 | — | 只读 | 00:42 |
 | 美术（Fable） | 乌云压地球，两张小样（C-180，PENDING 75） | nd-ui | `src/portal/globe.js`、`main.js`、新 `globe-*` | 00:28 |
-| 开发（Opus） | 联网合并加城市数据，返工一版（C-168、C-178） | — | `src/net/protocol.js`、`build.mjs`、`docs/play/index.html`、`tools/release.mjs`、`alone-check`、`takeover-check`、`city-pack` | 00:28 |
-| 开发（Opus） | 教学规则照评审收尾（C-177 v2） | — | 副本 `.tmp/teach/tree/` | 00:28 |
-| 美术评审（Fable） | 主界面第二批、提示页、值班室（ART-340 起） | — | 只读 | 00:28 |
-| 设计评审（Opus） | 黑处呼叫的结果、主页左栏（GD-200 起） | — | 只读 | 00:28 |
-| 收图（Sonnet） | EVA 四部剧场版参考图 | — | 只写 `E:\last-street-ref\eva\` | 00:32 |
-| 收图（Sonnet） | 终结者、生化危机、Dust Front、战锤参考图 | — | 只写 `E:\last-street-ref\` | 00:32 |
+| 收图（13 个 Sonnet） | 一人一部：序、破、Q、终；黑暗命运、终结者零；生化 2、3、4、村庄；Dust Front；暗潮、星际战士 2 | — | 各写 `E:\last-street-ref\` 下自己的夹，规矩 `BRIEF.md` | 00:40 |
+| 开发（Opus） | 呼叫的击杀数字返工一版（C-176，GD-200、201） | ls-combat | `src/game/kill-pop.js`、`tools/call-check.mjs`、`GDD.md` 一句 | 00:40 |
 
 ## 用户叫停过的（12-29 23:58 停，12-30 放开）
 

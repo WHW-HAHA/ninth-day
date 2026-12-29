@@ -10,10 +10,10 @@ const LATE = 60, STILL = 12;                 // minutes: a job is cut to fit in 
 
 // Which group a job belongs to, read from its title; the first line that fits wins. A title can also say it itself: "开发组：…" or "开发：…"
 const GROUPS = [['chief', '指挥'], ['plan', '方案组'], ['film', '拍摄组'], ['dev', '开发组'], ['art', '美术组'], ['review', '评审组']];
-const RULES = [['review', /评审/], ['film', /补拍|录像|拍摄|截图/], ['plan', /审视|改造单|方案|查[^修]*耗时|文案|调研|核对/], ['art', /颜色|特效|涂装|模型|小样|Blender|尸潮|灯光|封面|声音/i]];
+const RULES = [['review', /评审/], ['film', /补拍|录像|拍摄|截图/], ['plan', /查资料|收参考图|审视|改造单|方案|查[^修]*耗时|文案|调研|核对/], ['art', /颜色|特效|涂装|模型|小样|Blender|尸潮|灯光|封面|声音/i]];
 const groupOf = t => { const said = GROUPS.find(([, n]) => t.startsWith(n) || t.startsWith(n.replace('组', '：'))); return said ? said[0] : (RULES.find(([, r]) => r.test(t)) ?? ['dev'])[0]; };
-const NAMES = { dev: '扳手 铆钉 焊枪 千斤 卷尺 螺栓 齿轮 楔子 撬棍 绞盘 砂轮 垫片', art: '炭笔 朱砂 石膏 刮刀 松烟 赭石 靛青 画架', plan: '罗盘 粉笔 探针 听筒 手电 图钉 等高 路标', review: '标尺 红笔 天平 砝码 卡尺 印泥 算盘 准星 铅封 镇纸 水平 刻度', film: '快门 胶卷 测光 三脚 暗房' };
-const ROLE = { dev: '开发', art: '美术', plan: '查问题、写方案', film: '拍摄' }, roleOf = (g, t) => g === 'review' ? `${(t.match(/美术|设计|技术/) ?? [''])[0]}评审` : ROLE[g];
+const NAMES = { dev: '扳手 铆钉 焊枪 千斤 卷尺 螺栓 齿轮 楔子 撬棍 绞盘 砂轮 垫片', art: '炭笔 朱砂 石膏 刮刀 松烟 赭石 靛青 画架', plan: '罗盘 粉笔 探针 听筒 手电 图钉 等高 路标 放大镜 索引 图签 书签 卡片 纸夹 胶水 目录', review: '标尺 红笔 天平 砝码 卡尺 印泥 算盘 准星 铅封 镇纸 水平 刻度', film: '快门 胶卷 测光 三脚 暗房' };
+const ROLE = { dev: '开发', art: '美术', plan: '查问题、写方案', film: '拍摄' }, roleOf = (g, t) => g === 'review' ? `${(t.match(/美术|设计|技术/) ?? [''])[0]}评审` : /查资料|收参考图/.test(t) ? '收参考图' : ROLE[g];
 
 // A name stays with a person for good; when a group runs out, the one who left longest ago lends theirs
 const CALLED = path.join(ROOT, '.tmp', 'crew', 'names.json'); let called = {}; try { called = JSON.parse(fs.readFileSync(CALLED, 'utf8')); } catch { /* first day */ }
@@ -63,11 +63,12 @@ const spend = (s, ends) => {
   const n = k => Number(u.match(new RegExp(`"${k}":(\\d+)`))?.[1] ?? 0), now = [n('input_tokens') + n('cache_creation_input_tokens'), n('output_tokens'), n('cache_read_input_tokens')], had = paid.get(id); if (had && had.s !== s) return;
   const sum = s.use[model] ??= [0, 0, 0], best = now.map((v, i) => Math.max(v, had?.now[i] ?? 0)); best.forEach((v, i) => { sum[i] += v - (had?.now[i] ?? 0); }); paid.set(id, { s, now: best });
 };
-const BOOK = path.join(ROOT, 'docs', 'crew', 'tokens.json'); let book = {}, wrote = 0; try { book = JSON.parse(fs.readFileSync(BOOK, 'utf8')); } catch { /* first day */ }
+const BOOK = path.join(ROOT, 'docs', 'crew', 'tokens.json'); let book = {}; try { book = JSON.parse(fs.readFileSync(BOOK, 'utf8')); } catch { /* first day */ }
 const add = (a, b) => a.map((v, i) => v + b[i]), total = use => Object.values(use).reduce(add, [0, 0, 0]);
-const keep = rows => {       // rows: [id, { kind, task, start, end, use }]
+const keep = (rows, chief) => {       // rows: [id, { kind, task, start, end, use }], finished jobs only; the main conversation is brought up to date when one of them comes in (the owner, 12-30: once per finished job, not live)
   let changed = false; for (const [id, r] of rows) if (total(r.use)[1] && JSON.stringify(book[id]) !== JSON.stringify(r)) { book[id] = r; changed = true; }
-  if (changed && Date.now() - wrote > 6e4) { wrote = Date.now(); fs.mkdirSync(path.dirname(BOOK), { recursive: true }); fs.writeFileSync(BOOK + '.new', JSON.stringify(book, null, 1)); fs.renameSync(BOOK + '.new', BOOK); }
+  if (chief && (changed || !book[chief[0]])) { book[chief[0]] = chief[1]; changed = true; }
+  if (changed) { fs.mkdirSync(path.dirname(BOOK), { recursive: true }); fs.writeFileSync(BOOK + '.new', JSON.stringify(book, null, 1)); fs.renameSync(BOOK + '.new', BOOK); }
   const kinds = {}, models = {}, all = Object.values(book);
   for (const r of all) { const k = kinds[r.kind] ??= { n: 0, use: [0, 0, 0] }; k.n++; k.use = add(k.use, total(r.use)); for (const [m, v] of Object.entries(r.use)) { const x = models[m] ??= { n: 0, use: [0, 0, 0] }; x.n++; x.use = add(x.use, v); } }
   const rank = o => Object.entries(o).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.use[0] + b.use[1] - a.use[0] - a.use[1]);
@@ -101,9 +102,9 @@ export const state = () => {
   }).filter(p => p.start).sort((a, b) => a.start - b.start);
   let fresh = 0; for (const p of people) { if (!called[p.id]) { const pool = NAMES[p.group].split(' '), taken = new Map(); for (const q of people) if (called[q.id]) taken.set(called[q.id], Math.max(taken.get(called[q.id]) ?? 0, q.status === 'done' ? q.end : Infinity)); called[p.id] = pool.find(n => !taken.has(n)) ?? pool.reduce((a, b) => taken.get(b) < taken.get(a) ? b : a); fresh++; } p.name = called[p.id]; }
   if (fresh) { fs.mkdirSync(path.dirname(CALLED), { recursive: true }); fs.writeFileSync(CALLED, JSON.stringify(called, null, 1)); }
-  const spent = keep([...people.map(p => [p.id, { kind: p.role, task: p.task, start: p.start, end: p.end, use: p.use }]), ...(own ? [[`chief ${path.basename(main, '.jsonl').slice(0, 8)}`, { kind: '主会话', task: '派活、验收、回话', start: own.first, end: own.last, use: own.use }]] : [])]);
-  if (main) { const s = own, act = [...s.open.values()].filter(a => now - a.at < 6e5).pop(), rest = now - fs.statSync(main).mtimeMs > 9e4 && !act; people.unshift({ id: 'chief', name: '值班长', task: '派活、验收、回你的话', group: 'chief', role: '主会话', model: '', use: s.use, status: rest ? 'idle' : 'work', text: rest ? '等交付，等你说话' : act?.text ?? '在想下一步', start: 0, end: s.last, late: false, tools: 0, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) }); }
-  return { now, night: nights(), load, jobs: run.map(j => ({ cmd: j.cmd, at: j.at })), line: line.size, limit: LATE, groups: GROUPS, spent, people: people.map(p => ({ ...p, use: total(p.use) })), ...board() };
+  const CHIEF = main && `chief ${path.basename(main, '.jsonl').slice(0, 8)}`, spent = keep(people.filter(p => p.status === 'done').map(p => [p.id, { kind: p.role, task: p.task, start: p.start, end: p.end, use: p.use }]), own && [CHIEF, { kind: '主会话', task: '派活、验收、回话', start: own.first, end: own.last, use: { ...own.use } }]);
+  if (main) { const s = own, act = [...s.open.values()].filter(a => now - a.at < 6e5).pop(), rest = now - fs.statSync(main).mtimeMs > 9e4 && !act; people.unshift({ id: 'chief', name: '值班长', task: '派活、验收、回你的话', group: 'chief', role: '主会话', model: '', use: book[CHIEF]?.use ?? {}, status: rest ? 'idle' : 'work', text: rest ? '等交付，等你说话' : act?.text ?? '在想下一步', start: 0, end: s.last, late: false, tools: 0, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) }); }
+  return { now, night: nights(), load, jobs: run.map(j => ({ cmd: j.cmd, at: j.at })), line: line.size, limit: LATE, groups: GROUPS, spent, people: people.map(p => ({ ...p, use: total(p.status === 'done' || p.id === 'chief' ? p.use : book[p.id]?.use ?? {}) })), ...board() };
 };
 
 // the bell: sleeps beside the main session and ends, which wakes it, as soon as somebody is past the hour or has gone quiet. Each round rings once, then again every half hour; it gives up by itself after four hours
