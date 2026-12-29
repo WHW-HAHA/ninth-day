@@ -53,8 +53,10 @@ export function createGround(set) {
 
   /* ---- the ground itself ---- */
   function gate() {
-    state.gates.forEach((g, i) => { const wide = i === GATE && set.gate === 'open'; g.hot = false; if (wide) { g.hp = 0; g.broken = true; } else if (set.safe || g.broken) { g.hp = g.maxHp; g.broken = false; } for (const c of L.gateCells[i].wall) field.shut[c] = wide ? field.shut[c] & ~1 : field.shut[c] | 1; });
+    state.gates.forEach((g, i) => { const wide = i === GATE && set.gate === 'open'; g.hot = false; if (i === GATE && set.gate === 'fallen') { if (g.broken && !g.seal) g.hp = 0; return; } if (wide) { g.hp = 0; g.broken = true; } else if (set.safe || g.broken) { g.hp = g.maxHp; g.broken = false; } for (const c of L.gateCells[i].wall) field.shut[c] = wide ? field.shut[c] & ~1 : field.shut[c] | 1; });
   }
+  /** C-097: the gate falls as in a match and stays down until somebody seals it; after that it stands, until it is broken again. */
+  function breach() { set.gate = 'fallen'; if (!state.gates[GATE].broken) hitGate(GATE, 1e9); }
   function mend() { state.zones.forEach(z => { z.light = set.dark ? 0 : 1; if (z.dark !== set.dark) { z.dark = set.dark; S.stale = true; } }); if (set.safe) state.tower.hp = state.tower.maxHp; }      // set.dark: every street lamp in town is out, as in a lost neighbourhood
   /** Everybody on my side is wounded down to this share of his health, to see who lies down and the medic at work. */
   function wound(share) { for (const q of [p, ...mates.map(m => m.q)]) if (!q.down) { q.hp = Math.min(q.hp, q.maxHp * share); S.priv[q.slot].hurtT = state.tick; } }
@@ -120,5 +122,5 @@ export function createGround(set) {
     stats.near = Infinity; field.around(p.x, p.z, 60, (c, r) => { if (field.walkers[c] + field.runners[c] > 0.3 && r < stats.near) stats.near = r; });
   }
   kind(set.kind); go('road'); recall();
-  return { S, p, stats, call, dismiss, recall, hold, ruins, get mates() { return mates.map(m => m.q); }, kind, fill, clear, elite, go, merit, wound, spots: Object.keys(SPOTS), get kindNow() { return p.kind; } };
+  return { S, p, stats, call, dismiss, recall, hold, ruins, get mates() { return mates.map(m => m.q); }, kind, fill, clear, elite, go, merit, wound, breach, spots: Object.keys(SPOTS), get kindNow() { return p.kind; } };
 }

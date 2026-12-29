@@ -2,12 +2,13 @@
 // The same eyes pick the targets of a human unit that is not aimed by hand (auto).
 // Neither picks anybody the lamps do not show (S.sees, GDD C.28); a computer player that sees nobody turns its light to where it stands guard and sweeps it slowly.
 // skill 0.5 is an ordinary player, 1 an expert: it changes reaction time, aim, when abilities are used and how well help is spread.
-import { UNITS, FOES, BOTS, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT } from '../shared/constants.js';
+import { UNITS, FOES, BOTS, LINES, GATE, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT } from '../shared/constants.js';
 import { navField, airField, UNIT } from './field.js';
 import { clear, sight, stop, reaches, open, below, spot, spies, marks } from './weapons.js';
 import { wrap, behind, landing } from './units.js';
 import { chief } from './beasts.js';
 import { loadOf, isFull, depotWorks, callable } from './supply.js';
+import { toGo } from './lines.js';
 
 const DOG = { anvil: 0, wick: 14, rain: 0, owl: 10 };                  // what a dog is worth as a target: no shell and no rocket
 const POST = { anvil: [6, 0], wick: [9, 6], rain: [58, 2], owl: [22, 5] };   // metres behind the barricade, sideways
@@ -60,6 +61,19 @@ export function createBots(S, skill) {
     for (const q of state.players) if (q !== p && q.bot && !q.down && brain[q.slot].post === g && brain[q.slot].task.type !== 'boss' && loadOf(q) < Math.min(l - 0.05, BOTS.go)) return false; return true;
   }
 
+  /**
+   * Maps with several lines: the fallen barricade this squad had better go and put up again, or -1 (C-097). Squads that can pay go, and one or two with them to keep it clear. The line that wants fewest to be ours again comes first,
+   * then the way there; between waves they go further and into thicker company than while the horde is coming. Draws no lots.
+   */
+  function reclaim(p, b) {
+    const B = LINES.seal.bots; if (!L.lines || !B.on || p.kind !== 'wick' || p.call || b.back || p.hp < p.maxHp * 0.5 || state.phase === 'muster' || S.boss && !S.calm && !B.boss) return -1; let best = -1, bv = 1e9; const far = S.calm ? B.far[0] : B.far[1];
+    for (let i = 0; i < G.length; i++) {
+      const g = state.gates[i], left = toGo(state, G[i].line); if (!g.broken || g.hot && !S.calm || left < B.go[0] || left > B.go[1]) continue; const d = Math.hypot(p.x - G[i].x, p.z - G[i].z); if (d > far || field.count(G[i].x, G[i].z, 24) > (S.calm ? B.crowd[0] : B.crowd[1]) || intel.out[i] > (S.calm ? 1e9 : B.crowd[1])) continue;
+      let hands = 0, rich = p.merit >= LINES.reseal; for (const q of state.players) if (q !== p && !q.down && q.kind === 'wick' && (q.bot ? brain[q.slot].task.type === 'seal' && brain[q.slot].task.i === i : Math.hypot(q.x - G[i].x, q.z - G[i].z) < GATE.repairRange)) { hands++; rich ||= q.merit >= LINES.reseal; } if (!rich || hands >= B.crew) continue;
+      const v = d + Math.max(0, left - 1) * B.each - (b.task.type === 'seal' && b.task.i === i ? 40 : 0); if (v < bv) { bv = v; best = i; }
+    } return best;
+  }
+
   /** Every second or so: which job is worth doing now. */
   function decide(p, b) {
     if (b.task.type === 'gate') b.post = b.task.i; if (p.call && p.call !== 'wick' && b.task.type === 'call') return;       // it stands at the depot and waits for its machine
@@ -73,6 +87,7 @@ export function createBots(S, skill) {
     let nearer = 0; for (const q of state.players) if (!q.down && q !== p && Math.hypot(q.x - L.TOWER.x, q.z - L.TOWER.z) < towerD) nearer++;
     if (p.kind !== 'rain' && intel.core > 25 && nearer < 3 + intel.core / 14) {                // only as many as the crowd at the lighthouse calls for
       b.task = { type: 'tower', i: 0 }; return; }
+    { const i = reclaim(p, b); if (i >= 0) { b.task = { type: 'seal', i }; return; } }
     let best = -1e9, pick = p.gate; const speed = U.speed / 8;
     for (let i = 0; i < G.length; i++) {
       const g = G[i], d = Math.hypot(p.x - g.x, p.z - g.z), here = b.task.type === 'gate' && b.task.i === i, hands = intel.hands[i] - (here ? 1 : 0);
@@ -99,6 +114,7 @@ export function createBots(S, skill) {
     const t = b.task, side = p.slot % 2 ? 1 : -1, [f, s] = POST[p.kind];
     if (t.type === 'supply' || t.type === 'call') { const d = L.depots[t.i]; return [d.x, d.z]; }
     if (t.type === 'relight') { const o = L.zones[t.i].relay; return [o[0], o[1]]; }
+    if (t.type === 'seal') return behind(L, t.i, 7, (p.slot % 3 - 1) * 5);
     if (t.type === 'hold') { const o = L.zones[t.i].relay, d = Math.hypot(o[0], o[1]) || 1, k = { anvil: 3, wick: 5, rain: 70, owl: 15 }[p.kind], w = (p.slot % 5 - 2) * 2.5; return [o[0] - o[0] / d * k + o[1] / d * w, o[1] - o[1] / d * k - o[0] / d * w]; }
     if (t.type === 'boss') { const B = S.boss, a = Math.atan2(L.TOWER.x - B.x, L.TOWER.z - B.z) + ((p.slot % 7) - 3) * 0.3, r = { anvil: 60, wick: 46, rain: 105, owl: 72 }[p.kind]; return [B.x + Math.sin(a) * r, B.z + Math.cos(a) * r]; }
     if (t.type === 'tower') { const a = p.slot * 2.4; return [L.TOWER.x + Math.sin(a) * 27, L.TOWER.z + Math.cos(a) * 27]; }
@@ -124,7 +140,7 @@ export function createBots(S, skill) {
   function steer(p, b, cmd) {
     cmd.mx = cmd.mz = 0; cmd.run = false; const supply = b.task.type === 'supply' || b.task.type === 'call'; let [x, z] = station(p, b), gap = supply ? 5.5 : 2;
     /** Sprint on errands, on the way to another gate and for dear life, but not away from something worth shooting. */
-    const hurry = d => b.back ? d > 15 : supply ? d > 14 : d > (b.tn > 0 ? 75 : 35);
+    const hurry = d => b.back ? d > 15 : supply || b.task.type === 'seal' ? d > 14 : d > (b.tn > 0 ? 75 : 35);
     if (p.kind !== 'owl') {
       const crowd = field.count(p.x, p.z, 7), hurt = p.hp / p.maxHp, fear = { anvil: 110, wick: 34, rain: 12 }[p.kind] * (0.4 + hurt) * mix(BOTS.nerve);
       if (hurt < (skill > 0.7 ? 0.35 : 0.2)) b.back = true; else if (hurt > 0.75) b.back = false;
@@ -204,7 +220,7 @@ export function createBots(S, skill) {
 
   /** Nobody in sight: which way to hold the light. Out of the gate it guards, past the lamp it holds, away from the lighthouse; slowly to and fro, every unit in its own time. */
   function watch(p, b, c) {
-    const t = b.task, K = BOTS.watch, o = t.type === 'hold' || t.type === 'relight' ? L.zones[t.i].relay : null, g = G[t.type === 'gate' ? t.i : b.post]; let x, z;
+    const t = b.task, K = BOTS.watch, o = t.type === 'hold' || t.type === 'relight' ? L.zones[t.i].relay : null, g = G[t.type === 'gate' || t.type === 'seal' ? t.i : b.post]; let x, z;
     if (t.type === 'boss' && S.boss) { x = S.boss.x - p.x; z = S.boss.z - p.z; } else if (t.type === 'tower') { x = p.x - L.TOWER.x; z = p.z - L.TOWER.z; } else if (o) { const d = Math.hypot(o[0], o[1]) || 1; x = o[0] * (1 + K.past / d) - p.x; z = o[1] * (1 + K.past / d) - p.z; } else { x = g.x + g.d[0] * K.past - p.x; z = g.z + g.d[1] * K.past - p.z; }
     const a = Math.atan2(x, z) + Math.sin((S.tick * DT / K.period + p.slot * 0.38) * Math.PI * 2) * K.swing; c.ax = Math.sin(a) * K.far; c.az = Math.cos(a) * K.far;
   }
@@ -235,11 +251,13 @@ export function createBots(S, skill) {
     cmd(p) {
       const b = brain[p.slot], c = b.cmd; c.ability = false; c.pick = 0; if (p.down) { b.back = false; if (b.task.type === 'supply') b.task = { type: 'gate', i: b.post }; return c; }
       if (p.offer >= 0 && S.priv[p.slot].offerT < 0.5) c.pick = rand() < 0.5 ? 1 : 2;
+      if (L.lines) { const i = state.gates.findIndex(g => g.seal === p.slot + 1); if (i >= 0) { b.task = { type: 'seal', i }; b.nextT = Math.max(b.nextT, S.tick + 2); } }       // hands on it: stays until it is done
+      if (b.task.type === 'seal' && !state.gates[b.task.i].broken) { b.task = { type: 'gate', i: b.task.i }; b.nextT = Math.min(b.nextT, S.tick + 5); }       // it stands again
       if (b.task.type === 'supply' && (isFull(p) || !depotWorks(state, L.depots[b.task.i]))) b.nextT = S.tick;       // served, or the lamp there went out
       if (b.task.type === 'call') { if (p.kind !== 'wick') { b.task = { type: 'gate', i: b.post }; b.want = ''; b.nextT = S.tick; } else if (!p.call && b.want && !callable(state, L, p, b.want)) S.kinds.ask(p.slot, b.want); else if (!p.call && !shop(p, b)) { b.task = { type: 'gate', i: b.post }; b.nextT = S.tick; } }
       b.dryT = p.kind !== 'wick' && p.ammo < 1 && !(p.reload > 0) ? b.dryT + 1 : 0; if (b.dryT > 150) { b.dryT = 0; S.kinds.ask(p.slot, 'wick'); }       // a last canister nobody comes near enough for
       if (S.tick >= b.nextT) { decide(p, b); b.nextT = S.tick + Math.round((1 + (1.2 - skill) * 3) * (0.8 + rand() * 0.4) / DT); }
-      if ((S.tick + p.slot) % 3 === 0) { steer(p, b, c); if (L.free && p.kind !== 'owl') loosen(p, b, c); }
+      if ((S.tick + p.slot) % 3 === 0) { steer(p, b, c); if (L.free) loosen(p, b, c); }
       { const f = S.support.flee(p); if (f) { c.mx = f[0]; c.mz = f[1]; c.run = true; } }       // bombs or shells are about to come down here
       if ((S.tick + p.slot * 3) % Math.round(mix(BOTS.think)) === 0) target(p, b);
       if (b.tn > 0) { c.ax = b.tx - p.x; c.az = b.tz - p.z; if ((S.tick + p.slot) % 5 === 0 && !c.run) c.ability = wantAbility(p, b); } else watch(p, b, c);

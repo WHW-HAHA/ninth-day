@@ -54,7 +54,7 @@ const put = (src, tag, code) => { if (!src.includes(tag)) throw new Error('pack 
 /** 和尸群同一个底子（base = 游戏里的 M.horde），所以路灯、火、光柱、沙尘、看不见就沉进黑里，都和丧尸一样。seen 是 look.js 的 SEEN；night 夜战时为真。
  *  eyes：眼睛自己发多少光。巨汉的眼是 2.6（暗处再乘 2）；犬只要黑里两点微光，默认 1.1，暗处不加亮。 */
 export function packMaterial(base, uniforms, { seen, night = true, eyes = 1.1 } = {}) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });       // legs are open on the inside: both faces are drawn
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });       // legs are open on the inside: both faces are drawn
   mat.onBeforeCompile = (sh, r) => {
     base.onBeforeCompile(sh, r); Object.assign(sh.uniforms, uniforms);
     let v = put(sh.vertexShader, '#include <common>', '#include <common>\nvarying float vSeen,vEye;' + seen + PACK_GLSL); v = put(v, '#include <color_vertex>', '#include <color_vertex>\nbeast();vColor.rgb=bC;vEye=bEye;vSeen=SEEN_AT(bP.xz);'); v = put(v, '#include <beginnormal_vertex>', 'vec3 objectNormal=bN;');
@@ -95,7 +95,7 @@ export function createHerd(G, { brute, max = 16, half = false } = {}) {
   const tex = poseTable([{ kind: u.at.kind, P: u.parts, bones: sk.bones, inv: sk.boneInverses, root: G, wide: u.at.wide }], HERD_CLIP, HERD_ROWS, half);
   const read = (name, size) => { const A = src.attributes[name], out = new Float32Array(n * size); for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) out[i * size + k] = A.getComponent(i, k); return out; };      // the baked model packs normals and colours into bytes: read them through the attribute, not from its array
   const g = geometry([{ p: read('position', 3), n: read('normal', 3), c: read('color', 3), s: read('aS', 4), b, i: src.index ? src.index.array : Array.from({ length: n }, (_, i) => i) }], max);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), own = { tPose: { value: tex }, uRows: { value: HERD_ROWS } };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, flatShading: true }), own = { tPose: { value: tex }, uRows: { value: HERD_ROWS } };
   mat.onBeforeCompile = (sh, r) => { tame(brute, sh, r); Object.assign(sh.uniforms, own);
     let v = sh.vertexShader.replace(/if\(skinIndex\.w>\.5\)\{[^}]*\}/, ''); if (v.includes('skinIndex')) throw new Error('herd shader: the game kit reads the skin somewhere new');
     v = put(v, '#include <common>', '#include <common>\n' + XF_GLSL); v = put(v, '#include <color_vertex>', '#include <color_vertex>\nbeastAt(0.);vColor.rgb*=mix(.8,1.12,bh(iAn.z*3.1));'); v = put(v, '#include <beginnormal_vertex>', 'vec3 objectNormal=bN;'); sh.vertexShader = put(v, '#include <begin_vertex>', 'vec3 transformed=bP;'); };
@@ -104,11 +104,13 @@ export function createHerd(G, { brute, max = 16, half = false } = {}) {
   return handle(body, shade, { tex, kinds: [u.at.kind], tris: [u.tris], rows: HERD_ROWS, bones: sk.bones.length, clips: HERD_CLIP, ms: performance.now() - t0 });
 }
 /** 巨汉那一套病皮，去掉巨汉专用的「暗处把眼睛放大」（它按巨汉头的位置写死），红斑从 .55 降到 .22（路灯下整只发红）。 */
-function tame(brute, sh, r) { brute.onBeforeCompile(sh, r); const a = sh.vertexShader.indexOf('if(aS.z>1.){float e='); if (a >= 0) sh.vertexShader = sh.vertexShader.slice(0, a) + sh.vertexShader.slice(sh.vertexShader.indexOf('\n', a)); sh.fragmentShader = sh.fragmentShader.replace('fbm(vOP*1.5+9.))*.55', 'fbm(vOP*1.5+9.))*.22'); }
+function tame(brute, sh, r) { brute.onBeforeCompile(sh, r); const a = sh.vertexShader.indexOf('if(aS.z>1.){float e='); if (a >= 0) sh.vertexShader = sh.vertexShader.slice(0, a) + sh.vertexShader.slice(sh.vertexShader.indexOf('\n', a)); 
+  sh.fragmentShader = sh.fragmentShader.replace('normalize(vViewPosition))),3.)*.26;', 'normalize(vViewPosition))),3.)*.12*step(vS.y,.01);');      // the slabs have no sheen at all: the rim light is for skin
+  const at = 'diffuseColor.rgb*=mix(.55,1.3,nA)*mix(.75,1.2,nB);', f = sh.fragmentShader; if (!f.includes(at)) throw new Error('beast shader: the flesh of the game kit has changed'); sh.fragmentShader = f.replace(at, 'float grown=step(vS.y,.01);diffuseColor.rgb*=mix(.84,1.12,nA);if(grown<.5)diffuseColor.rgb=vColor.rgb;').replace('fbm(vOP*1.5+9.))*.55', 'fbm(vOP*1.5+9.))*0.').replace('*3.*smoothstep(1.,.4,vS.w)', '*.7*smoothstep(1.,.4,vS.w)').replace('clamp(vS.x*(.55+.8*nB),.05,1.)', '(vS.y>.01?vS.x:clamp(vS.x*(.7+.5*nB),.05,1.))'); if (!sh.fragmentShader.includes('*.7*smoothstep') || !sh.fragmentShader.includes('(vS.y>.01?vS.x')) throw new Error('beast shader: the flesh of the game kit has changed'); }
 /** 大兽的材质：见 tame。brute 传游戏里的 MAT.brute。 */
 let hideMat = null;
 export function beastMaterial(brute) {
-  if (hideMat) return hideMat; const m = hideMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
+  if (hideMat) return hideMat; const m = hideMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, flatShading: true });
   m.onBeforeCompile = (sh, r) => tame(brute, sh, r); m.customProgramCacheKey = () => 'kit-beast'; return m;
 }
 /** 把 stamp(proto('foe.buffalo' …)) 出来的模型变成能用的大兽：换材质、装动作。之后 G.userData.pose(t, state, o)。 */

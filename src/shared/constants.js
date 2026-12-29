@@ -48,9 +48,10 @@ export const GATE = { hp: 1200, repair: 6, rebuild: 11, repairRange: 17, sealAt:
  * line, times GATE.hp. detour: tenths of open street a shut one costs the horde on its way, per cell, so that it turns to a breach nearby; firm: one it has given up on. hold: packed before a barricade that has more than `hp` left it gives up after `after`
  * seconds, for `rest` seconds; at the outer line `turn` of what comes there goes to the gate next door instead. silence: every line holds an equal share of the lighthouse's silence, it goes with the share of its barricades that are down; haste: so much
  * faster the horde is with all of it gone. lost, back: a line counts as lost when this share of its barricades is down, and as won back when fewer than that are. weigh: what all barricades of the lines further in together count for in the director's mood.
- * most: barricades and heaps on one map. reseal: merit for having a fallen one up again at once. post: a heap across a street, set up by a squad: merit, strength, metres in front of it, widest street, room to other barricades.
+ * most: barricades and heaps on one map. reseal: merit for sealing a fallen one (C-097); seal: seconds it takes, share of its strength it has then, seconds the horde keeps away from it because its lamps came on in their faces, broken off when whoever does it loses this share of his health or when `slack` times as many are about as may be at the start; bots: do computer players do it, seconds after it can be done, and where a person stands; far, crowd: from how many metres they come for it and into how many bodies, between waves and during one; crew: so many at a time; go: only while the line still wants so many barricades, from to; boss: also while the boss is on its way; each: metres that every further barricade the line still wants counts for.
+ * post: a heap across a street, set up by a squad: merit, strength, metres in front of it, widest street, room to other barricades, how many one player and how many all may have, from how near squads mend it, and how fast against a barricade.
  */
-export const LINES = { hp: [1.6, 1, 1], detour: 120, firm: 250, hold: { after: 20, rest: 40, hp: 0.35, turn: 0.6 }, haste: 0.25, lost: 0.34, back: 0.25, weigh: 0.3, most: 40, reseal: 120, post: { price: 150, hp: 500, ahead: 7, wide: 30, gap: 22 } };
+export const LINES = { hp: [1.6, 1, 1], detour: 120, firm: 250, hold: { after: 20, rest: 40, hp: 0.35, turn: 0.6 }, haste: 0.25, lost: 0.34, back: 0.34, weigh: 0.3, most: 40, reseal: 120, seal: { time: 4, hp: 0.8, firm: 60, hurt: 0.35, slack: 1.6, bots: { on: true, wait: 1.5, yield: 10, far: [170, 110], crowd: [150, 60], crew: 2, go: [1, 3], boss: true, each: 40 } }, post: { price: 150, hp: 900, ahead: 7, wide: 36, gap: 22, each: 2, all: 10, reach: 12, mend: 0.5 } };
 export const ZONE = {
   crowd: 80, crowdCore: 165,                 // bodies in the zone that kill its light in `fall` seconds
   relayCrowd: 16, relayR: 9,                 // fewer do it if they stand at the relay box
@@ -187,8 +188,8 @@ export const WAVES = {
  */
 export const CITY = {
   block8: {},
-  'shanghai.1': { flow: 1, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 1.12, wave: 60, lull: 20, gates: [1, 1, 1, 1, 1, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 8, siege: true } },
-  'tokyo.1': { flow: 0.9, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 0.8, wave: 60, lull: 20, gates: [1, 1, 1, 1, 0.85, 0.85, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 6, siege: true } },
+  'shanghai.1': { flow: 0.97, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 1.12, wave: 60, lull: 20, gates: [1, 1, 1, 1, 1, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 8, siege: true } },
+  'tokyo.1': { flow: 0.85, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 0.8, wave: 60, lull: 20, gates: [1, 1, 1, 1, 0.85, 0.85, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 6, siege: true } },
 };
 
 // row: bodies in the front row beyond which it is all the same to a rifle squad where it aims

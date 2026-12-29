@@ -207,6 +207,9 @@ export function barricade(w = 18) {
   u.setState('ok'); return G;
 }
 
+/* ================= one stretch of a heap across a street; st: 1 battered ================= */
+export const roadblock = st => stamp(proto('prop.roadblock', { st }));
+
 /* ================= relay box ================= */
 export function relay() {
   const G = stamp(proto('prop.relay')), u = G.userData, P = u.parts; let lit = true;

@@ -4,9 +4,9 @@ import { Ground, follower, follow, ruinSum } from '../src/sim/ruin.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { createSim, buildFlow, Hunt } from '../src/sim/index.js';
+import { createSim, buildFlow, Hunt, blockWhy, innerDown, landing } from '../src/sim/index.js';
 import { layout as L, layoutOf } from '../src/shared/layout.js';
-import { HORDE, KINDS, PLAYERS, CAPS, MERIT, FOES } from '../src/shared/constants.js';
+import { HORDE, KINDS, PLAYERS, CAPS, MERIT, FOES, LINES } from '../src/shared/constants.js';
 import * as P from '../src/net/protocol.js';
 import { PRIORS } from '../src/net/priors.js';
 import { Sight } from '../src/shared/sight.js';
@@ -22,16 +22,16 @@ const copy = s => structuredClone(s), over = s => s.phase === 'dawn' || s.phase 
 const agree = (s, f) => { const { wrong } = compare(s, f); assert(!wrong.length, wrong.slice(0, 5).join('; ')); };
 
 /** The least a client can be: decodes synchronously, so a room can be stepped by hand. */
-function fake(room, { name = 'T', kind, arsenal, token = null, ack = true } = {}) {
-  const me = { slot: -1, token: null, state: createSim({ seed: 1 }).state, events: [], fulls: 0, snaps: 0, bye: 0, open: true, matches: 0, bytes: 0 }, ground = me.ground = new Ground(L); follower(ground); let model = new P.Model(me.state), seq = 0;
+function fake(room, { name = 'T', kind, arsenal, token = null, ack = true, city } = {}) {
+  const me = { slot: -1, token: null, state: createSim({ seed: 1, city }).state, events: [], fulls: 0, snaps: 0, bye: 0, open: true, matches: 0, bytes: 0 }, ground = me.ground = new Ground(city ? layoutOf(city) : L); follower(ground); let model = new P.Model(me.state, city ? layoutOf(city) : L), seq = 0;
   const conn = me.conn = { close() { me.open = false; }, send(b) {
     const i = new P.Reader(b), t = i.u8(); me.bytes += b.length;
-    if (t === P.SERVER.bye) me.bye = i.u8(); else if (t === P.SERVER.match) { model = new P.Model(me.state); me.matches++; }
+    if (t === P.SERVER.bye) me.bye = i.u8(); else if (t === P.SERVER.match) { model = new P.Model(me.state, city ? layoutOf(city) : L); me.matches++; }
     else if (t === P.SERVER.welcome) { me.slot = i.u8(); me.resumed = !!i.u8(); me.seed = i.u32(); i.f32(); me.token = i.raw(16).slice(); me.room = i.str(); }
     else { const f = i.u8(), frame = i.u32(); me.ackSeq = i.u8(); me.own = [i.f32(), i.f32()]; for (let k = 0; k < 4; k++) i.f32(); const sum = f & 2 ? i.u32() : null, ev = i.raw(i.vu()), fell = i.raw(i.vu()); model.read(i, !!(f & 1)); me.snaps++; me.fulls += f & 1; model.apply(me.state); follow(ground, me.state.tick, fell, !!(f & 1)); if (sum !== null) { assert.equal(sum, (model.checksum() ^ ruinSum(ground.ruin)) >>> 0); me.checked = true; } P.readEvents(new P.Reader(ev), me.state.players, me.events); if (ack) me.say({}, frame); }
   } };
   me.say = (cmd, frame = 0) => conn.onmessage(P.input(new P.Writer(32), ++seq & 255, frame, { mx: 0, mz: 0, ax: 0, az: 0, ...cmd })); me.drop = () => conn.onclose();
-  room.attach(conn); conn.onmessage(P.hello({ name, kind, arsenal, token })); return me;
+  room.attach(conn); conn.onmessage(P.hello({ name, kind, arsenal, token, city })); return me;
 }
 const run = (room, n, each) => { for (let k = 0; k < n; k++) { each?.(k); room.step(); } };
 
@@ -40,9 +40,9 @@ await test('priors fit the coder; bytes round-trip', () => {
 });
 await test('the wire knows every field the simulation has', () => {
   const sim = createSim({ seed: 3 }), s = sim.state; while (!s.foes.length) sim.step();
-  assert.deepEqual(Object.keys(s).sort(), ['depots', 'difficulty', 'field', 'flares', 'foes', 'gates', 'phase', 'phaseLen', 'phaseT', 'players', 'seed', 'slots', 'stats', 'support', 'tick', 'time', 'tower', 'wave', 'zones']);
+  assert.deepEqual(Object.keys(s).sort(), ['depots', 'difficulty', 'field', 'flares', 'foes', 'gates', 'phase', 'phaseLen', 'phaseT', 'players', 'posts', 'seed', 'slots', 'stats', 'support', 'tick', 'time', 'tower', 'wave', 'zones']);
   assert.deepEqual(Object.keys(s.players[0]).sort(), [...P.PLAYER_KEYS].sort()); assert.deepEqual(Object.keys(s.foes[0]).sort(), [...P.FOE_KEYS].sort()); assert.equal(s.flares.length, 0); assert.deepEqual(Object.keys(s.depots[0]).sort(), ['on', 'serving', 'waiting']); assert.deepEqual(Object.keys(s.slots).sort(), [...KINDS].sort());
-  assert.deepEqual(Object.keys(s.zones[0]).sort(), ['crowd', 'dark', 'light', 'relayProgress']); assert.deepEqual(Object.keys(s.gates[0]).sort(), ['broken', 'hot', 'hp', 'maxHp']); assert.deepEqual(Object.keys(s.tower).sort(), ['beam', 'beams', 'hp', 'maxHp']); assert.deepEqual(Object.keys(s.tower.beams[0]).sort(), ['a', 'k', 'on']); assert.deepEqual(Object.keys(s.field).sort(), ['drift', 'driftVersion', 'flow', 'flowVersion', 'haste', 'hunted', 'runners', 'walkers']);
+  assert.deepEqual(Object.keys(s.zones[0]).sort(), ['crowd', 'dark', 'light', 'relayProgress']); assert.deepEqual(Object.keys(s.gates[0]).sort(), ['broken', 'hot', 'hp', 'maxHp', 'seal', 'sealT']); assert.deepEqual(Object.keys(s.tower).sort(), ['beam', 'beams', 'hp', 'maxHp']); assert.deepEqual(Object.keys(s.tower.beams[0]).sort(), ['a', 'k', 'on']); assert.deepEqual(Object.keys(s.field).sort(), ['drift', 'driftVersion', 'flow', 'flowVersion', 'haste', 'hunted', 'runners', 'walkers']);
 });
 await test('a whole match through the wire: every frame equals the original within quantization, every event arrives', () => {
   const sim = createSim({ seed: 11 }), s = sim.state, m = new P.Model(s), far = createSim({ seed: 1 }).state, r = new P.Model(far), o = new P.Writer(), e = new P.Writer(); let n = 0, frames = 0, max = 0, sent = 0, alike = 0, drawn = 0; const told = [], seen = new Set(), here = new Hunt(L), there = new Hunt(L), eyes = new Sight(L); let lit = 0, off = 0;
@@ -74,6 +74,19 @@ await test('the three beasts of the cities through the wire: where they are, wha
 await test('the command carries sprint, taps and an aim point 350 m away', () => {
   const back = cmd => { const i = new P.Reader(P.input(new P.Writer(), 7, 9, { mx: 0, mz: 0, ax: 0, az: 0, ...cmd })); i.u8(); return P.readInput(i).cmd; };
   assert.equal(back({ run: true }).run, true); assert.equal(back({}).run, false); assert.equal(back({ manual: true }).manual, true); assert.equal(back({ manual: true }).wide, false); assert.equal(back({ wide: true }).wide, true); assert.equal(back({ wide: true }).manual, false); assert.equal(back({}).day, false); assert.equal(back({ day: true }).day, true); assert.deepEqual([back({ day: true }).hold, back({ day: true }).ability, back({ hold: true }).day], [false, false, false]); assert.equal(back({ run: true, ability: true }).manual, false); const c = back({ ax: -350, az: 12.5, run: true, ability: true, ping: 3, pick: 2, kind: 'owl' }); assert(Math.abs(c.ax + 350) < 0.01 && Math.abs(c.az - 12.5) < 0.01); assert.deepEqual([c.run, c.ability, c.ping, c.pick, c.kind], [true, true, 3, 2, 'owl']); assert.equal(back({ kind: 'anvil', ability: false }).run, false);
+});
+await test('sealing and heaps through the wire: asked for with a tap, seen by everybody, also by whoever joins later, who finds the horde the same way', () => {
+  const back = cmd => { const b = P.input(new P.Writer(), 1, 2, { mx: 0, mz: 0, ax: 0, az: 0, ...cmd }), i = new P.Reader(b); i.u8(); return { n: b.length, ...P.readInput(i).cmd }; };
+  for (const fort of ['seal', 'block']) { const c = back({ fort, ping: 2, pick: 1 }); assert.deepEqual([c.n, c.fort, c.kind, c.ping, c.pick], [12, fort, null, 2, 1]); } assert.equal(back({}).fort, null); assert.equal(back({ kind: 'owl' }).fort, null); assert.deepEqual([back({ kind: 'owl', fort: 'seal' }).kind, back({ fort: 'nonsense' }).fort], ['owl', null]);
+  for (const city of ['block8', 'shanghai', 'tokyo']) P.versionOf(city);   // a sum over the constants, worked out once: before one of them is changed here
+  const notes = [], bots = LINES.seal.bots.on; LINES.seal.bots.on = false; try { for (const city of ['block8', 'shanghai', 'tokyo']) {
+    const room = new Room({ seed: 5, auto: false, city }), me = fake(room, { name: 'A', city }), you = fake(room, { name: 'B', city }), S = room.sim.debug, s = room.sim.state, L = S.L, p = s.players[me.slot], g = L.GATES[1]; run(room, 5); s.phase = 'wave'; s.wave = 1; s.phaseLen = 1e6; const calm = () => { S.field.walkers.fill(0); S.field.runners.fill(0); s.foes.length = 0; p.hp = p.maxHp; for (const q of s.players) if (q !== p) q.x = q.z = 2000; if (s.gates[1].broken) s.gates[1].hp = 0; };
+    S.hitGate(1, 1e9); const stand = () => { calm(); [p.x, p.z] = landing(L, g.x - g.d[0] * 8, g.z - g.d[1] * 8, 1.4); }; stand(); p.merit = 1000; me.say({ fort: 'seal' }); run(room, 1); for (let k = 0; k < 12; k++) { stand(); run(room, 1); } assert.equal(s.gates[1].seal, me.slot + 1); let late = fake(room, { name: 'C', city }); stand(); run(room, 1);
+    for (const o of [me, you, late]) { assert.equal(o.state.gates[1].seal, me.slot + 1); assert(Math.abs(o.state.gates[1].sealT - s.gates[1].sealT) < 0.11); } for (let k = 0; k < LINES.seal.time * 10; k++) { stand(); run(room, 1); } for (const o of [me, you, late]) assert(!o.state.gates[1].broken && !o.state.gates[1].seal, city); assert(you.events.some(e => e.t === 'gateRepaired' && e.slot === me.slot && e.gate === 1));
+    for (let c = 0; c < L.grid.walk.length && !s.posts.length; c += 3) { const x = L.cellX(c), z = L.cellZ(c); if (!L.grid.walk[c] || L.grid.outside[c] || !L.unitFree(x, z, 1.4)) continue; const f = S.field.flow; Object.assign(p, { x, z, aim: Math.atan2(-f[c * 2], -f[c * 2 + 1]), merit: 1000 }); calm(); if (blockWhy(s, L, p)) continue; const aim = p.aim; me.say({ fort: 'block', ax: Math.sin(aim) * 50, az: Math.cos(aim) * 50 }); run(room, 1); }
+    assert.equal(s.posts.length, 1, city); late = fake(room, { name: 'D', city }); calm(); run(room, 2); const o = s.posts[0], flow = buildFlow(L, s.zones.map(z => z.dark), null, innerDown(L, s.gates), o.cells).flow; for (const q of [me, you, late]) { const { wrong } = compare(s, q.state); assert.deepEqual(wrong.filter(w => /post|gate/.test(w)), [], city); assert.deepEqual(q.state.posts[0].cells, o.cells); } assert.deepEqual(S.field.flow, flow, 'the way of the horde');
+    S.fort.hit(o, 1e9); run(room, 1); for (const q of [me, you, late]) assert.equal(q.state.posts.length, 0); notes.push(`${city} ${o.cells.length} cells`);
+  } } finally { LINES.seal.bots.on = bots; } return notes.join(', ');
 });
 await test('jets and shells through the wire: the call, the marks and the clock, also for whoever joins while they are on their way', () => {
   for (const c of [{ kind: 'jets', x: -181.5, z: 203.25, dir: 2.5 }, { kind: 'guns', x: 470, z: -470, dir: -3 }]) { const b = P.input(new P.Writer(32), 1, 2, { mx: 0.5, mz: 0, ax: 0, az: 0, day: true, ping: 2, kind: 'rain', support: c }), i = new P.Reader(b); assert.equal(b.length, 19); assert.equal(i.u8(), P.CLIENT.input); const { cmd } = P.readInput(i); assert.equal(cmd.support.kind, c.kind); assert(Math.hypot(cmd.support.x - c.x, cmd.support.z - c.z) < 0.05); assert(Math.abs(cmd.support.dir - c.dir) < 0.01); assert.equal(cmd.ping, 2); assert.equal(cmd.kind, 'rain'); assert(cmd.day); }

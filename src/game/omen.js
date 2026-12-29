@@ -14,7 +14,7 @@ import { T } from './text.js';
 const { sin, cos, hypot, min, max, floor } = Math, clamp = (v, a, b) => min(b, max(a, v)), hash = n => { const s = sin(n * 78.233) * 43758.5453; return s - floor(s); };
 /** Seconds: the crossing, the silence after it, the column. */
 export const GAZE = 11, HUSH = 2, FALL = 3.2;
-const SQUAD = 4, DIM = 0.10;                                               // SQUAD: people in a unit. DIM: what is left of a lamp under the Gaze
+const SQUAD = 4, DIM = 0.55;                                               // SQUAD: people in a unit. DIM: what is left of a lamp under the Gaze
 
 const CSS = `#tally{grid-column:1;display:grid;grid-template-columns:auto 1fr;gap:.1em 1em;align-items:baseline;margin-top:1.3em;border-top:1px solid var(--rule);padding-top:.7em}#tally span{color:var(--dim);font-size:.85em}#tally i{font-style:normal;color:var(--dim);font-size:.85em;grid-column:2}#tally b{font:700 2.9em/1 var(--cond);font-variant-numeric:tabular-nums;color:#d9e8f6;letter-spacing:.01em}
 #feed .count{border-color:#a9c4dc;font-variant-numeric:tabular-nums}
@@ -25,7 +25,7 @@ export function createOmen({ scene, fx, ash, audio }) {
   const mat = (vs, fs, o) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: vs, fragmentShader: fs, ...o }));
   // the Gaze seen from the side: the thin curtain the bar on the ground hangs from. Two upright sheets, at the front and at the back edge
   const sheet = mat('uniform vec4 uGaze;varying vec2 q;varying vec3 w;void main(){vec2 d=uGaze.xy,s=vec2(-d.y,d.x),p=d*(uGaze.z-position.z)+s*position.x*560.;w=vec3(p.x,position.y*150.,p.y);q=position.xy;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-    `varying vec2 q;varying vec3 w;uniform vec4 uGaze;uniform float uT;void main(){float l=.75+.25*sin(w.x*.9+w.z*.9)*sin(w.x*.21-w.z*.17+1.);gl_FragColor=vec4(vec3(.62,.80,1.)*uGaze.w*l*${DAY ? '.10' : '.055'}*pow(1.-q.y,1.8),1.);}`, { uniforms: { uGaze, uT: { value: 0 } } });
+    `varying vec2 q;varying vec3 w;uniform vec4 uGaze;uniform float uT;void main(){float l=.75+.25*sin(w.x*.9+w.z*.9)*sin(w.x*.21-w.z*.17+1.);gl_FragColor=vec4(vec3(.62,.80,1.)*uGaze.w*l*${DAY ? '.030' : '.018'}*pow(1.-q.y,1.8),1.);}`, { uniforms: { uGaze, uT: { value: 0 } } });
   { const p = []; for (const z of [0, BAND]) p.push(-1, 0, z, 1, 0, z, 1, 1, z, -1, 0, z, 1, 1, z, -1, 1, z); sheet.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); }
   // the Fall: one upright cylinder with an edge like a ruled line, the same all the way up, as high as anybody can see
   const col = mat('uniform vec4 uFall;varying vec3 n,v;varying float y;void main(){vec3 w=vec3(uFall.x+position.x*uFall.z,position.y*320.,uFall.y+position.z*uFall.z);y=w.y;n=mat3(viewMatrix)*vec3(position.x,0.,position.z);vec4 m=viewMatrix*vec4(w,1.);v=-m.xyz;gl_Position=projectionMatrix*m;}',
@@ -51,7 +51,7 @@ export function createOmen({ scene, fx, ash, audio }) {
     lamp(i) {
       let v = 1; const k = L.zones[i].line, o = out[k], b = back[k];
       if (o) { const u = now - o.t - far(i, o) / 150; if (u > 0) v = u < 0.12 ? 0.5 : 0; } else if (b) { const u = now - b.t - far(i, b) / 90; v = u < 0 ? 0 : u < 0.5 ? (hash(floor(now * 17) + i * 3.1) > 0.55 ? 0.8 : 0.05) : 1 + 0.9 * Math.exp(-(u - 0.5) * 2.6); }
-      const u = off[i]; return u > 0 ? v * (u > 0.45 ? DIM : u > 0.2 ? 0.35 : 0.7) : v;
+      const u = off[i]; return u > 0 ? v * (u > 0.45 ? DIM : u > 0.2 ? 0.7 : 0.85) : v;
     },
     /** For the day, which has no lamps: the air over a lost line is a third as thick as over a neighbourhood that has gone dark. */
     air(zones) { if (!out[0] && !out[1] && !out[2]) return zones; zones.forEach((z, i) => { const o = out[L.zones[i].line], q = thin[i]; q.dark = z.dark; q.light = o && now - o.t - far(i, o) / 60 > 0 ? min(z.light, 0.12) : z.light; }); return thin; },

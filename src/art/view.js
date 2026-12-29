@@ -41,7 +41,7 @@ function where(a) {
 function build(a, s) {
   const team = X.TEAM[s.team], v = s.v ?? a.variants?.[0] ?? {}; let o;
   if (a.from === 'live') {
-    const k = a.id.split('.')[1]; o = a.like ? arsenalRig(a, team, v) : k === 'barricade' ? X.barricade(v.w) : k === 'relay' ? X.relay() : k === 'respawn' ? X.respawnMark(v.r, v.y) : X[k] ? X[k](team) : beast(stamp(proto(a.id)), MAT.brute); if (k === 'barricade') o.userData.setState(['ok', 'hurt', 'broken'][v.st]);
+    const k = a.id.split('.')[1]; o = a.like ? arsenalRig(a, team, v) : k === 'barricade' ? X.barricade(v.w) : k === 'relay' ? X.relay() : k === 'roadblock' ? X.roadblock(v.st) : k === 'respawn' ? X.respawnMark(v.r, v.y) : X[k] ? X[k](team) : beast(stamp(proto(a.id)), MAT.brute); if (k === 'barricade') o.userData.setState(['ok', 'hurt', 'broken'][v.st]);
     o.userData.move = t => { const u = o.userData; if (k === 'owl') u.spin(t); else if (k === 'relay') u.tick(t); else u.pose?.(t, k === 'wick' ? s.state ?? 'aim' : s.state ?? 'walk'); };
   } else { o = new THREE.Group(); const b = a.make(P, DAY); for (const c of Object.keys(b.parts)) { const g = b.geometry(c); if (c === 'glow' || c === 'facade' || c === 'tower') g.setAttribute('aZ', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count), 1)); o.add(new THREE.Mesh(g, M[c] ?? M.soft)); } o.userData.solidAll = true; }
   o.traverse(m => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = !m.material.transparent; m.receiveShadow = true; } }); return o;

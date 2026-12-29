@@ -1,6 +1,6 @@
 {
   "id": "foe.packsh",
-  "note": "犬群（上海）：野狗和貉。一副骨架两种比例，每只不超过 120 个三角形，实例化绘制（src/art/make/beast-pack.js）。",
+  "note": "犬群（上海）：野狗和貉。一副骨架两种比例，肩胛之间立一块黑板，尾巴切断。每只不超过 120 个三角形，实例化绘制（src/art/make/beast-pack.js）。",
   "params": {
     "furA": {"name": "第一种：毛", "color": "dogTan"},
     "underA": {"name": "第一种：肚子和腿", "color": "dogBelly"},

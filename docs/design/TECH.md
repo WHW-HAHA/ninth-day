@@ -395,7 +395,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 - **指令** `cmd.support = { kind, x, z, dir }`，按一下。一人一步只算最后一个。被拒时发 `refused { slot, kind, why }`。能不能叫问 `supportReady(state, p, kind)`，这里行不行问 `supportPlace(L, sight, kind, x, z, dir, day)`，离红线多远问 `supportGap`；页面和服务器用同一份。
 - **事件**：`support { kind, slot, arsenal, x, z, dir }`（叫成了）；每颗炮弹落地前 1.3 秒一个 `shot { w: 'shell', tx, tz, ft }`；每颗落地一个 `blast { w: 'bomb' | 'shell' }`；人和兽照旧走 `wipe`、`hitFoe`，楼照旧走 `S.ruin.blast`（战机当 `strike` 算，舰炮当两枚火箭算）。
 - **没人叫时**：不取随机数、不动任何别的状态。第八街区、上海、东京四个种子整局 9000 步和 C-094 之前逐位一致；`sim-test` 里钉了一个参照值。
-- **网络**：协议号 `last-street/10`。`cmd` 的标志位 128 = 带一次呼叫，多 7 字节；快照头多 14 个整数列，两次呼叫之间不变，不占字节。
+- **网络**：协议号当时是 `last-street/10`。`cmd` 的标志位 128 = 带一次呼叫，多 7 字节；快照头多 14 个整数列，两次呼叫之间不变，不占字节。
 - **画面**：`src/game/support-view.js`（红线、倒计时、信号弹、弹道、大爆炸、小地图）、`jets.js`（三个体系的战机，两架一次画完，影子是一整片，跟着下面的屋顶和街面平滑地升降，两架也是一次；贴着每个屋檐铺会碎成认不出的几块）、`support-aim.js`（两张卡、选地点）。红线用 `guides.js` 的 `BAND`、`ZONE`，和别的瞄准线同一次绘制。
 - **选地点时的指针**归 `input.grab`：有人设了它，左键和手指就不再开火、不再拖镜头；右键、Esc 调 `grab.stop()`。
 - **平衡工具**：`tools/balance.mjs … --quiet` 关掉电脑队友的支援，`--foot` 一样都不许叫。
@@ -503,11 +503,17 @@ useCity(new URLSearchParams(location.search).get('city'));      // 不认识的�
 每个口子有 `line`，几层、每层几个、什么形状由地图定，规则里没有「三」。
 
 - **里层的口子堵着时，尸潮不当它是墙，只当它是很贵的路**（`detour`），所以会先绕去开着的口子，绕不过才啃。
-- **一层失守**：这层倒了三分之一（`lost`）算失守，封回到只剩不到四分之一倒着（`back`）算夺回。状态在 `state.lines[k] = { down, of, lost }`，本地和联网都有；画失守的焦痕、火和灭灯就查 `state.lines[zones[i].line].lost`。第八街区是 `null`。自己算用 `linesOf(layout, gates)`。
+- **一层失守**：这层倒了三分之一（`lost`）算失守，封回到不足三分之一（`back`，C-097 起和 `lost` 是同一条线，中途进来的人不用知道之前的情形也判得对）算复灯。状态在 `state.lines[k] = { down, of, lost }`，本地和联网都有；画失守的焦痕、火和灭灯就查 `state.lines[zones[i].line].lost`。第八街区是 `null`。自己算用 `linesOf(layout, gates)`。
 - **啃不动就转向**：口子前挤满 20 秒还剩三成五以上的血，尸潮放弃它 40 秒（`gate.firm`，联网也传），改去隔壁。
 - **静默分摊**：每层倒一部分，全图尸潮就快一点，全丢快 25%。
 - 事件：`lineLost`、`lineBack`（`line, down, of`）、`gateHeld`（`gate`）、`post`、`postBreak`（`id, x, z`）、`denied`（`why`）。喊话 `lineLost`、`lineBack` 带 `{ line }`。
-- **还没有按钮的两个接口**（`createSim()` 返回的对象上，成功返回 true；没有指令，还不走网络）：`reseal(slot, gate)` 花 120 战功立刻封回一个倒了的口子；`block(slot)` 步兵花 150 战功在面前的街上堆一道临时路障（500 血，最宽 30 米）。口子和临时路障合计最多 40 个。
+- **重封**（C-097）：指令 `cmd.fort = 'seal'`。站在倒了的口子 17 米内、口子边的尸群低于平时动手修的那条线（`throng()`）、没有大家伙、战功够，就开始读条 `LINES.seal.time` 秒；读完才扣 `LINES.reseal`，口子以八成血立起来，之后 60 秒尸潮不来啃它（`firm`，只在有里层的地图）。走开、倒下、丢三成五的血、尸群又涌上来都会断，不扣。状态在 `gates[i].seal`（谁在封，座位号 + 1）和 `sealT`（还剩几秒）。
+- **临时路障**：`cmd.fort = 'block'`。小队面前 7 米、横着尸潮来的方向，从路沿到路沿（最宽 36 米）。每人 2 处、全图 10 处，和口子合计最多 40 个。状态 `state.posts[] = { id, slot, x, z, dir, hp, maxHp, cells }`；`field.shut` 第 4 位。尸潮当它是很贵的路：绕得开就绕，绕不开才啃；旁边的小队能补，比修口子慢一半；攻城兽一撞就开。
+- **能不能做**只问 `sealWhy()`、`blockWhy()`，规则、页面、电脑队友同一份，空串是可以，否则是原因。
+- **事件**：`gateRepaired { gate, slot }`（带 `slot` 的是重封，不带的是间歇里修好的）、`sealStop { gate, slot, why }`、`post` 和 `postBreak { id, slot, x, z, dir }`、`denied { slot, what, why }`。
+- **网络**：协议号 `last-street/11`。关口多一列 `sealT`，标志位里多谁在封；`posts` 是一张新表，格子不传，两边用 `across()` 从中间一格和朝向算出同一批。指令放在 `kind` 那个字节里（5、6），包没有变长。
+- **没人用时**：不取随机数、不动别的状态，第八街区和 C-097 之前逐位一致。电脑队友只在有里层的地图重封，不放路障。
+- **画面**：`src/game/works.js`（卡、公报、火花、复灯那一圈光）、`heaps.js`（全部路障两次绘制，没有时 0 次）、模型 `prop.roadblock`。
 
 ### 10.5 每张图自己的数（`constants.js` 的 `CITY`）
 

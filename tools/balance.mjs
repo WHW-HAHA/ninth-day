@@ -5,7 +5,7 @@
 //   --city tokyo                another map (block8 if left out); its own numbers are CITY in constants.js, --set CITY.tokyo.flow=0.9
 //   --foot                      nobody ever calls a heavy unit, nor jets or shells: what infantry can do alone (GDD C.25)
 //   --quiet                     heavy units as usual, but nobody calls jets or shells (GDD C.30)
-//   --jobs 6                    so many worker threads at most (12 if left out)
+//   --jobs 6                    so many worker threads at most (4 if left out: somebody may be playing on this machine)
 //   --brief                     three lines instead of the full report; on a map with several lines of defence two more: when each line first broke, was lost and was won back, and minute by minute how much of it stood open
 //   --sens                      ordinary win rate with the horde 10 % thinner, as is, and 10 % thicker
 //   --upgrades [anvil rain ..]  every upgrade pick: all units of a kind take option A, then option B
@@ -17,7 +17,7 @@ import { sight } from '../src/sim/weapons.js';
 import { layoutOf } from '../src/shared/layout.js';
 import * as K from '../src/shared/constants.js';
 
-const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), nums = [], sets = [], flags = new Set(), words = []; let into = null, threads = 12, city = 'block8';
+const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), nums = [], sets = [], flags = new Set(), words = []; let into = null, threads = 4, city = 'block8';
 for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--set') sets.push(argv[++i]); else if (a === '--into') into = argv[++i]; else if (a === '--city') city = argv[++i]; else if (a === '--jobs') threads = +argv[++i]; else if (a.startsWith('--')) flags.add(a.slice(2)); else if (KINDS.includes(a)) words.push(a); else nums.push(+a); }
 const [n = 60, skill = 0.5, difficulty = 1, seed0 = 1, nx = Math.round(n / 2)] = nums;
 const L = layoutOf(city), { GATES } = L, BLOCKS = L.zones.length;

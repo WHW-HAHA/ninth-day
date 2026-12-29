@@ -77,7 +77,8 @@ export function buildFlow(layout, dark, out = null, broken = null, heaps = null)
   const N = layout.grid.n, C = N * N; out ??= { dist: new Uint16Array(C), order: [], nb: new Int32Array(C * 3), wt: new Float32Array(C * 3), side: new Int32Array(C * 2), flow: new Int8Array(C * 2) };
   const kept = foot(layout), T = kept.tower, relays = kept.relays ??= relayCells(layout.base ?? layout), seeds = [...kept.seeds]; layout.zones.forEach((o, i) => { if (!dark[i] && o.ring < 2) seeds.push([relays[i], Math.round(T[relays[i]] * HORDE.lure)]); });
   const { dist, nb, wt, side, flow } = out, walk = layout.grid.walk; let cost = layout.ground?.age ? layout.heavy : null;
-  if (layout.lines) { const base = cost; cost = out.cost ??= new Uint8Array(C); if (base) cost.set(base); else cost.fill(10); for (let i = layout.outer; i < layout.GATES.length; i++) { const v = broken?.[i - layout.outer] ?? 0; if (v !== 1) for (const c of layout.gateCells[i].wall) cost[c] = v ? LINES.firm : LINES.detour; if (v === 2) for (const c of layout.gateCells[i].front) cost[c] = LINES.firm; } if (heaps) for (const c of heaps) cost[c] = LINES.detour; }
+  if (layout.lines) { const base = cost; cost = out.cost ??= new Uint8Array(C); if (base) cost.set(base); else cost.fill(10); for (let i = layout.outer; i < layout.GATES.length; i++) { const v = broken?.[i - layout.outer] ?? 0; if (v !== 1) for (const c of layout.gateCells[i].wall) cost[c] = v ? LINES.firm : LINES.detour; if (v === 2) for (const c of layout.gateCells[i].front) cost[c] = LINES.firm; } }
+  if (heaps) { if (!layout.lines) { const base = cost; cost = out.cost ??= new Uint8Array(C); if (base) cost.set(base); else cost.fill(10); } for (const c of heaps) cost[c] = LINES.detour; }
   out.order = spread(walk, seeds, dist, cost);
   nb.fill(-1); wt.fill(0); side.fill(-1); flow.fill(0);
   const cand = [];

@@ -27,7 +27,8 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     tick: 0, time: 0, phase: 'muster', wave: 0, phaseT: 0, phaseLen: MATCH.muster, seed, difficulty,
     field: { walkers: field.walkers, runners: field.runners, flow: null, flowVersion: 0, drift: null, driftVersion: 0, hunted: null, haste: 1 },
     zones: L.zones.map(() => ({ light: 1, dark: false, relayProgress: 0, crowd: 0 })),
-    gates: L.GATES.map(g => { const hp = GATE.hp * (L.lines ? LINES.hp[!g.line ? 0 : g.line === L.lines.length - 1 ? 2 : 1] : 1); return { hp, maxHp: hp, broken: false, hot: false, ...(L.lines ? { firm: false } : {}) }; }),
+    gates: L.GATES.map(g => { const hp = GATE.hp * (L.lines ? LINES.hp[!g.line ? 0 : g.line === L.lines.length - 1 ? 2 : 1] : 1); return { hp, maxHp: hp, broken: false, hot: false, seal: 0, sealT: 0, ...(L.lines ? { firm: false } : {}) }; }),        // seal: who puts it up again, slot + 1, and sealT the seconds he still needs (C-097)
+    posts: [],                                                         // heaps across streets (lines.js): { id, slot, x, z, dir, hp, maxHp, cells }
     tower: { hp: TOWER_HP, maxHp: TOWER_HP, beam: 0, beams: [] },
     players: [], foes: [], depots: [], slots: {},
     flares: [],                                                        // always empty: kept only until the page stops reading it
@@ -79,7 +80,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     const g = state.gates[i]; if (g.broken || dmg <= 0) return; const before = g.hp; dmg = Math.min(dmg, before); g.hp = before - dmg;
     if (S.tick % 10 === 0 || dmg > 20) S.ev({ t: 'gateHit', gate: i, dmg, hp: g.hp });
     if (before > g.maxHp * GATE.low && g.hp <= g.maxHp * GATE.low) S.say('gateLow', { gate: i });
-    if (g.hp <= 0) { g.hp = 0; g.broken = true; shut(i, false); state.stats.gatesBroken++; S.ev({ t: 'gateBreak', gate: i, x: L.GATES[i].x, z: L.GATES[i].z, ...(L.lines ? { line: L.GATES[i].line } : {}) }); S.say('gateBroken', { gate: i }); if (S.fort) S.fort.broke(i); if (i >= L.outer) S.stale = true; }
+    if (g.hp <= 0) { g.hp = 0; g.broken = true; shut(i, false); state.stats.gatesBroken++; S.ev({ t: 'gateBreak', gate: i, x: L.GATES[i].x, z: L.GATES[i].z, ...(L.lines ? { line: L.GATES[i].line } : {}) }); S.say('gateBroken', { gate: i }); S.fort.broke(i); if (i >= L.outer) S.stale = true; }
   };
   S.hitTower = dmg => { const t = state.tower, b = t.hp / t.maxHp; t.hp = Math.max(0, t.hp - dmg); const a = t.hp / t.maxHp; if (b > 0.5 && a <= 0.5) S.say('towerHalf'); if (b > 0.2 && a <= 0.2) S.say('towerLow'); };
   S.dim = (i, dt) => { const z = state.zones[i]; if (z.dark) return false; z.light -= dt; if (S.hold[i] > 0) z.light = Math.max(0.1, z.light); if (z.light > 0) return false; z.light = 0; z.dark = true; S.hold[i] = ZONE.hold + 0.5; z.relayProgress = 0; state.stats.zonesLost++; S.ev({ t: 'zoneDark', zone: i }); S.say('zoneLost', { zone: i }); S.stale = true; return true; };
@@ -100,9 +101,9 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     S.priv[s] = { cmd: IDLE(), drive: IDLE(), t1: 0, t2: 0, t3: 0, hurtT: -999, offerT: 0, pingT: 0, tap: false, speed: 0, safe: 0, busy: 0, clock: 0, sweep: 0, tube: -9, pace: 1, ripple: null, guard: 0, picks: {}, line: -1, sated: -1, part: new Float32Array(4) }; state.players.push(p); stock(p); ready(p);
     const G = L.GATES[g], far = MUSTER.behind + MUSTER.gap * (s % 3), [x, z] = behind(L, g, far); if (L.unitFree(x, z, UNITS[kind].r)) place(p, x, z, Math.atan2(G.d[0], G.d[1])); else home(p);
   }
-  for (let i = 0; i < L.GATES.length; i++) shut(i, true); if (L.lines) { state.lines = linesOf(L, state.gates); S.fort = createLines(S, shut); }
+  for (let i = 0; i < L.GATES.length; i++) shut(i, true); if (L.lines) state.lines = linesOf(L, state.gates); S.fort = createLines(S, shut);
   S.soft = 0; if (CITY[L.id]?.beasts) createBeasts(S); createRuin(S, ruins); Object.defineProperty(state, 'ruin', { value: S.ruin.ruin, configurable: true });                              // not listed: whoever copies or prints the state does not want 25,600 heights
-  const refreshFlow = () => { field.reroute(state.zones.map(z => z.dark), innerDown(L, state.gates), S.fort?.posts.length ? S.fort.cells() : null); state.field.flow = field.flow; state.field.flowVersion = field.version; S.stale = false; };
+  const refreshFlow = () => { field.reroute(state.zones.map(z => z.dark), innerDown(L, state.gates), state.posts.length ? S.fort.cells() : null); state.field.flow = field.flow; state.field.flowVersion = field.version; S.stale = false; };
   const hunt = () => { field.hunt.update(state.players, state.gates, state.field); state.field.hunted = field.hunt.cells; state.field.drift = field.hunt.drift; state.field.driftVersion = field.hunt.version; };
   refreshFlow(); hunt(); sight.update(state);
   S.kinds = createKinds(S); createSupport(S); derive(state, L);
@@ -165,7 +166,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
       if (!hands) continue;
       if (g.broken && (field.count(G.x - G.d[0] * 5, G.z - G.d[1] * 5, GATE.clearR) > (lull ? GATE.lullClearN : GATE.clearN) || state.foes.some(f => !FOES[f.type].soft && Math.hypot(f.x - G.x, f.z - G.z) < 14))) continue;
       const add = Math.min(g.maxHp - g.hp, hands * (g.broken ? GATE.rebuild : GATE.repair) * (lull ? GATE.lull : 1) * DT); g.hp += add; state.stats.repaired += add;
-      if (g.broken && g.hp >= g.maxHp * GATE.sealAt) { g.broken = false; shut(i, true); if (i >= L.outer) S.stale = true; state.stats.gatesRebuilt++; S.ev({ t: 'gateRepaired', gate: i }); S.fort?.sealed(i); }
+      if (g.broken && g.hp >= g.maxHp * GATE.sealAt) { g.broken = false; shut(i, true); if (i >= L.outer) S.stale = true; state.stats.gatesRebuilt++; S.ev({ t: 'gateRepaired', gate: i }); S.fort.sealed(i); }
     }
   }
 
@@ -193,14 +194,14 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     const s = state; S.tick = ++s.tick; s.time = s.tick * DT; S.ruin.step();
     if (S.done) { s.phaseT += DT; for (const p of s.players) if (!p.down) Object.assign(p, moveUnit(p, p.bot ? IDLE() : S.priv[p.slot].cmd, DT, L)); return; }       // epilogue: walk around, nothing fights
     director.step(); S.calm = s.phase === 'lull' || (s.phase === 'boss' && s.phaseT < MATCH.hush); field.toll = (S.calm ? HORDE.lullToll : 1) * (1 + HORDE.glare * s.zones.reduce((n, z) => n + z.dark, 0) / s.zones.length); field.ebb = S.calm ? HORDE.ebb : 1; s.field.haste = field.haste = WAVES.pace[Math.max(0, Math.min(MATCH.waves, s.wave) - 1)] * (L.lines ? 1 + LINES.haste * (1 - silence(s, L)) : 1);
-    clearVehicles(); S.kinds.step(); sight.update(s); S.support.step();
+    clearVehicles(); S.kinds.step(); sight.update(s); S.support.step(); S.fort.turn();
     bots.step(); beams.step();
     for (const p of s.players) stepPlayer(p);
     stepDepots(S); stepBlasts(S); S.support.land(); stepFoes(S); stepMedics();
     if (S.stale) refreshFlow();
     if (s.tick % HORDE.hunt.every === 1) hunt();
     field.step(s.tick);
-    stepGates(); S.fort?.step(); stepZones();
+    stepGates(); S.fort.step(); stepZones();
     let n = 0; for (const c of field.foot) n += field.walkers[c] + field.runners[c]; if (n > 0.5) S.hitTower(n * HORDE.tower * DT);
     if (s.phase === 'boss' && s.phaseT > MATCH.bossMax) S.hitTower(TOWER_HP * MATCH.burn * DT);
     derive(s, L); s.stats.alive = s.stats.spawned - s.stats.killed;
@@ -211,7 +212,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     for (const c of parked) field.shut[c] &= ~2; parked = [];
     for (const p of state.players) if (p.kind === 'anvil' && !p.down) field.around(p.x, p.z, UNITS.anvil.block - 2, c => { field.shut[c] |= 2; parked.push(c); });
   }
-  const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; S.support.clear(); if (S.stale) refreshFlow(); for (const g of state.gates) g.hot = false; for (const p of state.players) { drop(S, p); p.supply = p.tend = 0; p.call = ''; p.callT = 0; } derive(state, L); S.ev({ t: phase }); };
+  const end = phase => { state.phase = phase; state.phaseT = 0; state.phaseLen = 0; S.done = true; S.support.clear(); S.fort.clear(); if (S.stale) refreshFlow(); for (const g of state.gates) g.hot = false; for (const p of state.players) { drop(S, p); p.supply = p.tend = 0; p.call = ''; p.callT = 0; } derive(state, L); S.ev({ t: phase }); };
 
   return {
     state, step, city: L.id, layout: L,
@@ -219,14 +220,12 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     /** A human takes over a slot as it stands: place, unit, ammunition and merit. Nobody brings a kind along: heavy units are called in during the match. */
     join(slot, { name, arsenal } = {}) { const p = state.players[slot]; if (!p) return false; p.bot = false; p.arsenal = arsenalOf(arsenal); bots.reset(p); if (name) p.name = String(name).slice(0, 16); S.priv[slot].cmd = IDLE(); derive(state, L); return true; },
     leave(slot) { const p = state.players[slot]; if (!p) return false; p.bot = true; p.name = NAMES[slot % NAMES.length]; p.arsenal = ARSENALS[slot % 3]; S.priv[slot].cmd = IDLE(); bots.reset(p); derive(state, L); return true; },
-    /** Latest command wins; taps (ability, ping, pick, kind, support) are latched so that a short press between two steps still counts. */
+    /** Latest command wins; taps (ability, ping, pick, kind, support, fort) are latched so that a short press between two steps still counts. */
     input(slot, cmd) {
       const q = S.priv[slot], p = state.players[slot]; if (!q || !p || p.bot || !cmd) return; const c = q.cmd;
       c.mx = +cmd.mx || 0; c.mz = +cmd.mz || 0; c.ax = +cmd.ax || 0; c.az = +cmd.az || 0; c.ability = !!cmd.ability; c.run = !!cmd.run; c.manual = !!cmd.manual; c.wide = !!cmd.wide; c.hold = !!cmd.hold; if (cmd.day !== undefined) c.day = !!cmd.day; if (cmd.ability) q.tap = true;
-      if (cmd.ping >= 1 && cmd.ping <= 4) c.ping = cmd.ping | 0; if (cmd.pick === 1 || cmd.pick === 2) c.pick = cmd.pick; if (KINDS.includes(cmd.kind)) S.kinds.ask(slot, cmd.kind); if (cmd.support) S.support.ask(slot, cmd.support);
+      if (cmd.ping >= 1 && cmd.ping <= 4) c.ping = cmd.ping | 0; if (cmd.pick === 1 || cmd.pick === 2) c.pick = cmd.pick; if (KINDS.includes(cmd.kind)) S.kinds.ask(slot, cmd.kind); if (cmd.support) S.support.ask(slot, cmd.support); if (cmd.fort === 'seal' || cmd.fort === 'block') S.fort.ask(slot, cmd.fort);
     },
-    /** Maps with lines of defence: pay to have a fallen barricade back, or to block the street ahead of the squad. True when it was done; an event `denied` says why not. Not on the wire yet. */
-    reseal: (slot, gate) => S.fort?.reseal(slot, gate) ?? false, block: slot => S.fort?.block(slot) ?? false,
     fieldTotal: () => field.total(),
     debug: S,
   };
