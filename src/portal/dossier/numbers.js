@@ -2,7 +2,9 @@
 // People on screen are counted three to one of the rules (CROWD_X, src/game/horde.js); merit is shown in the same count. tools/portal-build.mjs reads the 3 from that file.
 import { UNITS, FOES, MERIT, CAPS, CITY, HORDE, WAVES, MATCH, GATE } from '../../shared/constants.js'; import { MODELS } from './files.js';
 
-export const OURS = ['anvil', 'owl', 'rain', 'wick', 'herd', 'mule'], THEIRS = ['walker', 'brute', 'spitter', 'boss', 'dog', 'charger', 'siege'], TWO = ['shanghai', 'tokyo'];
+export const OURS = ['anvil', 'owl', 'rain', 'wick', 'herd', 'mule'], TWO = ['shanghai', 'tokyo'];
+/** The enemy in six classes (docs/design/WORLD.md 0), in the order of the row. A class with nobody in it has not been seen yet: the page shows it broken and grey. The beasts with a slab in their backs are living and made in one: 'fused'. */
+export const CLASSES = [['infected', ['walker']], ['mutant', []], ['weapon', ['brute', 'spitter', 'boss']], ['machine', []], ['fused', ['dog', 'charger', 'siege']], ['chief', []]], THEIRS = CLASSES.flatMap(([, l]) => l), classOf = kind => CLASSES.find(([, l]) => l.includes(kind));
 export const listed = kind => kind in UNITS && `${kind}.cn` in MODELS, paired = foe => foe in KIN;      // listed: the rules know it and it has a model of its own (rules alone are not enough: a class may be in the rules weeks before it can be seen); paired: two cities have each their own kind
 const KIN = { dog: 'packs', charger: 'herds', siege: 'siege' }, X = __CROWD_X__, kmh = v => Math.round(v * 3.6), share = (v, best) => Math.max(.02, Math.min(1, v / best));
 

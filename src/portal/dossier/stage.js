@@ -8,7 +8,7 @@ import { MODELS } from './models.js';
 const BARE = { r: 5.2, h: 3.4, y: 1.3, yaw: 0, marks: [] }, TURN = 20, PIXELS = 1.6e6, FOV = 26, RAD = Math.PI / 180, ease = x => x * x * (3 - 2 * x), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const LOOK = {                                                       // two rooms, told apart at a glance: ours lit from the side by warm work lamps over a measured floor; theirs lit from straight above by something cold, with the war at its back
   arsenal: { hemi: ['#b9b2a4', '#2a241d', 1.1], key: ['#ffe6c6', 3.3, [-6, 9, 7]], rim: ['#ffb25a', 2.6, [7, 5, -8]], fill: ['#d9d2c4', .5, [6, 2, 9]], env: [[1, .94, .85], .6], floor: ['#5f584f', '#c8b49a'], line: C.lamp, ex: 1.05 },
-  foes: { hemi: ['#b4c0cc', '#1a1d20', .8], key: ['#dbe9ff', 3.4, [-2.5, 12, 4]], rim: ['#ff4a26', 2.8, [7, 3, -7]], fill: ['#c4d0dc', 1.4, [-5, 2.5, 9]], env: [[.85, .92, 1], .45], floor: ['#3b3f43', '#a9b6c2'], line: C.cold, ex: 1.08 },
+  foes: { hemi: ['#b4c0cc', '#1a1d20', .8], key: ['#dbe9ff', 3.4, [-2.5, 12, 4]], rim: ['#b8341a', 1.6, [7, 3, -7]], fill: ['#c4d0dc', 1.4, [-5, 2.5, 9]], env: [[.85, .92, 1], .45], floor: ['#3b3f43', '#a9b6c2'], line: C.cold, ex: 1.08 },
 };
 /** A room of two long lamps for metal to reflect: 128 × 64, made here, blurred by the renderer once. */
 function room([r, g, b]) {
@@ -50,8 +50,8 @@ export function createStage(canvas, hooks) {
 
   function clear() { if (!model) return; turn.remove(model); const u = model.userData; if (u.drop) u.drop(); else model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); } }); model = null; spots = []; }
   /** id: a key of MODELS. side: 'arsenal' | 'foes'. dark: only its outline. Returns false when its file is not there yet. */
-  function show(id, side, dark) {
-    const sign = [id, side, dark].join(); if (sign === now) { dirty = true; wake(); return true; } const S = MODELS[id]; if (!S.files.every(unpack)) return false; clear(); now = sign; spec = S; model = S.make(); const u = model.userData;
+  function show(id, side, dark, few) {
+    const sign = [id, side, dark].join(); if (sign === now) { dirty = true; wake(); return true; } const S = few && MODELS[id].few ? { ...MODELS[id], ...MODELS[id].few, marks: [] } : MODELS[id]; if (!S.files.every(unpack)) return false; clear(); now = sign; spec = S; model = S.make(); const u = model.userData;
     if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = u.dark ?? black; if (u.fx) u.fx.visible = false; }
     spots = S.marks.map(([bone, x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (u.parts?.[bone] ?? model).add(o); return o; }); turn.add(model); light(side, dark); yaw = S.yaw * RAD; pitch = (S.pitch ?? 15) * RAD; t = 0; speed = 0; turning = !still; dirty = true; place(); wake(); return true;
   }
@@ -92,7 +92,7 @@ export function createStage(canvas, hooks) {
     /** For pictures and tests: rest where the model comes to rest, or at a yaw and pitch in degrees. */
     rest(y, p) { stopTurn(); speed = 0; if (spec) { yaw = (y ?? spec.yaw) * RAD; pitch = (p ?? spec.pitch ?? 15) * RAD; place(); } dirty = true; if (on && spec && box) draw(); }, spin() { t = 0; turning = true; wake(); },
     /** The outline of a model as a small picture, for the row of buttons (shapes.mjs). */
-    mask(id, side, w, h, y, p) { show(id, side, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h }; gl.setPixelRatio(1); gl.setSize(w, h, false); ground.visible = back.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
+    mask(id, side, w, h, y, p) { show(id, side, true, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h }; gl.setPixelRatio(1); gl.setSize(w, h, false); ground.visible = back.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
     info: () => ({ model: now, frames, moving: !!raf, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, w: canvas.width, h: canvas.height, yaw: turn.rotation.y / RAD }),
     /** For whoever places a leader line: the part of the model at a point of the canvas, and the place on it. */
     probe(x, y) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / box.w * 2 - 1, 1 - y / box.h * 2), cam); const m = model.userData.body, h = r.intersectObject(m, false)[0]; if (!h) return null; const g = m.geometry.attributes, p = h.point.clone(); if (!g.skinIndex) return { bone: '', at: model.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; const b = m.skeleton.bones[g.skinIndex.getX(h.face.a)]; return { bone: b.name, at: b.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; },

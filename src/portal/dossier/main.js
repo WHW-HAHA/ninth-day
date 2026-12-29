@@ -1,6 +1,6 @@
 // The two showrooms: 军械 (our six classes in three arsenals) and 档案收录 (the enemy). One layout, two rooms. Loaded when one of them is first opened (src/portal/main.js, "late"), as one script; each model is a script of its own.
 // The rest of the page hands over its tools (k: h, button, sheet, …). What stands where is in dossier.css, words in text.js, numbers in numbers.js, the floor in stage.js.
-import CSS from 'dossier.css'; import SHAPES from './shapes.json'; import { WORDS } from './text.js'; import { OURS, THEIRS, TWO, listed, paired, unit, foe } from './numbers.js'; import { MODELS } from './files.js'; import { createStage } from './stage.js';
+import CSS from 'dossier.css'; import SHAPES from './shapes.json'; import { WORDS } from './text.js'; import { OURS, THEIRS, CLASSES, classOf, TWO, listed, paired, unit, foe } from './numbers.js'; import { MODELS } from './files.js'; import { createStage } from './stage.js';
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
 const ARMS = ['cn', 'us', 'ru'], at = { arsenal: 'anvil', sys: null, foes: 'walker', town: 'shanghai' }, coming = new Map(), $ = {}; let k = null, side = '', stage = null, dead = false, canvas = null, watch = null, near = null, shown = '';
@@ -15,15 +15,15 @@ const fetchModel = id => coming.get(id) ?? (coming.set(id, new Promise(done => {
 function subject() {
   const [lang, T] = k.words(), W = WORDS[lang], { h, en } = k, N = W.num, fmt = n => n.toLocaleString('en-US'), bar = (name, b) => ({ name: W.bars[name], k: b.k, say: W.said[name](b, at[side]) });
   if (side === 'arsenal') {
-    const kind = at.arsenal, A = T.arsenal[at.sys], name = A.short[kind] ?? W.squad[at.sys], id = `${kind}.${at.sys}`, head = { small: [W.class[kind], A.name], name, code: T.unit[kind][0], latin: lang === 'zh' ? ENGLISH[kind] : '', line: W.line[kind] };
-    if (!listed(kind)) return { ...head, id: null, empty: W.emptyLine(A.kit[kind]), bars: ['fire', 'guard', 'move'].map(b => ({ name: W.bars[b], k: 0, say: '—' })), nums: ['range', 'ammo', 'crew', 'price'].map(n => [N[n][0], '—']), trait: [W.trait, W.empty, W.emptyNote] };
+    const kind = at.arsenal, A = T.arsenal[at.sys], id = `${kind}.${at.sys}`, head = { small: [T.nav.arsenal, lang === 'zh' ? en(ENGLISH[kind]) : null], name: T.unit[kind][0], code: `${A.name} · ${W.class[kind]}`, line: W.line[kind] };          // the name we call it by is the title, always one size; the machine it stands in for today is only told under 设定
+    if (!listed(kind)) return { ...head, id: null, empty: W.emptyLine, bars: ['fire', 'guard', 'move'].map(b => ({ name: W.bars[b], k: 0, say: '—' })), nums: ['range', 'ammo', 'crew', 'price'].map(n => [N[n][0], '—']), trait: [W.trait, W.empty, W.emptyNote] };
     const U = unit(kind), [does, how] = W.does[kind](U);
     return { ...head, id, marks: W.marks[id], bars: ['fire', 'guard', 'move'].map(b => bar(b, U.bars[b])), nums: [
       [N.range[0], fmt(U.range), N.range[1], U.least ? W.sub.least(U.least) : U.pierce ? W.sub.clear(U.pierce) : ''], [N.ammo[0], fmt(U.ammo), N.ammo[1], kind === 'wick' ? W.sub.rifle : W.sub.shot(U.period)],
       kind === 'wick' ? [N.men[0], U.crew, N.men[1], W.sub.most(U.most, T.unit[kind][2])] : [N.crew[0], U.crew, N.crew[1], W.sub.board], [N.price[0], fmt(U.price), N.price[1], U.price ? W.sub.most(U.most, T.unit[kind][2]) : W.sub.free]],
-      trait: [W.trait, does, how, W.weak[kind](U)], tale: W.tales[id] };
+      trait: [W.trait, does, how, W.weak[kind](U)], tale: W.now + W.tales[id] };
   }
-  const kind = at.foes, F = W.foe[kind], pair = paired(kind), n = foe(kind, pair ? at.town : undefined), id = pair ? `${kind}.${at.town}` : kind, no = W.no(two(THEIRS.indexOf(kind) + 1), two(THEIRS.length)), small = [T.nav.foes, no];
+  const kind = at.foes, F = W.foe[kind], pair = paired(kind), n = foe(kind, pair ? at.town : undefined), id = pair ? `${kind}.${at.town}` : kind, [group, mates] = classOf(kind), small = [W.kinds[group], W.no(two(mates.indexOf(kind) + 1), two(mates.length))];
   if (!known(kind)) return { small, name: W.blank, id, dark: true, line: W.blankLine, bars: ['harm', 'tough', 'speed'].map(b => ({ name: W.bars[b], k: 0, say: W.unknown })), nums: ['n', 'speed', 'wave', 'where'].map(x => [N[x][0], '—']), trait: null };
   return { small, name: F.name, code: typeof F.also === 'object' ? F.also[at.town] : F.also ?? '', line: F.line, id, marks: W.marks[id], bars: ['harm', 'tough', 'speed'].map(b => bar(b, n.bars[b])), nums: [
     [N.n[0], fmt(n.n), '', typeof F.unit === 'function' ? F.unit(n) : F.unit], [N.speed[0], n.speed, N.speed[1], ''], [N.wave[0], lang === 'zh' ? [h('small', {}, '第'), n.wave] : [h('small', {}, 'Wave'), n.wave], lang === 'zh' ? (n.after ? W.after : N.wave[1]) : (n.after ? W.after : ''), ''],
@@ -32,11 +32,11 @@ function subject() {
 
 /* ---------- the page ---------- */
 function room(id, hands) {
-  k = hands; side = id; at.sys ??= k.arsenal() ?? 'cn'; const { h, button, sheet, go } = k, [, T] = k.words(), other = id === 'arsenal' ? 'foes' : 'arsenal';
+  k = hands; side = id; at.sys ??= k.arsenal(); const { h, button, sheet, go } = k, [, T] = k.words(), other = id === 'arsenal' ? 'foes' : 'arsenal';
   if (!canvas) { canvas = h('canvas', { tabindex: '0', role: 'img' }); try { stage = createStage(canvas, { marks: lines, lost: gone => { dead = gone; if ($.lost) sorry(gone); } }); } catch (e) { console.info(e); dead = true; } }
   const W = WORDS[k.words()[0]], root = sheet(id, T.nav[id], '', [
     $.view = h('div', { class: 'view' }, canvas, $.lines = h('div', { class: 'marks', 'aria-hidden': 'true' }), $.lost = h('div', { class: 'lost', hidden: true })), $.free = h('div', { class: 'free' }, $.none = h('div', { class: 'none' })),
-    h('div', { class: 'left' }, $.id = h('div', { class: 'id' }), $.bars = h('div', { class: 'bars' }), $.trait = h('div', { class: 'trait' })), h('div', { class: 'right' }, $.nums = h('dl', { class: 'nums' }), $.set = h('div', { class: 'set' })), $.sys = h('div', { class: 'sys', role: 'group' }), $.strip = h('div', { class: 'strip', role: 'group' })]);
+    h('div', { class: 'left' }, $.id = h('div', { class: 'id' }), $.bars = h('div', { class: 'bars' }), $.trait = h('div', { class: 'trait' })), h('div', { class: 'right' }, $.nums = h('dl', { class: 'nums' }), $.set = h('div', { class: 'set' })), $.sys = h('div', { class: 'sys', role: 'group' }), $.kinds = h('div', { class: 'kinds', role: 'group' }), $.strip = h('div', { class: 'strip', role: 'group' })]);
   root.classList.add('room'); root.querySelector('.grow').after(h('nav', { class: 'tools' }, button('', () => go(other), T.nav[other]))); sorry(dead); fill();
   requestAnimationFrame(() => { if (!canvas.isConnected) return; watch?.disconnect(); (watch = new ResizeObserver(measure)).observe($.view); watch.observe($.free); near?.disconnect(); (near = new IntersectionObserver(l => { if (!stage) return; l.at(-1).isIntersecting ? stage.start() : stage.stop(); })).observe(canvas); }); return root;
 }
@@ -44,17 +44,20 @@ const ENGLISH = { anvil: 'Anvil', owl: 'Falcon', rain: 'Flail', wick: 'Wick', he
 function pick(what, v) { at[what] = v; const key = document.activeElement?.dataset?.key; fill(); if (key) $.strip.parentNode.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true }); }
 function fill() {
   const [lang, T] = k.words(), W = WORDS[lang], { h, button, en } = k, S = subject(), ours = side === 'arsenal', all = ours ? OURS : THEIRS, sel = at[side];
-  put($.id, h('div', { class: 'small' }, S.small.map(s => h('span', {}, s))), h('h2', { class: 'zh' + (S.name.length > (lang === 'zh' ? 5 : 9) ? ' long' : '') }, S.name), S.code ? h('div', { class: 'code2' }, h('span', { class: 'zh' }, S.code), en(S.latin)) : null, h('p', {}, S.line));
+  put($.id, h('div', { class: 'small' }, S.small.filter(Boolean).map(s => h('span', {}, s))), h('h2', { class: 'zh' + (S.name.length > (lang === 'zh' ? 5 : 9) ? ' long' : '') }, S.name), S.code ? h('div', { class: 'code2' }, h('span', { class: 'zh' }, S.code)) : null, h('p', {}, S.line));
   put($.bars, S.bars.map(b => h('div', { class: 'b' }, h('div', {}, h('span', { class: 'zh' }, b.name), h('small', {}, b.say)), h('div', { class: 'bar', role: 'img', 'aria-label': `${b.name} ${Math.round(b.k * 100)}%` }, h('i', { style: `width:${b.k * 100}%` })))));
   put($.trait, S.trait ? [h('div', { class: 'k' }, h('span', { class: 'zh' }, S.trait[0])), S.trait[1] ? h('h3', { class: 'zh' }, S.trait[1]) : null, S.trait.slice(2).filter(Boolean).map(s => h('p', {}, s))] : null, S.tale ? h('div', { class: 'tale' }, h('b', {}, W.tale), h('p', {}, S.tale, ' ', h('small', {}, W.taleNote))) : null);
   put($.nums, S.nums.map(([name, v, u, sub]) => h('div', {}, h('dt', {}, name), h('dd', {}, h('span', { class: 'num' }, v), u ? h('small', {}, u) : null), sub ? h('dd', { class: 'sub' }, sub) : null)));
   // which arsenal, or which city's: three or two tabs over the strip
   $.sys.setAttribute('aria-label', ours ? W.sys : W.pickTown); const tab = (key, on, click, ...kids) => h('button', { type: 'button', class: on ? 'on' : '', 'data-key': key, 'aria-pressed': String(on), onclick: click }, ...kids);
-  put($.sys, ours ? ARMS.map(a => tab(a, at.sys === a, () => pick('sys', a), h('b', { class: 'zh' }, T.arsenal[a].mark), h('span', {}, T.arsenal[a].name))) : paired(sel) && !S.dark ? TWO.map(t => tab(t, at.town === t, () => pick('town', t), h('span', {}, W.towns[t]), h('small', {}, W.foe[sel].also[t]))) : null);
-  const mine = k.arsenal() === at.sys, A = T.arsenal[at.sys]; put($.set, ours ? [h('button', { type: 'button', class: 'pick' + (mine ? ' mine' : ' go2'), 'data-key': 'set', 'aria-pressed': String(mine), onclick: () => { k.arsenal(at.sys); pick('sys', at.sys); } }, mine ? W.chosen(A.name) : W.choose(A.name)), h('p', {}, W.same)] : h('p', {}, W.found(all.filter(known).length, all.length)));
-  $.strip.setAttribute('aria-label', ours ? W.pickClass : W.pickFoe); $.strip.style.setProperty('--n', all.length);
-  put($.strip, all.map((kind, i) => { const on = kind === sel, off = ours ? !listed(kind) : !known(kind), id = ours ? `${kind}.${at.sys}` : paired(kind) ? `${kind}.${at.town}` : kind, art = SHAPES[id]; return h('button', { type: 'button', class: (on ? 'on' : '') + (off ? ' off' : ''), 'data-key': kind, 'aria-pressed': String(on), onclick: () => pick(side, kind) },
-    h('i', { style: art ? `-webkit-mask-image:url(${art});mask-image:url(${art})` : '', class: art ? '' : 'nil' }), h('span', { class: 'zh' }, ours ? T.unit[kind][0] : off ? W.blank : W.foe[kind].name), h('small', {}, ours ? (off ? W.empty : T.arsenal[at.sys].short[kind] ?? W.squad[at.sys]) : two(i + 1))); }));
+  put($.sys, ours ? ARMS.map(a => tab(a, at.sys === a, () => pick('sys', a), k.mark(a), h('span', {}, T.arsenal[a].name.split(/(?= Federation)/).map((s, i) => (i ? h('i', {}, s) : s))))) : paired(sel) && !S.dark ? TWO.map(t => tab(t, at.town === t, () => pick('town', t), h('span', {}, W.towns[t]), h('small', {}, W.foe[sel].also[t]))) : null);
+  const mine = k.arsenal() === at.sys, A = T.arsenal[at.sys]; put($.set, ours ? [h('button', { type: 'button', class: 'pick' + (mine ? ' mine' : ' go2'), 'data-key': 'set', 'aria-pressed': String(mine), onclick: () => { k.arsenal(at.sys); pick('sys', at.sys); } }, mine ? T.arsenal.picked : T.arsenal.pick), h('div', { class: 'edge' }, h('b', { class: 'zh' }, A.line), h('small', { class: 'trial' }, W.same), h('p', {}, A.rule))] : h('p', {}, W.found(all.filter(known).length, all.length)));
+  // theirs: the six classes over the strip, each as wide as what stands under it; a class nobody has seen is one broken grey cell and cannot be pressed
+  const wide = l => `grid-column:span ${Math.max(1, l.length)}`; $.kinds.setAttribute('aria-label', W.pickKind); put($.kinds, ours ? null : CLASSES.map(([c, l]) => (l.length ? tab(c, l.includes(sel), () => pick('foes', l[0]), h('span', { class: 'zh' }, W.kinds[c])) : h('span', { class: 'gone' }, h('span', { class: 'zh' }, W.kinds[c]), h('small', {}, W.unseen))))); if (!ours) [...$.kinds.children].forEach((e, i) => { e.style.cssText = wide(CLASSES[i][1]); });
+  $.strip.setAttribute('aria-label', ours ? W.pickClass : W.pickFoe); $.strip.parentNode.style.setProperty('--n', ours ? all.length : CLASSES.reduce((n, [, l]) => n + Math.max(1, l.length), 0));
+  const item = kind => { const on = kind === sel, off = ours ? !listed(kind) : !known(kind), id = ours ? `${kind}.${at.sys}` : paired(kind) ? `${kind}.${at.town}` : kind, art = SHAPES[id] ?? k.shapes[id]; return h('button', { type: 'button', class: (on ? 'on' : '') + (off ? ' off' : ''), 'data-key': kind, 'aria-pressed': String(on), onclick: () => pick(side, kind) },
+    h('i', { style: art ? `-webkit-mask-image:url(${art});mask-image:url(${art})` : '', class: art ? '' : 'nil' }), h('span', { class: 'zh' }, ours ? T.unit[kind][0] : off ? W.blank : W.foe[kind].name), h('small', {}, ours ? (off ? W.empty : T.unit[kind][1]) : two(classOf(kind)[1].indexOf(kind) + 1))); };
+  put($.strip, ours ? all.map(item) : CLASSES.map(([, l]) => (l.length ? l.map(item) : h('i', { class: 'gap', 'aria-hidden': 'true' }))));
   $.strip.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   canvas.setAttribute('aria-label', W.model(S.name)); put($.none, S.empty ? [h('div', { class: 'seal tall' }, W.empty), h('p', {}, S.empty)] : null); $.none.hidden = !S.empty; stand(S);
 }

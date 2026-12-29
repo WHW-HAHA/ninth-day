@@ -13,8 +13,8 @@ const SPOT = CITIES.map(c => at(c.lat, c.lon)), RING = [0, 1, 2, 4, 3, 5, 0], TU
 /** The orientation that puts a place in the middle of the view, north up. */
 const pose = (lat, lon, q = new Quaternion()) => q.setFromAxisAngle(TILT, lat * D).multiply(new Quaternion().setFromAxisAngle(TURN, -lon * D));
 
-/** Two arms of the Line, in the world: it turns with the globe like anything else in the sky. Stood so that from home it runs almost straight, between Tokyo and Shanghai, clear of every lamp and name; 1.26 globes across, so it stays clear of the columns too. */
-const HOOP = (() => { const roll = -12 * D, tilt = -4 * D, s = Math.sin(tilt), back = pose(HOME.lat, HOME.lon).invert(); return [[Math.cos(roll), Math.sin(roll), 0], [-Math.sin(roll) * s, Math.cos(roll) * s, Math.cos(tilt)]].map(a => new Vector3(...a).applyQuaternion(back).multiplyScalar(1.26).toArray().map(n => n.toFixed(5))); })();
+/** Two arms of the Line, in the world: it turns with the globe like anything else in the sky. Stood so that from home it runs steeply up between St Petersburg and Shanghai, clear of every lamp's glow and of every name on all four screens, wherever the slow sway has taken it; 1.26 globes across, so it stays clear of the columns too. */
+const AXES = (() => { const roll = 54 * D, tilt = -12 * D, s = Math.sin(tilt), back = pose(HOME.lat, HOME.lon).invert(); return [[Math.cos(roll), Math.sin(roll), 0], [-Math.sin(roll) * s, Math.cos(roll) * s, Math.cos(tilt)]].map(a => new Vector3(...a).applyQuaternion(back).toArray()); })(), HOOP = AXES.map(a => a.map(n => (n * 1.26).toFixed(5)));
 
 const HEAD = `precision highp float; uniform mat3 uR; uniform vec2 uC, uV; uniform float uS, uDpr, uT; uniform vec3 uSun;
 vec4 put(vec2 p) { return vec4(p.x / uV.x * 2.0 - 1.0, 1.0 - p.y / uV.y * 2.0, 0.0, 1.0); }
@@ -58,6 +58,9 @@ const line = (pts, o) => { const out = []; let s = 0; for (let i = 0; i + 1 < pt
 /** A circle on the ground round a place, from bearing to bearing, degrees clockwise from north. */
 const circle = (q, r, from = 0, to = 360, step = 6) => { const e = unit(cross([0, 1, 0], q)), n = cross(q, e), out = [], m = Math.max(1, Math.round((to - from) / step)); for (let i = 0; i <= m; i++) { const a = (from + (to - from) * i / m) * D, s = Math.sin(r * D), k = Math.cos(r * D); out.push([0, 1, 2].map(j => q[j] * k + (n[j] * Math.cos(a) + e[j] * Math.sin(a)) * s)); } return out; };
 
+/** How wide a ring round a city may be: under half the way to the next lamp, so that one ring never holds two (London and Paris are three degrees apart). part: the share of that way. */
+const reach = (i, r, part = 0.45) => Math.min(r, part * Math.min(...SPOT.map((q, j) => (j === i ? 180 : angle(q, SPOT[i])))));
+
 /** Everything that never changes: the land, the fallen, the steles and their net, the lines between the cities. Same seed, same world. */
 function world() {
   const raw = atob(LAND.bits), bits = Uint8Array.from(raw, c => c.charCodeAt(0)), rnd = random(20350607), far = (v, d) => SPOT.every(q => angle(q, v) > d);
@@ -65,15 +68,16 @@ function world() {
   const dots = []; for (let lat = 89, row = 0; lat > -84; lat -= 0.66, row++) { const n = Math.max(1, Math.round(545 * Math.cos(lat * D))); for (let k = 0; k < n; k++) { const lon = -180 + (k + (row % 2) * 0.5) * 360 / n; if (land(lat, lon)) dots.push(...at(lat, lon)); } }
   const near = new Float32Array(dots.length / 3 * 2).fill(-1), edge = Math.cos(9 * D); SPOT.forEach((q, c) => { const e = unit(cross([0, 1, 0], q)), n = cross(q, e); for (let i = 0, j = 0; i < dots.length; i += 3, j += 2) { if (dots[i] * q[0] + dots[i + 1] * q[1] + dots[i + 2] * q[2] < edge) continue; const v = dots.slice(i, i + 3), d = angle(q, v); if (near[j] >= 0 && near[j + 1] <= d) continue; near[j] = c * 3 + Math.round((Math.atan2(dot(v, e), dot(v, n)) / D - CITIES[c].from + 360) / 120) % 3; near[j + 1] = d; } });      // which front of which city a dot of land lies in, and how many degrees out
   const fallen = [], tone = []; for (let guard = 0; fallen.length < 1928 * 3 && guard < 4e5; guard++) { const lat = -45 + rnd() * 112, lon = -180 + rnd() * 360; if (!land(lat, lon) || rnd() > 0.1 + 0.9 * Math.exp(-(((lat - 30) / 22) ** 2)) || (lat > 59 && lon > -75 && lon < -10)) continue; const v = at(lat, lon); if (!far(v, 3.4)) continue; fallen.push(...v); tone.push(0.28 + 0.62 * rnd(), 4 + 5 * rnd(), rnd(), rnd() < 0.07 ? 1 : 0); }
-  const steles = []; for (let guard = 0; steles.length < 150 && guard < 2e5; guard++) { const lat = -50 + rnd() * 122, lon = -180 + rnd() * 360; if (!land(lat, lon)) continue; const v = at(lat, lon); if (far(v, 12) && !steles.some(q => angle(q, v) < 6.5)) steles.push(v); }
-  const joined = steles.map(() => new Set()); steles.forEach((a, i) => steles.map((b, j) => [angle(a, b), j]).filter(([d, j]) => j !== i && d < 24).sort((p, q) => p[0] - q[0]).slice(0, 2).forEach(([, j]) => { joined[i].add(j); joined[j].add(i); }));
-  const clear = (a, b) => [0.25, 0.5, 0.75].every(t => far(slerp(a, b, t), 11)); joined.forEach((s, i) => { for (const j of s) if (!clear(steles[i], steles[j])) { s.delete(j); joined[j].delete(i); } });                 // no line of its net crosses the Silence of a city either
-  const walks = []; for (let n = 0; n < 40; n++) { const w = [Math.floor(rnd() * steles.length)]; while (w.length < 5) { const next = [...joined[w.at(-1)]].filter(j => !w.includes(j)); if (!next.length) break; w.push(next[Math.floor(rnd() * next.length)]); } if (w.length > 2) walks.push(w.map(i => steles[i])); }
+  // Its steles stand on a grid it laid over the whole planet, by the bearing of the Line (STYLE.md 0.7): great circles through the Line's two ends, and great circles square to it. Apart by 2, 3, 5 and 7 times one length, over and over; four rounds of that close the circle. It joins them along those two directions only, so there is no triangle anywhere in it.
+  const UNIT = 180 / 68, [p, q] = AXES, r = cross(p, q), turns = [], steles = [], rows = new Map(), joined = []; for (let k = 0, i = 0; k < 68; k += [2, 3, 5, 7][i++ % 4]) turns.push(k * UNIT * D);
+  for (const side of [1, -1]) turns.forEach((a, i) => turns.forEach((b, j) => { const k = side * Math.cos(a), n = [Math.sin(b) * k, Math.cos(b) * k, side * Math.sin(a) * Math.cos(b)]; if (Math.hypot(...n) < 1e-6) return; const v = unit([0, 1, 2].map(m => p[m] * n[0] + q[m] * n[1] + r[m] * n[2])); if (!land(Math.asin(v[1]) / D, Math.atan2(v[0], v[2]) / D) || v[1] < -0.77 || !far(v, 12) || steles.some(o => angle(o, v) < 5.2)) return; const id = steles.push(v) - 1; for (const [key, by] of [[`a${i}`, Math.atan2(v.reduce((s, x, m) => s + x * p[m], 0), dot(v, q.map((x, m) => x * Math.cos(a) + r[m] * Math.sin(a))))], [`b${j}`, Math.atan2(dot(v, r), dot(v, q.map((x, m) => x * Math.cos(b) + p[m] * Math.sin(b))))]]) { if (!rows.has(key)) rows.set(key, []); rows.get(key).push([by, id]); } }));
+  const clear = (a, b) => [0.25, 0.5, 0.75].every(t => far(slerp(a, b, t), 11)), walks = [];                 // no line of its net crosses the Silence of a city either
+  for (const row of rows.values()) { row.sort((a, b) => a[0] - b[0]); let run = [row[0][1]]; const end = () => { if (run.length > 2) walks.push(run.slice(0, 5).map(i => steles[i])); }; for (let i = 1; i < row.length; i++) { const [a, b] = [row[i - 1][1], row[i][1]]; if (angle(steles[a], steles[b]) < 25 && clear(steles[a], steles[b])) { joined.push([a, b]); run.push(b); } else { end(); run = [b]; } } end(); }
   const grid = []; for (let la = -60; la <= 60; la += 30) grid.push(...line(Array.from({ length: 73 }, (_, i) => at(la, -180 + i * 5)), { col: COLD, alpha: 0.06, w: 0.8 })); for (let lo = -180; lo < 180; lo += 30) grid.push(...line(Array.from({ length: 35 }, (_, i) => at(-85 + i * 5, lo)), { col: COLD, alpha: 0.06, w: 0.8 }));
-  const lines = []; joined.forEach((s, i) => { for (const j of s) if (j > i) lines.push({ a: steles[i], b: steles[j], col: COLD, alpha: 0.2, w: 0.7 }); });
+  const lines = joined.map(([i, j]) => ({ a: steles[i], b: steles[j], col: COLD, alpha: 0.2, w: 0.7 }));
   const legs = RING.slice(1).map((b, i) => ({ a: SPOT[RING[i]], b: SPOT[b], w: angle(SPOT[RING[i]], SPOT[b]) })); for (const l of legs) lines.push(...line(Array.from({ length: 41 }, (_, i) => slerp(l.a, l.b, i / 40)), { col: LAMP, alpha: 0.5, w: 1, dashed: true }));
-  for (const q of SPOT) lines.push(...line(circle(q, 2.6, 0, 360, 9), { col: LAMP, alpha: 0.5, w: 1 }));
-  return { dots, near, fallen, tone, steles, walks, grid, lines, legs };
+  SPOT.forEach((q, i) => lines.push(...line(circle(q, reach(i, 2.6), 0, 360, 9), { col: LAMP, alpha: 0.5, w: 1 })));
+  return { dots, near, fallen, tone, steles, joined, walks, grid, lines, legs };
 }
 
 /** hooks: pick(cityId | null), lost(gone), moved(labels: [{x, y, on}], centre: {lat, lon}). layout comes from the page: { w, h, cx, cy, r, near: { cx, cy } } in CSS pixels. */
@@ -113,8 +117,8 @@ export function createGlobe(canvas, hooks) {
   const nearest = p => { let best = null, d = 30; CITIES.forEach((c, i) => { const s = project(i), g = Math.hypot(s.x - p[0], s.y - p[1]); if (s.z > 0.02 && g < d) { d = g; best = c.id; } }); return best; };
   /** The rings that depend on the war and on the choice: red round the city under attack, the three fronts round the chosen one. */
   function mark(state) {
-    const say = `${attack}|${chosen}|${chosen >= 0 ? state.cities[chosen].fronts.map(f => f.state) : ''}`; if (say === marked) return; marked = say; const p = []; if (attack >= 0) p.push(...line(circle(SPOT[attack], 4), { col: ALARM, alpha: 0.95, w: 1.6 }));
-    if (chosen >= 0) state.cities[chosen].fronts.forEach((f, i) => { const from = CITIES[chosen].from - 50 + i * 120; p.push(...line(circle(SPOT[chosen], 5.8, from, from + 100, 5), { col: f.state === 'held' ? LAMP : ALARM, alpha: f.state === 'held' ? 0.9 : 1, w: 2.4 })); });
+    const say = `${attack}|${chosen}|${chosen >= 0 ? state.cities[chosen].fronts.map(f => f.state) : ''}`; if (say === marked) return; marked = say; const p = []; if (attack >= 0) p.push(...line(circle(SPOT[attack], reach(attack, 4)), { col: ALARM, alpha: 0.95, w: 1.6 }));
+    if (chosen >= 0) state.cities[chosen].fronts.forEach((f, i) => { const from = CITIES[chosen].from - 50 + i * 120; p.push(...line(circle(SPOT[chosen], reach(chosen, 5.8, 0.84), from, from + 100, 5), { col: f.state === 'held' ? LAMP : ALARM, alpha: f.state === 'held' ? 0.9 : 1, w: 2.4 })); });
     marks.geometry.dispose(); marks.geometry = ribbons(p.length ? p : [{ a: SPOT[0], b: SPOT[0], col: ALARM, alpha: 0 }]);
   }
   /** What moves by the clock alone: lights travelling along the net, convoys on the supply ring. */
@@ -123,7 +127,7 @@ export function createGlobe(canvas, hooks) {
     trips.forEach((s, i) => sp.set(slerp(s.a, s.b, (s.from + t / (s.w * 2600)) % 1), (still + PULSES + i) * 3)); sparks.geometry.attributes.position.needsUpdate = sparks.geometry.attributes.aCol.needsUpdate = true;
   }
   return {
-    get lost() { return !gl || gl.getContext().isContextLost(); }, info: () => ({ calls: gl?.info.render.calls ?? 0, triangles: gl?.info.render.triangles ?? 0, points: gl?.info.render.points ?? 0, land: W.dots.length / 3, fallen: W.fallen.length / 3, steles: still, zoom: eye.zoom, chosen: CITIES[chosen]?.id ?? null, size: [canvas.width, canvas.height] }),
+    get lost() { return !gl || gl.getContext().isContextLost(); }, info: () => ({ calls: gl?.info.render.calls ?? 0, triangles: gl?.info.render.triangles ?? 0, points: gl?.info.render.points ?? 0, land: W.dots.length / 3, fallen: W.fallen.length / 3, steles: still, net: W.joined, zoom: eye.zoom, chosen: CITIES[chosen]?.id ?? null, size: [canvas.width, canvas.height] }),
     layout(next, dpr) { const first = L.w === 1; L = next; U.uV.value.set(L.w, L.h); U.uDpr.value = dpr; U.uU.value = L.r / SHEET; gl?.setPixelRatio(dpr); gl?.setSize(L.w, L.h, false); if (first) settle(); else if (!free()) { const c = chosen >= 0 ? L.near : L; eye.cx = c.cx; eye.cy = c.cy; } },
     choose(id) { chosen = id ? CITIES.findIndex(c => c.id === id) : -1; touched = -Infinity; spin.set(0, 0); if (calm.matches) settle(); }, settle,
     war(state) { attack = CITIES.findIndex(c => c.id === state.offensive.city); const h = state.date, hour = h / 3600e3 % 24, n = (h - Date.UTC(new Date(h).getUTCFullYear(), 0, 0)) / 864e5; U.uSun.value.set(...at(23.44 * Math.sin(2 * Math.PI * (284 + n) / 365), (12 - hour) * 15)); state.cities.forEach((c, i) => { lampOn[i * 2 + 1] = c.state === 'fallen' ? 0 : 1; }); const s = [...lampOn].join(); if (s !== sign) { sign = s; lamps.geometry.attributes.aOne.needsUpdate = true; } state.cities.forEach((c, i) => c.fronts.forEach((f, n) => { U.uReach.value.set(c.state === 'fallen' ? [0, 0] : [f.state === 'lost' ? 2.6 : 2.6 + f.hold * 0.05, f.state === 'held' ? 0 : 1.5], (i * 3 + n) * 2); })); mark(state); },

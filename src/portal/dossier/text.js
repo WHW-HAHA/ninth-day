@@ -1,7 +1,7 @@
 // Words of the two showrooms (军械, 档案收录). Numbers come in from numbers.js; whatever is not in the rules stands under "tale" (设定) and the page prints it in a box of its own.
 // Names, models and arsenals that the rest of the portal uses too are in ../text.js. New characters in the serif face: python src/portal/dossier/font.py.
 const zh = {
-  sys: '军械体系', choose: n => `选定${n}`, chosen: n => `已选定${n}`, same: '三个体系现在只差在外形，规则里的数值一样。',
+  sys: '联邦', same: '还没接进对局',
   bars: { fire: '火力', guard: '防护', move: '机动', harm: '威胁', tough: '耐打', speed: '速度' }, per: '以最强的一种为满格',
   said: {
     fire: b => `每秒伤害 ${b.a} · 半径 ${b.b} 米`, guard: b => `顶得住 ${b.a.toLocaleString('en-US')} 伤害`, move: b => `每小时 ${b.a} 公里`,
@@ -11,9 +11,9 @@ const zh = {
   num: { range: ['射程', '米'], ammo: ['弹药', '发'], crew: ['乘员', '人'], men: ['人数', '人'], price: ['呼叫战功', ''], n: ['成群数量', ''], speed: ['速度', '公里/时'], wave: ['首见', '波'], where: ['哪座城', ''] },
   sub: { least: n => `${n} 米以内打不到`, clear: n => `一炮穿过 ${n} 米`, shot: s => (s >= 1 ? `每 ${s} 秒一发` : `每秒 ${Math.round(1 / s * 10) / 10} 发`), rifle: '全队合计', board: '叫它来的小队自己上车', most: (n, u) => `全场最多 ${n} ${u}`, free: '开局就是，不用叫' },
   nth: n => `第 ${n}`, after: '波之后', every: '每条街', towns: { shanghai: '上海', tokyo: '东京', block8: '第八街区' },
-  trait: '关键特性', counter: '对付它', tale: '设定', taleNote: '写在档案里，不进规则。', name: '代号',
-  empty: '未列装', emptyLine: m => `型号已经定了：${m}。车还没造出来，这里先空着。`, emptyNote: '造好以后，数字补在这里。',
-  class: { anvil: '主战坦克', owl: '武装直升机', rain: '火箭炮', wick: '特种部队', herd: '步兵战车', mule: '吉普车' }, squad: { cn: '特战小队', us: '特种小队', ru: '特种小队' },
+  trait: '关键特性', counter: '对付它', tale: '设定', now: '现用占位：', taleNote: '写在档案里，不进规则。', name: '代号',
+  empty: '未列装', emptyLine: '外形还在设计，这里先空着。', emptyNote: '造好以后，数字补在这里。',
+  class: { anvil: '主战坦克', owl: '武装直升机', rain: '火箭炮', wick: '特种部队', herd: '步兵战车', mule: '吉普车' },
   line: { anvil: '堵住路口。一炮打穿一条街。', owl: '哪里危急，飞去哪里。', rain: '停在后方，把远处的尸潮削薄。', wick: '四个人。修路障，点灯，叫来重装备。', herd: '把步兵送上街。', mule: '跑得最快的那一辆。' },
   does: {
     anvil: u => ['霰弹', `正前方 ${u.ability.range} 米扫出一扇弹丸，最前面 ${u.ability.rows} 排倒下。带 ${u.charges} 次。`], rain: u => ['齐射', `箱里剩下的火箭一口气打光，落点散开到 ${u.ability.wide} 倍宽。`],
@@ -29,12 +29,12 @@ const zh = {
     'charger.shanghai': ['三块黑板', '额前撞板'], 'charger.tokyo': ['三块黑板', '獠牙'], 'siege.shanghai': ['背上方碑', '补上的牙'], 'siege.tokyo': ['肩上方碑', '方柱前肢'],
   },
   tales: {
-    'anvil.cn': '99 式 · 五〇改。140 毫米炮，炮塔里没有人。', 'anvil.us': 'M1A2 · 五〇改。弹药全在车尾，殉爆朝外泄。', 'anvil.ru': 'T-90M · 五〇改。152 毫米炮，头上焊一座钢笼。',
+    'anvil.cn': '99A 式 · 五〇改。140 毫米炮，炮塔里没有人。', 'anvil.us': 'M1A2 · 五〇改。弹药全在车尾，殉爆朝外泄。', 'anvil.ru': 'T-90M · 五〇改。152 毫米炮，头上焊一座钢笼。',
     'rain.cn': 'PHL-16 · 五〇改。四轴八轮，两只四联箱。', 'rain.us': 'M142 · 五〇改。一口六管方箱，自己吊装。', 'rain.ru': '「龙卷风-G」· 五〇改。三十二根粗管，两道铁箍。',
     'owl.cn': '直-10 · 五〇改。尾桨收进一只大环里。', 'owl.us': 'AH-64E · 五〇改。旋翼顶上一只雷达鼓。', 'owl.ru': '卡-52 · 五〇改。两层旋翼，没有尾桨。',
     'wick.cn': 'QBZ-191 步枪。机枪手背着六管机枪。', 'wick.us': 'M4A1 步枪。机枪手背着六管机枪。', 'wick.ru': 'AK-12 步枪。机枪手背着六管机枪。',
   },
-  no: (n, all) => `编号 ${n} / ${all}`, blank: '未收录', blankLine: '还没有人带回它的样子。在街上遇到一次，就会收进来。', found: (n, all) => `已收录 ${n} / ${all}`, unknown: '未知',
+  no: (n, all) => `${n} / ${all}`, kinds: { infected: '感染者', mutant: '变异兽', weapon: '生物兵器', machine: '机械', fused: '生物机械', chief: '首领' }, unseen: '未证实', pickKind: '敌人的六个类别', blank: '未收录', blankLine: '还没有人带回它的样子。在街上遇到一次，就会收进来。', found: (n, all) => `已收录 ${n} / ${all}`, unknown: '未知',
   foe: {
     walker: { name: '行尸', also: '奔袭者', line: '尸潮的主体。朝听不见低鸣的地方走，跑得快的在前面。', unit: '同屏最多', do: n => `别让它们贴身。远处先削，路障挡住，漏进来的交给步枪。第 ${n.runners} 波起有奔袭者。` },
     brute: { name: '巨汉', line: '很硬，专砸路障。', unit: '一波最多', do: n => `子弹打在它身上只算 ${Math.round(n.hide * 100)}%。用铁砧的主炮，${n.bars.tough.a} 发放倒。` },
@@ -48,7 +48,7 @@ const zh = {
 };
 
 const en = {
-  sys: 'Arsenal', choose: n => `CHOOSE ${n}`, chosen: n => `${n} CHOSEN`, same: 'For now the three arsenals differ only in shape. Their numbers in the rules are the same.',
+  sys: 'Federation', same: 'Not in the game yet',
   bars: { fire: 'Fire', guard: 'Protection', move: 'Mobility', harm: 'Threat', tough: 'Toughness', speed: 'Speed' }, per: 'Full bar: the strongest of its kind',
   said: {
     fire: b => `${b.a} damage/s · ${b.b} m radius`, guard: b => `withstands ${b.a.toLocaleString('en-US')} damage`, move: b => `${b.a} km/h`,
@@ -58,10 +58,10 @@ const en = {
   num: { range: ['Range', 'm'], ammo: ['Ammunition', 'rounds'], crew: ['Crew', ''], men: ['Soldiers', ''], price: ['Merit to call', ''], n: ['Numbers', ''], speed: ['Speed', 'km/h'], wave: ['First seen', ''], where: ['Where', ''] },
   sub: { least: n => `cannot hit within ${n} m`, clear: n => `one shell goes through ${n} m`, shot: s => (s >= 1 ? `one every ${s} seconds` : `${Math.round(1 / s * 10) / 10} a second`), rifle: 'for the whole squad', board: 'the squad that calls it gets in', most: n => `${n} at most on the field`, free: 'you start as one' },
   nth: n => `Wave ${n}`, after: 'and after', every: 'Every street', towns: { shanghai: 'Shanghai', tokyo: 'Tokyo', block8: 'Block 8' },
-  trait: 'Key feature', counter: 'Against it', tale: 'Background', taleNote: 'On file only. Not in the rules.', name: 'Code name',
-  empty: 'NOT YET IN SERVICE', emptyLine: m => `The model is settled: ${m}. It has not been built yet, so the floor is empty.`, emptyNote: 'Its numbers go here once it is built.',
-  class: { anvil: 'Main battle tank', owl: 'Attack helicopter', rain: 'Rocket artillery', wick: 'Special forces', herd: 'Infantry fighting vehicle', mule: 'Utility vehicle' }, squad: { cn: 'Fire Team', us: 'Fire Team', ru: 'Fire Team' },
-  line: { anvil: 'Plugs the street. One shell goes the length of a block.', owl: 'Goes where it burns.', rain: 'Stands well back and thins them far out.', wick: 'Four people. They repair, relight and call in the heavy units.', herd: 'Brings the infantry in.', mule: 'The fastest thing on wheels.' },
+  trait: 'Key feature', counter: 'Against it', tale: 'Background', now: 'Stand-in for now: ', taleNote: 'On file only. Not in the rules.', name: 'Code name',
+  empty: 'NOT YET IN SERVICE', emptyLine: 'Its shape is still being designed, so the floor is empty.', emptyNote: 'Its numbers go here once it is built.',
+  class: { anvil: 'Main battle tank', owl: 'Attack helicopter', rain: 'Rocket artillery', wick: 'Special forces', herd: 'Infantry fighting vehicle', mule: 'Utility vehicle' },
+  line: { anvil: 'Plugs the street. One shell goes the length of a block.', owl: 'Goes where it burns.', rain: 'Stands well back and thins them far out.', wick: 'Four soldiers. They repair, relight and call in the heavy units.', herd: 'Brings the infantry in.', mule: 'The fastest thing on wheels.' },
   does: {
     anvil: u => ['Canister', `A fan of shot ${u.ability.range} m to the front. The first ${u.ability.rows} rows go down. ${u.charges} charges.`], rain: u => ['Salvo', `Every rocket left in the pod at once, spread ${u.ability.wide} times as wide.`],
     wick: u => ['Squad Fire', `The minigun fires for ${u.ability.time} seconds, with the launcher and the drone. ${u.charges} charges.`], owl: u => ['Rocket Pods', `${u.ability.count} rockets, one after another, into one place up to ${u.ability.range} m away. ${u.charges} charges.`],
@@ -81,7 +81,7 @@ const en = {
     'owl.cn': 'Z-10, 2050 refit. The tail rotor sits inside a ring.', 'owl.us': 'AH-64E, 2050 refit. A radar drum above the rotor.', 'owl.ru': 'Ka-52, 2050 refit. Two rotors and no tail rotor.',
     'wick.cn': 'QBZ-191 rifles. The gunner carries a six-barrel gun.', 'wick.us': 'M4A1 rifles. The gunner carries a six-barrel gun.', 'wick.ru': 'AK-12 rifles. The gunner carries a six-barrel gun.',
   },
-  no: (n, all) => `File ${n} / ${all}`, blank: 'NOT ON FILE', blankLine: 'Nobody has brought back a picture. Meet it once on the street and it will be filed here.', found: (n, all) => `${n} of ${all} on file`, unknown: 'Unknown',
+  no: (n, all) => `${n} / ${all}`, kinds: { infected: 'Infected', mutant: 'Mutants', weapon: 'Bioweapons', machine: 'Machines', fused: 'Biomachines', chief: 'Chiefs' }, unseen: 'Unconfirmed', pickKind: 'The six classes of the enemy', blank: 'NOT ON FILE', blankLine: 'Nobody has brought back a picture. Meet it once on the street and it will be filed here.', found: (n, all) => `${n} of ${all} on file`, unknown: 'Unknown',
   foe: {
     walker: { name: 'Walker', also: 'Runner', line: 'The body of the horde. It walks to where the Hum cannot be heard. The fast ones come first.', unit: 'on screen at most', do: n => `Keep them off you. Thin them far out, hold the barricade, leave the rest to rifles. Runners from wave ${n.runners}.` },
     brute: { name: 'Brute', line: 'Hard to stop. Breaks barricades.', unit: 'in one wave at most', do: n => `Bullets do ${Math.round(n.hide * 100)}% to it. Use the Anvil's gun: ${n.bars.tough.a} shells.` },
@@ -97,6 +97,6 @@ export const WORDS = { zh, en };
 
 /** Every character set in the serif face, beyond those the portal has already (src/portal/fonts.json). */
 export function serif() {
-  const all = []; for (const t of [zh, en]) all.push(t.choose(''), t.chosen(''), Object.values(t.bars), Object.values(t.num).map(n => n[0]), Object.values(t.towns), t.every, t.trait, t.counter, t.empty, Object.values(t.squad), Object.values(t.does).map(f => f({ ability: {}, charges: 0 })[0]), Object.values(t.marks), t.blank, t.unknown, t.lost, t.nth(0), Object.values(t.foe).map(f => [f.name, typeof f.also === 'object' ? Object.values(f.also) : f.also ?? '']));
+  const all = []; for (const t of [zh, en]) all.push(Object.values(t.class), Object.values(t.kinds), Object.values(t.bars), Object.values(t.num).map(n => n[0]), Object.values(t.towns), t.every, t.trait, t.counter, t.empty, Object.values(t.does).map(f => f({ ability: {}, charges: 0 })[0]), Object.values(t.marks), t.blank, t.unknown, t.lost, t.nth(0), Object.values(t.foe).map(f => [f.name, typeof f.also === 'object' ? Object.values(f.also) : f.also ?? '']));
   return [...new Set(all.flat(9).join(''))].sort().join('');
 }
