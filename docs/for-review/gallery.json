@@ -104,5 +104,41 @@
   "portal-c145": [
     "c145/v3*",
     "c141/v2_after*"
+  ],
+  "gates-c143": [
+    "c143/pair_v2*",
+    "c143/pair_v3*"
+  ],
+  "siege-recovery-c149": [
+    "c149/siege_compare*",
+    "c149/siege_inside*",
+    "c149/page_*",
+    "c149/panel_*after_v2*"
+  ],
+  "sea-gates-c150": [
+    "c134/v4-*",
+    "c134/v5-*"
+  ],
+  "rings-c151": [
+    "c151/*"
+  ],
+  "rubble-c152": [
+    "c152/v2_*"
+  ],
+  "start-victory-c154": [
+    "c154/compare_*",
+    "c154/v5_*",
+    "c154/v3_*",
+    "c154/v4_*"
+  ],
+  "portal-factory-c156": [
+    "c156/v1_pair_*"
+  ],
+  "city-c114-r4": [
+    "c114/v4_compare*",
+    "c114/v4_wood_*",
+    "c114/v4_stopped*",
+    "c114/v4_lowering*",
+    "c114/v4r4_*"
   ]
 }
