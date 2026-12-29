@@ -1,5 +1,5 @@
 // The portal page: opening, sign-on, globe, city card, archive; the two showrooms (军械, 档案收录) are in dossier/ and load when they are first opened. Words in text.js, numbers from war.js, the picture in globe.js, the look in portal.css.
-import { TEXT, INTRO_EN, clock, num } from './text.js'; import { state as warAt, CITIES, STOCK, SERVED } from './war.js'; import { createGlobe } from './globe.js'; import FONT from './fonts.json'; import SHAPES from './silhouettes.json'; import { WebGLRenderer } from 'three';
+import { TEXT, INTRO_EN, clock, num } from './text.js'; import { state as warAt, CITIES, STOCK, SERVED } from './war.js'; import { YEAR } from '../shared/night.js'; import { flag } from '../shared/flag.js'; import { createGlobe } from './globe.js'; import FONT from './fonts.json'; import SHAPES from './silhouettes.json'; import { WebGLRenderer } from 'three';
 
 // What this browser remembers. Where it may not store anything (a private window, some browsers with a file from the disk) the page keeps its own notes, and leaves them in this entry of the window's history: a reload or the way back from the game finds them, and they are gone with the window.
 const notes = (() => { try { return { ...history.state?.ls }; } catch { return {}; } })(), keep = (k, v) => {
@@ -29,10 +29,10 @@ const after = (s, stops) => s.match(new RegExp(`[^${stops}]*[${stops}]|[^${stops
 const name = id => T.city[id][0], no = id => CITIES.find(c => c.id === id).no;
 /** The lamps of the six cities, or of one federation (fed). Under the six run three brackets, one for each federation: s begins one, e ends it. */
 const lampRow = (act, cls = '', fed = null) => h('div', { class: 'lamps ' + cls, role: 'group' }, CITIES.filter(c => !fed || c.fed === fed).map((c, i, all) => h(act ? 'button' : 'span', { class: (all[i - 1]?.fed !== c.fed ? 's ' : '') + (all[i + 1]?.fed !== c.fed ? 'e' : ''), ...(act ? { type: 'button', 'data-lamp': c.id, 'aria-label': `${c.no} ${name(c.id)}`, onclick: () => choose(c.id) } : { 'data-lamp': c.id }) }, h('i'), h('b', {}, c.no))));
-/** The mark of a federation: one solid shape with one gap two cells wide, as a stencil leaves it: a wedge in two tiers, a block and its bar, a disc parted down the middle; round it a frame one cell thick. Shapes, not letters, so it reads the same in every language and never like a city's numeral. Drawn on a square of 14: it is sharp where a side is a whole number of 14 device pixels (portal.css, --badge). */
-const SIGN = { cn: 'M5 3h4l1.125 3h-6.25zM3.125 8h7.75L12 11H2z', us: 'M2 4h6v6H2zM10 4h2v6h-2z', ru: 'M6 2.1A5 5 0 0 0 6 11.9zM8 2.1A5 5 0 0 1 8 11.9z' }, mark = (k, cls = '') => { const e = h('span', { class: 'mark ' + cls, role: 'img', 'aria-label': T.arsenal[k].name, 'data-mark': k }); e.innerHTML = `<svg viewBox="0 0 14 14" aria-hidden="true"><path class="rim" fill-rule="evenodd" d="M0 0h14v14H0zM1 1v12h12V1z"/><path d="${SIGN[k]}"/></svg>`; return e; };
-/** What stands on the tab of a federation: its mark and its name; a phone leaves out the word in <i>. */
-const fed = k => [mark(k), h('span', {}, T.arsenal[k].name.split(/(?= Federation)/).map((s, i) => (i ? h('i', {}, s) : s)))];
+/** The flag of a federation (src/shared/flag.js), as the owner drew it: on the player's plate and beside the name on the sign-on, nowhere else. */
+const banner = (k, cls) => { const e = h('template'); e.innerHTML = flag(k, T.arsenal[k].name, cls); return e.content.firstChild; };
+/** What stands on the tab of a federation: its name alone, a flag would be too small to read there; a phone leaves out the word in <i>. */
+const fed = k => [h('span', {}, T.arsenal[k].name.split(/(?= Federation)/).map((s, i) => (i ? h('i', {}, s) : s)))];
 const plate = (cls = '') => h('span', { class: 'plate ' + cls, 'aria-hidden': 'true' }, '8');            // a house number: Block 8 belongs to no city, so it has no lamp and no roman numeral
 const toBlock = (cls, ...kids) => h('a', { class: cls, 'data-way': 'train', href: play('block8'), onclick: () => { keep('ls.trained', '1'); keep('ls.intro', '1'); } }, ...kids);
 const topBar = (...right) => h('header', { class: 'top' }, h('div', { class: 'brand' }, h('span', { class: 'zh' }, T.title), en(T.latin)), ...right);
@@ -40,17 +40,16 @@ const languages = () => h('div', { class: 'langs' }, ['zh', 'en'].map((l, i) => 
 
 // ---------------------------------------------------------------- the globe screen
 function home() {
-  const stat = k => { const [a, b] = T.stats[k]; return h('div', { class: 'stat ' + k }, h('div', { class: 'lab' }, h('i'), h('span', { class: 'zh' }, a), en(b), k === 'fallen' ? null : h('small', { class: 'trial' }, T.sample)), h('div', { class: 'val' }, $['n_' + k] = h('span', { class: 'num' }), $['u_' + k] = h('span', { class: 'unit' })), $['s_' + k] = h('div', { class: 'sub' }), k === 'alive' ? h('div', { class: 'relit' }, $.relit = h('span', { class: 'num' }), h('span', { class: 'zh' }, T.relit[0]), en(T.relit[1]), $.today = h('span', { class: 'up' })) : null); };
-  const day = T.day(812), root = h('section', { id: 'home', class: 'screen' },
-    topBar(h('i', { class: 'rule' }), h('div', { class: 'day' }, h('span', { class: 'd0' }, day[0]), $.day = h('span', { class: 'num' }), h('span', { class: 'd1' }, day[2]), $.stamp = h('span', { class: 'en stamp' })), lampRow(true, 'nav'), h('i', { class: 'rule' }),
+  const [d0, , d1] = T.day(0), [game, nth] = d0.split(' · '), root = h('section', { id: 'home', class: 'screen' },
+    topBar(h('i', { class: 'rule' }), h('div', { class: 'day' }, h('span', { class: 'd0' }, h('i', {}, game + ' · '), nth), $.day = h('span', { class: 'num' }), h('span', { class: 'd1' }, d1), $.stamp = h('span', { class: 'en stamp' })), lampRow(true, 'nav'), h('i', { class: 'rule' }),
       h('nav', { class: 'tools' }, button('', () => go('archive'), T.nav.archive), button('', () => go('arsenal'), T.nav.arsenal), button('', () => go('foes'), T.nav.foes), languages())),
     h('div', { class: 'stage' }),
     h('div', { class: 'panel' },
       toBlock('drill' + (trained() ? '' : ' first'), plate(), h('span', { class: 'what' }, h('span', { class: 'n' }, h('span', { class: 'zh' }, `${T.train.head} · ${T.train.block}`), en(T.train.en)), h('span', { class: 'tell' }, after(T.train.line, '，').map(s => h('span', {}, s))), h('b', {}, trained() ? T.train.again : T.train.first))),
-      h('div', { class: 'stats' }, ['fallen', 'alive', 'fighting', 'forging'].map(stat)),
+      h('div', { class: 'stats' }, h('div', { class: 'stat' }, h('div', { class: 'lab' }, h('i'), h('span', { class: 'zh' }, T.relit[0]), en(T.relit[1]), h('small', { class: 'trial' }, T.sample)), h('div', { class: 'val' }, $.relit = h('span', { class: 'num' }), $.today = h('span', { class: 'up' })), $.lit = h('div', { class: 'sub' }))),      // one figure, the only one that never falls (GD-132)
       h('div', { class: 'feed' }, $.fold = h('button', { type: 'button', class: 'head', 'aria-expanded': String(unfolded), onclick: () => { unfolded = !unfolded; root.classList.toggle('unfolded', unfolded); $.fold.setAttribute('aria-expanded', String(unfolded)); put($.more, unfolded ? T.feed.less : T.feed.more); if (unfolded && phone.matches) $.fold.scrollIntoView({ block: 'start' }); } }, h('span', { class: 'zh' }, T.feed.head), en(T.feed.en), $.issue = h('span', { class: 'no' }), $.more = h('span', { class: 'more' }, unfolded ? T.feed.less : T.feed.more)), $.feed = h('div', { class: 'list' })),
       h('div', { class: 'oath' }, h('p', {}, T.oath[0]), h('p', {}, T.oath[1]), h('p', { class: 'lamp' }, T.oath[2]), h('span', { class: 'en' }, T.oath[3])),
-      button('me', () => { draft = { ...me }; go('login'); }, mark(me.arsenal), h('span', { class: 'who' }, h('span', { class: 'n' }, me.name || T.unnamed), h('span', { class: 'r' }, T.me(me.name, T.arsenal[me.arsenal].name)))),
+      button('me', () => { draft = { ...me }; go('login'); }, banner(me.arsenal, 'own'), h('span', { class: 'who' }, h('span', { class: 'n' }, me.name || T.unnamed), h('span', { class: 'r' }, T.me(me.name, T.arsenal[me.arsenal].name)))),
       $.card = h('article', { class: 'card', hidden: true }), $.entry = h('div', { class: 'entry', hidden: true })),
     $.nogl = h('div', { class: 'nogl', role: 'status', hidden: !globe.lost }, h('span', { class: 'zh' }, T.nogl[0]), h('p', {}, T.nogl[1])), $.hint = h('div', { class: 'hint' }, T.hint), $.coord = h('div', { class: 'coord en' }), h('div', { class: 'demo' }, T.demo),
     h('footer', { class: 'alert' }, h('div', { class: 'now' }, h('div', { class: 'stripe' }), h('span', { class: 'zh' }, T.offensive.head), en(T.offensive.en), $.target = h('span', { class: 'city' }), $.count = h('span', { class: 'num' }), h('span', { class: 'left' }, T.offensive.left), $.go = button('go', () => choose(war.offensive.city), T.offensive.go), $.closed = h('span', { class: 'closed' }, T.offensive.closed)),
@@ -64,15 +63,14 @@ function bulletin(r) {                                                          
 function cardOf(id) {
   shownCard = cardSign(); const held = document.activeElement?.dataset?.way;
   const c = war.cities.find(q => q.id === id), i = CITIES.findIndex(q => q.id === id), t = T.city[id], hot = war.offensive.city === id;
-  const block = (cls, head, ...rest) => h('div', { class: 'part ' + cls }, h('div', { class: 'k' }, ...head), ...rest), bar = v => h('div', { class: 'bar' + (v < 45 ? ' low' : '') }, h('i', { style: `width:${v}%` }));
+  const block = (cls, head, ...rest) => h('div', { class: 'part ' + cls }, h('div', { class: 'k' }, ...head), ...rest);
   $.card.replaceChildren(...[h('div', { class: 'part who' }, h('div', { class: 'side' }, T.card.side(i + 1, c.no)), seal(c.state), h('h2', { class: 'zh' + (t[0].length > 10 ? ' long' : '') }, t[0]), h('div', { class: 'sub' }, [t[1], t[2], T.arsenal[CITIES[i].fed].name].filter(Boolean).map((s, n) => h('span', {}, n ? '· ' : '', s, ' ')), hot ? h('span', {}, '· ', $.left = h('span', { class: 'num' })) : ($.left = null)), button('shut', () => choose(null), T.nav.close)),
     T.level[id] ? block('level', [h('span', { class: 'zh' }, T.level[id][0]), en(T.level[id][1]), h('small', { class: 'end' }, T.card.level)], h('p', {}, T.level[id][2])) : null,
-    block('silence', [h('span', { class: 'zh' }, T.card.silence[0]), en(T.card.silence[1]), h('span', { class: 'num' + (c.silence < 45 ? ' alarm' : '') }, String(c.silence)), h('small', {}, '/ 100')], bar(c.silence)),
     block('stock', [h('span', { class: 'zh' }, T.card.stock[0]), en(T.card.stock[1]), h('small', { class: 'end' }, T.card.people(c.people))], STOCK.map(s => !SERVED.includes(s) ? h('div', { class: 'st idle' }, h('b', {}, T.unit[s][0], h('small', {}, T.unit[s][1])), h('i'), h('span', {}, T.entry.idle)) : h('div', { class: 'st' }, h('b', {}, T.unit[s][0], h('small', {}, T.unit[s][1])), h('div', { class: 'bar' + (c.stock[s] < 30 ? ' low' : '') }, h('i', { style: `width:${c.stock[s]}%` })), h('span', { class: 'num' + (c.stock[s] < 30 ? ' alarm' : '') }, String(c.stock[s]))))),
     block('fronts', pair(T.card.fronts), h('div', { class: 'fr' }, c.fronts.map((f, n) => h('div', { class: f.state }, h('b', {}, T.fronts[id][n]), h('span', { class: 'num' }, String(f.hold)), ' ', T.card.state[f.state]))))].filter(Boolean));
   const link = c.open ? play(id) : null, calm = !war.offensive.city;                          // one solid block of lamp colour on the page: 守城 here if this is the city under attack or none is, otherwise 前往 in the bar below
   const way = (kind, note, href) => { const kids = [h('span', { class: 'zh' }, T.entry[kind][0]), h('span', { class: 'say' }, en(T.entry[kind][1]), h('b', {}, note))]; return kind === 'forge' ? h('a', { class: 'btn work', 'data-way': kind, href, onclick: () => keep('ls.lang', lang) }, ...kids) : kind === 'front' ? h('button', { type: 'button', class: 'btn later', 'data-way': kind, onclick: () => explain(kind) }, ...kids) : href ? h('a', { class: 'btn on' + (hot || calm ? ' solid' : ''), 'data-way': kind, href }, ...kids) : h('button', { type: 'button', class: 'btn closed', 'data-way': kind, disabled: true }, ...kids); };
-  $.entry.replaceChildren(h('div', { class: 'for' }, T.entry.chosen, h('b', {}, `${c.no} ${t[0]}`), T.entry.note(c.silence, hot)),
+  $.entry.replaceChildren(h('div', { class: 'for' }, T.entry.chosen, h('b', {}, `${c.no} ${t[0]}`), T.entry.note(hot)),
     h('div', { class: 'btns' }, way('defend', link ? T.level[id][0] : T.entry.closed, link), way('front', T.seal.building[1]), way('forge', T.entry.works, works(id))));
   if (held) $.entry.querySelector(`[data-way=${held}]`)?.focus({ preventScroll: true }); trim();
 }
@@ -95,9 +93,9 @@ function intro() {
 }
 function showLine(n) { opening = Math.min(n, T.intro.lines.length); clearTimeout(openTimer); if (opening < T.intro.lines.length && !time.held) openTimer = setTimeout(() => screen === 'intro' && showLine(opening + 1), LINE_MS); show(); }
 
-/** The three federations side by side: mark, name, its cities' lamps, the outlines of the same three machines, and the one line in which its rules differ. On a phone held upright the three buttons are a row of tabs, and only the chosen one is open under them (portal.css). */
+/** The three federations side by side: flag, name, its cities' lamps, the outlines of the same three machines, and the one line in which its rules differ. On a phone held upright the three buttons are a row of tabs, and only the chosen one is open under them (portal.css). */
 const columns = (picked, pick) => h('div', { class: 'arsenal' }, ARMS.map(k => { const a = T.arsenal[k], on = picked === k; return h('div', { class: 'ar' + (on ? ' sel' : ''), 'data-arsenal': k },
-  h('div', { class: 'head' }, mark(k, 'big'), h('div', { class: 'about' }, h('h3', {}, a.name), en(a.en), lampRow(false, 'own', k))),
+  h('div', { class: 'head' }, banner(k, 'big'), h('div', { class: 'about' }, h('h3', {}, a.name), en(a.en), lampRow(false, 'own', k))),
   h('div', { class: 'shapes', 'aria-hidden': 'true' }, ['anvil', 'owl', 'rain'].map(u => h('span', {}, h('i', { style: `-webkit-mask-image:url(${SHAPES[`${u}.${k}`]});mask-image:url(${SHAPES[`${u}.${k}`]})` }), h('small', {}, T.unit[u][0])))),
   h('div', { class: 'edge' }, h('b', { class: 'zh' }, a.line), h('small', { class: 'trial' }, T.arsenal.trial), h('p', {}, a.rule)),
   h('button', { type: 'button', class: 'pick', 'aria-pressed': String(on), onclick: () => pick(k) }, h('span', { class: 'tab' }, fed(k)), h('span', { class: 'word' }, on ? T.arsenal.picked : T.arsenal.pick))); }));
@@ -140,23 +138,22 @@ const lampsNow = () => { for (const e of page.querySelectorAll('[data-lamp]')) {
 /** Once a second: the war, then only the words that changed. */
 function refresh() {
   war = warAt(time.now()); if (under) war = { ...war, offensive: { ...war.offensive, city: under } }; globe.war(war); if (screen !== 'globe') return; const s = war;
-  put($.day, String(s.day)); put($.stamp, `${lang === 'zh' ? T.dayShort(s.day) + ' · ' : ''}${new Date(s.date).toISOString().slice(0, 10)} · ${clock(s.now % 864e5)} ${T.utc}`); put($.issue, T.feed.no(s.day));
-  for (const k of ['fallen', 'alive', 'fighting', 'forging']) { put($['n_' + k], num(s[k])); put($['u_' + k], T.stats[k][2](s)); rich($['s_' + k], T.stats[k][3](s)); }
-  put($.relit, num(s.relit.n)); put($.today, T.relit[2](s.relit.today));
-  const sign = [s.reports[0].id, s.tally.n, s.relit.n].join('|'); if (sign !== $.feed.dataset.is) { $.feed.dataset.is = sign; const ends = [bulletin({ kind: 'relit', ...s.relit }), h('div', { class: 'it it0' }, h('span', { class: 't num' }, '00:00'), h('span', { class: 'c' }, T.report.providence), h('p', {}, T.report.tally(s.tally.n)))]; if (s.relit.at < s.tally.at) ends.reverse(); $.feed.replaceChildren(...s.reports.map(bulletin), ...ends); }          // the last two lines stay: the block that came back and the day's count, the later one first
+  put($.day, String(s.day)); put($.stamp, `${YEAR} · ${clock(s.now % 864e5)} ${T.utc}`); put($.issue, T.feed.no(s.day));
+  put($.relit, num(s.relit.n)); put($.today, T.relit[2](s.relit.today)); rich($.lit, [T.relit[3](s.contested)]);
+  const sign = [s.reports[0].id, s.day, s.relit.n].join('|'); if (sign !== $.feed.dataset.is) { $.feed.dataset.is = sign; const ends = [bulletin({ kind: 'relit', ...s.relit }), h('div', { class: 'it it0' }, h('span', { class: 't num' }, '00:00'), h('span', { class: 'c' }, T.report.providence), h('p', {}, T.report.tally(s.day)))]; if (s.relit.at < s.midnight) ends.reverse(); $.feed.replaceChildren(...s.reports.map(bulletin), ...ends); }          // the last two lines stay: the block that came back and the number of the night, the later one first
   const on = !!s.offensive.city, root = page.querySelector('#home'); if (on) put($.target, `${no(s.offensive.city)} ${name(s.offensive.city)}`); else put($.past, T.offensive.last(name(s.offensive.last), `${clock(s.offensive.end % 864e5).slice(0, 5)} ${T.utc}`)); if (root.classList.contains('war') !== on) { root.classList.toggle('war', on); measure(); }
   const now = JSON.stringify([s.offensive.city, s.cities]); if (now !== shownWar) { shownWar = now; lampsNow(); labelsNow(); } if (city && cardSign() !== shownCard) cardOf(city); tick();
 }
 function tick() { const left = clock(war.offensive.end - war.now), at = war.offensive.city; if ($.count) put($.count, left); if ($.go) { const open = !!at && CITIES.find(c => c.id === at).open; $.go.hidden = !open || city === at; $.closed.hidden = open; } if ($.left) put($.left, T.card.left(left)); }
 
 // ---------------------------------------------------------------- names on the globe
-const labels = h('div', { id: 'labels' }), SIDE = { shanghai: [36, 34, 1], tokyo: [38, -18, 1], newyork: [-38, -22, -1], paris: [-22, 62, -1], london: [-52, -14, -1], petersburg: [-60, -70, 1] }; let tags = [];
+const labels = h('div', { id: 'labels' }), SIDE = { shanghai: [36, 34, 1], tokyo: [38, -18, 1], newyork: [-38, -22, -1], paris: [-22, 62, -1], london: [-52, -14, -1], moscow: [20, -50, 1] }; let tags = [];
 function buildLabels() {
-  tags = CITIES.map(c => { const [x, y, s] = SIDE[c.id], n = Math.hypot(x, y), svg = `<svg viewBox="-80 -80 160 160"><polyline points="${x / n * 12},${y / n * 12} ${x},${y} ${x + s * 14},${y}"/></svg>`, e = h('div', { class: 'tag ' + (s > 0 ? 'right' : 'left'), 'data-tag': c.id, style: `--x:${x + s * 14};--y:${y}` }), t = T.city[c.id], silence = h('small', { class: 'en' });
-    e.innerHTML = svg; e.append(button('', () => choose(c.id), h('span', { class: 'row' }, h('span', { class: 'zh' }, t[0]), h('i', {}, c.no)), silence)); labels.append(e); return { e, silence, latin: t[1], shown: true, reach: 0, up: 0, y, out: Math.max(0, x * s) + 14 }; });
+  tags = CITIES.map(c => { const [x, y, s] = SIDE[c.id], n = Math.hypot(x, y), svg = `<svg viewBox="-80 -80 160 160"><polyline points="${x / n * 12},${y / n * 12} ${x},${y} ${x + s * 14},${y}"/></svg>`, e = h('div', { class: 'tag ' + (s > 0 ? 'right' : 'left'), 'data-tag': c.id, style: `--x:${x + s * 14};--y:${y}` }), t = T.city[c.id], word = h('small', { class: 'en' });
+    e.innerHTML = svg; e.append(button('', () => choose(c.id), h('span', { class: 'row' }, h('span', { class: 'zh' }, t[0]), h('i', {}, c.no)), word)); labels.append(e); return { e, word, latin: t[1], shown: true, reach: 0, up: 0, y, out: Math.max(0, x * s) + 14 }; });
   labels.replaceChildren(...tags.map(t => t.e)); if (war) labelsNow();
 }
-const labelsNow = () => tags.forEach((t, i) => { const c = war.cities[i]; put(t.silence, [t.latin, lang === 'zh' ? c.silence : `${T.card.silence[0]} ${c.silence}`].filter(Boolean).join(' · ')); t.e.classList.toggle('hot', war.offensive.city === c.id); });
+const labelsNow = () => tags.forEach((t, i) => { const c = war.cities[i]; put(t.word, [t.latin, T.seal[c.state][1]].filter(Boolean).join(' · ')); t.word.classList.toggle('alarm', c.state !== 'held'); t.e.classList.toggle('hot', war.offensive.city === c.id); });
 let where = '', near = false;
 function moved(spots, centre) {
   if (screen !== 'globe') return; spots.forEach((p, i) => { const t = tags[i], left = t.e.classList.contains('left'), on = p.z > 0.05 && p.x > view.left + (left ? t.reach : 0) && p.x < view.right - (left ? 0 : t.reach) && p.y - t.up > view.top && p.y < view.bottom; if (on !== t.shown) { t.shown = on; t.e.classList.toggle('off', !on); } if (on) t.e.style.transform = `translate(${p.x.toFixed(2)}px,${(p.y + view.y).toFixed(2)}px)`; });

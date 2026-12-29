@@ -15,7 +15,7 @@ const zh = {
   demo: ['库存是演示数据，还没接真实战局', '库存是演示数据'], oath: '灯在，城在。',
   found: { mended: '存档有几处读不出来，能留的都留下了。', broken: '存档读不出来，从头开始。原来那份还在浏览器里。', newer: '存档来自更新的版本，只读了认得的部分。原来那份还在浏览器里。' }, unkept: '这个窗口存不了档，关掉就没有了。',
   day: ['昨天', '', '明天'], nth: n => `第${'一二三四五六七'[n]}天`, dayNo: d => `${d.getDate()}日`, date: d => `${d.getMonth() + 1}月${d.getDate()}日`,
-  city: { shanghai: ['上海', '亚洲联邦'], tokyo: ['东京', '亚洲联邦'], newyork: ['纽约', '美洲联邦'], paris: ['巴黎', '欧洲联邦'], london: ['伦敦', '欧洲联邦'], petersburg: ['圣彼得堡', '欧洲联邦'] },
+  city: { shanghai: ['上海', '亚洲联邦'], tokyo: ['东京', '亚洲联邦'], newyork: ['纽约', '美洲联邦'], paris: ['巴黎', '欧洲联邦'], london: ['伦敦', '欧洲联邦'], moscow: ['莫斯科', '欧洲联邦'] },
   item: { anvil: ['铁砧', '坦克', '辆'], owl: ['游隼', '直升机', '架'], rain: ['连枷', '火箭车', '辆'], herd: ['牧犬', '步兵车', '辆'], mule: ['驮马', '吉普车', '辆'], ammo: ['弹药', '弹药箱', '箱'], lamps: ['灯火', '灯和发电机', '套'], barrier: ['路障', '路障件', '组'], medic: ['医疗', '医疗包', '箱'] },
 };
 const en = {
@@ -32,7 +32,7 @@ const en = {
   demo: ['Stock is demo data. Not yet the live war.', 'Stock: demo data'], oath: 'While the lamp burns, the city stands.',
   found: { mended: 'Parts of the save could not be read. Everything else was kept.', broken: 'The save could not be read. This is a new start. The old text is still in the browser.', newer: 'This save is from a later version. Only the parts known here were read. The original is still in the browser.' }, unkept: 'This window cannot save. Closing it clears the works.',
   day: ['yesterday', '', 'tomorrow'], nth: n => `Day ${n + 1}`, dayNo: d => `${d.getDate()}`, date: d => `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`,
-  city: { shanghai: ['Shanghai', 'Asia'], tokyo: ['Tokyo', 'Asia'], newyork: ['New York', 'Americas'], paris: ['Paris', 'Europe'], london: ['London', 'Europe'], petersburg: ['St Petersburg', 'Europe'] },
+  city: { shanghai: ['Shanghai', 'Asia'], tokyo: ['Tokyo', 'Asia'], newyork: ['New York', 'Americas'], paris: ['Paris', 'Europe'], london: ['London', 'Europe'], moscow: ['Moscow', 'Europe'] },
   item: { anvil: ['Anvil', 'tanks', ''], owl: ['Falcon', 'helicopters', ''], rain: ['Flail', 'rocket trucks', ''], herd: ['Shepherd', 'carriers', ''], mule: ['Mule', 'jeeps', ''], ammo: ['Ammunition', 'crates', ''], lamps: ['Lamps', 'with generators', ''], barrier: ['Barricades', 'sets of parts', ''], medic: ['Medicine', 'crates', ''] },
 };
 export const TEXT = { zh, en };

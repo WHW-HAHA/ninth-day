@@ -4,7 +4,9 @@
 // What the works may never do (owner's rule): no daily sign-in, no streaks, no countdown that hurries, no loss for staying away, no draws, nothing that gives merit or strength in a battle (GD-019).
 
 export const VERSION = 2, HOUR = 3600e3, DAY = 24 * HOUR, CAP = 7 * DAY;                     // a store holds seven days of work, then the line stops and waits. The store is counted in time, not in pieces: this is the only limit there is, for every item
-export const CITIES = ['shanghai', 'tokyo', 'newyork', 'paris', 'london', 'petersburg'];
+export const CITIES = ['shanghai', 'tokyo', 'newyork', 'paris', 'london', 'moscow'];
+/** Cities that had another name in an older save or address. */
+export const RENAMED = { petersburg: 'moscow' };
 /** Two lines, and what each makes. */
 export const LINES = { assembly: ['anvil', 'owl', 'rain', 'herd', 'mule'], crates: ['ammo', 'lamps', 'barrier', 'medic'] };
 /** Minutes for one, at 100%. Heavy equipment: 500 merit of its price in a battle is one hour (EXPANSION §5.1), rounded so that a full store is a whole number. */
@@ -114,7 +116,7 @@ const same = (a, b) => { if (a === b) return true; if (!a || !b || typeof a !== 
  */
 export function read(text, steps = STEPS, to = VERSION) {
   if (text === null || text === undefined || text === '') return { state: fresh(), found: 'none' };
-  let q; try { q = JSON.parse(text); } catch { return { state: fresh(), found: 'broken' }; }
+  let q; try { q = JSON.parse(Object.entries(RENAMED).reduce((t, [was, is]) => t.replaceAll(`"${was}"`, `"${is}"`), `${text}`)); } catch { return { state: fresh(), found: 'broken' }; }
   if (!q || typeof q !== 'object' || Array.isArray(q) || int(q.v, 0, 1e6) === null) return { state: fresh(), found: 'broken' };
   const from = q.v; try { for (let v = from; v < to; v++) if (steps[v]) q = steps[v](q); } catch { return { state: fresh(), found: 'broken' }; }
   const state = mend(q); if (from > to) return { state, found: 'newer' };

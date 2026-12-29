@@ -1,6 +1,6 @@
 // The works page (工厂): what is being made, when the store is full, where it goes. Rules in rules.js, the save in desk.js, words in text.js, the look in forge.css. Bundle: node tools/forge-build.mjs
 // The page never counts anything itself: it shows rules.view() of the last state the desk gave, and sends orders. It writes nothing while it is open, only when an order is given or the page is left.
-import { TEXT } from './text.js'; import { CITIES, HOUR, DAY, CAP, LINES, apply, lineOf, need, perStore, view } from './rules.js'; import { localDesk } from './desk.js'; import { scarce, stock } from './war-demo.js';
+import { TEXT } from './text.js'; import { CITIES, HOUR, DAY, CAP, LINES, RENAMED, apply, lineOf, need, perStore, view } from './rules.js'; import { localDesk } from './desk.js'; import { scarce, stock } from './war-demo.js';
 
 const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const h = (tag, a = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(a)) if (v === undefined || v === false || v === null) continue; else if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v === true ? '' : v); e.append(...kids.flat(9).filter(k => k !== null && k !== undefined && k !== false && k !== '')); return e; };
@@ -88,7 +88,7 @@ function speak(l) { const was = note; lang = l; keep('ls.lang', l); const old = 
 
 // ---------------------------------------------------------------- start
 document.documentElement.lang = T.html; document.title = T.page;
-const city = CITIES.includes(Q.get('city')) ? Q.get('city') : CITIES[0]; draft = { city, item: LINES.assembly.concat(LINES.crates).includes(Q.get('item')) ? Q.get('item') : scarce(time(), city) };
+const asked = RENAMED[Q.get('city')] ?? Q.get('city'), city = CITIES.includes(asked) ? asked : CITIES[0]; draft = { city, item: LINES.assembly.concat(LINES.crates).includes(Q.get('item')) ? Q.get('item') : scarce(time(), city) };
 desk.watch(open); for (const q of [phone, broad]) q.addEventListener('change', () => show(true)); addEventListener('pageshow', e => { if (e.persisted) open(); }); addEventListener('pagehide', () => { desk.open(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) desk.open(); else open(); }); setInterval(() => { if (!document.hidden) show(); }, 1000);
 addEventListener('keydown', e => { if (e.key === 'Escape') location.href = 'portal.html'; });

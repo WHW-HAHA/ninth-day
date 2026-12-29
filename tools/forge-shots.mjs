@@ -8,7 +8,7 @@ export const SCENES = {
   // raised: away for 130 hours, four stations came up; raised2: the same with three jobs in the store. five_*: all stations long built, so the old page and the new one hold the same goods and only the look differs
   raised: run([130, make('anvil', 'shanghai')]), raised2: run([130, make('anvil', 'shanghai')], [60, make('mule', 'paris')], [20, make('lamps', 'tokyo')]),
   ...Object.fromEntries([['five_tank', 'anvil', 200], ['five_owl', 'owl', 200], ['five_ammo', 'ammo', 200], ['five_run', 'anvil', 32], ['five_run2', 'ammo', 20]].map(([k, item, ago]) => { return [k, apply(long, make(item, 'shanghai'), NOW - ago * HOUR).state]; })),
-  idle: fresh(), working: run([10.4, make('anvil', 'shanghai')]), later: run(...past), mixed: run(...past, [9, make('ammo', 'tokyo')], [6.5, make('owl', 'newyork')]), full: run([200, make('anvil', 'shanghai')]), crates: run([9.3, make('ammo', 'petersburg')]), stuffed: run([240, make('ammo', 'petersburg')]),
+  idle: fresh(), working: run([10.4, make('anvil', 'shanghai')]), later: run(...past), mixed: run(...past, [9, make('ammo', 'tokyo')], [6.5, make('owl', 'newyork')]), full: run([200, make('anvil', 'shanghai')]), crates: run([9.3, make('ammo', 'moscow')]), stuffed: run([240, make('ammo', 'moscow')]),
 };
 const free = f => { if (existsSync(f)) throw new Error(`${f} exists: choose another VER`); return f; };
 const { browser, open } = await launch();
