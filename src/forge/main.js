@@ -1,10 +1,10 @@
 // The works page (工厂): what is being made, when the store is full, where it goes. Rules in rules.js, the save in desk.js, words in text.js, the look in forge.css. Bundle: node tools/forge-build.mjs
 // The page never counts anything itself: it shows rules.view() of the last state the desk gave, and sends orders. It writes nothing while it is open, only when an order is given or the page is left.
-import { TEXT } from './text.js'; import { CITIES, HOUR, CAP, LINES, STATIONS, apply, lineOf, perStore, view } from './rules.js'; import { localDesk } from './desk.js'; import { scarce, stock } from './war-demo.js';
+import { TEXT } from './text.js'; import { CITIES, HOUR, DAY, CAP, LINES, STATIONS, apply, lineOf, need, perStore, view } from './rules.js'; import { localDesk } from './desk.js'; import { scarce, stock } from './war-demo.js';
 
 const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const h = (tag, a = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(a)) if (v === undefined || v === false || v === null) continue; else if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v === true ? '' : v); e.append(...kids.flat(9).filter(k => k !== null && k !== undefined && k !== false && k !== '')); return e; };
-const Q = new URLSearchParams(location.search), page = document.getElementById('page'), desk = localDesk(), ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'], phone = matchMedia('(max-width: 700px)');
+const Q = new URLSearchParams(location.search), page = document.getElementById('page'), desk = localDesk(), ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'], phone = matchMedia('(max-width: 700px)'), broad = matchMedia('(min-width: 1241px)'), LOTS = [1, 5, 10, 20, 50, 100, 1000];
 let lang = [Q.get('lang'), keep('ls.lang'), navigator.language].find(Boolean).toLowerCase().startsWith('zh') ? 'zh' : 'en', T = TEXT[lang];
 let state = null, ahead = 0, draft = null, sent = null, note = '', kept = true, shown = '';                                 // ahead: the desk's clock minus this device's
 const time = () => Date.now() + ahead;
@@ -14,21 +14,26 @@ const en = s => (s ? h('span', { class: 'en' }, s) : null), head = ([a, b], ...m
 const p2 = n => String(n).padStart(2, '0'), hm = ms => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 const dayOf = ms => { const d = new Date(ms); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 const dayWord = (ms, now) => { const n = dayOf(ms) - dayOf(now); return Math.abs(n) > 1 ? T.date(new Date(ms)) : T.day[n + 1]; };
-/** A moment in words: 14:20, 明天 14:20, 1月3日 14:20. */
-const when = (ms, now) => [dayWord(ms, now) ? h('small', {}, dayWord(ms, now)) : null, num(hm(ms))];
+/** A moment in words: 14:20, 明天 14:20. Further off the date is the thing to read and the hour is small: 1月3日 14:20. */
+const when = (ms, now) => Math.abs(dayOf(ms) - dayOf(now)) > 1 ? [num(T.date(new Date(ms)), 'date'), h('small', { class: 'hour' }, hm(ms))] : [dayWord(ms, now) ? h('small', {}, dayWord(ms, now)) : null, num(hm(ms))];
 const amount = g => [h('b', {}, T.item[g.item][0]), ' ', T.each(many(g.n), T.item[g.item][2])], destination = c => [h('i', { class: 'rn' }, ROMAN[CITIES.indexOf(c)]), T.city[c][0]];
 const crew = () => T.crew(keep('ls.name')?.trim().slice(0, 12) || T.nobody);
 
-/** The day of the store as a ruler: one box for each piece, as wide as the hours it takes. Bright is done. */
+/** The seven days of the store as a ruler: a box is as wide as the hours it took. Where one piece would be too thin to see, a box holds a round number of them (the page says how many). Bright is done. The figure at the end of a day is how many there are by then. */
+const lot = (item, pct) => LOTS.find(n => n * need(item) / pct / CAP * innerWidth * 0.92 >= (phone.matches ? 5 : 7));
 function ruler(v, now) {
-  const at = ms => (ms / CAP * 100).toFixed(3) + '%', most = v.pieces.length, narrow = phone.matches, started = v.start !== undefined && !v.idle, runs = [];
-  for (const p of v.pieces) if (runs.at(-1)?.item !== p.item || runs.at(-1).city !== p.city) runs.push({ item: p.item, city: p.city, a: p.a });
-  const labels = [0, 6, 12, 18, 24].map(t => { const ms = v.start + t * HOUR; return h('span', { style: `left:${t / 24 * 100}%`, class: t === 24 ? 'end' : t ? '' : 'first' }, started && !v.full ? [t === 24 && !narrow && dayWord(ms, now) ? h('small', {}, dayWord(ms, now)) : null, hm(ms)] : lang === 'zh' ? `${t} 小时` : `${t} h`); });
-  return h('div', { class: 'ruler' + (most > 60 ? ' fine' : ''), 'aria-hidden': 'true' },
+  const at = ms => (ms / CAP * 100).toFixed(3) + '%', narrow = phone.matches, running = !v.idle && !v.full, least = CAP * (narrow ? 0.09 : 0.035), runs = [], boxes = [], sum = {};
+  for (const p of v.pieces) {
+    const key = p.item + p.city, box = boxes.at(-1); if (box?.key !== key) runs.push({ item: p.item, city: p.city, a: p.a, days: {} }); const run = runs.at(-1); run.b = p.b; if (!p.cut) run.days[Math.floor((p.b - 1) / DAY)] = { b: p.b, n: sum[key] = (sum[key] ?? 0) + 1 };
+    const size = lot(p.item, v.pct); if (box?.key === key && size > 1 && (p.cut || box.n < size)) { box.b = p.b; box.n++; box.done &&= p.done || p.cut; } else boxes.push({ key, a: p.a, b: p.b, n: 1, done: p.done, cut: p.cut });
+  }
+  const tags = runs.flatMap(r => Object.entries(r.days).map(([d, { b, n }]) => ({ n, a: Math.max(r.a, d * DAY), e: r.b >= (+d + 1) * DAY ? (+d + 1) * DAY : b }))).filter(({ a, e }) => e - a > least * 0.9 && !(running && v.filled > e - least && v.filled < e + CAP * 0.004));
+  const dates = Array.from({ length: 8 }, (_, t) => { const ms = v.start + t * DAY, d = new Date(ms), end = !t || t === 7; return h('span', { style: `left:${at(t * DAY)}`, class: t === 7 ? 'end' : t ? '' : 'first' }, narrow && (d.getDate() > 1 || !t || t > 5) ? T.dayNo(d) : T.date(d), end && broad.matches ? h('small', {}, hm(ms)) : null); });
+  return h('div', { class: 'ruler' + (boxes.length > (narrow ? 30 : 60) ? ' fine' : ''), 'aria-hidden': 'true' },
     h('div', { class: 'names' }, runs.length > 1 ? runs.map((r, i) => (Math.min(runs[i + 1]?.a ?? CAP, v.filled) - r.a > CAP * (narrow ? 0.32 : 0.1) ? h('span', { style: `left:${at(r.a)}` }, T.item[r.item][0], ' · ', T.city[r.city][0]) : null)) : null),
-    h('div', { class: 'band' }, v.pieces.map(p => h('i', { class: (p.done ? 'done' : '') + (p.cut ? ' cut' : ''), style: `left:${at(p.a)};width:${at(p.b - p.a)}` }, !p.done && v.filled > p.a ? h('u', { style: `width:${((v.filled - p.a) / (p.b - p.a) * 100).toFixed(1)}%` }) : null, !p.cut && p.b - p.a > CAP * (narrow ? 0.045 : 0.02) && !(started && !v.full && v.filled >= p.a && v.filled < p.a + CAP * (narrow ? 0.06 : 0.02)) ? h('b', {}, String(p.k)) : null)),
-      started && !v.full ? h('div', { class: 'here' + (v.filled > CAP * 0.86 ? ' left' : ''), style: `left:${at(v.filled)}` }, h('span', {}, T.now2, ' ', hm(now))) : null),
-    h('div', { class: 'ticks' }), h('div', { class: 'hours' }, labels));
+    h('div', { class: 'band' }, boxes.map(q => h('i', { class: (q.done ? 'done' : '') + (q.cut ? ' cut' : ''), style: `left:${at(q.a)};width:${at(q.b - q.a)}` }, !q.done && v.filled > q.a ? h('u', { style: `width:${((v.filled - q.a) / (q.b - q.a) * 100).toFixed(1)}%` }) : null)), tags.map(({ e, n }) => h('b', { class: e <= v.filled ? 'lit' : '', style: `right:${at(CAP - e)}` }, String(n))),
+      running ? h('div', { class: 'here' + (v.filled > CAP * 0.86 ? ' left' : ''), style: `left:${at(v.filled)}` }, h('span', {}, T.now2, ' ', hm(now))) : null),
+    h('div', { class: 'ticks' }), h('div', { class: 'hours' }, running ? dates : Array.from({ length: 7 }, (_, t) => h('span', { style: `left:${at((t + 0.5) * DAY)}` }, T.nth(t)))));
 }
 
 // ---------------------------------------------------------------- the page
@@ -40,23 +45,25 @@ function build(now) {
     h('div', { class: 'what' }, h('div', { class: 'state' }, h('i'), h('span', { class: 'zh' }, T.now[mood][0]), en(T.now[mood][1])),
       h('div', { class: 'name' + (it[0].length > 8 ? ' long' : '') }, h('span', { class: 'zh' }, it[0]), h('span', { class: 'sort' }, h('b', {}, it[1]), T.line[lineOf(job.item)][0])),
       h('div', { class: 'dest' }, h('span', {}, T.now.to), h('i', { class: 'lamp' }), h('b', { class: 'zh' }, T.city[job.city][0]), h('i', { class: 'rn' }, ROMAN[CITIES.indexOf(job.city)]))),
-    h('div', { class: 'count' + (v.plan > 99 ? ' many' : it[0].length > 8 ? ' wide' : '') }, h('div', { class: 'n' }, num(String(v.ready), 'got'), num('/' + v.plan, 'of')), h('div', { class: 'of2' }, T.store(it[2])), v.full ? h('div', { class: 'seal', role: 'img', 'aria-label': T.now.full[0] }, T.full) : null),
+    h('div', { class: 'count' + (v.plan > 999 ? ' many most' : v.plan > 99 ? ' many' : it[0].length > 8 ? ' wide' : '') }, h('div', { class: 'n' }, num(String(v.ready), 'got'), num('/' + v.plan, 'of')), h('div', { class: 'of2' }, T.store(it[2])), v.full ? h('div', { class: 'seal', role: 'img', 'aria-label': T.now.full[0] }, T.full) : null),
     h('div', { class: 'act' },
       idle ? h('p', { class: 'say' }, T.now.none) : v.full ? h('p', { class: 'say' }, T.any) : h('dl', {}, h('div', { class: 'big' }, h('dt', {}, T.times.full), h('dd', {}, when(v.fullAt, now))), v.nextAt !== null ? h('div', {}, h('dt', {}, T.times.next), h('dd', {}, when(v.nextAt, now))) : null),
       idle ? h('button', { type: 'button', class: 'main', 'data-key': 'main', onclick: () => order({ do: 'assign', ...job }) }, T.go) : h('button', { type: 'button', class: 'main', 'data-key': 'main', disabled: !total, onclick: () => order({ do: 'deliver' }) }, total ? [T.deliver, ' ', num(many(total))] : T.nothing),
       h('p', { class: 'after', role: 'status' }, note || (sent ? [T.gave, ' ', hm(sent.at), ' · ', crew()] : others.length ? [T.also, ' ', others.map((g, i) => [i ? ' · ' : '', amount(g), ' → ', T.city[g.city][0]])] : ''))));
-  const makes = line => h('div', { class: 'col ' + line }, head(T.line[line], h('small', {}, T.per)), h('div', { class: 'rows' }, LINES[line].map(k => { const on = k === job.item, n = perStore(k, state.up); return h('button', { type: 'button', class: 'row' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-key': k, onclick: () => pick({ item: k }) }, h('b', { class: 'zh' }, T.item[k][0]), h('span', { class: 'sub' }, T.item[k][1], state.shelf[k] ? h('em', {}, ' · ', T.shelf) : null), num(String(Math.floor(n)))); })));
+  // Room kept for the pictures of the items (C-125): return an element here and give .row one more column in forge.css.
+  const picture = () => null;
+  const makes = line => h('div', { class: 'col ' + line }, head(T.line[line], h('small', {}, T.per)), h('div', { class: 'rows' }, LINES[line].map(k => { const on = k === job.item, n = perStore(k, state.up); return h('button', { type: 'button', class: 'row' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-key': k, onclick: () => pick({ item: k }) }, picture(k), h('b', { class: 'zh' }, T.item[k][0]), h('span', { class: 'sub' }, T.item[k][1], state.shelf[k] ? h('em', {}, ' · ', T.shelf) : null), num(String(Math.floor(n)))); })));
   const cities = h('div', { class: 'col cities' }, head(T.dest, h('small', {}, crates ? T.supply : T.stock)), h('div', { class: 'rows' }, CITIES.map((c, i) => h('button', { type: 'button', class: 'row' + (c === job.city ? ' on' : ''), 'aria-pressed': String(c === job.city), 'data-key': c, onclick: () => pick({ city: c }) }, h('i', { class: 'rn' }, ROMAN[i]), h('b', { class: 'zh' }, T.city[c][0]), h('span', { class: 'sub' }, T.city[c][1]), h('span', { class: 'bar' }, h('i', { style: `width:${held[c]}%` })), num(String(held[c]))))));
-  const free = Math.floor(v.hours.free / HOUR), can = v.hours.next !== null && v.hours.free >= v.hours.next;
+  const free = Math.floor(v.hours.free / HOUR), cost = STATIONS[state.up], can = v.hours.next !== null && v.hours.free >= v.hours.next, soon = !can && total > 0 && v.hours.free + real.filled >= v.hours.next;
   const stations = h('div', { class: 'stations' }, head(T.build, h('small', {}, T.pace(v.pct))), h('div', { class: 'chain' }, T.station.map((s, i) => h('div', { class: i < state.up ? 'up' : '' }, h('i', {}, String(i + 1)), h('span', { class: 'zh' }, s)))),
-    v.hours.next === null ? h('p', {}, T.all) : [h('p', {}, T.gain, lang === 'zh' ? '' : ' ', T.hour), h('button', { type: 'button', class: 'pick', 'data-key': 'build', disabled: !can, onclick: () => order({ do: 'build' }) }, h('b', { class: 'zh' }, T.erect(T.station[state.up])), h('small', {}, T.cost(STATIONS[state.up], many(free))))]);
+    v.hours.next === null ? h('p', {}, T.all) : [h('p', {}, T.gain, lang === 'zh' ? '' : ' ', T.hour), h('button', { type: 'button', class: 'pick', 'data-key': 'build', disabled: !can, onclick: () => order({ do: 'build' }) }, h('b', { class: 'zh' }, T[can ? 'erect' : 'bay'](T.station[state.up])), h('small', {}, can ? T.can(cost, free) : soon ? T.after(cost) : T.short(cost, free)))]);   // the verb is only there when it can be pressed; otherwise it says what is missing
   const sum = Object.values(state.sent).flatMap(o => Object.values(o)).reduce((a, b) => a + b, 0);
   const record = h('div', { class: 'record' }, head(T.log, h('small', {}, crew())), state.log.length ? [h('ul', {}, state.log.slice(0, 3).map(l => h('li', {}, h('span', { class: 't' }, dayOf(l.at) === dayOf(now) ? hm(l.at) : [T.day[dayOf(l.at) - dayOf(now) + 1] || T.date(new Date(l.at))]), h('span', {}, l.goods.slice(0, 3).map((g, i) => [i ? ' · ' : '', amount(g), ' → ', T.city[g.city][0]]), l.goods.length > 3 ? ' …' : '')))), h('p', {}, T.sum(many(sum)))] : h('p', {}, T.empty));
-  return [top, h('main', { tabindex: '-1' }, main, ruler(v, now), h('div', { class: 'rule' }, h('p', {}, T.rule), h('p', { class: 'honest' }, T.honest)), h('div', { class: 'choose' }, makes('assembly'), makes('crates'), cities, h('div', { class: 'col own' }, stations, record), h('p', { class: 'oath zh' }, T.oath)))];
+  return [top, h('main', { tabindex: '-1' }, main, ruler(v, now), h('div', { class: 'rule' }, h('p', {}, T.rule, lot(job.item, v.pct) > 1 ? [' ', h('span', {}, T.block(it[0], lot(job.item, v.pct), it[2]))] : null), h('p', { class: 'honest' }, T.honest)), h('div', { class: 'choose' }, makes('assembly'), makes('crates'), cities, h('div', { class: 'col own' }, stations, record), h('p', { class: 'oath zh' }, T.oath)))];
 }
 /** Draws the page again when a minute, a piece or a choice has changed; keeps the place it was scrolled to and the button that had the focus. */
 function show(force) {
-  if (!state) return; const now = time(); if (now < state.at) return open(); const v = view(state, now), sign = JSON.stringify([lang, state.runs.length, Math.floor(now / 6e4), v.goods, v.item, v.city, v.full, state.up, draft, sent, note, state.log[0]?.at]); if (!force && sign === shown) return; shown = sign;
+  if (!state) return; const now = time(); if (now < state.at) return open(); const v = view(state, now), sign = JSON.stringify([lang, innerWidth, state.runs.length, Math.floor(now / 6e4), v.goods, v.item, v.city, v.full, state.up, draft, sent, note, state.log[0]?.at]); if (!force && sign === shown) return; shown = sign;
   const old = page.querySelector('main'), y = old?.scrollTop ?? 0, key = page.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   page.replaceChildren(...build(now)); page.querySelector('main').scrollTop = y; if (key) page.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true });
 }
@@ -69,7 +76,7 @@ function speak(l) { const was = note; lang = l; keep('ls.lang', l); const old = 
 // ---------------------------------------------------------------- start
 document.documentElement.lang = T.html; document.title = T.page;
 const city = CITIES.includes(Q.get('city')) ? Q.get('city') : CITIES[0]; draft = { city, item: LINES.assembly.concat(LINES.crates).includes(Q.get('item')) ? Q.get('item') : scarce(time(), city) };
-desk.watch(open); phone.addEventListener('change', () => show(true)); addEventListener('pageshow', e => { if (e.persisted) open(); }); addEventListener('pagehide', () => { desk.open(); });
+desk.watch(open); for (const q of [phone, broad]) q.addEventListener('change', () => show(true)); addEventListener('pageshow', e => { if (e.persisted) open(); }); addEventListener('pagehide', () => { desk.open(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) desk.open(); else open(); }); setInterval(() => { if (!document.hidden) show(); }, 1000);
 addEventListener('keydown', e => { if (e.key === 'Escape') location.href = 'portal.html'; });
 open().then(() => { window.__ready = true; });

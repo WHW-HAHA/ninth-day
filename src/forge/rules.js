@@ -3,7 +3,7 @@
 // All amounts are whole numbers. Work is counted in "milliseconds × percent": a line at 100% does 100 of it in a millisecond. So settling once or in a thousand steps gives exactly the same.
 // What the works may never do (owner's rule): no daily sign-in, no streaks, no countdown that hurries, no loss for staying away, no draws, nothing that gives merit or strength in a battle (GD-019).
 
-export const VERSION = 1, HOUR = 3600e3, CAP = 24 * HOUR;                                  // a store holds one day of work, then the line stops and waits
+export const VERSION = 1, HOUR = 3600e3, DAY = 24 * HOUR, CAP = 7 * DAY;                     // a store holds seven days of work, then the line stops and waits. The store is counted in time, not in pieces: this is the only limit there is, for every item
 export const CITIES = ['shanghai', 'tokyo', 'newyork', 'paris', 'london', 'petersburg'];
 /** Two lines, and what each makes. */
 export const LINES = { assembly: ['anvil', 'owl', 'rain', 'herd', 'mule'], crates: ['ammo', 'lamps', 'barrier', 'medic'] };
@@ -12,6 +12,8 @@ export const MINUTES = { anvil: 180, owl: 120, rain: 240, herd: 90, mule: 36, am
 export const ITEMS = Object.keys(MINUTES);
 /** Five stations. Each costs hours already worked and delivered, once, and adds ten percent for good. After the fifth there is nothing more to buy. */
 export const STATIONS = [12, 24, 36, 48, 60], GAIN = 10;
+/** The most entries a store can hold: the quickest item, all stations built, another job after every single piece (and one half-done piece of each kind from the shelf). A save with more is not ours. */
+export const RUNS = Math.ceil(CAP * (100 + GAIN * STATIONS.length) / (Math.min(...Object.values(MINUTES)) * 60e3 * 100)) + ITEMS.length + 1;
 export const LOG = 20;                                                                     // deliveries kept by date; the totals are kept for ever
 
 export const pace = up => 100 + GAIN * up;
@@ -24,8 +26,8 @@ export const hours = s => ({ all: s.worked, free: s.worked - spent(s.up), next: 
 
 /** A works nobody has started. */
 export const fresh = () => ({ v: VERSION, at: 0, filled: 0, runs: [], shelf: {}, worked: 0, up: 0, sent: {}, log: [] });
-// at      when it was last settled                       filled  how much of the store's day is used, 0..CAP
-// runs    [{ item, city, from, ms, pct, had }]            what was made since the last delivery, in order; the last one is running. from: where it begins in the store's day, ms: how long it ran, had: work already in the first piece
+// at      when it was last settled                       filled  how much of the store's seven days is used, 0..CAP
+// runs    [{ item, city, from, ms, pct, had }]            what was made since the last delivery, in order; the last one is running. from: where it begins in the store's seven days, ms: how long it ran, had: work already in the first piece
 // shelf   { item: work }                                  pieces left half done when the line changed; they are finished when it changes back
 // worked  milliseconds worked and delivered               up      stations built
 // sent    { city: { item: n } }                           log     [{ at, goods: [{ item, city, n }] }], newest first
@@ -79,7 +81,7 @@ export function apply(state, order, now) {
 export function view(state, now) {
   const s = settle(state, now), last = s.runs.at(-1); if (!last) return { on: false, full: false, filled: 0, goods: [], pieces: [], ready: 0, plan: 0, up: s.up, pct: pace(s.up), hours: hours(s) };
   const full = s.filled >= CAP, pieces = [];
-  for (const r of s.runs) {                                                                // when each piece was or will be finished, on the store's own day 0..CAP
+  for (const r of s.runs) {                                                                // when each piece was or will be finished, on the store's own time 0..CAP
     const run = r === last, end = run ? CAP : r.from + r.ms, size = need(r.item);
     for (let k = 1, a = r.from; a < end; k++) { const b = r.from + Math.ceil((k * size - r.had) / r.pct), cut = b > end; if (cut && !run) break; pieces.push({ item: r.item, city: r.city, k, a, b: Math.min(b, end), done: b <= s.filled, cut }); a = b; }
   }
@@ -95,7 +97,7 @@ const items = (o, ok) => Object.fromEntries(ITEMS.flatMap(k => (ok(own(obj(o), k
 export function mend(raw) {
   const q = obj(raw), s = fresh(); s.at = int(q.at, 0, 864e13) ?? 0; s.up = int(q.up, 0, STATIONS.length) ?? 0; s.worked = Math.max(int(q.worked, 0, BIG * 1e3) ?? 0, spent(s.up));
   const room = int(q.filled, 0, CAP) ?? 0; let end = 0;
-  for (const r of arr(q.runs).slice(0, 300)) { const ok = r && ITEMS.includes(r.item) && CITIES.includes(r.city) && int(r.from, end, room) !== null && int(r.ms, 0, room - r.from) !== null && int(r.pct, pace(0), pace(STATIONS.length)) !== null && int(r.had, 0, need(r.item) - 1) !== null; if (ok) { s.runs.push({ item: r.item, city: r.city, from: r.from, ms: r.ms, pct: r.pct, had: r.had }); end = r.from + r.ms; } }
+  for (const r of arr(q.runs).slice(0, RUNS)) { const ok = r && ITEMS.includes(r.item) && CITIES.includes(r.city) && int(r.from, end, room) !== null && int(r.ms, 0, room - r.from) !== null && int(r.pct, pace(0), pace(STATIONS.length)) !== null && int(r.had, 0, need(r.item) - 1) !== null; if (ok) { s.runs.push({ item: r.item, city: r.city, from: r.from, ms: r.ms, pct: r.pct, had: r.had }); end = r.from + r.ms; } }
   s.filled = end; s.worked += room - end;                                                   // hours whose goods cannot be read still count as worked
   s.shelf = items(q.shelf, (n, k) => int(n, 1, need(k) - 1) !== null); const last = s.runs.at(-1); if (last) delete s.shelf[last.item];
   for (const c of CITIES) { const got = items(own(obj(q.sent), c), n => int(n, 1, BIG) !== null); if (Object.keys(got).length) s.sent[c] = got; }
