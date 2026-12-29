@@ -1,11 +1,41 @@
 {
-  "city-shanghai": ["shanghai/v7*"],
-  "city-tokyo": ["tokyo/v4*"],
-  "cities-in-game": ["city-game/v6*", "ash/v1*", "block8-day/v1*"],
-  "arsenal": ["arsenal/v2*", "arsenal-game/*"],
-  "beasts": ["beasts-v2/*", "beasts-game/*"],
-  "hud-and-callin": ["callin/v6*", "strike/v5*", "reseal/v5*"],
-  "collapse": ["ruin/v5*"],
-  "portal": ["portal/v3*", "dossier/*"],
-  "infantry": ["four/v1*", "sight/v1*"]
+ "city-shanghai": [
+  "shanghai/v7*"
+ ],
+ "city-tokyo": [
+  "tokyo/v4*"
+ ],
+ "cities-in-game": [
+  "city-game/v6*",
+  "ash/v1*",
+  "block8-day/v1*"
+ ],
+ "arsenal": [
+  "arsenal/v2*",
+  "arsenal-game/*"
+ ],
+ "beasts": [
+  "beasts-v2/*",
+  "beasts-game/*"
+ ],
+ "hud-and-callin": [
+  "callin/v6*",
+  "strike/v5*",
+  "reseal/v5*"
+ ],
+ "collapse": [
+  "ruin/v5*"
+ ],
+ "portal": [
+  "portal/v3*",
+  "dossier/*"
+ ],
+ "infantry": [
+  "four/v1*",
+  "sight/v1*"
+ ],
+ "portal-c103": [
+  "c103/v3*",
+  "c103/marks*"
+ ]
 }
