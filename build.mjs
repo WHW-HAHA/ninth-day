@@ -13,5 +13,6 @@ await build({ entryPoints: ['src/lab/lab.js'], bundle: true, minify: true, forma
 { const { readFileSync, writeFileSync } = await import('node:fs'), page = readFileSync('docs/play/index.html', 'utf8'), tag = '<script src="game.js"></script>'; if (!page.includes(tag)) throw new Error('index.html: no game.js tag');
   writeFileSync('docs/play/lab.html', page.replace(tag, '<script src="lab.js"></script>' + tag).replace(/<title>[^<]*<\/title>/, '<title>末街 · 测试空间</title>')); }       // the test ground: the same page with a panel (src/lab)
 await import('./tools/portal-build.mjs');                                  // the portal page (src/portal), also on its own: node tools/portal-build.mjs
+await import('./tools/forge-build.mjs');                                   // the works page (src/forge), also on its own: node tools/forge-build.mjs
 await import('./tools/style-build.mjs');                                   // the style kit preview (src/style-test, C-084), also on its own: node tools/style-build.mjs
 console.log('built');
