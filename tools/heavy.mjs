@@ -3,8 +3,9 @@
 //   node tools/heavy.mjs --alone node tools/pad-bench.mjs  waits until nothing else runs and keeps the others out: for timing
 //   At most 5 at once, and only while load is under 65 % (6 and 75 % let it peak over 90 %) and 4 GB of memory are free.
 //   node tools/heavy.mjs --status                          load now and who is running
+//   One place is held for 10 minutes at most (--alone 20), then the command is stopped with exit code 76: split it. No programs that sit in a place and wait for jobs.
 // Waits at most 8 minutes (WAIT=seconds), then gives up with exit code 75: ask again within 10 minutes and it keeps its place; it is not a failed test.
-import os from 'node:os'; import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import os from 'node:os'; import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tmp', 'heavy'), DOOR = path.join(DIR, 'door'), SLOTS = 5, START = 65, FREE = 4 * 2 ** 30, MAX = Number(process.env.WAIT ?? 480) * 1000;
 fs.mkdirSync(DIR, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms)), alive = p => { try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -34,5 +35,6 @@ for (;;) {
 const env = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=4096`.trim() };      // one runaway test must not take the whole machine's memory
 const child = spawn(args[0], args.slice(1), { stdio: 'inherit', env }), done = code => { fs.rmSync(mine, { force: true }); process.exit(code); };
 note.child = child.pid ?? 0; fs.writeFileSync(mine, JSON.stringify(note)); setTimeout(leave, 6000).unref();       // the door stays shut while the new one warms up
-child.on('error', e => { leave(); console.error('[heavy]', e.message); done(127); }); child.on('exit', (c, s) => { leave(); done(c ?? (s ? 1 : 0)); });
+const LIMIT = Number(process.env.HEAVY_LIMIT ?? (alone ? 1200 : 600)); setTimeout(() => { console.error(`[heavy] stopped after ${LIMIT} s: split this command into shorter ones`); if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else child.kill('SIGKILL'); setTimeout(() => done(76), 1500); }, LIMIT * 1000).unref(); let over = 0; setTimeout(() => { over = 1; }, LIMIT * 1000 - 50).unref();
+child.on('error', e => { leave(); console.error('[heavy]', e.message); done(127); }); child.on('exit', (c, s) => { leave(); done(over ? 76 : c ?? (s ? 1 : 0)); });
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { child.kill(); leave(); });
