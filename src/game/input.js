@@ -5,6 +5,7 @@ import { layout as L } from '../shared/layout.js';
 import { createNav } from './nav.js';
 import { createNavMark } from './nav-mark.js';
 import { createCam } from './cam.js';
+import { createTapWalk } from './tapwalk.js';
 import { TOUCH } from './device.js';
 
 const SLOP = 5;                                                       // pixels a held button may wander before it counts as a drag
@@ -12,7 +13,7 @@ const SLOP = 5;                                                       // pixels 
 export function createInput(stage, el, on) {
   const keys = new Set(), mouse = { x: innerWidth / 2, y: innerHeight * 0.35 }, aim = { x: 0, z: 0 }, cmd = { mx: 0, mz: 0, ax: 0, az: -30, run: false, manual: false, wide: false, hold: false, ability: false, ping: 0, pick: 0, kind: null, support: null, fort: null }, tap = { ability: false, ping: 0, pick: 0, kind: null, support: null, fort: null };
   const S = { l: { id: -1, x: 0, y: 0, el: el.sl }, r: { id: -1, x: 0, y: 0, el: el.sr } }; let touch = TOUCH;
-  const nav = createNav(L), mark = createNavMark(stage.scene), cam = createCam(stage), left = { on: false, x: 0, y: 0 }, right = { on: false, drag: false, x: 0, y: 0, t: 0 }, spot = { x: 0, z: 0 }; let order = false, finger = false, seen = performance.now(); nav.warm();
+  const nav = createNav(L), mark = createNavMark(stage.scene), cam = createCam(stage), left = { on: false, x: 0, y: 0 }, right = { on: false, drag: false, x: 0, y: 0, t: 0 }, spot = { x: 0, z: 0 }; const walk = createTapWalk(); let order = false, finger = false, seen = performance.now(); nav.warm();
   const PING = ['KeyZ', 'KeyX', 'KeyC', 'KeyV'];                      // 1, 2, 3 call in a heavy unit (callin.js), 4, 5 jets and naval guns (support-aim.js), 6 seal or block (works.js)
   let grab = null, spotting = -1; const mine = b => { if (!grab) return false; if (b === 0) return true; grab.stop(); return true; };       // grab: { down, move, up, stop }, who has the pointer while a place on the street is being picked
   addEventListener('keydown', e => {
@@ -36,15 +37,15 @@ export function createInput(stage, el, on) {
     if (left.on) { if (!cam.dragging && far(left) && cam.grab(left.x, left.y)) view.style.cursor = 'grabbing'; if (cam.dragging) cam.move(e.clientX, e.clientY); else if (far(left)) left.on = false; } if (right.on && far(right)) right.drag = true;
   });
   addEventListener('mouseup', e => { if (grab && e.button === 0) { grab.up(); return; } if (e.button === 0) { if (left.on && !cam.dragging && playing()) { cmd.hold = !cmd.hold; on.hold?.(cmd.hold); } left.on = false; cam.drop(); view.style.cursor = ''; } if (e.button === 2) right.on = false; });
-  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; if (!TOUCH) touch = false; return; } if (grab && e.pointerId === spotting) { grab.move(e.clientX, e.clientY); return; } for (const s of [S.l, S.r]) if (s.id === e.pointerId) drag(s, e); });
-  view.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; if (!finger) return; touch = true; if (grab) { if (spotting < 0) { spotting = e.pointerId; grab.down(e.clientX, e.clientY); } return; } if (e.clientY > innerHeight * 0.4) { const s = e.clientX < innerWidth * 0.45 ? S.l : e.clientX > innerWidth * 0.55 ? S.r : null; if (s) hold(s, e); } }); // a thumb that misses the ring still steers: the ring comes to it
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; if (!TOUCH) touch = false; return; } if (grab && e.pointerId === spotting) { grab.move(e.clientX, e.clientY); return; } walk.move(e); for (const s of [S.l, S.r]) if (s.id === e.pointerId) drag(s, e); });
+  view.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; if (!finger) return; touch = true; if (grab) { if (spotting < 0) { spotting = e.pointerId; grab.down(e.clientX, e.clientY); } return; } const s = e.clientY <= innerHeight * 0.4 ? null : e.clientX < innerWidth * 0.45 ? S.l : e.clientX > innerWidth * 0.55 ? S.r : null, free = s && s.id < 0; if (playing()) walk.down(e, !!free); if (free) hold(s, e); }); // a thumb that misses the ring still steers: the ring comes to it
   addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }); view.addEventListener('wheel', e => { e.preventDefault(); stage.rig.zoom = Math.min(stage.rig.zmax ?? 1.5, Math.max(stage.rig.zmin ?? 0.35, stage.rig.zoom * Math.exp(e.deltaY * 0.0011))); }, { passive: false });
   /** Takes the thumb. The ring is measured here, once a touch, and not while it moves. */
   function hold(s, e, stay = false) {
     if (s.id >= 0) return; const r = s.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; s.id = e.pointerId; s.R = r.width / 2; touch = true; s.ox = stay ? cx : Math.min(innerWidth - s.R, Math.max(s.R, e.clientX)); s.oy = stay ? cy : Math.min(innerHeight - s.R, e.clientY);
-    s.el.style.transform = stay ? '' : `translate(${s.ox - cx}px,${s.oy - cy}px)`; s.el.classList.add('held'); drag(s, e);
+    s.shift = stay ? '' : `translate(${s.ox - cx}px,${s.oy - cy}px)`; s.on = stay; if (stay) s.el.classList.add('held'); drag(s, e);
   }
-  function drag(s, e) { const { R } = s; let x = (e.clientX - s.ox) / R, y = (e.clientY - s.oy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } s.x = x; s.y = y; s.el.firstChild.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; if (s === S.l) s.el.classList.toggle('run', l >= 0.95); }
+  function drag(s, e) { const { R } = s; let x = (e.clientX - s.ox) / R, y = (e.clientY - s.oy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (!s.on) { if (l < 0.2) return; s.on = true; s.el.style.transform = s.shift; s.el.classList.add('held'); } /* the ring comes once the thumb pushes: a tap is an order to walk (tapwalk.js) */ s.x = x; s.y = y; s.el.firstChild.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; if (s === S.l) s.el.classList.toggle('run', l >= 0.95); }
   const letGo = s => { s.id = -1; s.x = s.y = 0; s.el.style.transform = s.el.firstChild.style.transform = ''; s.el.classList.remove('held', 'run'); };
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId !== spotting) return; spotting = -1; if (k === 'pointerup') grab?.up(); else grab?.stop(); });
   for (const s of [S.l, S.r]) { s.el.addEventListener('pointerdown', e => { e.preventDefault(); hold(s, e, true); }); const end = e => { if (e.pointerId === s.id) letGo(s); }; addEventListener('pointerup', end); addEventListener('pointercancel', end); }
@@ -53,14 +54,14 @@ export function createInput(stage, el, on) {
   return {
     cmd, mouse, aim, tap, cam, nav, get touch() { return touch; }, set grab(g) { grab = g; spotting = -1; if (g) release(); },
     /** A new match, or a new seat: forget the route and look at the unit again. */
-    reset() { nav.stop(); release(); cam.home(); order = false; cmd.hold = false; }, setHold(v) { cmd.hold = !!v; },
+    reset() { nav.stop(); walk.cancel(); walk.rush = false; release(); cam.home(); order = false; cmd.hold = false; }, setHold(v) { cmd.hold = !!v; },
     /** Reads the devices; x, z is where the unit is now, idle says it cannot take orders. Returns true when something was tapped and should be sent at once. */
     read(x, z, kind, idle = false) {
       const now = performance.now(), dt = Math.min(0.1, (now - seen) / 1000); seen = now;
       cmd.mx = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft'); cmd.mz = axis('KeyS', 'ArrowDown') - axis('KeyW', 'ArrowUp'); if (S.l.id >= 0) { cmd.mx = S.l.x; cmd.mz = S.l.y; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; }
       cmd.run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (S.l.id >= 0 && l >= 0.95);
-      if (l > 0.05 || idle) { nav.stop(); order = false; if (l > 0.05) right.on = false; }          // hands on the stick always win
-      else { if (right.on && right.drag && now - right.t > 110) order = true; if (order) { order = false; right.t = now; stage.ground(mouse.x, mouse.y, spot); nav.go(kind, x, z, spot.x, spot.z); } nav.drive(cmd, kind, x, z, dt); }
+      if (l > 0.05 || idle) { nav.stop(); order = walk.rush = false; if (idle) walk.cancel(); else walk.want(now); if (l > 0.05) right.on = false; }          // hands on the stick always win
+      else { if (right.on && right.drag && now - right.t > 110) order = true; if (order) { order = false; right.t = now; stage.ground(mouse.x, mouse.y, spot); nav.go(kind, x, z, spot.x, spot.z); } if (walk.want(now)) { stage.ground(walk.x, walk.y, spot); nav.go(kind, x, z, spot.x, spot.z); } if (nav.drive(cmd, kind, x, z, dt)) { if (walk.rush) cmd.run = true; } else walk.rush = false; }
       mark.update(nav, dt, 2 * Math.tan(stage.camera.fov * Math.PI / 360) * stage.rig.d / stage.H);
       if (touch) {
         const m = UNITS[kind].main, far = m.range, near = m.min ?? 8, sl = Math.hypot(S.r.x, S.r.y);
