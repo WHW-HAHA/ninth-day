@@ -51,7 +51,7 @@ export function createOmen({ scene, fx, ash, audio }) {
     lamp(i) {
       let v = 1; const k = L.zones[i].line, o = out[k], b = back[k];
       if (o) { const u = now - o.t - far(i, o) / 150; if (u > 0) v = u < 0.12 ? 0.5 : 0; } else if (b) { const u = now - b.t - far(i, b) / 90; v = u < 0 ? 0 : u < 0.5 ? (hash(floor(now * 17) + i * 3.1) > 0.55 ? 0.8 : 0.05) : 1 + 0.9 * Math.exp(-(u - 0.5) * 2.6); }
-      const u = off[i]; return u > 0 ? v * (u > 0.45 ? DIM : u > 0.2 ? 0.7 : 0.85) : v;
+      return v;       // 12-29: the Gaze no longer dims the lamps (the user: it goes dark after the bar has passed)
     },
     /** For the day, which has no lamps: the air over a lost line is a third as thick as over a neighbourhood that has gone dark. */
     air(zones) { if (!out[0] && !out[1] && !out[2]) return zones; zones.forEach((z, i) => { const o = out[L.zones[i].line], q = thin[i]; q.dark = z.dark; q.light = o && now - o.t - far(i, o) / 60 > 0 ? min(z.light, 0.12) : z.light; }); return thin; },
@@ -67,7 +67,7 @@ export function createOmen({ scene, fx, ash, audio }) {
       now = t; const left = s.phaseLen - s.phaseT, before = (s.phase === 'muster' || s.phase === 'lull') && s.phaseLen > 0, u = before ? GAZE + HUSH - left : -1;       // seconds since the bar set out
       for (let i = 0; i < off.length; i++) if (off[i] > 0) off[i] -= dt;
       if (u >= 0 && u < GAZE) { if (wave !== s.wave || !uGaze.value.w) { wave = s.wave; course(s.wave + 1); } const at = -reach + 2 * reach * u / GAZE; uGaze.value.set(way[0], way[1], at, min(1, u * 3, (GAZE - u) * 3)); for (let i = 0; i < off.length; i++) { const d = at - mids[i][0] * way[0] - mids[i][1] * way[1]; if (d > 0 && d < BAND) off[i] = 0.75; } } else uGaze.value.w = 0;
-      sheet.visible = uGaze.value.w > 0; still = u >= GAZE; if (still && hushed !== s.wave && !quiet) { hushed = s.wave; audio.still(max(0.2, left)); } if (!before) hushed = -1;
+      sheet.visible = false; still = u >= GAZE; if (still && hushed !== s.wave && !quiet) { hushed = s.wave; audio.still(max(0.2, left)); } if (!before) hushed = -1;
       const f = now - fallT; uFall.value.w = f >= 0 && f < FALL ? (f < 0.05 ? 0.6 : 1) : 0; col.visible = uFall.value.w > 0;         // there, and then not there
     },
   };
