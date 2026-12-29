@@ -62,18 +62,23 @@
 
 | 谁 | 哪件活 | 占着哪个 skill | 占着哪些文件 | 几点派的 |
 |---|---|---|---|---|
-| 开发 agent（Opus） | 主界面第二批：新文案、旧名换掉、大数放大、窄屏登记页补旗（C-172） | nd-ui | `src/portal/**`、`src/forge/**`、主页和工厂的检查工具 | 23:48 |
-| 美术 agent（Fable） | 血压到近黑的褐、震动归表（C-171），在副本里做，交补丁 | nd-fx-audio | `.tmp/blood/` | 23:48 |
-| 美术评审（Fable，只读） | 给录像里的动作毛病排先后 | — | 只读 | 23:48 |
 | 开发 agent（Opus） | S2 联网并进主脚本（C-168） | — | `src/game/session.js`、`src/net/client.js`、`docs/play/index.html`、`tools/serve.mjs`、`build.mjs` 几行 | 23:27 |
-| 美术 agent（Fable） | 第八街区小样：黄昏、灰楼、一个新关口、一段斜装甲墙（C-169） | nd-city、nd-env-light | `src/game/look.js`、`block-world.js`、第八街区的布置和颜色文件 | 23:31 |
 | 开发 agent（Opus） | F7 车和直升机不插进楼里（C-164），在副本里做，交补丁 | — | `.tmp/f7/` | 23:12 |
-| 美术 agent（Fable） | Blender 样车返工一版（C-174） | nd-human-units | `src/portal/make/**`、`tools/blender.mjs` | 23:53 |
-| 美术 agent（Fable） | 兽身上只留一道红线、眼睛不发光（C-175） | nd-creatures | `assets/params/foe.*`、`src/art/make/` 里兽的几个、烘焙产物 | 23:53 |
-| 美术评审（Fable，只读） | 看载具涂装和尸潮近黑 | — | 只读 | 23:53 |
 | 开发 agent（Opus） | 黑处能叫战机和舰炮、修三处呼叫错误（C-176） | ls-combat | `src/sim/support.js`、`src/game/` 的 `support-aim`、`callin`、`cards`、`text`、`GDD.md`、`sim-test`、`call-check` | 23:55 |
 | 开发 agent（Opus） | 第八街区的教学规则（C-177），只做规则层 | — | `constants.js`、`src/sim/` 的 `sim`、`director`、`bots`、新 `teach.js`、新 `tools/teach-test.mjs` | 23:55 |
-| 设计评审（Opus，只读） | 看「中间出生」的结果 | — | 只读 | 23:55 |
+
+## 用户叫停的（12-29 23:58）
+
+用户：「所有美术类agent 停一下手里的工作」。**用户说继续之前，不派任何美术活，也不送美术评审。** 下面六件都能接着做，半成品没删。
+
+| 哪件 | 停在哪 | 半成品在哪 |
+|---|---|---|
+| 第八街区小样（C-169） | 验收图刚拍完，没交报告，没送评审 | 主目录的 `src/game/b8-dusk.js`、`look.js`、`block-world.js` 等，由 `?look=nd1` 开关打开；图 `docs/play/draft/block8/nd1_v1_*` |
+| 血压暗（C-171） | 改好一版，正在拍前后对比 | 副本 `.tmp/blood/`，没进主目录 |
+| Blender 样车返工（C-174） | 刚开始，没出新图 | 23:47 之后没有写过 `src/portal/make/` |
+| 兽身红线（C-175） | 刚开始，拍了一组改前的图 | `docs/play/draft/c175a/`；参数和模型没动 |
+| 主界面第二批（C-172） | 刚开始，在跑改前的检查 | `.tmp/portal2/`；23:47 之后没有写过 `src/portal/`、`src/forge/` |
+| 载具涂装、尸潮近黑的美术评审 | 看到一半，没有结论 | 两件本身已做完，在主目录里，没提交 |
 
 ## 排队（因为占用或负载没派出去的）
 
