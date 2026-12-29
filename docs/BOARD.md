@@ -62,33 +62,34 @@
 
 | 谁 | 哪件活 | 占着哪个 skill | 占着哪些文件 | 几点派的 |
 |---|---|---|---|---|
-| 开发 agent（Opus） | F11 第一批：夜数、莫斯科、首页的数、旗（C-159） | nd-ui | `src/shared/night.js`、`src/portal/`（`globe.js`、`make/` 除外）、`tools/portal-*.mjs` | 22:57 |
-| 美术评审（Fable，只读） | 看主界面第一批、值班室、「楼不动」的成品图 | — | 只读 | 23:27 |
+| 开发 agent（Opus） | 主界面第二批：新文案、旧名换掉、大数放大、窄屏登记页补旗（C-172） | nd-ui | `src/portal/**`、`src/forge/**`、主页和工厂的检查工具 | 23:48 |
+| 美术 agent（Fable） | 血压到近黑的褐、震动归表（C-171），在副本里做，交补丁 | nd-fx-audio | `.tmp/blood/` | 23:48 |
+| 美术评审（Fable，只读） | 给录像里的动作毛病排先后 | — | 只读 | 23:48 |
 | 开发 agent（Opus） | S2 联网并进主脚本（C-168） | — | `src/game/session.js`、`src/net/client.js`、`docs/play/index.html`、`tools/serve.mjs`、`build.mjs` 几行 | 23:27 |
 | 美术 agent（Fable） | 第八街区小样：黄昏、灰楼、一个新关口、一段斜装甲墙（C-169） | nd-city、nd-env-light | `src/game/look.js`、`block-world.js`、第八街区的布置和颜色文件 | 23:31 |
-| 技术评审（Opus，只读） | 查已交的三件代码：联网走向、iPad 连点、楼不动 | — | 只读 | 23:31 |
-| 开发 agent（Opus） | F12-E 特效等级表（C-161） | nd-fx-audio | `src/game/fx-level.js`、`cues.js`、`fx.js`、`omen.js`、`omen-light.js`、`main.js` 五处 | 22:58 |
-| 拍摄 agent（Sonnet） | 补拍现役单位和敌人的动作 | — | `tools/film.mjs`、`docs/play/draft/film/` | 22:58 |
 | 开发 agent（Opus） | F7 车和直升机不插进楼里（C-164），在副本里做，交补丁 | — | `.tmp/f7/` | 23:12 |
-| 开发 agent（Opus） | F12-B1 载具涂装（C-166） | nd-human-units | `assets/params/unit.*`、`src/art/make/` 载具几个、`src/game/jets.js` | 23:14 |
-| 开发 agent（Opus） | F12-C 尸潮近黑（C-167） | nd-creatures | `src/game/walker.js`、`day.js`、`swarm.js` | 23:14 |
-| 开发 agent（Opus） | F5 中间出生（C-162） | — | `src/sim/sim.js`、`src/net/room.js`、`tools/sim-test.mjs`、`GDD.md` | 23:04 |
-| 查错 agent（Opus） | F4 尸海耗时，只写方案和补丁 | — | `.tmp/f4/` | 22:55 |
+| 美术 agent（Fable） | Blender 样车返工一版（C-174） | nd-human-units | `src/portal/make/**`、`tools/blender.mjs` | 23:53 |
+| 美术 agent（Fable） | 兽身上只留一道红线、眼睛不发光（C-175） | nd-creatures | `assets/params/foe.*`、`src/art/make/` 里兽的几个、烘焙产物 | 23:53 |
+| 美术评审（Fable，只读） | 看载具涂装和尸潮近黑 | — | 只读 | 23:53 |
+| 开发 agent（Opus） | 黑处能叫战机和舰炮、修三处呼叫错误（C-176） | ls-combat | `src/sim/support.js`、`src/game/` 的 `support-aim`、`callin`、`cards`、`text`、`GDD.md`、`sim-test`、`call-check` | 23:55 |
+| 开发 agent（Opus） | 第八街区的教学规则（C-177），只做规则层 | — | `constants.js`、`src/sim/` 的 `sim`、`director`、`bots`、新 `teach.js`、新 `tools/teach-test.mjs` | 23:55 |
+| 设计评审（Opus，只读） | 看「中间出生」的结果 | — | 只读 | 23:55 |
 
 ## 排队（因为占用或负载没派出去的）
 
-- 往没灯的黑处叫战机和舰炮：等「中间出生」
-- 兽身上只留一道红线、眼睛不发光：等载具交回（都要重新烘焙模型）
 - 落弹圈改橙、队友色换骨白：等「主界面第一批」交回
-- 步兵换军绿：排在载具后面
-- 血压暗到近黑的褐：按推荐做（72），等「特效等级表」交回
-- 第八街区教学规则和步骤提示：设计评审过了，方案改好就派，排在「中间出生」后面
-- 主界面第二批（新文案、地球上的方碑）：等第一批交回；封面灰模等 Blender 工具
+- 步兵换军绿：等样车和兽都交回（同一个 skill，也都要重新烘焙模型）
+- 第八街区的步骤条、呼叫卡只留一张、游戏页里的旧名换新名：等「黑处呼叫」和「教学规则」交回
+- 地球压乌云、方碑：等「主界面第二批」交回
+- 封面大图的灰模（Blender）：等第八街区小样交回（同一个 skill）
+- 载具涂装和尸潮近黑交了，等美术评审；和颜色表（C-160）一起进第二批合并
+- 闸口外的泛光加深到 40 米（`block-world.js` 加一盏灯）：并进第八街区全图那件
+- 补拍：小队贴着高楼站，昼夜各一张
 - 下载瘦身第二刀（路障不进模型包）：等载具涂装交回
-- 尸海提速：等补丁
+- 尸海提速：补丁好了，玩法不变；等「中间出生」和「不穿模」合并后打进去
 
 ## 效率表（每小时记一行）
 
 | 时间 | 交付几件 | 合并几件 | 返工几件 | 几个在干等 | 整套检查 |
 |---|---|---|---|---|---|
-| （还没开始） | | | | | |
+| 23:45 | 11（两件审视后的改动、五件开发、一件工具、三件评审） | 5 件，已进主线（`79335dc`） | 0 | 6 个开发里 2 个在排队 | 全过；只剩合并前就有的几条：主页「没列装的装备」两条和一次等待超时、东京塔缺新图。规则耗时那条在机器忙时超线，和旧版交替各量三次，一样快 |
