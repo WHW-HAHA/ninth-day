@@ -14,7 +14,7 @@ export async function launch() {
   const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
   return { browser, async open(url, query, { w = 1920, h = 1080, dpr = 1, touch = false } = {}) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch, locale: 'zh-CN' }), page = await ctx.newPage(); page.errors = [];
-    page.on('pageerror', e => { page.errors.push(e.message); console.error('pageerror:', e.message, (e.stack ?? '').slice(0, 700)); }); page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/ERR_FILE_NOT_FOUND/.test(m.text())) { page.errors.push(m.text().slice(0, 300)); console.error(m.type(), m.text().slice(0, 1500)); } });
+    page.on('pageerror', e => { page.errors.push(e.message); console.error('pageerror:', e.message, (e.stack ?? '').slice(0, 700)); }); page.on('console', m => { const at = /Failed to load/.test(m.text()) ? ' ' + m.location().url : ''; if (['error', 'warning'].includes(m.type()) && !/ERR_FILE_NOT_FOUND/.test(m.text()) && !/favicon|\/portal\.html$/.test(at)) { page.errors.push(m.text().slice(0, 300) + at); console.error(m.type(), m.text().slice(0, 1500) + at); } });      // which file is missing; the browser asks for favicon.ico by itself, and the start page asks whether there is a main page to go back to
     await page.goto(`${url}?${query}`, { timeout: 180000 }); await page.waitForFunction(() => window.__ready, null, { timeout: 300000 }); return page;
   } };
 }

@@ -9,7 +9,8 @@ const zh = {
   rule: '关掉页面照样造。最多攒七天，满了就停。晚来不扣东西。', block: (s, n, u) => `${s}一格 ${n} ${u}。`,
   go: '开工', deliver: '交付', nothing: '还没有成品', gave: '已送出',
   line: { assembly: ['总装线', 'Assembly'], crates: ['装箱线', 'Crates'] }, dest: ['送哪座城', 'Destination'], stock: '库存 · 演示', supply: '后勤 · 演示', per: '一仓能造', shelf: '架上有半件',
-  build: ['工段', 'Stations'], station: ['备料', '成形', '装配', '调试', '检验'], gain: '每建一段，产量加一成，一直有效。', bay: s => `${s}工段`, can: (n, have) => `可以建 · 用 ${n} 工时，现有 ${have}`, after: n => `交付后就能建 · 要 ${n} 工时`, short: (n, have) => `还差 ${n - have} 工时 · 要 ${n}，现有 ${have}`, all: '五段都建好了。', erect: s => `建${s}工段`, pace: p => `产量 ${p}%`, hour: '交付时，线开了几小时就记几工时。',
+  build: ['工段', 'Stations'], station: ['备料', '成形', '装配', '调试', '检验'], gain: '每建一段，产量加一成，一直有效。', bay: s => `${s}工段`, stands: (n, have) => `满 ${n} 工时建成 · 现有 ${have}`, all: '五段都建好了。', pace: p => `产量 ${p}%`, hour: '线开一小时记一工时，工时到了自己建，人不用在场。',
+  count2: ['', '一', '两', '三', '四', '五'], built: n => `建成${n}段`, seen: '看过了', raised: (s, n, p) => (s.length > 1 ? [`连建${n}段：${s.join('、')}。`, `产量 ${p}%。`] : [`${s[0]}工段建成。`, `产量 ${p}%。`]),
   log: ['记录', 'Record'], crew: n => `${n}班组`, nobody: '守街人', sum: n => `累计送出 ${n} 件`, empty: '还没有交付过。', honest: '产出只进库存和记录。不换战功，不影响对局强弱。',
   demo: ['库存是演示数据，还没接真实战局', '库存是演示数据'], oath: '灯在，城在。',
   found: { mended: '存档有几处读不出来，能留的都留下了。', broken: '存档读不出来，从头开始。原来那份还在浏览器里。', newer: '存档来自更新的版本，只读了认得的部分。原来那份还在浏览器里。' }, unkept: '这个窗口存不了档，关掉就没有了。',
@@ -21,11 +22,12 @@ const en = {
   html: 'en', page: 'LAST STREET · Forge', back: 'Back', head: 'FORGE', latin: '',
   now: { idle: ['IDLE', ''], on: ['NOW MAKING', ''], full: ['STORE FULL', ''], to: 'to', none: 'Choose what to make and a city, then start. It needs no watching.' },
   count: n => `${n}`, store: () => 'in this store', also: 'Also in store', each: n => `× ${n}`,
-  times: { next: 'Next one', full: 'Store full' }, now2: 'now', full: '满', any: 'Deliver whenever you like. Nothing is lost.',
+  times: { next: 'Next one', full: 'Store full' }, now2: 'now', full: 'FULL', any: 'Deliver whenever you like. Nothing is lost.',
   rule: 'It keeps working with the page closed. It holds seven days of output, then stops. Coming late costs nothing.', block: (s, n) => `${s}: ${n} to a block.`,
   go: 'START', deliver: 'DELIVER', nothing: 'NOTHING FINISHED YET', gave: 'Sent',
-  line: { assembly: ['ASSEMBLY LINE', ''], crates: ['CRATE LINE', ''] }, dest: ['DESTINATION', ''], stock: 'Stock · demo', supply: 'Supply · demo', per: 'a store holds', shelf: 'one part-built',
-  build: ['STATIONS', ''], station: ['Cutting', 'Forming', 'Fitting', 'Tuning', 'Checks'], gain: 'Each station adds a tenth to output, for good.', bay: s => `${s.toUpperCase()} STATION`, can: (n, have) => `Ready · uses ${n} of ${have} hours`, after: n => `Ready after a delivery · ${n} hours`, short: (n, have) => `Needs ${n - have} more hours (${have} of ${n})`, all: 'All five are built.', erect: s => `BUILD ${s.toUpperCase()}`, pace: p => `Output ${p}%`, hour: 'Each hour the line ran counts as one work hour when you deliver.',
+  line: { assembly: ['ASSEMBLY LINE', ''], crates: ['CRATE LINE', ''] }, dest: ['DESTINATION', ''], stock: 'Stock · demo', supply: 'Supply · demo', per: 'a store holds', shelf: 'one begun',
+  build: ['STATIONS', ''], station: ['Cutting', 'Forming', 'Fitting', 'Tuning', 'Checks'], gain: 'Each station adds a tenth to output, for good.', bay: s => `${s.toUpperCase()} STATION`, stands: (n, have) => `Stands at ${n} hours · now ${have}`, all: 'All five are built.', pace: p => `Output ${p}%`, hour: 'The line counts its own hours; when they are full the station stands, with or without you.',
+  count2: ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'], built: n => `${n} BUILT`, seen: 'Noted', raised: (s, n, p) => (s.length > 1 ? [`${n[0]}${n.slice(1).toLowerCase()} stations built: ${s.join(', ')}.`, ` Output ${p}%.`] : [`${s[0]} station built.`, ` Output ${p}%.`]),
   log: ['RECORD', ''], crew: n => `Crew: ${n}`, nobody: 'no name', sum: n => `${n} sent in all`, empty: 'Nothing delivered yet.', honest: 'Output goes into stock and into the record. It earns no merit and changes nothing in a battle.',
   demo: ['Stock is demo data. Not yet the live war.', 'Stock: demo data'], oath: 'While the lamp burns, the city stands.',
   found: { mended: 'Parts of the save could not be read. Everything else was kept.', broken: 'The save could not be read. This is a new start. The old text is still in the browser.', newer: 'This save is from a later version. Only the parts known here were read. The original is still in the browser.' }, unkept: 'This window cannot save. Closing it clears the works.',
@@ -36,6 +38,6 @@ const en = {
 export const TEXT = { zh, en };
 /** Everything set in the serif. tools/forge-check.mjs fails if a character is missing from the font. */
 export function serif() {
-  const all = [zh, en].flatMap(t => [t.head, Object.values(t.now).slice(0, 3).map(a => a[0]), t.full, t.go, t.deliver, t.nothing, Object.values(t.line).map(a => a[0]), t.dest[0], t.build[0], t.station, t.station.map(t.erect), t.station.map(t.bay), t.log[0], t.oath, Object.values(t.city).map(a => a[0]), Object.values(t.item).map(a => a[0])]).flat(9).join('');
+  const all = [zh, en].flatMap(t => [t.head, Object.values(t.now).slice(0, 3).map(a => a[0]), t.full, t.go, t.deliver, t.nothing, Object.values(t.line).map(a => a[0]), t.dest[0], t.build[0], t.station, t.station.map(t.bay), t.count2.map(t.built), t.log[0], t.oath, Object.values(t.city).map(a => a[0]), Object.values(t.item).map(a => a[0])]).flat(9).join('');
   let ascii = ''; for (let c = 32; c < 127; c++) ascii += String.fromCharCode(c); return [...new Set(all + ascii)].sort().join('');
 }
