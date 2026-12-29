@@ -7,10 +7,10 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), HEAV
 const LOGS = path.join(os.homedir(), '.claude', 'projects', ROOT.replace(/[\\/]+$/, '').replace(/[^A-Za-z0-9]/g, '-')), DAY = 864e5;
 const LATE = 60, STILL = 12;                 // minutes: a job is cut to fit in an hour; no command may run longer than ten minutes, so twelve without a sign is worth a look
 
-// Which group a job belongs to, read from its title; the first line that fits wins. A title can also say it itself: "开发组：…"
+// Which group a job belongs to, read from its title; the first line that fits wins. A title can also say it itself: "开发组：…" or "开发：…"
 const GROUPS = [['chief', '指挥'], ['plan', '方案组'], ['film', '拍摄组'], ['dev', '开发组'], ['art', '美术组'], ['review', '评审组']];
 const RULES = [['review', /评审/], ['film', /补拍|录像|拍摄|截图/], ['plan', /审视|改造单|方案|查[^修]*耗时|文案|调研|核对/], ['art', /颜色|特效|涂装|模型|小样|Blender|尸潮|灯光|封面|声音/i]];
-const groupOf = t => { const said = GROUPS.find(([, n]) => t.startsWith(n)); return said ? said[0] : (RULES.find(([, r]) => r.test(t)) ?? ['dev'])[0]; };
+const groupOf = t => { const said = GROUPS.find(([, n]) => t.startsWith(n) || t.startsWith(n.replace('组', '：'))); return said ? said[0] : (RULES.find(([, r]) => r.test(t)) ?? ['dev'])[0]; };
 const NAMES = { dev: '扳手 铆钉 焊枪 千斤 卷尺 螺栓 齿轮 楔子 撬棍 绞盘 砂轮 垫片', art: '炭笔 朱砂 石膏 刮刀 松烟 赭石 靛青 画架', plan: '罗盘 粉笔 探针 听筒 手电 图钉 等高 路标', review: '标尺 红笔 天平 砝码 卡尺 印泥 算盘 准星 铅封 镇纸 水平 刻度', film: '快门 胶卷 测光 三脚 暗房' };
 const ROLE = { dev: '开发', art: '美术', plan: '查问题、写方案', film: '拍摄' }, roleOf = (g, t) => g === 'review' ? `${(t.match(/美术|设计|技术/) ?? [''])[0]}评审` : ROLE[g];
 
@@ -74,7 +74,7 @@ export const state = () => {
     let status = 'work', text = act ? act.text : '在想下一步';
     if (meta.finished) { status = 'done'; text = '交了'; }
     else if (quiet > STILL) { status = 'stuck'; text = `${Math.round(quiet)} 分钟没动静`; }
-    else if (act?.cmd.includes('heavy.mjs') && !/heavy\.mjs --status/.test(act.cmd) && !run.some(j => plain(act.cmd).includes(plain(j.cmd))) && queued(act.cmd, line)) { status = 'wait'; text = `排队等机器：${act.text}`; }
+    else if (act?.cmd.includes('heavy.mjs') && !/heavy\.mjs --status/.test(act.cmd) && !run.some(j => plain(act.cmd).includes(plain(j.cmd))) && queued(act.cmd, line)) { status = 'wait'; text = act.text; }
     return { id: path.basename(f, '.jsonl').slice(6), task, group, role: roleOf(group, task), model: { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' }[(String(meta.model ?? '').match(/fable|opus|sonnet|haiku/) ?? [])[0]] ?? '', status, text, start: s.first, end: s.last, late: status !== 'done' && min(s.first) >= LATE, tools: s.tools, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) };
   }).filter(p => p.start).sort((a, b) => a.start - b.start);
   let fresh = 0; for (const p of people) { if (!called[p.id]) { const pool = NAMES[p.group].split(' '), taken = new Map(); for (const q of people) if (called[q.id]) taken.set(called[q.id], Math.max(taken.get(called[q.id]) ?? 0, q.status === 'done' ? q.end : Infinity)); called[p.id] = pool.find(n => !taken.has(n)) ?? pool.reduce((a, b) => taken.get(b) < taken.get(a) ? b : a); fresh++; } p.name = called[p.id]; }
