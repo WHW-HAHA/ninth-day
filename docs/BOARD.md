@@ -64,12 +64,12 @@
 |---|---|---|---|---|
 | 美术（Opus） | 特效收尾：震动归表、落弹圈改橙、队友色骨白（C-181） | nd-fx-audio | `src/game/` 的 `fx-level`、`main`、`actors`、`support-view`、`support-aim`、`ruin`（只震动） | 00:35 |
 | 美术（Fable） | Blender 样车返工（C-174） | nd-human-units | `src/portal/make/` | 00:20 恢复 |
-| 美术（Fable） | 兽身上只留一道红线（C-175） | nd-creatures | 兽的参数和模型 | 00:20 恢复 |
+| 美术评审（Fable） | 兽身红线（C-175）和呼叫击杀数字（C-176），ART-410 起 | — | 只读 | 00:52 |
 | 美术评审（Fable） | 补给点小样（C-179）和第八街区第二版光（C-169 v2），ART-390 起 | — | 只读 | 00:42 |
-| 设计评审（Opus） | 补给点：能不能走进去、压不压车道、找不找得到，GD-210 起 | — | 只读 | 00:42 |
+| 设计评审（Opus） | 补给点：能不能走进去、压不压车道、找不找得到，GD-210 起；接着判黑处看不见的巨汉和喷吐者 | — | 只读 | 00:42 |
 | 美术（Fable） | 乌云压地球，两张小样（C-180，PENDING 75） | nd-ui | `src/portal/globe.js`、`main.js`、新 `globe-*` | 00:28 |
 | 收图（13 个 Sonnet） | 一人一部：序、破、Q、终；黑暗命运、终结者零；生化 2、3、4、村庄；Dust Front；暗潮、星际战士 2 | — | 各写 `E:\last-street-ref\` 下自己的夹，规矩 `BRIEF.md` | 00:40 |
-| 开发（Opus） | 呼叫的击杀数字返工一版（C-176，GD-200、201） | ls-combat | `src/game/kill-pop.js`、`tools/call-check.mjs`、`GDD.md` 一句 | 00:40 |
+| 开发（Opus） | 看不见的标签不许接点击（C-182，call-check strikeen 四条） | — | `src/game/hud.js` | 00:52 |
 
 ## 用户叫停过的（12-29 23:58 停，12-30 放开）
 
