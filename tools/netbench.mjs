@@ -12,7 +12,7 @@ if (isMainThread) {
   const { serve } = await import('../server/node.mjs'), { compare } = await import('./net-compare.mjs');
   const srv = await serve({ port: 0, host: '127.0.0.1', ipCap: 100, maxRooms: 1, room: { seed } }), room = srv.openRoom(); room.skip(start);
   const at = {}, truth = {}, step = room.step.bind(room); const bodies = [];
-  room.step = () => { step(); const s = room.sim.state; at[s.tick] = wall(); if (s.tick % CHECK_EVERY === 0) truth[s.tick] = structuredClone({ ...s, field: { walkers: s.field.walkers, runners: s.field.runners, flow: null } }); bodies.push(s.stats.alive); };
+  room.step = () => { step(); const s = room.sim.state; at[s.tick] = wall(); if (s.tick % CHECK_EVERY === 0) truth[s.tick] = structuredClone({ ...s, field: { walkers: s.field.walkers, runners: s.field.runners, haste: s.field.haste, flow: null } }); bodies.push(s.stats.alive); };
   console.log(`seed ${seed}, from tick ${start}: wave ${room.sim.state.wave}, ${room.sim.state.stats.alive.toFixed(0)} bodies in the field`);
   const w = new Worker(new URL(import.meta.url), { workerData: { port: srv.port, seconds } }), out = await new Promise((ok, bad) => { w.once('message', ok); w.once('error', bad); });
   const n = room.times.n, k = Math.min(n, 600), both = Array.from({ length: k }, (_, i) => room.times.step[i] + room.times.encode[i]); await w.terminate(); await srv.close();
@@ -56,7 +56,7 @@ if (isMainThread) {
   while (performance.now() - t0 < seconds * 1000) {
     const t = performance.now(); frame++; sessions.forEach((s, k) => {
       hands(s, brains[k], t); const { tick } = s.state, e = s.events(); if (k === 0) events += e.length; for (const x of e) if (x.t === 'net' && x.status === 'reconnecting') links[k].drops = (links[k].drops ?? 0) + 1;
-      if (tick !== brains[k].last) { brains[k].last = tick; links[k].ages.push([tick, performance.timeOrigin + s.stateTime]); if (tick % CHECK_EVERY === 0 && (tick / CHECK_EVERY + k) % 6 === 0) samples.push({ slot: s.me, tick, state: structuredClone({ ...s.state, field: { walkers: s.state.field.walkers, runners: s.state.field.runners } }) }); }
+      if (tick !== brains[k].last) { brains[k].last = tick; links[k].ages.push([tick, performance.timeOrigin + s.stateTime]); if (tick % CHECK_EVERY === 0 && (tick / CHECK_EVERY + k) % 6 === 0) samples.push({ slot: s.me, tick, state: structuredClone({ ...s.state, field: { walkers: s.state.field.walkers, runners: s.state.field.runners, haste: s.state.field.haste } }) }); }
     }); await sleep(Math.max(1, 16 - (performance.now() - t)));
   }
   clearInterval(secs); parentPort.postMessage({ samples, events, clients: sessions.filter(s => s.status === 'live').map((s) => { const l = links[sessions.indexOf(s)]; return { bad: l.bad, up: l.up, down: l.down, perSecond: l.perSecond, first: l.first, ages: l.ages, fulls: l.fulls, drops: l.drops ?? 0, lag: s.lag, error: s.error?.message }; }) }); for (const s of sessions) s.close(); relay.close();

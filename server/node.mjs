@@ -1,26 +1,48 @@
 // Game server for one machine: page over http, matches over WebSocket on the same port.
 // node server/node.mjs      PORT=8080 HOST=0.0.0.0 MAX_ROOMS=20 IP_CAP=8 TRUST_PROXY=1 (behind a reverse proxy)
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+import { extname, join, relative, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { Room } from '../src/net/room.js';
+import { Room, pickRoom } from '../src/net/room.js';
 import { BYE, SERVER } from '../src/net/protocol.js';
-import { mapId } from '../src/shared/layout.js';
+import { MAP_IDS, mapId } from '../src/shared/layout.js';
 
-const PLAY = fileURLToPath(new URL('../docs/play/', import.meta.url)), KEEP_IDLE = 60e3;
+const PLAY = fileURLToPath(new URL('../docs/play/', import.meta.url)), KEEP_IDLE = 60e3, HOME = 'block8';       // HOME: where a page goes that names no city
+const PACK = new Set(['.html', '.js', '.css', '.json', '.svg']), pack = promisify(gzip), LOOSE = 'draft';       // what is worth packing; and the folder of review pictures, of which only the ones asked for are looked at
+const TEXT = new Uint8Array(0);                                         // nobody who plays sends text; the room counts it as junk
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 
-export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRooms = 20, ipCap = 8, trustProxy = false, room: roomOptions = {} } = {}) {
+export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRooms = 20, ipCap = 8, trustProxy = false, keepIdle = KEEP_IDLE, warm = false, room: roomOptions = {} } = {}) {
   const rooms = new Map(), perIp = new Map(), started = Date.now(); root = resolve(root);
   function openRoom(city = roomOptions.city) {
-    const r = new Room({ ...roomOptions, city, onidle: () => { r.idle = setTimeout(() => rooms.delete(r.id), KEEP_IDLE); r.idle.unref(); } }); rooms.set(r.id, r); return r;
+    const r = new Room({ ...roomOptions, city, onidle: () => { r.idle = setTimeout(() => rooms.delete(r.id), keepIdle); r.idle.unref(); }, onfail: () => rooms.delete(r.id) }); rooms.set(r.id, r); return r;
   }
-  /** The room asked for (coming back after a drop), else the fullest one with a seat in that city, else a new one. */
+  /** A room in that city (pickRoom in room.js), else a new one. With no more rooms allowed, one that everybody has left, in another city, makes way. */
   function findRoom(id, city) {
-    const asked = rooms.get(id); if (asked && asked.city === city) return asked;            // even when full: the seat may be the caller's own
-    let best = null; for (const r of rooms.values()) if (r.city === city && r.free > 0 && (!best || r.taken > best.taken)) best = r; return best ?? (rooms.size < maxRooms ? openRoom(city) : null);
+    const r = pickRoom(rooms.values(), city, id); if (r) return r;
+    if (rooms.size >= maxRooms) { const old = [...rooms.values()].find(o => !o.taken); if (!old) return null; clearTimeout(old.idle); old.close(); rooms.delete(old.id); } return openRoom(city);
+  }
+
+  // Files: packed once and kept that way, and a page that has a file already is told so. Packing happens beside the clock of the matches, not in it. A file that has changed since is looked at again.
+  const files = new Map();
+  function look(file, s) {
+    const old = files.get(file); if (old && old.at === s.mtimeMs && old.size === s.size) return old.made;
+    const made = (async () => { if (!PACK.has(extname(file).toLowerCase())) return { tag: `W/"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"` }; const raw = await readFile(file), z = await pack(raw, { level: 9 }); return { tag: `W/"${createHash('sha1').update(raw).digest('base64url')}"`, z: z.length < raw.length ? z : null }; })();
+    files.set(file, { at: s.mtimeMs, size: s.size, made }); made.catch(() => files.delete(file)); return made;
+  }
+  async function give(req, res, file) {
+    const s = await stat(file); if (!s.isFile()) throw 0; const { tag, z } = await look(file, s), head = { 'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', etag: tag, ...(z ? { vary: 'accept-encoding' } : {}) };
+    if ((req.headers['if-none-match'] ?? '').split(',').some(t => t.trim() === tag || t.trim() === '*')) { res.writeHead(304, head); res.end(); return; }
+    const small = z && /\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(req.headers['accept-encoding'] ?? ''), body = small ? z : await readFile(file); res.writeHead(200, { ...head, 'content-length': body.length, ...(small ? { 'content-encoding': 'gzip' } : {}) }); res.end(req.method === 'HEAD' ? undefined : body);
+  }
+  if (warm) {
+    for (const e of await readdir(root, { recursive: true, withFileTypes: true })) { const file = join(e.parentPath, e.name); if (e.isFile() && PACK.has(extname(file).toLowerCase()) && relative(root, file).split(sep)[0] !== LOOSE) await look(file, await stat(file)); }
+    for (const city of MAP_IDS) new Room({ city, auto: false });      // the first match in a city takes a second or two to lay out, and everybody already playing would stand still for it
   }
 
   const http = createServer(async (req, res) => {
@@ -29,18 +51,19 @@ export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRoo
     let path; try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(400, 'text/plain', 'bad path'); }
     if (path === '/stats') { const list = [...rooms.values()].map(r => r.report()); return send(200, 'application/json', JSON.stringify({ uptime: Math.round((Date.now() - started) / 1000), rooms: list.length, humans: list.reduce((n, r) => n + r.humans, 0), list }, null, 1)); }
     const file = normalize(join(root, path.endsWith('/') ? path + 'index.html' : path)); if (!file.startsWith(root + sep) || path.includes('\0')) return send(403, 'text/plain', 'no');
-    try { send(200, MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', await readFile(file)); } catch { send(404, 'text/plain', 'not here'); }
+    try { await give(req, res, file); } catch { if (!res.headersSent) send(404, 'text/plain', 'not here'); }
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });       // messages are already packed
   http.on('upgrade', (req, socket, head) => {
-    socket.on('error', () => {}); const url = new URL(req.url, 'http://x'), ip = (trustProxy && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
-    const no = line => { socket.end(`HTTP/1.1 ${line}\r\nconnection: close\r\n\r\n`); }; if (url.pathname !== '/ws') return no('404 Not Found'); if ((perIp.get(ip) ?? 0) >= ipCap) return no('429 Too Many Requests');
+    socket.on('error', () => {}); const no = line => { socket.end(`HTTP/1.1 ${line}\r\nconnection: close\r\n\r\n`); }; let url; try { url = new URL(req.url, 'http://x'); } catch { return no('400 Bad Request'); } const ip = (trustProxy && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
+    if (url.pathname !== '/ws') return no('404 Not Found'); if ((perIp.get(ip) ?? 0) >= ipCap) return no('429 Too Many Requests');
     perIp.set(ip, (perIp.get(ip) ?? 0) + 1); socket.once('close', () => { const n = perIp.get(ip) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); }); socket.setNoDelay(true);
     wss.handleUpgrade(req, socket, head, ws => {
-      const want = url.searchParams.get('city'), r = findRoom(url.searchParams.get('r'), mapId(want) ?? 'block8'); if (!r) { ws.send(new Uint8Array([SERVER.bye, BYE.busy])); ws.close(4000 + BYE.busy); return; }
+      const city = mapId(url.searchParams.get('city') ?? HOME), why = !city ? BYE.version : BYE.busy; let r = null; try { r = city && findRoom(url.searchParams.get('r'), city); } catch (e) { console.error('no room could be made', city, e); } ws.on('error', () => {});       // a city we have never heard of: that page was built from something else
+      if (!r) { ws.send(new Uint8Array([SERVER.bye, why])); ws.close(4000 + why); setTimeout(() => ws.terminate(), 2000).unref(); return; }
       clearTimeout(r.idle); const conn = { send: b => { if (ws.readyState === 1) ws.send(b); }, close: why => { ws.close(why ? 4000 + why : 1000); setTimeout(() => ws.terminate(), 2000).unref(); }, onmessage() {}, onclose() {} };
-      ws.on('message', (d, binary) => { if (binary) conn.onmessage(new Uint8Array(d.buffer, d.byteOffset, d.length)); }); ws.on('close', () => conn.onclose()); ws.on('error', () => {}); r.attach(conn);
+      ws.on('message', (d, binary) => conn.onmessage(binary ? new Uint8Array(d.buffer, d.byteOffset, d.length) : TEXT)); ws.on('close', () => conn.onclose()); r.attach(conn);
     });
   });
   await new Promise((ok, bad) => { http.once('error', bad); http.listen(port, host, ok); });
@@ -48,6 +71,6 @@ export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRoo
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const e = process.env, s = await serve({ port: +(e.PORT ?? 8080), host: e.HOST ?? '0.0.0.0', maxRooms: +(e.MAX_ROOMS ?? 20), ipCap: +(e.IP_CAP ?? 8), trustProxy: e.TRUST_PROXY === '1' });
+  const e = process.env, s = await serve({ port: +(e.PORT ?? 8080), host: e.HOST ?? '0.0.0.0', maxRooms: +(e.MAX_ROOMS ?? 20), ipCap: +(e.IP_CAP ?? 8), trustProxy: e.TRUST_PROXY === '1', warm: true });
   console.log(`Last Street on http://localhost:${s.port}/   (stats at /stats)`); for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => s.close().then(() => process.exit(0)));
 }
