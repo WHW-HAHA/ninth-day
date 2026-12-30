@@ -85,6 +85,16 @@
 
 ## 记录
 
+### C-323 第一批九个技能的画面、瞄准预告、架车动画
+- 时间：2026-12-30 18:15　谁做的：Opus agent　状态：两处返工中（预告圈太乱、重型单弹出膛位置），总开关仍关着
+- 加了：坦克、火箭车、小队各三个技能的发射、命中、收尾画面；架车放腿、下沉、后坐；检查工具 skill-fx-check
+- 改了：预告圈改用玩家指的地方，和落点一致（原来高爆弹差 14.8 米）；技能键「没弹」改用 `skillLoaded(p)`
+- 文件：src/game/{fx-skills,arms,aim,fx,fx-level,horde,cues,unit-anim,main,beasts,kill-pop}.js、tools/skill-fx-check.mjs、ls-fx-audio 第 10 条
+- 怎么确认的：skill-fx-check 昼夜各九个全过；绘制最多 82 次、三角形最多 9 万，都不高于旧齐射太多
+- 没确认的：帧时间、iPad 尺寸、四辆火箭车同时放、Safari、联网、lab-check、sim-test；放腿动作还没有真部件可看
+- 图：docs/play/draft/skills/skills-night-v1.jpg、brace-v1.jpg，录像 skills-v1.mp4
+- 提交：
+
 ### C-326 登录页换成三家新定位；查清联邦开关打开后不过的 22 项
 - 时间：2026-12-30 18:10　谁做的：Opus agent　状态：待验收（登录页等用户看；补丁待合并）
 - 改了：登录页「守得久、看得远、来得早」→「打尸群、攻坚、支援」，数字从规则里算，标明还没接进对局；EXPANSION 5.3 同步；portal-check 的 words 改成对照新规则

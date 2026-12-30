@@ -14,7 +14,7 @@
 | C-325 | 用户同意的三辆（两辆坦克、亚洲火箭车）加件做成游戏低面数版，能收放 | `src/art/make/{anvil-cn,anvil-us,rain-cn}.js`、`tools/clip-check.mjs` |
 | C-326 | **18:15 交了**：补丁在 `.tmp/c326/`，合并时打 2 号；登录页先不送审（等 174）；查三家数值打开后 22 项不过的原因；登录页旧口号换成新定位 | `src/portal/{text,federation}.js`、`tools/{portal-check,balance-fed}.mjs`、`docs/design/EXPANSION.md` 5.3；`src/sim` 只读 |
 | C-322 | **18:10 交了**，代码未提交，等 C-323 画面和合并；技能第二批九个：直升机、吉普、步兵战车；改三连急射、拦阻齐射 | `src/sim/{skills,brace,skill-log,weapons,units,bots,crates}.js`、`src/shared/skill-data.js`、`src/net/protocol.js`、`tools/skills-test.mjs` |
-| C-323 | 第一批九个技能的画面、瞄准预告、架车动画接口 | `src/game/{arms,aim,fx*,marks,unit-anim,horde,actors}.js`、`docs/play/draft/skills/` |
+| C-323 | **18:11 交了，18:18 起返工两处**；第一批九个技能的画面、瞄准预告、架车动画接口 | `src/game/{arms,aim,fx*,marks,unit-anim,horde,actors}.js`、`docs/play/draft/skills/` |
 
 ## 12-30 15:20 起（最新）：用户试玩后提的六件
 
