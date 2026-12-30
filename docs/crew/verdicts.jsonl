@@ -117,3 +117,5 @@
 {"id":"skill-frame","title":"技能怎么设计、怎么平衡：一套方案，五处要你定","say":"fix","text":"选整套同意（推荐）欧洲的先不管","wrong":[],"like":[],"pics":[],"at":"2026-12-30T15:23:46.231Z"}
 {"id":"skill-frame","title":"技能怎么设计、怎么平衡：一套方案，五处要你定","say":"fix","text":"选整套同意（推荐）欧洲的先不管其他可以","wrong":[],"like":[],"pics":[],"at":"2026-12-30T15:23:54.476Z"}
 {"id":"skill-frame","title":"技能怎么设计、怎么平衡：一套方案，五处要你定","say":"fix","text":"选整套同意（推荐）欧洲的先不管其他可以","wrong":[],"like":[],"pics":[],"at":"2026-12-30T15:23:54.571Z"}
+{"id":"icons-309","title":"呼叫卡图标：不要卡通，三个方向选一个","say":"yes","text":"选三 俯视三色图","wrong":[],"like":[],"pics":["docs/play/draft/icons/c309_v1_sheet.png","docs/play/draft/icons/c309_v1_ingame_d2.jpg","docs/play/draft/icons/c309_v1_ingame_d1.jpg","docs/play/draft/icons/c309_v1_ingame_d3.jpg","docs/play/draft/icons/c309_v1_federations.png"],"at":"2026-12-30T15:27:55.393Z"}
+{"id":"skill-frame","title":"技能怎么设计、怎么平衡：一套方案，五处要你定","say":"fix","text":"这个之前不是定了吗","wrong":[],"like":[],"pics":[],"at":"2026-12-30T15:28:27.799Z"}
