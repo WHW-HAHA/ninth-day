@@ -35,4 +35,4 @@ description: 第九日（THE NINTH DAY）的建筑和工事：地标装甲化、
 - 东京以外的城最后守什么；黄浦巨闸怎么影响玩法。
 - 巴黎没有图；纽约、莫斯科、伦敦没有街道近景。
 
-**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「装甲墙和工事」「升降机构和闸门」，废墟看「废墟和日常」；图在 `E:\last-street-ref\`。用户的母版排在它们前面。
+**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「装甲墙和工事」「升降机构和闸门」，废墟看「废墟和日常」；图在 `E:\last-street-ref\`。墙和闸门的真实结构看现实照片 `E:\last-street-ref\real\walls\`、`gates\`（各 20 张，`sources.json` 写了看哪里；只学结构，不照搬上面的字和标识）；防洪闸门、瞭望塔、高装甲墙背面还没有照片，做到时先补收。用户的母版排在它们前面。
