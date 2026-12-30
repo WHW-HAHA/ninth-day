@@ -1,5 +1,93 @@
 [
   {
+    "id": "us-turret6",
+    "title": "美洲坦克的炮塔：三个小样，选一个",
+    "what": "照你说的：留原版的风格，平顶、直边、厚盾、一排装甲箱；大小在原版和上一版中间，侧面立高约是原版的两倍。只是没上细节的白模，选定后再精做。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v6-b-night-old-a-b-c.jpg",
+        "cap": "原版、甲、乙、丙，同一个角度"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v6-a-top55-size.jpg",
+        "cap": "俯视和尺寸"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v6-c-with-anvil-v5.jpg",
+        "cap": "各自和亚洲坦克并排"
+      }
+    ],
+    "choices": [
+      "甲 忠实原版：收小、加高，尾舱收窄（推荐）",
+      "乙 正面重：两块前盾更大、往前探",
+      "丙 尾舱重：前低后高"
+    ],
+    "state": "推荐甲，它就是原版收小加高，最不会跑偏。原版炮塔占车身 84%，三个小样都是 57% 左右，上一版是 42%。",
+    "note": "",
+    "pend": "129",
+    "model": true
+  },
+  {
+    "id": "cn-detail-282",
+    "title": "亚洲火箭车和坦克加细节",
+    "what": "你说亚洲的精细程度不够了。这两辆补了舱盖、柜门、百叶、分板缝、螺栓、吊环这些，轮廓、颜色、编号没动。步兵车和吉普还在做。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/rain-cn-v6-four-way.jpg",
+        "cap": "火箭车：改前、改后、欧洲、美洲"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-cn-v6-four-way.jpg",
+        "cap": "坦克：改前、改后、欧洲、美洲"
+      },
+      {
+        "f": "docs/play/draft/blender/rain-cn-v6-night-1920.jpg",
+        "cap": "火箭车改后"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-cn-v6-night-1920.jpg",
+        "cap": "坦克改后"
+      },
+      {
+        "f": "docs/play/draft/blender/rain-cn-v6-rear-four-way.jpg",
+        "cap": "火箭车侧后方"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-cn-v6-rear-four-way.jpg",
+        "cap": "坦克侧后方"
+      }
+    ],
+    "state": "推荐同意。火箭车变化明显；坦克是在你喜欢的那辆上轻轻加了一层，远看差别不大。",
+    "note": "同意后等步兵车和吉普交了，四辆一起换进军械页。",
+    "pend": "130",
+    "model": true
+  },
+  {
+    "id": "eu-game-279",
+    "title": "游戏里的欧洲：颜色照展示页调好了",
+    "what": "你说游戏里饱和度太高，照展示页做。第一张上排是游戏里改前、改后，下面是展示页。车和士兵一起换。",
+    "pics": [
+      {
+        "f": "docs/play/draft/livery/c289_v1_eu-game-vs-display.jpg",
+        "cap": "上：游戏里改前、改后（夜、昼）；下：展示页"
+      },
+      {
+        "f": "docs/play/draft/livery/c289_v1_near-night-1080p.jpg",
+        "cap": "三家同框，夜"
+      },
+      {
+        "f": "docs/play/draft/livery/c289_v1_near-day-1080p.jpg",
+        "cap": "三家同框，昼"
+      }
+    ],
+    "state": "推荐同意。造型还是上次那两辆，没动。火箭车和吉普也已是新颜色，造型正在换。",
+    "note": "",
+    "pend": "126",
+    "model": false,
+    "reply": "收到，照展示页调。已经换好：游戏里的漆从偏蓝变成和展示页一样的冷灰，车和士兵一起换。",
+    "since": "2026-12-30T11:25:50.000Z"
+  },
+  {
     "id": "works-anim-274",
     "title": "会动的坦克总装线",
     "what": "流水线走走停停，三只机械臂依次把负重轮和履带、炮塔、侧裙板装上车，最后喷上编号。和你同意的那张图比，装的零件更整块，每辆车带着自己的一套零件往前走，不然动起来零件会凭空冒出来。机位、灯光、颜色没变。",
@@ -28,33 +116,6 @@
     "state": "推荐选甲：工厂看上去一直在开工。还没接进工厂页，iPad 上没量过。",
     "note": "打开工厂页才下载这些图，电脑约 1.2 MB，手机约 0.6 MB，不影响主页打开。",
     "pend": "128",
-    "model": false
-  },
-  {
-    "id": "eu-game-279",
-    "title": "游戏里的欧洲坦克和步兵车",
-    "what": "换成和主页同一辆，颜色是你选的更灰。对比图左边是改前，中间是改后，右边是主页精细版（精细版那几格是换色前拍的）。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde-armour/c279_v1_gray-before-after-fine.jpg",
-        "cap": "改前、改后、主页精细版"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c279_v1_gray-game-night-1080p.png",
-        "cap": "对局镜头，夜"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c279_v1_gray-game-day-1080p.png",
-        "cap": "对局镜头，昼"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c279_v1_gray-64px-three-types.png",
-        "cap": "三家俯视对比"
-      }
-    ],
-    "state": "推荐同意。面数比以前少，绘制次数不变；帧时间还没单独量。",
-    "note": "",
-    "pend": "126",
     "model": false
   },
   {
