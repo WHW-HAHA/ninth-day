@@ -2,23 +2,27 @@
  {
   "id": "dusk",
   "title": "第八街区：从黑夜换成黄昏",
-  "what": "楼压成灰，民居屋顶的编号和斜纹去掉，四周换成米白斜装甲墙加双橙条，街灯照出一片一片的暖光。墙外仍是黑的。",
+  "what": "铺满全图了：四面米白斜装甲墙加双橙条，十个闸口，楼压成灰，街灯照出一片一片的暖光，墙外全黑。",
   "pics": [
    {
+    "f": "docs/play/draft/block8/nd2_v1_compare_night_now.jpg",
+    "cap": "左：原来的夜；右：现在。北闸、东闸、中枢"
+   },
+   {
+    "f": "docs/play/draft/block8/nd2_v1_map_nohud.png",
+    "cap": "全图：墙内亮，墙外黑"
+   },
+   {
+    "f": "docs/play/draft/block8/nd2_v1_vs_master.jpg",
+    "cap": "左：你给的母版；右：第八街区"
+   },
+   {
     "f": "docs/play/draft/block8/nd1_v2_triptych_gate.jpg",
-    "cap": "闸口：最左是原来，中间是发紫的第一版，最右是现在这版"
-   },
-   {
-    "f": "docs/play/draft/block8/nd1_v2_triptych_on.jpg",
-    "cap": "街里：同样的顺序"
-   },
-   {
-    "f": "docs/play/draft/block8/nd1_v2_wall_near.png",
-    "cap": "现在：贴近北墙看"
+    "cap": "过程：最左原来，中间发紫的第一版，最右小样"
    }
   ],
-  "state": "小样，正在铺满全图；默认还是旧的夜",
-  "note": "图里的红是还没压暗的血，见「血」那一件。",
+  "state": "铺满全图做完，美术评审在看；你同意后才换成默认样子",
+  "note": "图里的红是还没压暗的血；补给点还是旧的货车，换成升降架是另一件。",
   "pend": "83",
   "model": true
  },
