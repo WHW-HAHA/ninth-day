@@ -85,7 +85,11 @@ function column() {                                                    // 14 tri
   return f;
 }
 function far() { const f = new Figure(); f.card([[0, 0.15, 'legs'], [0.8, 0.24, 'top'], [1.45, 0.3, 'top'], [1.92, 0.1, 'skin']]); return f; }
-const BUILD = [near, mid, packed, far, column];
+/** Only for the shadow of a packed street (C-228): the same outline with three triangles instead of six. The row at the hips lay within a centimetre of the line from foot to shoulder; the head ends in a point, a little higher, so that it covers what the flat one did. Never drawn into the picture. */
+function shade() { const f = far(), row = i => f.p.slice(i * 6, i * 6 + 6); f.p = [...row(0), ...row(2), 0, 2.02, 0]; f.i = [0, 1, 2, 1, 3, 2, 2, 3, 4]; f.n.length = f.c.length = 15; f.l.length = 20; return f; }
+const BUILD = [near, mid, packed, far, column, shade];
+/** The level of walkerGeometry() that is only a shadow. */
+export const SHADE = 5;
 
 export function walkerGeometry(level) {
   const f = BUILD[level](), g = new THREE.InstancedBufferGeometry();

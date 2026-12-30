@@ -12,7 +12,7 @@ const SEG = 72, FEW = 48, EACH = 96, MAX = 176, N = 16, NONE = {};      // the f
 
 export function createGuides(scene, uT, uPx) {
   const [BC, BS] = [Math.cos(STELE.bearing), Math.sin(STELE.bearing)].map(v => v.toFixed(4)), p = [], ix = []; for (let i = 0; i <= SEG; i++) { p.push(i / SEG, -1, 0, i / SEG, 1, 0); if (i < SEG) { const o = i * 2; ix.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } }
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const a = new Float32Array(MAX * N), b = new THREE.InstancedInterleavedBuffer(a, N); b.setUsage(THREE.DynamicDrawUsage); ['a0', 'a1', 'a2', 'a3'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(b, 4, i * 4)));
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const a = new Float32Array(MAX * N), sent = new Float32Array(MAX * N), b = new THREE.InstancedInterleavedBuffer(sent, N); b.setUsage(THREE.DynamicDrawUsage); ['a0', 'a1', 'a2', 'a3'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(b, 4, i * 4)));
   // a0: x, z, size at the end, kind. a1: colour, strength. a2: start, life, width, size at the start. a3: direction, half angle or dash length, 1 = seen through buildings, height
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...PREMUL, side: THREE.DoubleSide, uniforms: { uT, uPx },
     vertexShader: `attribute vec4 a0,a1,a2,a3;uniform float uT,uPx;varying vec4 c;varying vec2 q;varying vec4 k;
@@ -35,7 +35,7 @@ export function createGuides(scene, uT, uPx) {
       float r=length(q);if(k.x<3.5){a*=1.-smoothstep(.97,1.,r);gl_FragColor=vec4(l*a,a*${DAY ? '.8' : '.35'});return;}
       float e=r+(n(q*3.+k.w)-.5)*.5+(n(q*9.+k.w)-.5)*.16,s=smoothstep(0.,.07,k.y)*(1.-smoothstep(.75,1.,k.y)),b=n(q*7.+vec2(0.,k.y*9.));a*=(1.-smoothstep(.78,.86,e))*s;if(k.z>0.){float wd=max(.25/k.z,fwidth(r)*2.),edge=smoothstep(.82-wd*1.35,.82-wd,e)*${DAY ? '.8' : '.72'},f=.55*(1.-edge);a=a/max(c.a,.001);gl_FragColor=vec4((l*(.86+.45*smoothstep(.72,.8,b))*f+vec3(.0086,.0103,.0024)*edge)*a,(f+edge)*a);return;}
       float rim=smoothstep(.62,.8,e);gl_FragColor=vec4(l*(.42+.55*rim+.9*smoothstep(.72,.8,b))*a,a*.86);}` }));
-  mesh.frustumCulled = false; mesh.layers.set(1); mesh.renderOrder = 4; mesh.name = 'fx'; scene.add(mesh); let now = 0, used = 0, was = 0, dirty = true, seg = SEG, lost = 0, cut = 0; const ends = new Float64Array(MAX);
+  mesh.frustumCulled = false; mesh.layers.set(1); mesh.renderOrder = 4; mesh.name = 'fx'; scene.add(mesh); let now = 0, used = 0, was = 0, dirty = true, seg = SEG, lost = 0, cut = 0; const ends = new Float64Array(MAX), live = new Int16Array(MAX - EACH).fill(-1); let lives = 0;      // a: every place. sent: what is drawn, without the empty places between (C-228): this frame's, then the timed ones that still run, in the order of their places
   function put(i, kind, x, z, size, w, col, { life = 1, k = 1, from = size, dir = 0, half = 0, over = false, y = 0.2, delay = 0 } = NONE, stay = 0) { const o = i * N; if (stay) life = stay; a[o] = x; a[o + 1] = z; a[o + 2] = size; a[o + 3] = kind; a[o + 4] = col[0]; a[o + 5] = col[1]; a[o + 6] = col[2]; a[o + 7] = k; a[o + 8] = now + delay; a[o + 9] = life; a[o + 10] = w; a[o + 11] = from; a[o + 12] = dir; a[o + 13] = half; a[o + 14] = over ? 1 : 0; a[o + 15] = y; ends[i] = now + delay + life; dirty = true; }
   const timed = (...v) => { let i = EACH, old = EACH; for (; i < MAX && ends[i] > now; i++) if (ends[i] < ends[old]) old = i; if (i === MAX) cut++; put(i < MAX ? i : old, ...v); };
   return {
@@ -48,7 +48,8 @@ export function createGuides(scene, uT, uPx) {
     quality(n) { const want = n === 'high' || n === 'mid' ? SEG : FEW; if (want === seg) return; seg = want; const q = g.attributes.position; for (let i = 0; i <= seg; i++) { q.setX(i * 2, i / seg); q.setX(i * 2 + 1, i / seg); } q.needsUpdate = true; g.setDrawRange(0, seg * 6); },
     /** For tools. dropped: what found no place in a frame, must stay 0; cut: timed ones that ended early for a newer one. */
     stats: () => ({ used: was, dropped: lost, cut, seg, drawn: g.instanceCount }), resetStats() { lost = cut = 0; },
-    update(t) { now = t; for (let i = used; i < was; i++) { a[i * N + 7] = 0; ends[i] = 0; dirty = true; } was = used; used = 0; let top = was; for (let i = EACH; i < MAX; i++) if (ends[i] > t) top = i + 1; g.instanceCount = top; mesh.visible = top > 0; if (dirty) { b.needsUpdate = true; dirty = false; } },
+    update(t) { now = t; for (let i = used; i < was; i++) { a[i * N + 7] = 0; ends[i] = 0; dirty = true; } was = used; used = 0; let n = 0; for (let i = EACH; i < MAX; i++) if (ends[i] > t) { if (live[n] !== i) { live[n] = i; dirty = true; } n++; } if (n !== lives) { lives = n; dirty = true; }
+      const top = was + n; g.instanceCount = top; mesh.visible = top > 0; if (dirty) { sent.set(a.subarray(0, was * N)); for (let k = 0; k < n; k++) sent.set(a.subarray(live[k] * N, live[k] * N + N), (was + k) * N); b.needsUpdate = true; dirty = false; } },
     clear() { a.fill(0); ends.fill(0); dirty = true; },
   };
 }

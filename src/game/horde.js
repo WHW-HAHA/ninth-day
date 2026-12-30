@@ -2,7 +2,7 @@
 // The CPU only prepares the field ten times a second and passes on hits; every single body lives on the graphics card (crowd-sim.js).
 // Nothing here affects the match: two clients show different individuals but the same crowd.
 import * as THREE from 'three';
-import { walkerGeometry, walkerMaterial, walkerShadowMaterial } from './walker.js';
+import { walkerGeometry, walkerMaterial, walkerShadowMaterial, SHADE } from './walker.js';
 import { createCrowdSim, TABLE, EVENTS, HOLES, FOLK } from './crowd-sim.js';
 import { UNITS, HORDE, BULLET, SUPPORT } from '../shared/constants.js';
 import { createCarpet, FLOOR, soak } from './swarm.js';
@@ -14,15 +14,17 @@ import { supportGap } from '../sim/support.js';
 /** Bodies shown for every one the rules know. The interface multiplies its numbers by this on every quality level. */
 export const CROWD_X = 3;
 const N = GRID.n, C = N * N, CELL = 4, ORG = GRID.x0, FULL = 64;             // FULL: bodies per cell that the field texture can express
-// max: bodies drawn at most, heaps included. x: bodies drawn per body in the rules. heap: most corpses left lying. den: texels of the crowding map. lod: pixels per metre above which the near and the middle figure are used. tris: a crowd that would need more gets the simpler middle figure
+// max: bodies drawn at most, heaps included. x: bodies drawn per body in the rules. heap: most corpses left lying. den: texels of the crowding map. lod: pixels per metre above which the near and the middle figure are used. tris: a crowd that would need more gets the simpler middle figure. edge: metres beyond the picture up to which cells are filled while it stands still (C-228): the longest shadow of the day is 3.3 m, a cell reaches 2.8 m past its middle. On the side towards which the picture moves it is EDGE again, or people are missing along the rim
 export const TIERS = {
-  high: { max: 36000, x: 3, heap: 2600, den: 640, lod: [27, 5.2], tris: 200e3 },
-  mid: { max: 20000, x: 2, heap: 1500, den: 640, lod: [34, 5.6], tris: 130e3 },
+  high: { max: 36000, x: 3, heap: 2600, den: 640, lod: [27, 5.2], tris: 200e3, edge: 11 },
+  mid: { max: 20000, x: 2, heap: 1500, den: 640, lod: [34, 5.6], tris: 130e3, edge: 11 },
   pad: { max: 9000, x: 1.5, heap: 700, den: 320, lod: [46, 7], tris: 80e3 },
   low: { max: 9000, x: 1, heap: 600, den: 320, lod: [46, 7], tris: 80e3 },
 };
 /** Pixels a metre (ART-742). Below the first the figure for a packed street is the column of 14 triangles, above the second the one of 22 with legs; between the two it stays what it was. */
 const TINY = [9.5, 10.5];
+/** Metres beyond the picture up to which cells are filled, and from how many metres a second on (TIERS.edge). */
+const EDGE = 15, RUSHES = 12;
 /** A real limit to the triangles of the horde (ART-743), only where the table below has a number: a tablet's whole picture must stay under 250,000 (REVIEW B1, TECH-120). A quality that is not in it allocates nothing, looks at nothing and compiles the same shaders as if this were not here.
     Who is over the limit is painted on the ground (swarm.js) instead, and it is taken from the rows furthest from the middle of the picture: never from the middle two thirds of the screen, never next to a unit, within `gate` metres of a gate, or within `spot` metres of where the player points, where their own shells have just been sent, and of the ground a called strike will hit: whoever can be hit can be seen (GD-256).
     band: metres over which figures and ground are mixed, so that there is no line. slack: only when the count is this far under the limit is anybody given back. back, off: metres a turn (a tenth of a second) by which the circle grows and shrinks, so it neither jumps nor goes to and fro. stay: seconds a spot is kept after the last shot or look at it. high: how high the camera stands at the start on a tablet; from higher up the middle that is never thinned is the same ground, not the same share of the screen.
@@ -71,7 +73,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk: s
   /* ---------- drawing ---------- */
   const own = { ...S, f0: U.f0, f2: U.f2, tHeap: { value: tHeap }, uLive: { value: 0 }, uT: { value: 0 }, uGrow: { value: 1 }, uSky: { value: 0.85 } }, uMap = { value: 0 }, group = new THREE.Group(), mat = walkerMaterial(materials.horde, own), geo = [0, 1, 2, 3, 4].map(walkerGeometry), cost = geo.map(g => g.userData.tris), body = new THREE.Mesh(geo[1], mat);
   body.receiveShadow = true; body.frustumCulled = false; body.name = 'crowd'; group.name = 'crowd'; group.add(body);
-  let cast = null; if (DAY && T.den > 320) { cast = new THREE.Mesh(geo[2], walkerShadowMaterial(own)); cast.frustumCulled = false; cast.layers.set(4); group.add(cast); }      // seen only by the moving-shadow camera in day-scene.js
+  let cast = null, thin = null; if (DAY && T.den > 320) { thin = walkerGeometry(SHADE); cast = new THREE.Mesh(geo[2], walkerShadowMaterial(own)); cast.frustumCulled = false; cast.layers.set(4); group.add(cast); }      // seen only by the moving-shadow camera in day-scene.js
   const sea2 = land && home ? seaTable() : null, seaTex = new Uint8Array(sea2 ? sea2.Q * sea2.Q * 4 : 4), tSea = tex(seaTex, sea2?.Q ?? 1, sea2?.Q ?? 1, THREE.RGBAFormat, THREE.LinearFilter), uSea = { value: new THREE.Vector4(0, 1.15, 0, FLOOR) }, uLow = { value: 0 }; if (sea2) sea2.cover.forEach((v, q) => { seaTex[q * 4 + 1] = v * 255; });
   soak(mat, DAY ? { uLow } : { tSea: { value: tSea }, uSea, uLow }); const uLack = { value: 0 }, uHint = { value: 0 }, carpet = createCarpet(materials.horde, { ...S, f1: U.f1, f2: U.f2, uMap, uT: own.uT, uLack, uHint, uSea, uLow, tSea: { value: tSea }, uDens: { value: cap * X / 16 }, uFill: { value: X < 2 ? 2 : X < 3 ? 1.3 : 1 } }, { cast: DAY && !cast, cut: limitTris > 0 }); group.add(carpet.mesh); scene.add(group);
 
@@ -85,6 +87,10 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk: s
     const side = Math.max(box[2] - box[0], box[3] - box[1]) < 308 ? 320 : N * CELL; win[2] = side; if (side !== 320) win[0] = win[1] = ORG; else for (const k of [0, 1]) win[k] = clamp(Math.round(((box[k] + box[k + 2]) / 2 - 160) / 8) * 8, ORG, -ORG - 320);
   }
   const inside = (x, y, z, r) => { for (let k = 0; k < 24; k += 4) if (PL[k] * x + PL[k + 1] * y + PL[k + 2] * z + PL[k + 3] < -r) return false; return true; };
+
+  // edge: for each side of the picture how far beyond it cells are filled. A side that moves outwards, by panning or by the wheel, gets all of EDGE at once and gives it back within a second
+  const edge = new Float32Array(6).fill(T.edge ?? EDGE), out6 = new Float32Array(6), PL0 = new Float32Array(24), near6 = (x, z) => { for (let i = 0, k = 0; i < 6; i++, k += 4) if (PL[k] * x + PL[k + 1] + PL[k + 2] * z + PL[k + 3] < -edge[i]) return false; return true; };
+  function widen(dt) { if (!T.edge) return; for (let i = 0, k = 0; i < 6; i++, k += 4) { const v = ((PL[k] - PL0[k]) * mx + PL[k + 1] - PL0[k + 1] + (PL[k + 2] - PL0[k + 2]) * mz + PL[k + 3] - PL0[k + 3]) / Math.max(dt, 1e-3); out6[i] = Math.max(Math.min(v, RUSHES * 1.5), out6[i] - dt * RUSHES, 0); edge[i] = T.edge + (EDGE - T.edge) * Math.min(1, out6[i] / RUSHES); } PL0.set(PL); }
 
   /* ---------- how far a cell can share its bodies to both sides: the walkable run through it, east-west and north-south ---------- */
   const REACH = 5, runX = new Uint8Array(C * 2), runZ = new Uint8Array(C * 2), grain = new Float32Array(C), even = new Float32Array(C); for (let c = 0; c < C; c++) grain[c] = even[c] = 0.65 + 0.7 * hash(c * 0.37 + 1);
@@ -166,7 +172,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk: s
       jam[c] += clamp(q - jam[c], -0.5, 0.34); front[c] = e === 1 ? 1 : 0; a2[c * 4 + 3] = e * 255;
       if (e === 1 && sp[c] > 0.5) { const m = sp[c] * 0.3; if (stamp[t] !== turn) { stamp[t] = turn; live.push(t); } sp[t] += m; sr[t] += sr[c] * 0.3; sp[c] -= m; sr[c] *= 0.7; jam[t] = 1; front[t] = 0; a2[t * 4 + 3] = 255; a2[t * 4] = Math.max(a2[t * 4], a2[c * 4]); }   // the front row leans into the barricade
     }
-    for (const c of live) { const x = ORG + (c % N) * 4 + 2, z = ORG + ((c / N) | 0) * 4 + 2; if (sp[c] < 0.02 || x < win[0] + 4 || z < win[1] + 4 || x > win[0] + win[2] - 4 || z > win[1] + win[2] - 4 || !inside(x, 1, z, 15)) continue; shown.push(c); const w = fan ? Math.max(fan[c], close[c]) : 1; sea += sp[c] * (1 - w); total += sp[c] * w; }
+    for (const c of live) { const x = ORG + (c % N) * 4 + 2, z = ORG + ((c / N) | 0) * 4 + 2; if (sp[c] < 0.02 || x < win[0] + 4 || z < win[1] + 4 || x > win[0] + win[2] - 4 || z > win[1] + win[2] - 4 || !near6(x, z)) continue; shown.push(c); const w = fan ? Math.max(fan[c], close[c]) : 1; sea += sp[c] * (1 - w); total += sp[c] * w; }
     // Whoever is in the streets is drawn first; the sea gets what is left, and SHARE of the places at least. Those who find none are in the ground (swarm.js): lack is how many in a hundred.
     const room = MAX * 0.96 - heapN - Math.min(dying, MAX * 0.2); out = sea ? Math.min(1, Math.max(room * SHARE, room - total * X) / (sea * X)) : 1; const all = total + sea; total += sea * out; share = Math.min(1, room / Math.max(1, total * X)); lack = all ? 1 - total * share / all : 0; inView = 0; if (limitTris) total -= limit(F, cut);
     const step = TABLE / Math.max(0.5, total + rush); let acc = rnd(), o = 0; const cl = carpet.cells; let cells = sea2 ? laySea(F, cl) : 0; const room4 = carpet.max, g = shown.length > 4500 ? 4 : shown.length > 2000 ? 2 : 1;        // g: cells along one side of a piece of the ground; larger ones when much of the map is in sight, so the list never runs over
@@ -263,7 +269,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk: s
   /* ---------- every frame ---------- */
   /* late: bullet dead that never found anybody to fall */ const stats = { alive: 0, corpses: 0, particles: 0, drawn: [0, 0, 0, 0, 0], tris: 0, inView: 0, share: 1, passes: 2, ms: 0, late: 0 }; let wait = 1, A = 0, B = 0, peak = 0, calm = 0;
   function update(dt, input) {
-    feed = input; const t0 = performance.now(), height = input.height ?? 1080; dt = Math.min(dt, 0.1); now = input.time ?? now + dt; look(input.camera, height); own.uT.value = now % 3600; uMap.value = input.map ?? 0; uHint.value = DAY ? 0 : clamp((9.5 - pxm) / 4.5, 0, 1); { const k = clamp((pxm - 2.7) / 2.8, 0, 1), t = clamp((pxm - 4) / 6, 0, 1); uLow.value = 1 - t * t * (3 - 2 * t); uSea.value.set(k * k * (3 - 2 * k), Math.max(1.15, 3.2 / pxm), clamp((9.5 - pxm) / 4.5, 0, 1), DAY ? 0 : uSea.value.w); }      // two pixels a head: 2.7 pixels a metre
+    feed = input; const t0 = performance.now(), height = input.height ?? 1080; dt = Math.min(dt, 0.1); now = input.time ?? now + dt; look(input.camera, height); widen(dt); own.uT.value = now % 3600; uMap.value = input.map ?? 0; uHint.value = DAY ? 0 : clamp((9.5 - pxm) / 4.5, 0, 1); { const k = clamp((pxm - 2.7) / 2.8, 0, 1), t = clamp((pxm - 4) / 6, 0, 1); uLow.value = 1 - t * t * (3 - 2 * t); uSea.value.set(k * k * (3 - 2 * k), Math.max(1.15, 3.2 / pxm), clamp((9.5 - pxm) / 4.5, 0, 1), DAY ? 0 : uSea.value.w); }      // two pixels a head: 2.7 pixels a metre
     const cut = cam.distanceTo(last) > 25; last.copy(cam); ev = 0; if (cut) doors.length = 0; if (input.events) for (const e of input.events) if (e.type === 'kills' && e.n > 0) strike(e); for (const f of flung.splice(0)) Array.isArray(f) ? fling(...f) : strike(f); for (const e of climbs.splice(0)) climb(e); const struck = ev; serve(); layHoles();
     if ((deadT += dt * (dying > MAX * 0.15 ? 5 : 3)) >= 24) deadT = 0; { const k = (deadT + 1) % 24 | 0; dying -= dead[k]; dead[k] = 0; }                                                       // a fallen body leaves the list after about eight seconds
     aged += dt; if ((wait += dt) >= 0.095 || cut || struck) { wait = capped.ms = 0; if (cut) { jam.fill(1); skim = true; for (let k = 0; k < 5; k++) encode(input, true); skim = false; } encode(input, cut); }
@@ -276,11 +282,11 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk: s
     const L = T.lod, k = lod === 0 ? 0.92 : 1.05, m = lod === 3 ? 1.05 : 0.95, all = B + heapN; if (pxm < TINY[0]) tiny = true; else if (pxm > TINY[1]) tiny = false; const packed = tiny ? 4 : 2;      // 2: 22 triangles, with legs. 4: the column of 14
     // with the limit on, those it took away still count: or the crowd would get the dearer figure back and lose more
     lod = forced === 'packed' ? packed : forced ?? (pxm > L[0] * k ? 0 : pxm <= L[1] * m ? 3 : (all + capped.cut) * cost[1] > (limitTris ? Math.min(T.tris, limitTris) : T.tris) * (lod === 2 || lod === 4 ? 0.8 : 1) ? packed : 1); own.uGrow.value = clamp(3.4 / pxm, 1, 1.5) * (X < 2 ? 1.1 : 1) * (DAY ? 1 : clamp(1.6 - uMap.value * 1.6, 0, 1)); body.geometry = geo[lod]; own.uLive.value = B; geo[lod].instanceCount = all; body.visible = all > 0 && (DAY || uMap.value < 0.995);           // at night dark figures would only hide the glow of the district view
-    if (cast) { cast.visible = lod !== 3; cast.geometry = geo[lod === 4 ? 3 : lod === 2 ? 4 : 2]; cast.geometry.instanceCount = all; }      // in a packed street the shadow comes from the next simpler figure (C-217): from far the flat outline, which turns to the sun as it turns to any camera (6 triangles), closer the column (14). One by one, or close by, it stays 22
+    if (cast) { cast.visible = lod !== 3; cast.geometry = lod === 4 ? thin : geo[lod === 2 ? 4 : 2]; cast.geometry.instanceCount = all; }      // in a packed street the shadow comes from the next simpler figure (C-217): from far a flat outline of 3 triangles (C-228), which turns to the sun as the far figure turns to any camera, closer the column (14). One by one, or close by, it stays 22
     stats.particles = all; stats.corpses = heapN; stats.alive = Math.round(total * X * share); stats.drawn.fill(0); stats.drawn[lod] = all; stats.tris = all * cost[lod]; stats.inView = inView; stats.share = share; stats.ms = performance.now() - t0;
   }
   const flung = [];
-  function dispose() { scene.remove(group); for (const g of geo) g.dispose(); mat.dispose(); cast?.material.dispose(); carpet.dispose(); sim.dispose(); for (const t of [f0, f1, f2, tTable, tHeap, tSea]) t.dispose(); }
+  function dispose() { scene.remove(group); for (const g of geo) g.dispose(); thin?.dispose(); mat.dispose(); cast?.material.dispose(); carpet.dispose(); sim.dispose(); for (const t of [f0, f1, f2, tTable, tHeap, tSea]) t.dispose(); }
   /** `walk` has changed under it: a house has come down (ruin.js). */
   const reshape = () => { ground(); runs(); flowSum = NaN; for (let c = 0; c < C; c++) base2[c] = walk[c] ? 0 : 255; };
   return { update, brief, reshape, dispose, group, stats, max: MAX, x: X, tris: cost, fling: (...a) => { flung.push(a); }, debug: { capped, keep, spots, pick: v => { forced = v; } /* a level, 'packed', or null: for pictures */, sim: sim.move, read: () => sim.read(), strike: e => { flung.push(e); }, want, jam, sp, heaps: H, uniforms: own, sea: uSea } };

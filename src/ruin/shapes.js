@@ -39,6 +39,14 @@ export function leanGeometry(small = false) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('f', new THREE.Float32BufferAttribute(f, 3)); g.instanceCount = 0; return g;
 }
 
+/** Only for the moving shadows of the day (C-228): 18 triangles instead of 56. The face turned to the sun with all its corners (corner y = 2, the shader picks it: the camera of that map stands in the sun), and the rim over every other corner. The far face lies behind these two whatever way the piece is turned, and iron of 4 cm is less than a texel (11.5 cm). */
+export function shadeGeometry() {
+  const c = [], f = [], v = (i, s, surf) => { c.push(i, s, 0); f.push(surf, 0, 0); };
+  for (let i = 1; i + 1 < K; i++) { v(0, 2, 0); v(i, 2, 0); v(i + 1, 2, 0); }
+  for (let i = 0; i < K; i += 2) { const j = (i + 2) % K; v(i, 0, 2); v(i, 1, 2); v(j, 1, 2); v(i, 0, 2); v(j, 1, 2); v(j, 0, 2); }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('f', new THREE.Float32BufferAttribute(f, 3)); g.instanceCount = 0; return g;
+}
+
 /** The loose stuff on one 4 x 4 m square of rubble: slabs on edge, blocks, bricks, bent bars. In the order of size, so that drawing only the beginning leaves the big ones. e: x, z of the block it belongs to, height at which it shows, sort (0 concrete, 1 brick, 2 plaster, 3 iron, 4 wood). */
 export function litterGeometry(n = 9) {
   const p = [], e = [], M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SIZE = [2.7, 2.1, 1.6, 1.25, 1.0, 0.9, 0.7, 0.6, 0.5]; let small = 0;

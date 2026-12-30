@@ -15,7 +15,7 @@ import { rng } from '../builder.js';
 import { planOf, touches, FLOOR, DIR, Ruin, panes, toHouse, toMap } from './rules.js';
 import { matterOf } from './matter.js';
 import { Solid } from './solid.js';
-import { SHAPES, PANELS, ROCKS, NOISE, pieceGeometry, leanGeometry, litterGeometry, leanLitter, roomGeometry, plainRooms, innerRooms, brokenEdge } from './shapes.js';
+import { SHAPES, PANELS, ROCKS, NOISE, pieceGeometry, leanGeometry, shadeGeometry, litterGeometry, leanLitter, roomGeometry, plainRooms, innerRooms, brokenEdge } from './shapes.js';
 import { createSkins, pieceShadow, HU } from './skins.js';
 import { U, patchCity, setBay, setupCut, shadowMaterial, whoAt, WHOLE } from './cut.js';
 
@@ -36,9 +36,10 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
   const send = (s, from, to) => { if (to <= from) return; let a = from * s.n, z = to * s.n; for (const r of s.b.updateRanges) { a = min(a, r.start); z = max(z, r.start + r.count); } s.b.clearUpdateRanges(); s.b.addUpdateRange(a, z - a); s.b.needsUpdate = true; };
   const FIVE = ['a0', 'a1', 'a2', 'a3', 'a4'], fours = [4, 4, 4, 4, 4], act = inst(pieceGeometry(), 400, FIVE, fours), rest = inst(pieceGeometry(), 2400, FIVE, fours), heap = inst(patch(), 2600, ['c'], [2]), litter = inst(litterGeometry(), 2600, ['c'], [4]), room = inst(roomGeometry(), 900, ['i0', 'i1'], [4, 4]), chip = inst(leanGeometry(true), 600, FIVE, fours), edge = inst(brokenEdge(), 2700, ['i0', 'i1'], [4, 4]), inner = inst(innerRooms(), 900, ['i0', 'i1'], [4, 4]), ALL = [act, rest, heap, litter, room, chip, edge, inner];
   /* the same instances with fewer triangles, for a small screen */ const lean = (s, g) => { for (const k in s.g.attributes) if (s.g.attributes[k].isInterleavedBufferAttribute) g.setAttribute(k, s.g.attributes[k]); s.lean = g; }; lean(act, leanGeometry()); lean(rest, leanGeometry()); lean(litter, leanLitter(litter.g)); lean(room, plainRooms());
+  /* and for their moving shadows */ for (const s of [act, rest]) { const l = s.lean; lean(s, shadeGeometry()); s.shade = s.lean; s.lean = l; }
   const mesh = { act: add(act.g, skins.piece, 'pieces'), rest: add(rest.g, skins.piece, 'rest'), heap: add(heap.g, skins.heap, 'heap'), litter: add(litter.g, skins.litter, 'litter'), room: add(room.g, skins.room, 'rooms'), chip: add(chip.g, skins.piece, 'chips'), edge: add(edge.g, skins.room, 'edges'), inner: add(inner.g, skins.room, 'inner') };
   mesh.act.renderOrder = mesh.rest.renderOrder = mesh.chip.renderOrder = -3; mesh.litter.renderOrder = -2; mesh.heap.renderOrder = -1;       // before the street they hide
-  const casters = new THREE.Group(), caster = new THREE.Mesh(act.g, pieceShadow()); caster.frustumCulled = false; caster.layers.set(4); casters.add(caster); const laid = new THREE.Mesh(rest.g, caster.material); laid.frustumCulled = false; laid.layers.set(4); casters.add(laid);        // for the moving shadows of the day (day-scene.js, castShadows)
+  const casters = new THREE.Group(), caster = new THREE.Mesh(act.shade, pieceShadow()); caster.frustumCulled = false; caster.layers.set(4); casters.add(caster); const laid = new THREE.Mesh(rest.shade, caster.material); laid.frustumCulled = false; laid.layers.set(4); casters.add(laid);        // for the moving shadows of the day (day-scene.js, castShadows)
 
   /* ---------------- the height of the rubble as it is drawn: follows the rules within half a second ---------------- */
   const goal = new Float32Array(C), top = new Float32Array(C), deep = new Float32Array(C), base = new Float32Array(C), heapTex = new Uint16Array(C * 2), tHeap = new THREE.DataTexture(heapTex, N, N, THREE.RGFormat, THREE.HalfFloatType); tHeap.magFilter = tHeap.minFilter = THREE.LinearFilter; HU.tHeap.value = tHeap;
@@ -170,7 +171,7 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
 
   const smoulder = createSmoulder({ fx, houses, height: (x, z) => deep[max(0, L.cellOf(x, z))], floorAt: surf });
   /* ---------------- which of all that is near the camera: worked out again only when the camera has moved or something has changed ---------------- */
-  const list = { x: 1e9, z: 1e9, d: 0 }; let force = true, mute = false;
+  const list = { x: 1e9, z: 1e9, d: 0 }; let force = true, mute = false, close = false;      // close: the camera is nearer than it stands at the start
   /* remembered: asked for in the frame that has just written a line on the screen, the size of the window makes the browser lay out the whole page there and then, 1 to 3 ms */ let aspect = innerWidth / innerHeight; addEventListener('resize', () => { aspect = innerWidth / innerHeight; });
   function gather(rig) {
     const m = max(12, rig.d * 0.07); if (listed && !dirtyRooms && !force && abs(rig.focus.x - list.x) < m && abs(rig.focus.z - list.z) < m && abs(rig.d - list.d) < rig.d * 0.12) return; const moved = !listed || force || list.x !== rig.focus.x || list.z !== rig.focus.z; list.x = rig.focus.x; list.z = rig.focus.z; list.d = rig.d; force = false; listed = true;
@@ -212,9 +213,9 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
       let n = 0; for (let i = 0; i < body.top; i++) if (body.live[i]) record(i, act.a, n++ * W); send(act, 0, n);
       if (dt > 0 && !mute) smoulder.frame(dt, rig, seen, T.threads);
       /* a small screen draws the lean ones; its few open rooms still show their inner walls, as long as they are few. A big one draws many rooms in the same lean pieces with the insides as a third: the same picture, less than half the triangles, two more draws (C-217) */
-      const fine = T.fine, plain = room.count > 30 && (!fine || edge.count < 2700), use = (o, g, count) => { if (o.geometry !== g) o.geometry = g; g.instanceCount = count; o.visible = count > 0; }, far = rig.d > 330 || !fine || heap.count > 420;
-      use(mesh.act, fine ? act.g : act.lean, n); use(mesh.rest, fine ? rest.g : rest.lean, rest.count); use(mesh.chip, chip.g, chip.count); use(mesh.heap, heap.g, heap.count); use(mesh.litter, fine ? litter.g : litter.lean, litter.count); use(mesh.room, plain ? room.lean : room.g, room.count); use(mesh.edge, edge.g, plain ? edge.count : 0); use(mesh.inner, inner.g, plain && fine ? inner.count : 0);
-      caster.visible = n > 0; laid.visible = rest.count > 0; act.g.instanceCount = n; rest.g.instanceCount = rest.count; litter.g.setDrawRange(0, far ? litter.g.userData.few : litter.g.userData.all); room.lean.setDrawRange(0, fine ? room.lean.userData.all : room.lean.userData.few); inner.g.setDrawRange(0, rig.d > 330 ? inner.g.userData.few : inner.g.userData.all); room.g.setDrawRange(0, rig.d > 330 || !fine && room.count > 15 ? room.g.userData.few : room.g.userData.all);
+      const fine = T.fine, plain = room.count > 30 && (!fine || edge.count < 2700), use = (o, g, count) => { if (o.geometry !== g) o.geometry = g; g.instanceCount = count; o.visible = count > 0; }, far = rig.d > 330 || !fine || heap.count > 420, home = rig.base ?? 190; close = rig.d < home * (close ? 0.97 : 0.9); const whole = fine && close;      // from where the camera starts and further out the pieces need no back, and their iron is a pixel wide (C-228); two distances, so that it does not go to and fro
+      use(mesh.act, whole ? act.g : act.lean, n); use(mesh.rest, whole ? rest.g : rest.lean, rest.count); use(mesh.chip, chip.g, chip.count); use(mesh.heap, heap.g, heap.count); use(mesh.litter, fine ? litter.g : litter.lean, litter.count); use(mesh.room, plain ? room.lean : room.g, room.count); use(mesh.edge, edge.g, plain ? edge.count : 0); use(mesh.inner, inner.g, plain && fine ? inner.count : 0);
+      caster.visible = n > 0; laid.visible = rest.count > 0; act.shade.instanceCount = n; rest.shade.instanceCount = rest.count; litter.g.setDrawRange(0, far ? litter.g.userData.few : litter.g.userData.all); room.lean.setDrawRange(0, fine ? room.lean.userData.all : room.lean.userData.few); inner.g.setDrawRange(0, rig.d > 330 ? inner.g.userData.few : inner.g.userData.all); room.g.setDrawRange(0, rig.d > 330 || !fine && room.count > 15 ? room.g.userData.few : room.g.userData.all);
       if (shadowT > 0) { if (shadowT === 0.01) onMoved(true); if ((shadowT += dt) > 0.6 && !ruin.falls.length) { shadowT = 0; onMoved(); } }
       stats.ms = performance.now() - t0; stats.solve = t2 - t1; stats.moving = body.n; stats.resting = rest.count + chip.count; stats.cells = heap.count; stats.rooms = room.count; stats.threads = smoulder.count; if (body.n > stats.peak) stats.peak = body.n;
     },
@@ -226,7 +227,7 @@ export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = (
     },
     /** Draws one of everything below the street, so that no shader is built when the first house comes down. draw(): one whole frame, shadows included. */
     warm(draw) {
-      const was = U.uRuin.value; U.uRuin.value = 1; for (const s of ALL) { s.a.fill(0, 0, s.n); s.a[1] = -30; s.g.instanceCount = 1; if (s.lean) s.lean.instanceCount = 1; } heap.a[0] = heap.a[1] = litter.a[0] = litter.a[1] = 0; act.a[7] = rest.a[7] = 1; act.a[8] = act.a[9] = rest.a[8] = rest.a[9] = 1; room.a[4] = room.a[5] = 6; room.a[7] = 0; for (const s of ALL) send(s, 0, 1); for (const k in mesh) mesh[k].visible = true; caster.visible = true; draw(); U.uRuin.value = was; force = true; for (const s of ALL) { s.g.instanceCount = 0; if (s.lean) s.lean.instanceCount = 0; } },
+      const was = U.uRuin.value; U.uRuin.value = 1; for (const s of ALL) { s.a.fill(0, 0, s.n); s.a[1] = -30; s.g.instanceCount = 1; if (s.lean) s.lean.instanceCount = 1; if (s.shade) s.shade.instanceCount = 1; } heap.a[0] = heap.a[1] = litter.a[0] = litter.a[1] = 0; act.a[7] = rest.a[7] = 1; act.a[8] = act.a[9] = rest.a[8] = rest.a[9] = 1; room.a[4] = room.a[5] = 6; room.a[7] = 0; for (const s of ALL) send(s, 0, 1); for (const k in mesh) mesh[k].visible = true; caster.visible = laid.visible = true; draw(); U.uRuin.value = was; force = true; for (const s of ALL) { s.g.instanceCount = 0; if (s.lean) s.lean.instanceCount = 0; if (s.shade) s.shade.instanceCount = 0; } },
   }, stats = V.stats;
   return V;
 }
