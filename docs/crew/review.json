@@ -170,20 +170,33 @@
  {
   "id": "seethrough",
   "title": "楼挡住小队时变半透明",
-  "what": "楼不再自己矮下去，挡住人的那一块平滑变透明。",
+  "what": "挡住你小队的那栋楼整栋变淡，像一块玻璃，别的楼不动。推荐带边线的：点「同意」就是带边线；想要不带线的，写一句「不带线」。",
   "pics": [
    {
-    "f": "docs/play/draft/seethrough/v1_compare_night.jpg",
-    "cap": "夜：左改前，右改后"
+    "f": "docs/play/draft/seethrough/v3_pad_c_line_dusk.png",
+    "cap": "黄昏，带边线（推荐）"
    },
    {
-    "f": "docs/play/draft/seethrough/v1_compare_day.jpg",
-    "cap": "昼：左改前，右改后"
+    "f": "docs/play/draft/seethrough/v3_pad_c_noline_dusk.png",
+    "cap": "黄昏，不带边线"
+   },
+   {
+    "f": "docs/play/draft/seethrough/v3_pad_c_line_day.png",
+    "cap": "白天，带边线（推荐）"
+   },
+   {
+    "f": "docs/play/draft/seethrough/v3_pad_c_noline_day.png",
+    "cap": "白天，不带边线"
+   },
+   {
+    "f": "docs/play/draft/seethrough/v3_compare.png",
+    "cap": "试过的几种并排"
    }
   ],
-  "state": "已进开发版，还没给你玩的版本",
-  "note": "",
-  "pend": ""
+  "state": "小样，不是游戏里的最终效果",
+  "note": "每张图里丧尸的位置不一样，别比丧尸。黄昏图中间的红牌是补给提示，和这次无关。正式做时边线从 8 条减到 6 条，白天的线会更清楚。",
+  "pend": "",
+  "since": "2026-12-30T01:03:00.000Z"
  },
  {
   "id": "colours",
