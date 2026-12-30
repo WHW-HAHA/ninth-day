@@ -31,7 +31,7 @@ description: 第九日（THE NINTH DAY）的建筑和工事：地标装甲化、
 
 ## 还没定的（不许自己编）
 
-- 补给点的样子：用户 12-30 要求重新设计，旧的（白货车、白光柱、蓝白气球）作废，新的看 `docs/design/ninth-day/specs/city/depot-brief-v1.md`。
+- 补给点：`docs/design/ninth-day/specs/city/depot-v2.md`，位置在 `layout.racks`，改完跑 `node tools/depot-check.mjs`。
 - 东京以外的城最后守什么；黄浦巨闸怎么影响玩法。
 - 巴黎没有图；纽约、莫斯科、伦敦没有街道近景。
 
