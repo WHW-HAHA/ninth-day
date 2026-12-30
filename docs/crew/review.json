@@ -1,5 +1,36 @@
 [
   {
+    "id": "owl-cn8-fine",
+    "title": "亚洲型直升机精细版（主页用）",
+    "what": "照你选的 C 案做完了：机身最瘦，旋翼最大。\n桨叶有了厚薄，桨尖往后掠；机身、背部和短翼连成一整块。\n站在你选的夜景里。桨尖那圈窄白环是新加的，夜里看得出旋翼有多大。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/owl-v8-fine-night.jpg",
+        "cap": "停机，主页夜景"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-v8-fine-fly-night.jpg",
+        "cap": "飞起来"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-v8-fine-vs-anvil-v5-night.jpg",
+        "cap": "和你喜欢的坦克站在一起"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-v8-fine-compare-v7.jpg",
+        "cap": "改前（左）和改后（右）"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-v8-fine-top-vs-clay.jpg",
+        "cap": "从上往下看：上一版、C 案白模、精细版"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。同意后接进主页军械页。",
+    "pend": "100",
+    "model": true
+  },
+  {
     "id": "types-us3",
     "title": "美洲型四种车重做：参考美国最新装备（白模）",
     "what": "坦克：又长又平的大炮塔，侧裙一排等长平板。\n步兵车：车头钝，两条履带露在前面，侧面挂两排装甲块。\n火箭车：多面体驾驶室，整箱换弹。\n吉普：四只大轮顶在四角，前面高格栅。",
