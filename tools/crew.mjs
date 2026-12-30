@@ -5,7 +5,8 @@
 // Tokens: every reply in those logs says what it used; they are added up per person, kind of job and model, and kept in docs/crew/tokens.json, because the logs themselves are cleared after some weeks.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), HEAVY = path.join(ROOT, '.tmp', 'heavy'), PORT = Number(process.env.PORT ?? 4390);
-const LOGS = path.join(os.homedir(), '.claude', 'projects', ROOT.replace(/[\\/]+$/, '').replace(/[^A-Za-z0-9]/g, '-')), DAY = 864e5;
+// the logs lie in a folder named after the project's own; it was E:\last-street until 12-30, and what was done there still counts
+const LOGS = [ROOT, 'e:/last-street', 'e:/ninth-day'].map(d => path.join(os.homedir(), '.claude', 'projects', d.replace(/[\\/]+$/, '').replace(/[^A-Za-z0-9]/g, '-').toLowerCase())).filter((d, i, a) => a.indexOf(d) === i), DAY = 864e5;
 const LATE = 60, STILL = 12;                 // minutes: a job is cut to fit in an hour; no command may run longer than ten minutes, so twelve without a sign is worth a look
 
 // The owner's review page (/review): docs/crew/review.json says what to look at, every answer is added to docs/crew/verdicts.jsonl and the last one per item counts.
@@ -101,13 +102,13 @@ const waiting = () => new Set(list(path.join(HEAVY, 'line')).filter(f => { try {
 const plain = c => c.replace(/["']/g, '').replace(/\s+/g, ' ');
 const queued = (cmd, line) => [...cmd.matchAll(/heavy\.mjs\s+(?:--alone\s+)?([^\n|;&>]+)/g)].some(m => { const w = m[1].replace(/\s+2$/, '').trim(); return line.has(createHash('md5').update(plain(w).slice(0, 160)).digest('hex').slice(0, 12)); });
 
-const logs = () => list(LOGS).map(d => path.join(LOGS, d, 'subagents')).flatMap(d => list(d).filter(f => f.endsWith('.meta.json')).map(f => path.join(d, f.slice(0, -10) + '.jsonl')).filter(f => { try { return Date.now() - fs.statSync(f).mtimeMs < DAY; } catch { return false; } }));
+const logs = () => LOGS.flatMap(l => list(l).map(d => path.join(l, d, 'subagents'))).flatMap(d => list(d).filter(f => f.endsWith('.meta.json')).map(f => path.join(d, f.slice(0, -10) + '.jsonl')).filter(f => { try { return Date.now() - fs.statSync(f).mtimeMs < DAY; } catch { return false; } }));
 const board = () => { let t = ''; try { t = fs.readFileSync(path.join(ROOT, 'docs', 'BOARD.md'), 'utf8').replace(/\r/g, ''); } catch { /* no board */ } const part = h => (t.split(new RegExp(`^## ${h}.*$`, 'm'))[1] ?? '').split(/^## /m)[0]; return { goal: (part('现在的阶段目标').match(/\*\*(.+?)\*\*/) ?? [])[1] ?? '', next: part('排队').split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2).replace(/[`*]/g, '')) }; };
 const nights = () => 4391 + Math.floor(Date.now() / DAY) - Math.floor(Date.UTC(2026, 11, 29) / DAY);
 
 export const state = () => {
   measure(); const now = Date.now(), run = running(), line = waiting(), min = t => Math.floor((now - t) / 60000);
-  const main = list(LOGS).filter(f => f.endsWith('.jsonl')).map(f => path.join(LOGS, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0], own = main ? follow(main) : null;       // first, so that what a fork copied from it counts for it
+  const main = LOGS.flatMap(l => list(l).filter(f => f.endsWith('.jsonl')).map(f => path.join(l, f))).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0], own = main ? follow(main) : null;       // first, so that what a fork copied from it counts for it
   const people = logs().map(f => ({ f, meta: json(f.replace(/\.jsonl$/, '.meta.json')) })).filter(x => x.meta?.description).map(({ f, meta }) => {
     const s = follow(f), task = meta.description.trim().replace(/（[^）]*）$/, '').replace(/^F\d+\s*/, ''), group = groupOf(task), act = [...s.open.values()].pop(), quiet = (now - Math.max(s.last, fs.statSync(f).mtimeMs)) / 60000;
     let status = 'work', text = act ? act.text : '在想下一步';
