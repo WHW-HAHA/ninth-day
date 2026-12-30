@@ -1,6 +1,6 @@
 // The two showrooms: 军械 (our six classes in three arsenals) and 档案收录 (the enemy). One layout, two rooms. Loaded when one of them is first opened (src/portal/main.js, "late"), as one script; each model is a script of its own.
 // The rest of the page hands over its tools (k: h, button, sheet, …). What stands where is in dossier.css, words in text.js, numbers in numbers.js, the floor in stage.js.
-import CSS from 'dossier.css'; import SHAPES from './shapes.json'; import { WORDS } from './text.js'; import { OURS, THEIRS, CLASSES, classOf, TWO, listed, paired, unit, foe } from './numbers.js'; import { MODELS } from './files.js'; import { createStage } from './stage.js'; import { read, fromAddress, LIT, FULL } from './seen.js';
+import CSS from 'dossier.css'; import SHAPES from './shapes.json'; import { WORDS } from './text.js'; import { OURS, THEIRS, CLASSES, classOf, TWO, listed, paired, unit, foe } from './numbers.js'; import { MODELS } from './files.js'; import { createStage } from './stage.js'; import { FINE, fetchFine } from './fine.js'; import { read, fromAddress, LIT, FULL } from './seen.js';
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
 const ARMS = ['cn', 'us', 'ru'], at = { arsenal: 'anvil', sys: null, foes: 'walker', town: 'shanghai' }, coming = new Map(), $ = {}; let k = null, side = '', stage = null, dead = false, canvas = null, watch = null, near = null, shown = '';
@@ -73,8 +73,10 @@ function sorry(on, again) { const [lang, T] = k.words(), W = WORDS[lang], { h, b
 async function stand(S) {
   const sign = shown = [S.id, side, !!S.dark, at.sys, at[side]].join(), { h } = k; if (!stage) return; $.words = S.marks ?? [];
   put($.lines, $.words.length ? svg() : null, $.words.map((w, i) => h('div', { class: 'm', 'data-m': i }, h('span', {}, w)))); $.lines.classList.remove('on'); if (!S.id) { stage.hide(side); return; }
-  const got = await Promise.all(MODELS[S.id].files.map(fetchModel)); if (shown !== sign || !canvas.isConnected) return; if (!got.every(Boolean)) { stage.hide(side); $.words = []; put($.lines); sorry(true, () => { sorry(dead); stand(S); }); return; }
-  sorry(dead); stage.show(S.id, side, !!S.dark); if (k.held()) stage.rest();
+  const better = !S.dark && S.id in FINE, up = () => { stage.show(S.id, side, !!S.dark); if (k.held()) stage.rest(); }; if (better && stage.primed(S.id)) { sorry(dead); up(); return; }
+  if (better) fetchFine(S.id).then(ok => ok && shown === sign && !dead && stage.warm(S.id, side).then(() => { if (shown === sign && canvas.isConnected) { sorry(dead); up(); } })).catch(e => console.info(e));                                    // the game's own model stands there until the fine one has come (fine.js), and stays when it does not
+  const got = await Promise.all(MODELS[S.id].files.map(fetchModel)); if (shown !== sign || !canvas.isConnected || better && stage.primed(S.id)) return; if (!got.every(Boolean)) { stage.hide(side); $.words = []; put($.lines); sorry(true, () => { sorry(dead); stand(S); }); return; }
+  sorry(dead); up();
 }
 const svg = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.append(...$.words.flatMap(() => ['polyline', 'rect'].map(t => document.createElementNS('http://www.w3.org/2000/svg', t)))); return s; };
 /** Every frame drawn: where the ends of the lines are. The words stay where they are; only the line follows. */

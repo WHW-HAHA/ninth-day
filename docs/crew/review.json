@@ -1,5 +1,39 @@
 [
   {
+    "id": "page-anvil",
+    "title": "精细坦克站进主页军械页（夜景）",
+    "what": "你喜欢的那辆精细坦克已经接进军械页，能用手转着看。场景就是你选的第三张：装甲墙、橙条、青蓝的夜、琥珀街灯、车灯亮着。\n整个军械页的 18 件都换成了这个夜景，不过另外 17 件还是游戏里的低面数模型，要等你点头再一件件换。\n主页打开速度没变；坦克只在看到它时才下载，第一次出现比原来慢约 0.3 秒。",
+    "pics": [
+      {
+        "f": "docs/play/draft/portal/c253_v1_pc.jpg",
+        "cap": "电脑"
+      },
+      {
+        "f": "docs/play/draft/portal/c253_v2_compare_standard_night.jpg",
+        "cap": "左：你选的标准图；右：网页里的样子"
+      },
+      {
+        "f": "docs/play/draft/portal/c253_v1_compare_before_after.jpg",
+        "cap": "改前和改后"
+      },
+      {
+        "f": "docs/play/draft/portal/c253_v1_pad.jpg",
+        "cap": "iPad"
+      },
+      {
+        "f": "docs/play/draft/portal/c253_v1_close.jpg",
+        "cap": "近看"
+      },
+      {
+        "f": "docs/play/draft/portal/c253_v1_back.jpg",
+        "cap": "转到背面"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。同意后把你点过头的几件都这样接进去：直升机、火箭车、步兵车、吉普、士兵。网页里的光比原图平一点，铲子上沿少一道亮线，接其余几件时一起补。真的 iPad 还没试过。",
+    "pend": "104"
+  },
+  {
     "id": "owl-eu-fine",
     "title": "欧洲型直升机精细版（主页用）",
     "what": "照你同意的白模上色做细，大形没动：上下两层旋翼，没有尾桨，尾部两块竖板。\n两层旋翼中间的机构看得出怎么转；机炮挂在右侧，短翼下是火箭筒和导弹。\n机号 731，两片短翼各一道白斜条，桨尖一圈窄白环，和亚洲型一样。",

@@ -85,6 +85,16 @@
 
 ## 记录
 
+### C-253 军械页换上精细铁砧和统一的夜景
+- 时间：2026-12-30 10:40　谁做的：Opus agent　状态：小样，主会话看过图，在审查页等用户点
+- 加了：亚洲型铁砧用 Blender 精细模型（30,383 三角形，168 KB，看到它才下载）；没下载完或失败时显示游戏模型。导出脚本 `export_fine.py`，加车步骤见 `fine.js` 和脚本开头。
+- 改了：军械页全部 18 件站进同一个夜景（`night.js`，数字照 `stage.py` 的 night，那边改了这边要跟着改）；档案收录没动。
+- 数字：主页首屏 251.3 KB，不变；军械页脚本 201.7 → 207.0 KB；每帧 4 → 10 次绘制（上限 12）、1,714 → 92,751 三角形（含阴影）；第一次出现慢约 0.3 秒；转动时平均 16.7 毫秒一帧，处理器降速 4 倍也一样。
+- 检查：portal-check 的 hd、pad、phone、safari、side、window、hand、record、cars 过；两条不过：`make/wick.py` 注释里的「直」字、开始页「第一次进入」的按钮。agent 说不在它改的文件里，没在旧版上复核。portal-webkit 过。
+- 没测：真 iPad、慢网络、发布工具。
+- 文件：src/portal/dossier/{fine,night}.js（新）、stage.js、main.js、dossier.css；src/portal/make/export_fine.py（新）；docs/play/assets/fine/anvil.cn.js（新，被 .gitignore 挡住，提交要加 -f）
+- 图：docs/play/draft/portal/c253_*
+
 ### C-255 直升机「游隼」欧洲型主页精细版
 - 时间：2026-12-30 10:34　谁做的：Opus agent　状态：主会话看过图，在审查页等用户点（没接进主页）
 - 加了：欧洲型精细版（照用户点头的 v3 白模，大形尺寸不变）：两色分段机身、窗缝座舱、翼型桨叶、两层各自的变距机构、侧置机炮、十九孔火箭筒、六管导弹；机号 731，两片短翼同向白斜条，桨尖窄白环。

@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { FX } from '../../game/kit.js';
 import { C } from '../../art/tokens.js';
 import { unpack } from './stand-ins.js';
-import { MODELS } from './models.js';
+import { MODELS } from './models.js'; import { FINE, fine } from './fine.js'; import { createNight, EXPOSURE } from './night.js';
 
 const BARE = { r: 5.2, h: 3.4, y: 1.3, yaw: 0, marks: [] }, TURN = 20, PIXELS = 1.6e6, FOV = 26, RAD = Math.PI / 180, ease = x => x * x * (3 - 2 * x), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const LOOK = {                                                       // two rooms, told apart at a glance: ours lit from the side by warm work lamps over a measured floor; theirs lit from straight above by something cold, with the war at its back
-  arsenal: { hemi: ['#b9b2a4', '#2a241d', 1.1], key: ['#ffe6c6', 3.3, [-6, 9, 7]], rim: ['#ffb25a', 2.6, [7, 5, -8]], fill: ['#d9d2c4', .5, [6, 2, 9]], env: [[1, .94, .85], .6], floor: ['#5f584f', '#c8b49a'], line: C.lamp, ex: 1.05 },
+const LOOK = {                                                       // two rooms, told apart at a glance: ours is the night street of night.js, the wall behind it and one amber lamp (C-253); theirs lit from straight above by something cold, with the war at its back
+  arsenal: { night: true, env: [[.42, .6, .8], .22], floor: ['#5f584f', '#c8b49a'], line: C.lamp, ex: EXPOSURE },
   foes: { hemi: ['#b4c0cc', '#1a1d20', .8], key: ['#dbe9ff', 3.4, [-2.5, 12, 4]], rim: ['#b8341a', 1.6, [7, 3, -7]], fill: ['#c4d0dc', 1.4, [-5, 2.5, 9]], env: [[.85, .92, 1], .45], floor: ['#3b3f43', '#a9b6c2'], line: C.cold, ex: 1.08 },
 };
 /** A colour as the picture shows it, for the shaders that write straight to the canvas. */
@@ -63,31 +63,38 @@ function outline(G, hush = -1) {
 export function createStage(canvas, hooks) {
   const Renderer = globalThis.LS3.WebGLRenderer, gl = new Renderer({ canvas, antialias: true, alpha: true, stencil: false, powerPreference: 'low-power' });                // the page's own renderer (src/portal/main.js): not loaded twice
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.setClearColor(0, 0);
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, .5, 200), hemi = new THREE.HemisphereLight(), key = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(), ground = floor(), back = slab(), rear = wall(), turn = new THREE.Group(), black = new THREE.MeshBasicMaterial({ color: '#010203', side: THREE.DoubleSide }), envs = {};
-  cam.layers.enable(1); key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.normalBias = .03; key.shadow.bias = -.0004; key.shadow.radius = 3; scene.add(hemi, key, key.target, rim, rim.target, fill, fill.target, ground, back, rear, turn);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, .5, 200), hemi = new THREE.HemisphereLight(), key = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(), ground = floor(), back = slab(), rear = wall(), turn = new THREE.Group(), black = new THREE.MeshBasicMaterial({ color: '#010203', side: THREE.DoubleSide }), envs = {}, night = createNight(scene, turn), warmed = new Map(), primed = new Set();
+  cam.layers.enable(1); key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.normalBias = .03; key.shadow.bias = -.0004; key.shadow.radius = 3; scene.add(hemi, key, key.target, rim, rim.target, fill, fill.target, ground, back, rear, turn); night.show(false);
   let now = null, model = null, spec = null, spots = [], yaw = 0, pitch = 0, raf = 0, last = 0, t = 0, turning = false, dirty = false, drag = null, speed = 0, box = null, on = false, frames = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const v = new THREE.Vector3(), w = new THREE.Vector3(), turned = new THREE.Matrix4(), white = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false }); let hull = [], wide = 0, flat = false;
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), turned = new THREE.Matrix4(), white = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false }); let hull = [], wide = 0, flat = false, off = [0, 0];
 
   function clear() { if (!model) return; turn.remove(model); const u = model.userData; u.dark?.forEach(m => m.dispose()); hull = []; wide = 0; if (u.drop) u.drop(); else model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); } }); model = null; spots = []; }
   /** id: a key of MODELS. side: 'arsenal' | 'foes'. dark: only its outline. Returns false when its file is not there yet. */
   function show(id, side, dark, few) {
-    const sign = [id, side, dark].join(); if (sign === now) { dirty = true; wake(); return true; } const S = few && MODELS[id].few ? { ...MODELS[id], ...MODELS[id].few, marks: [] } : MODELS[id]; if (!S.files.every(unpack)) return false; clear(); now = sign; spec = S; model = S.make(); const u = model.userData;
+    const sign = [id, side, dark].join(), best = !dark && !few && primed.has(id); if (sign === now && best === !!model?.userData.fine) { dirty = true; wake(); return true; } const S = few && MODELS[id].few ? { ...MODELS[id], ...MODELS[id].few, marks: [] } : best ? { ...MODELS[id], ...FINE[id] } : MODELS[id]; if (!best && !S.files.every(unpack)) return false;
+    const same = sign === now && { yaw, pitch, t, speed, turning }; clear(); now = sign; spec = S; model = best ? warmed.get(id) ?? fine(id) : S.make(); warmed.delete(id); const u = model.userData; u.fine = best;      // same: the fine one takes the place of the game's own, in the middle of whatever it was doing
     if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = black; if (S.slab && !few) { const hush = S.hush ? u.body.skeleton.bones.findIndex(b => b.name === S.hush) : -1; u.dark = [outline(u.body.geometry, hush)]; u.body.material = u.dark[0]; } if (u.fx) u.fx.visible = false; } if (!few) centre();
-    spots = S.marks.map(([bone, x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (u.parts?.[bone] ?? model).add(o); return o; }); turn.add(model); light(side, dark); yaw = S.yaw * RAD; pitch = (S.pitch ?? 15) * RAD; t = 0; speed = 0; turning = !still; dirty = true; place(); wake(); return true;
+    spots = S.marks.map(([bone, x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (u.parts?.[bone] ?? model).add(o); return o; }); turn.add(model); light(side, dark); yaw = S.yaw * RAD; pitch = eye(S); t = 0; speed = 0; turning = !still; if (same) ({ yaw, pitch, t, speed, turning } = same); dirty = true; place(); wake(); return true;
   }
+  /** The height of the eye at rest: low in our street, so that the wall stands behind the machine. */
+  const eye = S => (S.pitch ?? (now?.split(',')[1] === 'arsenal' ? 7 : 15)) * RAD;
   /** Stands the model on the middle of its own reach, so that it needs the least room to turn, and notes how far out it goes at each height: hull, [height, distance from the axis]. place() keeps all of that clear of the words, whatever side it is seen from. */
   function centre() {
+    const u = model.userData; if (u.hull) { off = [-u.mid[0], -u.mid[1]]; model.position.x = off[0]; model.position.z = off[1]; hull = u.hull; wide = Math.max(...hull.map(p => p[1])); return; }
     const P = [], light = model.userData.fx; model.updateMatrixWorld(true); model.traverse(o => { if (!o.isMesh || o === light) return; o.skeleton?.update(); const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i++) P.push(o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(turned)); });
     let x = 0, z = 0; const far = () => P.reduce((a, p) => (Math.hypot(p.x - x, p.z - z) > Math.hypot(a.x - x, a.z - z) ? p : a), P[0]); for (let i = 1; i < 60; i++) { const p = far(); x += (p.x - x) / (i + 1); z += (p.z - z) / (i + 1); }
-    model.position.x -= x; model.position.z -= z; const STEP = Math.max(spec.h, .1) / 24, at = new Map(); for (const p of P) { const k = Math.floor(p.y / STEP), d = Math.hypot(p.x - x, p.z - z); if (d > (at.get(k) ?? 0)) at.set(k, d); } hull = [...at].flatMap(([k, d]) => [[k * STEP, d], [(k + 1) * STEP, d]]); wide = Math.max(...hull.map(p => p[1]));
+    model.position.x -= x; model.position.z -= z; off = [-x, -z]; { const low = P.filter(p => p.y < 1), span = k => { const a = low.reduce((m, p) => Math.min(m, p[k]), 1e9), b = low.reduce((m, p) => Math.max(m, p[k]), -1e9); return [(a + b) / 2, (b - a) / 2]; }; if (low.length) { const [a, b] = span('x'), [c, d] = span('z'); u.foot = [a, c, b, d]; } } const STEP = Math.max(spec.h, .1) / 24, at = new Map(); for (const p of P) { const k = Math.floor(p.y / STEP), d = Math.hypot(p.x - x, p.z - z); if (d > (at.get(k) ?? 0)) at.set(k, d); } hull = [...at].flatMap(([k, d]) => [[k * STEP, d], [(k + 1) * STEP, d]]); wide = Math.max(...hull.map(p => p[1]));
   }
   /** Nothing to show: the floor alone. */
-  function hide(side) { clear(); now = [null, side].join(); spec = BARE; light(side, false); pitch = 15 * RAD; turning = false; speed = 0; dirty = true; place(); wake(); }
+  function hide(side) { clear(); now = [null, side].join(); spec = BARE; light(side, false); pitch = eye(BARE); turning = false; speed = 0; dirty = true; place(); wake(); }
   function light(side, dark) {
-    const L = LOOK[side], S = spec, dim = S.dim ?? []; flat = !!dark; hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * (dim[3] ?? 1); const R = S.r; for (const [i, [l, q]] of [[key, L.key], [rim, L.rim], [fill, L.fill]].entries()) { l.color.set(q[0]); l.intensity = q[1] * (dim[i] ?? 1); l.position.set(...q[2]).multiplyScalar(R / 4); l.position.y += S.y; l.target.position.set(0, S.y, 0); }
+    const L = LOOK[side], S = spec, dim = S.dim ?? [], street = !!L.night && !dark; flat = !!dark; for (const o of [hemi, key, rim, fill, ground]) o.visible = !street; night.show(street); gl.toneMapping = street ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping; back.visible = side === 'foes' && !dark; rear.visible = flat;
+    if (street) { night.size(S.r, S.y); night.dress(model?.userData ?? { foot: [0, 0, 0, 0] }, off, S.r); scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; return; }
+    if (L.night) return;                                                     // an outline of ours (shapes.mjs): black needs no light
+    hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * (dim[3] ?? 1); const R = S.r; for (const [i, [l, q]] of [[key, L.key], [rim, L.rim], [fill, L.fill]].entries()) { l.color.set(q[0]); l.intensity = q[1] * (dim[i] ?? 1); l.position.set(...q[2]).multiplyScalar(R / 4); l.position.y += S.y; l.target.position.set(0, S.y, 0); }
     const c = key.shadow.camera, e = Math.max(R, S.h, wide) * 1.15; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: .1, far: R * 7 }); c.updateProjectionMatrix();
     scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; const q = ground.userData.own; q.uLine.value.set(L.line); q.uR.value = plot(S); q.uFoe.value = side === 'foes' ? 1 : 0; q.uFlat.value = dark ? 1 : 0; ground.material.color.set(L.floor[0]); q.uTint.value.set(L.floor[1]); ground.scale.set(plot(S) * 5.2, 1, plot(S) * 5.2);
-    back.visible = side === 'foes' && !dark; rear.visible = flat; back.material.uniforms.uK.value = dim[4] ?? 1;
+    back.material.uniforms.uK.value = dim[4] ?? 1;
   }
   /** Where the model may stand on the canvas, in css pixels: w, h of the canvas and the free part of it. */
   // A new size empties the canvas, so it is drawn again at once and not at the next frame: turning the device never shows an empty floor (QA-008).
@@ -95,13 +102,13 @@ export function createStage(canvas, hooks) {
   /** Half the side of the ground that belongs to the model: the frame round it stays under its feet and behind its sides at every turn. */
   const plot = S => Math.max(S.r, flat ? wide / .72 : 0);
   function place() {
-    if (!box || !spec) return; const px = Math.min(box.fw / (2 * spec.r), box.fh / spec.h), f = box.h / 2 / Math.tan(FOV / 2 * RAD), s = Math.sin(pitch), k = Math.cos(pitch), dist = hull.reduce((d, [y, o]) => Math.max(d, s * (y - spec.y) + Math.hypot(o * f / ((box.reach ?? box.half) - 6), o * k)), f / px); cam.aspect = box.w / box.h; cam.near = Math.max(.1, dist * .2); cam.far = dist * 4;
-    cam.setViewOffset(box.w, box.h, box.w / 2 - box.fx, box.h / 2 - box.fy, box.w, box.h); cam.position.set(0, spec.y + Math.sin(pitch) * dist, Math.cos(pitch) * dist); cam.lookAt(0, spec.y, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    if (!box || !spec) return; const px = Math.min(box.fw / (2 * spec.r), box.fh / spec.h), f = box.h / 2 / Math.tan(FOV / 2 * RAD), s = Math.sin(pitch), k = Math.cos(pitch), dist = hull.reduce((d, [y, o]) => Math.max(d, s * (y - spec.y) + Math.hypot(o * f / ((box.reach ?? box.half) - 6), o * k)), f / px); cam.aspect = box.w / box.h; cam.near = Math.max(.1, dist * .2); cam.far = Math.max(dist * 4, dist + 120);
+    cam.setViewOffset(box.w, box.h, box.w / 2 - box.fx, box.h / 2 - box.fy, box.w, box.h); const aim = spec.y + (night.on && !box.scrolls ? spec.h * .14 : 0); cam.position.set(0, aim + Math.sin(pitch) * dist, Math.cos(pitch) * dist); cam.lookAt(0, aim, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const q = Math.max(spec.h, spec.r * .8); back.position.set(spec.r * .1, q * .85, -spec.r * 1.9); back.scale.set(q * 5, q * 2.6, 1);
     if (flat) { const R = plot(spec) * .86, k = gl.getPixelRatio(), to = (x, y, z) => { v.set(x, y, z).project(cam); return [(v.x * .5 + .5) * box.w * k, (v.y * .5 + .5) * box.h * k]; }, l = (box.fx - box.half) * k, r = (box.fx + box.half) * k, seam = Math.round(k); rear.material.uniforms.uBox.value.set(l, r, to(0, 0, -R)[1], Math.round(to(R * .5, 0, -R)[0]) + (seam % 2) / 2, 0); rear.material.uniforms.uThin.value = seam; ground.userData.own.uClip.value.set(l, r); }
   }
   function draw() {
-    turn.rotation.y = yaw + (turning ? ease(clamp(t / TURN, 0, 1)) * Math.PI * 2 : 0); FX.uniforms.uT.value = 1; gl.shadowMap.needsUpdate = true; gl.render(scene, cam); frames++; dirty = false;
+    turn.rotation.y = yaw + (turning ? ease(clamp(t / TURN, 0, 1)) * Math.PI * 2 : 0); FX.uniforms.uT.value = 1; night.frame(turn.rotation.y, canvas.height / 2 / Math.tan(FOV / 2 * RAD)); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); frames++; dirty = false;
     hooks.marks(spots.map((o, i) => { o.getWorldPosition(v); w.set(v.x, 0, v.z); const front = spec.marks[i][6] || w.lengthSq() < .04 ? 1 : w.normalize().z; v.project(cam); return { x: (v.x * .5 + .5) * box.w, y: (.5 - v.y * .5) * box.h, front, side: spec.marks[i][4], v: spec.marks[i][5] }; }));
   }
   function frame(ms) {
@@ -118,14 +125,16 @@ export function createStage(canvas, hooks) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { dirty = true; wake(); } });
   canvas.addEventListener('webglcontextlost', () => hooks.lost(true)); canvas.addEventListener('webglcontextrestored', () => { hooks.lost(false); for (const k in envs) delete envs[k]; const s = now?.split(','); now = null; if (s) s[0] ? show(s[0], s[1], s[2] === 'true') : hide(s[1]); });
   return {
-    show, hide, layout, start() { on = true; dirty = true; wake(); }, stop() { on = false; cancelAnimationFrame(raf); raf = 0; last = 0; },
+    show, hide, layout,
+    /** Gets the fine model ready while the picture stays as it is: the street first, if nothing of this room is there yet, then its shaders, which the browser may build beside the page. */
+    async warm(id, side) { if (now?.split(',')[1] !== side) hide(side); if (primed.has(id)) return; const G = warmed.get(id) ?? fine(id); warmed.set(id, G); await gl.compileAsync(G, cam, scene); primed.add(id); }, primed: id => primed.has(id), start() { on = true; dirty = true; wake(); }, stop() { on = false; cancelAnimationFrame(raf); raf = 0; last = 0; },
     /** For pictures and tests: rest where the model comes to rest, or at a yaw and pitch in degrees. */
-    rest(y, p) { stopTurn(); speed = 0; if (spec) { yaw = (y ?? spec.yaw) * RAD; pitch = (p ?? spec.pitch ?? 15) * RAD; place(); } dirty = true; if (on && spec && box) draw(); }, spin() { t = 0; turning = true; wake(); },
+    rest(y, p) { stopTurn(); speed = 0; if (spec) { yaw = (y ?? spec.yaw) * RAD; pitch = p === undefined ? eye(spec) : p * RAD; place(); } dirty = true; if (on && spec && box) draw(); }, spin() { t = 0; turning = true; wake(); },
     /** The outline of a model as a small picture, for the row of buttons (shapes.mjs). */
-    mask(id, side, w, h, y, p) { show(id, side, true, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h, half: w / 2 }; gl.setPixelRatio(1); gl.setSize(w, h, false); ground.visible = back.visible = rear.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
+    mask(id, side, w, h, y, p) { show(id, side, true, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h, half: w / 2 }; gl.setPixelRatio(1); gl.setSize(w, h, false); night.show(false); ground.visible = back.visible = rear.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
     /** For tests: the outline painted white, to find its edge in a picture; or gone (null), to see what is behind it. */
-    paint(on) { const u = model.userData; turn.visible = on !== null; u.body.material = on ? white : u.dark?.[0] ?? black; draw(); },
-    info: () => ({ model: now, frames, moving: !!raf, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, w: canvas.width, h: canvas.height, yaw: turn.rotation.y / RAD }),
+    paint(on) { const u = model.userData; turn.visible = on !== null; night.glow.visible = false; for (const o of u.extra ?? []) o.visible = !on; u.body.material = on ? white : u.dark?.[0] ?? black; draw(); },
+    info: () => ({ model: now, fine: !!model?.userData.fine, frames, moving: !!raf, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, w: canvas.width, h: canvas.height, yaw: turn.rotation.y / RAD }),
     /** For whoever places a leader line: the part of the model at a point of the canvas, and the place on it. */
     probe(x, y) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / box.w * 2 - 1, 1 - y / box.h * 2), cam); const m = model.userData.body, h = r.intersectObject(m, false)[0]; if (!h) return null; const g = m.geometry.attributes, p = h.point.clone(); if (!g.skinIndex) return { bone: '', at: model.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; const b = m.skeleton.bones[g.skinIndex.getX(h.face.a)]; return { bone: b.name, at: b.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; },
   };

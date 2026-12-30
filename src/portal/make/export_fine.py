@@ -1,0 +1,287 @@
+# 第九日 · 把主页精细模型压成网页能读的一个文件（C-253）：src/portal/make/<名字>.py → docs/play/assets/fine/<编号>.js，军械页（src/portal/dossier/fine.js）读它。
+#   node tools/heavy.mjs "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup -noaudio -t 4 --python-exit-code 9 -P src/portal/make/export_fine.py -- anvil anvil.cn
+# 第一个参数是模型文件，第二个是军械页里的编号（src/portal/dossier/models.js 的键）。造型只在模型文件里改，这里不改形状。
+#
+# 做四件事：
+#  1. 用 kit 的 flat 模式建一遍（圆件少分几段、履带少一层），小到看不见的倒角不做。
+#  2. 大面切到 CELL 米一格，每个角算一次环境遮挡（离得近的面和地面挡住多少天光），厚重感靠它：板缝、炮塔底、履带里是暗的。
+#  3. 从展厅的镜头（仰角 4 到 60 度，留了余量）怎么转都看不到的三角形扔掉：车底、板子背面、装甲里面。所以这个文件只能给军械页用，不能从下面看。
+#  4. 位置 0.5 毫米一格、法线两个字节，按字节分层再压缩（deflate），写成一个普通脚本：双击网页也能读，不用服务器。
+# 浮土、棱边磨亮不存成贴图，由网页的着色器按高度和「这个面是不是倒角」现算，数字和 kit.py 的材质同源（随文件带过去）。烟黑和铲刃的磨痕（k.stain）单独存几片。
+import base64
+import json
+import math
+import os
+import struct
+import subprocess
+import sys
+import time
+import zlib
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+import kit as K  # noqa: E402
+
+FORMAT = 1                      # 改了文件的排法就加一，fine.js 里的 FORMAT 一起改
+GRID = .0005                    # 位置的格子（米）
+CELL = .5                       # 遮挡按多密的点算（米）
+REACH = 1.6                     # 多远以内的东西算遮挡（米）
+RAYS = 72
+TINY = {'skirt.lip', 'shoe', 'pad', 'clip', 'lamp.bar', 'eye', 'rail', 'port', 'bolt', 'bolts'}      # 这些件不倒角：倒角不到 3 毫米，屏幕上不到一个像素；裙板的上唇和裙板齐平，倒角会变成一条虚线
+
+name, ident = sys.argv[sys.argv.index('--') + 1:][:2]
+T0 = time.time()
+
+# ---------- 颜色和漏板数字：从游戏源码里读，不抄 ----------
+JS = r"""
+import { readFileSync } from 'node:fs'; import { build } from 'esbuild'; import { C } from './src/art/tokens.js';
+const o = await build({ stdin: { contents: "export { digits } from './src/art/make/arsenal-kit.js';", resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' });
+const { digits } = await import('data:text/javascript;base64,' + Buffer.from(o.outputFiles[0].contents).toString('base64'));
+const glyphs = [...'0123456789'].map(ch => { let t = []; digits({ emit: (_, T) => { t = T; } }, ch, [0, 0, 0], [1, 0, 0], [0, 1, 0], 1); return t.map(f => f.slice(0, 3).map(p => { const q = p.toArray ? p.toArray() : p; return [q[0] + .28, q[1] + .5]; })); });
+const names = [...readFileSync('src/portal/make/kit.py', 'utf8').matchAll(/^\s+'\w+':\s+\('(\w+)'/gm)].map(m => m[1]);
+console.log(JSON.stringify({ tokens: Object.fromEntries(names.map(k => [k, C[k]])), digits: glyphs }));
+"""
+run = subprocess.run(['node', '--input-type=module', '-'], input=JS, cwd=ROOT, capture_output=True, text=True, encoding='utf8')
+if run.returncode:
+    raise SystemExit(run.stderr[-1500:])
+bridge = json.loads(run.stdout.strip().splitlines()[-1])
+
+
+class Lean(K.Kit):
+    """同一套零件，按网页的需要省一点：小件不倒角；使用痕迹照做（flat 模式本来会跳过）。"""
+    def _obj(self, name, bm, mat, bevel=0, limit=25, smooth=None):
+        o = super()._obj(name, bm, mat, 0 if name in TINY else bevel, limit, smooth)
+        for m in o.modifiers:                                    # 倒角的面记一个号，网页上磨亮一档
+            if m.type == 'BEVEL':
+                o.data.materials.append(o.data.materials[0])
+                m.material = 1
+        return o
+
+    def stain(self, *a, **k):
+        self.flat, was = False, self.flat
+        try:
+            o = super().stain(*a, **k)
+        finally:
+            self.flat = was
+        if o:
+            q = {**dict(zip(('mat', 'rag', 'soft'), a[7:10])), **{x: v for x, v in k.items() if x in ('mat', 'rag', 'soft')}}
+            o['stain'] = json.dumps([q.get('mat', 'soot'), q.get('rag', .45), q.get('soft', .5)])
+        return o
+
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+mod = __import__(name)
+meta = getattr(mod, 'META', {})
+kit = Lean(bridge, flat=True, seg=1, fine=meta.get('fine'))
+mod.build(kit)
+scale = meta.get('scale', 1)
+kit.root.scale = (scale,) * 3
+for part, rot in meta.get('rest', {}).items():
+    kit.parts[part][0].rotation_euler = (rot[0], -rot[2], rot[1])
+bpy.context.view_layer.update()
+
+# ---------- 收成一堆三角形（游戏坐标，米） ----------
+names = []                                                       # 用到的材质
+A = {'p': [], 'n': [], 'm': [], 'e': []}
+marks = []                                                       # 使用痕迹：单独的几片，带离原点多远
+dg = bpy.context.evaluated_depsgraph_get()
+swap = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.float64)  # Blender → 游戏坐标
+spent = {}
+glow = []                                                        # 发光的灯在哪：网页在上面叠一圈光晕
+for o in kit.objs:
+    if o.name.startswith('cutter'):
+        continue
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg)
+    me.calc_loop_triangles()
+    nt = len(me.loop_triangles)
+    if not nt:
+        continue
+    li, ve, mi = np.empty(nt * 3, np.int32), np.empty(nt * 3, np.int32), np.empty(nt, np.int32)
+    me.loop_triangles.foreach_get('loops', li)
+    me.loop_triangles.foreach_get('vertices', ve)
+    me.loop_triangles.foreach_get('material_index', mi)
+    co, cn = np.empty(len(me.vertices) * 3), np.empty(len(me.loops) * 3, np.float32)
+    me.vertices.foreach_get('co', co)
+    me.corner_normals.foreach_get('vector', cn)
+    M = np.array(o.matrix_world)
+    p = (co.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3])[ve] @ swap.T
+    n = cn.reshape(-1, 3)[li] @ np.linalg.inv(M[:3, :3]) @ swap.T
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    p, n = p.reshape(-1, 3, 3), n.reshape(-1, 3, 3)
+    if 'stain' in o:
+        mat, rag, soft = json.loads(o['stain'])
+        uv = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers['fade'].data.foreach_get('uv', uv)
+        marks.append({'mat': mat, 'rag': float(rag), 'soft': float(soft), 'p': p.reshape(-1).round(4).tolist(), 'n': n.reshape(-1).round(3).tolist(), 'uv': uv.reshape(-1, 2)[li].reshape(-1).round(4).tolist()})
+        continue
+    mat = next(k for k, m in kit.mats.items() if m == o.data.materials[0])
+    if mat not in names:
+        names.append(mat)
+    A['p'].append(p), A['n'].append(n), A['m'].append(np.full(nt, names.index(mat))), A['e'].append(np.minimum(mi, 1))
+    if mat in K.GLOW:
+        q = p.reshape(-1, 3)
+        glow.append({'mat': mat, 'at': ((q.min(0) + q.max(0)) / 2).round(3).tolist(), 'size': round(float((q.max(0) - q.min(0)).max()), 3)})
+    key = o.name.split('.0')[0]
+    spent[key] = spent.get(key, 0) + nt
+p, n, m, e = (np.concatenate(A[k]) for k in 'pnme')
+ok = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) > 1e-8
+p, n, m, e = p[ok], n[ok], m[ok], e[ok]
+made = len(p)
+solid = BVHTree.FromPolygons(p.reshape(-1, 3).tolist(), np.arange(made * 3).reshape(-1, 3).tolist())
+print(f'[export] 建好 {made} 个三角形，{time.time() - T0:.1f} 秒；最多的：', sorted(spent.items(), key=lambda q: -q[1])[:12])
+
+# ---------- 怎么转都看不到的扔掉 ----------
+EYES = [Vector((math.cos(a) * math.cos(t), math.sin(t), math.sin(a) * math.cos(t))) for t in (math.radians(d) for d in (-3, 12, 30, 50, 68)) for a in (i / 20 * math.tau + t for i in range(20))]
+
+
+def seen(P, N):
+    c = P.mean(0)
+    fn = np.cross(P[1] - P[0], P[2] - P[0])
+    fn = Vector(fn / np.linalg.norm(fn))
+    if fn.dot(Vector(N.mean(0))) < 0:
+        fn = -fn
+    dirs = [d for d in EYES if fn.dot(d) > .02]
+    for q in (c, c * .25 + P[0] * .75, c * .25 + P[1] * .75, c * .25 + P[2] * .75):
+        s = Vector(q) + fn * .002
+        for d in dirs:
+            if solid.ray_cast(s, d)[0] is None:
+                return True
+    return False
+
+
+# ---------- 大面切小：只看边长，两边的三角形对同一条边做一样的决定，不会裂 ----------
+def split(p, n, m, e):
+    for _ in range(8):
+        L = np.stack([np.linalg.norm(p[:, (i + 1) % 3] - p[:, i], axis=1) for i in range(3)], 1)
+        far = L.max(1) > CELL
+        if not far.any():
+            break
+        P, N, MM, E = [p[~far]], [n[~far]], [m[~far]], [e[~far]]
+        q, r = p[far], n[far]
+        for i in range(3):                                       # 每次只切最长的那条
+            pick = L[far].argmax(1) == i
+            a, b, c = i, (i + 1) % 3, (i + 2) % 3
+            x, y = q[pick], r[pick]
+            mid, mn = (x[:, a] + x[:, b]) / 2, y[:, a] + y[:, b]
+            mn /= np.maximum(np.linalg.norm(mn, axis=1, keepdims=True), 1e-9)
+            for t, u in ((np.stack([x[:, a], mid, x[:, c]], 1), np.stack([y[:, a], mn, y[:, c]], 1)), (np.stack([mid, x[:, b], x[:, c]], 1), np.stack([mn, y[:, b], y[:, c]], 1))):
+                P.append(t), N.append(u), MM.append(m[far][pick]), E.append(e[far][pick])
+        p, n, m, e = np.concatenate(P), np.concatenate(N), np.concatenate(MM), np.concatenate(E)
+    return p, n, m, e
+
+
+keep = np.array([seen(p[i], n[i]) for i in range(len(p))])
+p, n, m, e = p[keep], n[keep], m[keep], e[keep]
+left = len(p)
+print(f'[export] 看得见的 {left}，{time.time() - T0:.1f} 秒')
+p, n, m, e = split(p, n, m, e)
+keep = np.array([seen(p[i], n[i]) for i in range(len(p))])       # 切小以后再看一遍：大板子被盖住的那一半也扔掉
+p, n, m, e = p[keep], n[keep], m[keep], e[keep]
+print(f'[export] 切小、再挑一遍后 {len(p)}，{time.time() - T0:.1f} 秒')
+
+# ---------- 合并相同的角，算遮挡 ----------
+qp = np.round(p.reshape(-1, 3) / GRID).astype(np.int32)
+N = n.reshape(-1, 3)
+
+
+def octa(v):
+    v = v / np.abs(v).sum(1, keepdims=True)
+    x, y, z = v.T
+    f = z < 0
+    a, b = np.where(f, (1 - np.abs(y)) * np.where(x >= 0, 1, -1), x), np.where(f, (1 - np.abs(x)) * np.where(y >= 0, 1, -1), y)
+    return np.clip(np.round(np.stack([a, b], 1) * 127), -127, 127).astype(np.int32)
+
+
+qn = octa(N)
+key = np.concatenate([qp, qn, np.repeat(m, 3)[:, None], np.repeat(e, 3)[:, None]], 1)
+_, first, idx = np.unique(key, axis=0, return_index=True, return_inverse=True)
+idx = idx.reshape(-1)
+rank = np.argsort(first)                                          # 按第一次出现的顺序重新编号：相邻的点编号也相邻，压得小
+new = np.empty(len(first), np.int64)
+new[rank] = np.arange(len(first))
+idx, first = new[idx], first[rank]
+V, NV, MV, EV = p.reshape(-1, 3)[first], N[first], np.repeat(m, 3)[first], np.repeat(e, 3)[first]
+mid = np.zeros_like(V)
+np.add.at(mid, idx, np.repeat(p.mean(1), 3, 0))
+mid /= np.bincount(idx, minlength=len(V))[:, None]
+gold = math.pi * (3 - math.sqrt(5))
+HEMI = [(math.cos(i * gold) * math.sqrt((i + .5) / RAYS), math.sin(i * gold) * math.sqrt((i + .5) / RAYS), math.sqrt(1 - (i + .5) / RAYS)) for i in range(RAYS)]
+ao = np.empty(len(V))
+for i in range(len(V)):
+    nn = Vector(NV[i])
+    t = nn.orthogonal().normalized()
+    b = nn.cross(t)
+    q = Vector(V[i])
+    c = Vector(mid[i]) - q
+    s = q + c * min(.25, .02 / max(c.length, 1e-6)) + nn * .006
+    hid = 0
+    for x, y, z in HEMI:
+        d = t * x + b * y + nn * z
+        r = solid.ray_cast(s, d, REACH)[3]
+        if d.y < -1e-3:                                          # 地面也挡，但是会反一点光
+            g = -s.y / d.y
+            if g < REACH and (r is None or g < r):
+                hid += .6 * (1 - max(g, 0) / REACH)
+                continue
+        if r is not None:
+            hid += 1 - (r / REACH) ** 2
+    ao[i] = 1 - hid / RAYS
+print(f'[export] 遮挡算完，{len(V)} 个点，{time.time() - T0:.1f} 秒')
+
+# ---------- 展台要用的：站在哪、每个高度伸出多远（stage.js 的 centre() 在网页上算这个太慢） ----------
+x = z = 0.0
+W = V[np.unique(np.round(V[:, [0, 2]] / .02).astype(int), axis=0, return_index=True)[1]]
+for i in range(1, 400):
+    f = W[np.argmax(np.hypot(W[:, 0] - x, W[:, 2] - z))]
+    x, z = x + (f[0] - x) / (i + 1), z + (f[2] - z) / (i + 1)
+STEP = .14
+lvl, out = np.floor(V[:, 1] / STEP).astype(int), np.hypot(V[:, 0] - x, V[:, 2] - z)
+hull = [[round(k * STEP, 2), round(float(out[lvl == k].max()), 3)] for k in np.unique(lvl)]
+
+low = V[V[:, 1] < .9]                                            # 压在地上的那一圈多大：地面在车底下是暗的
+foot = [round(float(v), 3) for v in (*((low.max(0) + low.min(0)) / 2)[[0, 2]], *((low.max(0) - low.min(0)) / 2)[[0, 2]])]
+heads = [[[round(c * scale, 3) for c in at], list(aim)] for at, aim in kit.anchors.get('headlights', [])]
+
+# ---------- 写文件 ----------
+zig = lambda a: np.where(a >= 0, a * 2, -a * 2 - 1)
+
+
+def planes(a):
+    a = a.astype(np.uint32)
+    assert a.max() < 65536, '差值放不进两个字节'
+    return (a & 255).astype(np.uint8).tobytes() + (a >> 8).astype(np.uint8).tobytes()
+
+
+QP, QN = np.round(V / GRID).astype(np.int64), octa(NV)
+assert np.abs(QP).max() < 32768
+body = b''.join(planes(zig(np.diff(QP[:, i], prepend=0))) for i in range(3))
+body += b''.join(((np.diff(QN[:, i], prepend=0)) & 255).astype(np.uint8).tobytes() for i in range(2))
+body += (MV * 2 + EV).astype(np.uint8).tobytes()
+Q = np.round(np.clip(ao, 0, 1) * 63).astype(np.int64)
+body += ((np.diff(Q, prepend=0)) & 255).astype(np.uint8).tobytes()
+high = np.maximum.accumulate(np.concatenate([[-1], idx[:-1]])) + 1           # 到这里为止该出现的下一个新点；和它差多少。新点是 0
+code = high - idx
+body += planes(code)
+hexes = {k: kit.hex(k) for k in names + [q['mat'] for q in marks]}
+mats = [{'name': k, 'c': [round(v, 5) for v in K.linear(hexes[k])[:3]], 'r': K.MAT[k][1], 'm': K.MAT[k][2], 'glow': K.GLOW.get(k, 0), 'dust': round(kit.fine['dust_k'] * K.DUST_PART.get(k, 1), 3) if k in K.DUSTY else 0, 'edge': 1 if K.MAT[k][3] in ('paint', 'metal') else 0} for k in names]
+head = {'grid': GRID, 'verts': len(V), 'tris': len(idx) // 3, 'mats': mats, 'dust': {'c': [round(v, 5) for v in K.linear(K.DUST)[:3]], 'at': list(kit.fine['dust'])}, 'mid': [round(x, 4), round(z, 4)], 'hull': hull, 'foot': foot, 'glow': glow, 'heads': heads,
+        'parts': {k: [round(v * scale, 4) for v in piv] for k, (_, piv) in kit.parts.items()},
+        'marks': [{**q, 'c': [round(v, 5) for v in K.linear(hexes[q['mat']])[:3]], 'r': K.MAT[q['mat']][1], 'm': K.MAT[q['mat']][2]} for q in marks]}
+hb = json.dumps(head, separators=(',', ':')).encode()
+hb += b' ' * (-len(hb) % 4)
+z_ = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+data = z_.compress(struct.pack('<I', len(hb)) + hb + body) + z_.flush()
+folder = os.path.join(ROOT, 'docs', 'play', 'assets', 'fine')
+os.makedirs(folder, exist_ok=True)
+file = os.path.join(folder, ident + '.js')
+with open(file, 'w', encoding='ascii', newline='\n') as f:
+    f.write(f'(globalThis.LSFINE??={{}})[{json.dumps(ident)}]={{v:{FORMAT},data:"{base64.b64encode(data).decode()}"}};\n')
+print(f'[export] {ident}：{made} → {left} → {len(idx) // 3} 个三角形，{len(V)} 个点，{len(mats)} 种材质，压缩后 {len(data) / 1024:.0f} KB，文件 {os.path.getsize(file) / 1024:.0f} KB；共 {time.time() - T0:.0f} 秒')
