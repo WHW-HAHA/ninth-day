@@ -72,6 +72,9 @@
 | 美术（Fable） | 士兵重做方案（C-193，只写） | — | `specs/human-units/soldiers-v1.md` | 01:28 |
 | 美术（Fable） | 僵尸重做方案（C-194，只写） | — | `specs/creatures/horde-v1.md` | 01:28 |
 | 开发（Opus） | 重做的总预算和优化方案（C-195，只写） | — | `specs/remake/budget-v1.md` | 01:28 |
+| 开发（Opus） | 电脑队友从中间出发（C-196） | 副本 `.tmp/c196/tree` | 规则、联网、sim-test、net-test | 01:46 |
+| 美术（Fable） | 普通僵尸新体型小样（C-200），不碰兽 | nd-creatures，副本 `.tmp/c200/tree` | `walker.js` | 01:46 |
+| 开发（Opus） | 楼变淡玻璃重拍（C-201） | 副本 `.tmp/c201/tree` | 小样，不进主目录 | 01:46 |
 | 查问题（Opus） | 合并后没过的三项检查 | — | 只读 | 01:17 |
 
 ## 今晚的顺序（用户 12-30 睡前：「我回来的时候 我希望所有的装甲单位 都重新建模完毕了」）
