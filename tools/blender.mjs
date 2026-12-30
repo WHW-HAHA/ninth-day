@@ -4,6 +4,8 @@
 //   node tools/blender.mjs anvil --turn             转一圈 24 张（960 宽，透明），留作素材；--light night 换夜里的光
 //   node tools/blender.mjs anvil --check            和游戏里的低面数模型比轮廓（模型文件 META.like 写着比哪个），四个角度的重合率和对比图
 //   加 --try：快速小样，放 .tmp/blender/try/，不占版本号。加 --view az=40,el=10,lens=85 换镜头。
+//   镜头默认 80 毫米（带背景 75）、车头转开 44 度：近景用长焦，主炮和镜头方向至少差 35 度，az 不要小于 40（C-174，ART-280）。
+//   精细版的比例（炮管粗细、螺栓、倒角、浮土）在 kit.py 的 FINE，某辆车要改写在模型文件的 META['fine']；不改游戏里的参数。视图变换是 Standard。
 // 自己会去 tools/heavy.mjs 排队，外面不用再套一层；套了也行，会认出来。一次 Blender 最多 4.5 分钟；退出码 75 是没排上、没有跑。
 // 输出 docs/play/draft/blender/<名字>-v<版本>-*，源码变了或同一种又做一次就加一版，旧的不覆盖；同一份源码的图、glb、转圈共用一个版本号，记在 -v<版本>.json；.blend 源文件存 E:\last-street-making\blender\（不进版本库）。
 import { spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { ROOT, art, at, sha } from './art-lib.mjs'; import { build } from 'esbuild';

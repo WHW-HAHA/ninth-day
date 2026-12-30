@@ -14,12 +14,16 @@
 #  4. glTF 只认连着常数的 Principled。带噪点、磨损的节点材质导出后会变成白色，所以 glb 用 flat=True 的另一套材质，磨损不进 glb。
 #  5. 薄片、螺栓这类小件不做倒角；履带板这种几百个的先做一个再复制网格，三角形主要花在这里。
 #  6. 5.3 里 Material.use_nodes 会报「将移除」的警告，不影响；合成器改成 scene.compositing_node_group，旧的 scene.node_tree 没了。
-#  7. 视图变换用 AgX 会把米白和军绿都洗灰，颜色对不上表；用 Khronos PBR Neutral。
+#  7. 视图变换用 Standard（stage.py）。AgX、Filmic 会把米白和军绿洗灰、整体偏色，颜色对不上表；Standard 不压高光，白漆受光面要留在 1 以下，靠曝光控制。
 #  8. 车削件默认两头封口。炮口、管口这种要露出里面的，写 open_=True，不然看到的是一块圆盖。
 #  9. 灰漆（grey）在黄昏的暖光下会偏锈褐、偏紫：大块的铁件用 greyDark，车顶小件用 greenDark。
 # 10. glb 里的金属件在没有环境贴图的 three 场景里接近全黑：页面要给 scene.environment，或把金属度调低。glb 里也没有暗角，接触的地方会显得浮。
 # 11. 透明图里灯的光晕出了轮廓就没了（没有地方存），要光晕就在页面上另叠一层。
 # 12. 零件互相穿插在低面数里看不见，到精细版会露馅（履带穿过翼子板）。每次用 --turn 转一圈看背面和侧面。
+# 13. 精细版不照搬游戏里放大过的零件（C-174，ART-280）。游戏里的炮、螺栓、倒角是为了俯视认得出特意放大的，原样搬到近景就是玩具。
+#     比例一律走下面的 FINE：炮管用 k.thin()，螺栓和倒角 kit 自动收小；螺栓只留板角。轮廓和标识件（铲、炮塔、编号）不动。
+# 14. 近景用长焦（70 到 85 毫米），主要武器不正对镜头（炮管和镜头方向至少差 35 度）。短焦加炮口朝前，炮口会成画面里最近最大的一个圆。
+# 15. 使用痕迹只做点名的几处（FINE['dust'] 的浮土、k.stain() 的磨痕和烟黑），不整体做旧；材质里不再撒随机的掉漆点。
 import math
 import bmesh
 import bpy
@@ -27,17 +31,21 @@ from mathutils import Matrix, Vector
 
 # 名字: (颜色：#色值 或 tokens.js 里的名字, 粗糙, 金属, 类别, 出处)
 MAT = {
-    'green':     ('hullOlive', .56, .0, 'paint', 'ART 4.1 军绿；tokens.hullOlive'),
-    'greenDark': ('hullOliveDark', .6, .0, 'paint', 'ART 4.1 军绿；tokens.hullOliveDark'),
+    'green':     ('rigCn', .78, .0, 'paint', 'ART 4.1 军绿；tokens.rigCn（C-166 统一涂装的亚洲底色，朝上的面）。别的联邦换 rigUs / rigRu'),
+    'greenDark': ('rigCnDark', .8, .0, 'paint', 'ART 4.1 军绿；tokens.rigCnDark（甲板、侧面）'),
     'grey':      ('#4d474c', .55, .0, 'paint', 'ART 4.2 巨闸，亮端'),
     'greyDark':  ('#2d323d', .55, .0, 'paint', 'ART 4.2 巨闸，暗端'),
-    'mark':      ('bone', .72, .0, 'decal', 'ART 8 载具的条和编号：哑光白'),
-    'wall':      ('#d9cfc0', .8, .0, 'paint', 'ART 4.1 米白；4.2 说墙本身做米白，暖色交给光（数值暂定）'),
+    'iron':      ('#2d323d', .6, .0, 'paint', '同 greyDark，但不蒙浮土：铲这类自己另做磨痕的件，两种痕迹不叠在一起'),
+    'mark':      ('liveryWhite', .8, .0, 'decal', 'ART 8 载具的条和编号：哑光的暖白漆；tokens.liveryWhite'),
+    'wall':      ('armorPaleD', .85, .0, 'paint', 'ART 4.1 米白；tokens.armorPaleD（装甲墙的米白）。暖色交给光，不写进固有色'),
+    'wallTop':   ('b8ArmorTopK', .85, .0, 'paint', 'tokens.b8ArmorTopK 墙顶走道、压顶'),
     'orange':    ('#ee6204', .7, .0, 'decal', 'ART 4.2 工业橙，只上墙不上车'),
     'shanghai':  ('#833e40', .75, .0, 'decal', 'ART 4.2 上海暗红漆，只上墙不上车'),
     'road':      ('#515464', .85, .0, 'road', 'ART 4.2 路面'),
     'gun':       ('gunmetal', .42, .55, 'metal', 'ART 4.1 深灰黑；tokens.gunmetal'),
     'steel':     ('steel', .38, .8, 'metal', 'tokens.steel 裸钢'),
+    'bare':      ('#b4b8b7', .42, .55, 'plain', '磨出来的金属色：铲的下沿这类天天蹭地的边（金属度不拉满，不然只映出暗的天）'),
+    'soot':      ('#0b0a09', .95, .0, 'plain', '排气口的烟黑'),
     'rubber':    ('rubber', .82, .0, 'plain', 'tokens.rubber'),
     'pitch':     ('pitch', .9, .0, 'plain', 'tokens.pitch 孔洞'),
     'canvas':    ('canvas', .95, .0, 'plain', 'tokens.canvas 帆布'),
@@ -46,6 +54,20 @@ MAT = {
     'amber':     ('arsLamp', .4, .0, 'glow', 'ART 4.1 琥珀：人类的灯；人类设施没有红灯，尾灯也用它'),
 }
 GLOW = {'lamp': 14.0, 'amber': 7.0}
+
+# 精细版的比例参数（C-174，ART-280）。所有主页精细模型共用；某辆车要改，写在模型文件的 META['fine'] 里，不改游戏里的参数。
+# 游戏里的零件为了俯视认得出放大过，这里把它们收回真实的量级。
+FINE = {
+    'bore': 1 / 9.5,        # 主炮炮管外径 ÷ 车体宽（评审定 1/9 到 1/10）
+    'brake': 1.28,          # 炮口制退器、炮根套筒最粗处 ÷ 炮管外径（不超过 1.3）
+    'bevel': .3,            # 倒角宽度 × 这个数：看上去只是一道亮线，不是圆角
+    'bolt': .5,             # 螺栓、铆钉头的直径和高度 × 这个数；数量在模型里减到三分之一，只留板角
+    'edge': .012,           # 材质里棱边磨亮的宽度（米）
+    'dust': (.3, .68),      # 浮土：离地这么高（米）以下全蒙上，往上到第二个数淡掉。取车体下三分之一
+    'dust_k': .78,          # 浮土最浓处盖住几成
+}
+DUST = '#8e897d'                                                                           # 浅灰的土
+DUSTY = ('green', 'greenDark', 'grey', 'greyDark', 'gun', 'steel', 'rubber')               # 会蒙土的材质：车身、履带、轮子
 
 
 def P(p):
@@ -110,9 +132,11 @@ class Panel:
 
 
 class Kit:
-    def __init__(self, bridge, flat=False, seg=3):
+    def __init__(self, bridge, flat=False, seg=1, fine=None):
         self.tokens, self.glyphs = bridge['tokens'], bridge['digits']
-        self.flat, self.seg = flat, seg                          # flat：导出 glb 用的常数材质；seg：倒角分几段
+        self.flat, self.seg = flat, seg                          # flat：导出 glb 用的常数材质；seg：倒角分几段（1 = 一道平的切角，最像一条亮线）
+        self.fine = {**FINE, **(fine or {})}                     # 精细版的比例参数
+        self.round = 3 if not flat else 1                        # 圆件、管子的精细程度（原来跟着 seg 走）
         self.mats, self.parts, self.objs, self.now = {}, {}, [], None
         self.anchors = {}                                        # 灯光台要用的位置：车灯等
         self.col = bpy.data.collections.new('model')
@@ -135,7 +159,7 @@ class Kit:
 
     def mat(self, name):
         if name not in self.mats:
-            self.mats[name] = make_material(name, self.hex(name), self.flat)
+            self.mats[name] = make_material(name, self.hex(name), self.flat, self.fine)
         return self.mats[name]
 
     def hex(self, name):
@@ -157,13 +181,13 @@ class Kit:
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
         bm.free()
-        me.materials.append(self.mat(mat))
+        me.materials.append(mat if isinstance(mat, bpy.types.Material) else self.mat(mat))
         o = bpy.data.objects.new(name, me)
         self.col.objects.link(o)
         o.parent = e
         if bevel:
             m = o.modifiers.new('edge', 'BEVEL')
-            m.width, m.segments, m.limit_method, m.angle_limit = bevel, self.seg, 'ANGLE', math.radians(limit)
+            m.width, m.segments, m.limit_method, m.angle_limit = bevel * self.fine['bevel'], self.seg, 'ANGLE', math.radians(limit)
             m.harden_normals, m.use_clamp_overlap, m.miter_outer = True, True, 'MITER_ARC' if self.seg > 1 else 'MITER_SHARP'
         self.objs.append(o)
         return o
@@ -223,7 +247,7 @@ class Kit:
         out = []
         for q in polys:
             self.prism([to3(p) for p in q], d, mat, bevel, name)
-            i = inset2(q, bevel * 1.3 + .004)
+            i = inset2(q, bevel * self.fine['bevel'] * 1.3 + .004)
             if i:
                 out.append(Panel([to3(p) for p in i], n))
         if cuts:
@@ -239,7 +263,7 @@ class Kit:
         u = ax.orthogonal().normalized()
         w = ax.cross(u)
         bm, rings = bmesh.new(), []
-        n = n if self.seg > 1 else max(8, round(n * .6))
+        n = n if self.round > 1 else max(8, round(n * .6))
         for r, h in prof:
             c = V(at) + ax * h
             rings.append([bm.verts.new(c)] if r <= 0 else [bm.verts.new(c + (u * math.cos(a) + w * math.sin(a)) * r) for a in ((i + phase) / n * math.tau for i in range(n))])
@@ -263,10 +287,10 @@ class Kit:
             a, b, c = pts[i - 1], pts[i], pts[i + 1]
             f = min(fillet, (a - b).length * .48, (c - b).length * .48)
             s, e = b + (a - b).normalized() * f, b + (c - b).normalized() * f
-            k = 5 if self.seg > 1 else 2
+            k = 5 if self.round > 1 else 2
             line += [s.lerp(b, t).lerp(b.lerp(e, t), t) for t in (j / k for j in range(k + 1))]
         line.append(pts[-1])
-        n = n if self.seg > 1 else 6
+        n = n if self.round > 1 else 6
         bm, rings, u = bmesh.new(), [], None
         for i, p in enumerate(line):
             t = (line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]).normalized()
@@ -291,8 +315,8 @@ class Kit:
 
     # ---------- 小件 ----------
     def bolts(self, pts, n, r=.032, h=.022, mat='steel'):
-        """六角螺栓：pts 是一串位置；n 朝外的方向。合成一个网格。"""
-        n = V(n).normalized()
+        """六角螺栓：pts 是一串位置；n 朝外的方向。合成一个网格。r、h 照游戏里的写，这里按 FINE['bolt'] 收小。只放在板角，不沿边排满。"""
+        n, r, h = V(n).normalized(), r * self.fine['bolt'], h * self.fine['bolt']
         u = n.orthogonal().normalized()
         w = n.cross(u)
         bm = bmesh.new()
@@ -422,6 +446,41 @@ class Kit:
             x += (.56 + gap) * h
         return self.paint(panels, s, at, right, up, mat, name='number')
 
+    def slash(self, panels, at, w, mat='mark'):
+        """白斜条（nd-human-units 第 8 条）：和纵轴成 45 度的一道，只刷在朝上的面。at：中线经过的一点 (x, z)；w：条宽（米）。数字照抄游戏里 arsenal-kit.js 的 slash()。"""
+        c, e, far = at[0] + at[1], w / math.sqrt(2), 30
+        s = [[(-far, c - e + far), (far, c - e - far), (far, c + e - far), (-far, c + e + far)]]
+        return self.paint(panels, s, (0, 0, 0), (1, 0, 0), (0, 0, 1), mat, name='slash')
+
+    # ---------- 精细版的比例 ----------
+    def bore(self, width):
+        """主炮炮管的外半径：width 是车体的宽（米，整车缩放前）。"""
+        return width * self.fine['bore'] / 2
+
+    def thin(self, prof, ref, width):
+        """把游戏里放大过的炮的车削轮廓 [(半径, 走多远)…] 收成精细版：ref 是轮廓里炮管本身的半径，收到 bore(width)；比炮管粗的地方（制退器、套筒）不超过 FINE['brake'] 倍。
+        返回 (新轮廓, 半径乘了多少)。炮上别的小件（卡箍、白圈、开口）的半径也乘这个数。"""
+        k, top = self.bore(width) / ref, ref * self.fine['brake']
+        return [(min(r, top) * k, z) for r, z in prof], k
+
+    def stain(self, panels, at, right, up, size, origin, axes, mat='soot', rag=.45, soft=.5, name='stain'):
+        """一块会淡出去的使用痕迹（烟黑、磨出的金属色）：在板面上刷一个矩形（at 是中心，size 宽高），不透明度离 origin 越远越淡，边缘是碎的。
+        axes：一到两个方向（游戏坐标），每个的长度是「沿这个方向多远就淡完」；只给一个方向就是一条带（离一条边多远）。不进 glb。"""
+        if self.flat:
+            return None
+        _, piv = self.parts[self.now]
+        o = P(origin) - P(piv)
+        ax = [P(V(a).normalized() / V(a).length) for a in axes[:2]]
+        w, h = size
+        obj = self.paint(panels, [[(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]], at, right, up, fade_material(mat, self.hex(mat), rag, soft), lift=.005, name=name)
+        if obj:                                                  # 离 origin 多远写进一层名叫 fade 的 UV（线性的量，按面插值是准的），材质只读它，不依赖哪一种坐标系
+            me = obj.data
+            uv = me.uv_layers.new(name='fade')
+            for i, loop in enumerate(me.loops):
+                q = me.vertices[loop.vertex_index].co - o
+                uv.data[i].uv = (q.dot(ax[0]), q.dot(ax[1]) if len(ax) > 1 else 0)
+        return obj
+
     # ---------- 收尾 ----------
     def copies(self, src, mats, name='copies'):
         """把一个零件的网格按一组矩阵（整车的游戏坐标，零件要做在原点）复制成一个物体，原件删掉。"""
@@ -470,7 +529,7 @@ class Kit:
         self.objs = [o for o in self.col.objects if o.type == 'MESH']
 
 
-def make_material(name, hex_, flat):
+def make_material(name, hex_, flat, fine=FINE):
     _, rough, metal, kind, _ = MAT[name]
     m = bpy.data.materials.new(name)
     if not m.node_tree:
@@ -481,13 +540,15 @@ def make_material(name, hex_, flat):
     b.inputs['Base Color'].default_value = col
     b.inputs['Roughness'].default_value = rough
     b.inputs['Metallic'].default_value = metal
-    b.inputs['Specular IOR Level'].default_value = .5 if kind in ('metal', 'glow') or name == 'glass' else .28      # 漆面压低反光，不要塑料感
+    b.inputs['Specular IOR Level'].default_value = .5 if kind in ('metal', 'glow') or name in ('glass', 'bare') else .2      # 漆面压低反光，不要塑料感
     if kind == 'glow':
         b.inputs['Emission Color'].default_value = col
         b.inputs['Emission Strength'].default_value = GLOW[name] if not flat else 2.0
-    if flat or kind in ('glow', 'plain'):
+    dusty = name in DUSTY
+    if flat or kind == 'glow' or (kind == 'plain' and not dusty):
         return m
     N, L = nt.nodes.new, nt.links.new
+    sock = lambda v: hasattr(v, 'links')
 
     def noise(scale, detail=2.0):
         n, t = N('ShaderNodeTexNoise'), N('ShaderNodeTexCoord')
@@ -502,35 +563,37 @@ def make_material(name, hex_, flat):
         L(x, r.inputs['Value'])
         return r.outputs['Result']
 
-    def mul(a, c):
+    def math_(op, a, c):
         q = N('ShaderNodeMath')
-        q.operation = 'MULTIPLY'
+        q.operation = op
         L(a, q.inputs[0])
-        L(c, q.inputs[1]) if hasattr(c, 'links') else setattr(q.inputs[1], 'default_value', c)
+        L(c, q.inputs[1]) if sock(c) else setattr(q.inputs[1], 'default_value', c)
         return q.outputs[0]
+
+    mul = lambda a, c: math_('MULTIPLY', a, c)
 
     def mix(fac, a, c):
         q = N('ShaderNodeMix')
         q.data_type = 'RGBA'
         L(fac, q.inputs[0])
         for s, v in ((q.inputs[6], a), (q.inputs[7], c)):
-            L(v, s) if hasattr(v, 'links') else setattr(s, 'default_value', v)
+            L(v, s) if sock(v) else setattr(s, 'default_value', v)
         return q.outputs[2]
 
     shade = lambda k: tuple(min(1, c * k) for c in col[:3]) + (1.0,)
-    base = mix(remap(noise(.9), .35, .65), shade(.96), shade(1.03))                       # 大块的深浅，几乎看不出
+    base, rgh = col, None
+    if kind != 'plain':
+        base = mix(remap(noise(.9), .35, .65), shade(.97), shade(1.03))                    # 大块的深浅，几乎看不出
     if kind in ('paint', 'metal'):
         be, ge, dt = N('ShaderNodeBevel'), N('ShaderNodeNewGeometry'), N('ShaderNodeVectorMath')
-        be.samples, be.inputs['Radius'].default_value, dt.operation = 6, .035, 'DOT_PRODUCT'
+        be.samples, be.inputs['Radius'].default_value, dt.operation = 6, fine['edge'], 'DOT_PRODUCT'
         L(be.outputs[0], dt.inputs[0])
         L(ge.outputs['True Normal'], dt.inputs[1])
         edge = remap(dt.outputs['Value'], .985, .86)
         lite = tuple(min(1, c * 1.9 + .025) for c in col[:3]) + (1.0,)
-        base = mix(mul(edge, .7), base, lite)                                              # 棱边磨亮一档，均匀的
-        chip = mul(edge, remap(noise(5.5, 4), .62, .66))                                    # 零星几处露底，不满脏
-        base = mix(chip, base, linear('#8a8f8e') if kind == 'metal' else linear('#6f716a'))
-    if kind == 'decal':
-        ao = remap(noise(7, 6), .68, .72, 0, .75)                                         # 漆只掉几小点
+        base = mix(mul(edge, .6), base, lite)                                              # 棱边磨亮一档：很窄的一道线，均匀的。不撒随机掉漆点（坑 15）
+    if kind == 'decal' and name not in ('mark',):
+        ao = remap(noise(7, 6), .68, .72, 0, .75)                                         # 墙上的漆只掉几小点；车上的白漆不掉
         tr = N('ShaderNodeBsdfTransparent')
         ms = N('ShaderNodeMixShader')
         out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
@@ -539,11 +602,55 @@ def make_material(name, hex_, flat):
         L(tr.outputs[0], ms.inputs[2])
         L(ms.outputs[0], out.inputs['Surface'])
     if kind == 'road':
-        base = mix(remap(noise(60, 3), .3, .7), base, shade(.8))
-    if kind == 'paint' and name.startswith(('green', 'grey')):
+        base = mix(remap(noise(60, 3), .3, .7), base, shade(.86))
+    if kind != 'plain':
+        rgh = remap(noise(3), .3, .7, rough - .02, rough + .03)
+    if dusty:                                                                              # 浮土：车体下三分之一和履带，一层浅灰，上沿是碎的
         ge2, sp = N('ShaderNodeNewGeometry'), N('ShaderNodeSeparateXYZ')
         L(ge2.outputs['Position'], sp.inputs[0])
-        base = mix(mul(remap(sp.outputs['Z'], .95, .25), .45), base, linear('#3a3835'))     # 只有车底一截沾灰
-    L(base, b.inputs['Base Color'])
-    L(remap(noise(3), .3, .7, rough - .02, rough + .03), b.inputs['Roughness'])
+        lo, hi = fine['dust']
+        d = remap(math_('ADD', sp.outputs['Z'], remap(noise(2.6, 4), .25, .75, -.09, .09)), hi, lo)
+        d = mul(mul(d, remap(noise(11, 3), .2, .8, .72, 1.0)), fine['dust_k'])
+        base = mix(d, base, linear(DUST))
+        rgh = mix(d, rgh if rgh is not None else (rough,) * 3 + (1.0,), (.95, .95, .95, 1.0))
+        if metal:
+            me_ = mix(d, (metal,) * 3 + (1.0,), (0.0, 0.0, 0.0, 1.0))
+            L(me_, b.inputs['Metallic'])
+    if sock(base):
+        L(base, b.inputs['Base Color'])
+    if rgh is not None:
+        L(rgh, b.inputs['Roughness'])
+    return m
+
+
+def fade_material(name, hex_, rag, soft):
+    """stain() 用：一种颜色，不透明度按离原点多远淡出（距离由 stain() 写在名叫 fade 的 UV 里），边缘用噪点打碎。"""
+    _, rough, metal, _, _ = MAT[name]
+    m = bpy.data.materials.new(name + '.fade')
+    if not m.node_tree:
+        m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes.new, nt.links.new
+    b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    b.inputs['Base Color'].default_value, b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = linear(hex_), rough, metal
+    tc, uv, ln = N('ShaderNodeTexCoord'), N('ShaderNodeUVMap'), N('ShaderNodeVectorMath')
+    uv.uv_map, ln.operation = 'fade', 'LENGTH'
+    L(uv.outputs[0], ln.inputs[0])
+    no = N('ShaderNodeTexNoise')
+    no.inputs['Scale'].default_value, no.inputs['Detail'].default_value = 9, 5
+    L(tc.outputs['Object'], no.inputs['Vector'])
+    ad, mu, r = N('ShaderNodeMath'), N('ShaderNodeMath'), N('ShaderNodeMapRange')
+    mu.operation = 'MULTIPLY'
+    L(no.outputs[0], mu.inputs[0])
+    mu.inputs[1].default_value = rag
+    L(ln.outputs['Value'], ad.inputs[0])
+    L(mu.outputs[0], ad.inputs[1])
+    r.inputs['From Min'].default_value, r.inputs['From Max'].default_value = 1 + rag / 2 - soft, 1 + rag / 2          # 0 = 全是痕迹，1 = 全透
+    L(ad.outputs[0], r.inputs['Value'])
+    tr, ms = N('ShaderNodeBsdfTransparent'), N('ShaderNodeMixShader')
+    out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
+    L(r.outputs['Result'], ms.inputs[0])
+    L(b.outputs[0], ms.inputs[1])
+    L(tr.outputs[0], ms.inputs[2])
+    L(ms.outputs[0], out.inputs['Surface'])
     return m

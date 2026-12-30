@@ -3,7 +3,10 @@
 # 光只有两种：dusk 黄昏（乌云压城，一侧低角度的琥珀光）、night 断电的夜（近黑的青蓝，一盏琥珀街灯，车灯）。ART.md 第 11 节。
 # 所有主页模型用同一套光和镜头角度，摆在一起才像一家。要改光改这里的 LIGHT，不在模型文件里另打灯。
 # 输出两种：透明（只有模型和它落在地上的影子）、带背景（路面、装甲墙、云）。
-# 模型文件（同目录 <名字>.py）要有 build(k)；可选 META = {'scale': 整体缩放, 'like': 低面数素材编号, 'view': {...}}。
+# 模型文件（同目录 <名字>.py）要有 build(k)；可选 META = {'scale': 整体缩放, 'like': 低面数素材编号, 'view': {...}, 'fine': {精细版比例参数，见 kit.FINE}}。
+# C-174（ART-280 到 282）：镜头 70 到 85 毫米，主炮和镜头方向至少差 35 度（az 不小于 40）；影子硬边；视图变换 Standard。
+# 黄昏的带背景图：太阳从画面右侧低角度擦过来；墙是米白、后倾 13.5 度、有压顶和栏杆；画面外右侧一座塔的硬边影子把墙切成亮暗两块，地面近处吃到同一道暖光。
+# 天不露暖缝（暖缝贴着地平线，被墙挡住），只有硬边的大块乌云；天光降了四成饱和度，深灰在暖光里是偏暖的深灰。
 import importlib
 import json
 import math
@@ -20,12 +23,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kit as K                                                                             # noqa: E402
 
-VIEW = {'az': 33, 'el': 14, 'lens': 70, 'margin': 1.1, 'lift': 0}                          # 镜头：车头偏左多少度、俯角、焦距、留边、画面往上抬多少
-SCENE = {'el': 7.5, 'lens': 46, 'margin': 1.45, 'lift': .07}                               # 带背景时压低镜头，露出云
+VIEW = {'az': 44, 'el': 13, 'lens': 80, 'margin': 1.1, 'lift': 0}                          # 镜头：车头偏左多少度（主炮和镜头方向的夹角不小于它）、俯角、焦距、留边、画面往上抬多少
+SCENE = {'el': 8, 'lens': 75, 'margin': 1.7, 'lift': .11}                                  # 带背景时压低镜头；仍是长焦
+WALL = {'tilt': 13.5, 'h': 4.8, 'far': 16, 'shade': -1}                                  # 布景的墙：后倾几度、垂直高、离车多远、塔影的边在墙脚的哪里（画面右为正，米）
 LIGHT = {
-    'dusk': {'sun': ('#ffcfa2', 4.2, 21, -40, 1.6), 'fill': ('#8f93b4', 330, 9), 'rim': ('#a9b6d6', 520, 4), 'sky': 2.6, 'seen': .62, 'glow': .5, 'expo': .22},
-    'night': {'sun': ('#9fc0dc', .5, 42, -120, 3.0), 'fill': ('#48647f', 150, 9), 'rim': ('#7fa3c6', 700, 4), 'sky': 1.6, 'seen': 1.0, 'glow': 1.0, 'expo': .8, 'street': ('#ffcf9a', 760)},
-}                                                                                           # sun：色, 强度, 高度角, 方位角（相对镜头，负 = 右）, 软硬；fill、rim：色, 瓦, 边长；sky 天光照在东西上的强度，seen 镜头直接看到的天有多亮
+    'dusk': {'sun': ('#ffd8ba', 4.5, 26, -74, .5), 'fill': ('#9194a8', 50, 9), 'rim': ('#afb6ca', 110, 4), 'sky': .85, 'seen': .62, 'sat': .6, 'glow': .5, 'expo': .55, 'head': 60},
+    'night': {'sun': ('#9fc0dc', .4, 42, -120, 1.0), 'fill': ('#3b5d80', 80, 9), 'rim': ('#7fa3c6', 380, 4), 'sky': .8, 'seen': 1.0, 'sat': 1, 'glow': 1.3, 'expo': .35, 'street': ('#ffcf9a', 760), 'head': 1000},
+}                                                                                           # sun：色, 强度, 高度角, 方位角（相对镜头，负 = 右）, 软硬（度，越小影子边越硬）；fill、rim：色, 瓦, 边长；sky 天光照在东西上的强度，seen 镜头直接看到的天有多亮，sat 天光的饱和度。夜的补光比 v3 低：v3 的 Khronos PBR Neutral 自带暗部收黑，换成 Standard 后靠压补光把明暗对回原样
 job = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
 S = bpy.context.scene
 
@@ -34,7 +38,7 @@ def aim(o, at):
     o.rotation_euler = (Vector(at) - o.location).to_track_quat('-Z', 'Y').to_euler()
 
 
-def lamp(kind, name, col, power, loc, at, size=1.0):
+def lamp(kind, name, col, power, loc, at, size=1.0, blend=.6):
     d = bpy.data.lights.new(name, kind)
     d.color, d.energy = K.linear(col)[:3], power
     if kind == 'AREA':
@@ -42,7 +46,7 @@ def lamp(kind, name, col, power, loc, at, size=1.0):
     elif kind == 'SUN':
         d.angle = math.radians(size)
     elif kind == 'SPOT':
-        d.spot_size, d.spot_blend, d.shadow_soft_size = math.radians(size), .6, .08
+        d.spot_size, d.spot_blend, d.shadow_soft_size = math.radians(size), blend, .02             # 影子硬边；blend 小 = 光圈的边也硬
     o = bpy.data.objects.new(name, d)
     o.location = loc
     stage.objects.link(o)
@@ -70,7 +74,7 @@ def setup():
     c.device, c.samples, c.adaptive_threshold, c.use_denoising, c.denoiser, c.denoising_use_gpu = 'GPU', job.get('samples', 256), .012, True, 'OPENIMAGEDENOISE', True
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.sample_clamp_indirect, c.time_limit = 6, 3, 3, 6, 100
     S.render.use_persistent_data = True
-    S.view_settings.view_transform, S.view_settings.look = 'Khronos PBR Neutral', 'None'
+    S.view_settings.view_transform, S.view_settings.look = 'Standard', 'None'               # 不用 AgX、Filmic：颜色要对得上表（kit.py 坑 7）
     S.render.image_settings.file_format, S.render.image_settings.color_mode, S.render.image_settings.color_depth = 'PNG', 'RGBA', '16'
 
 
@@ -109,7 +113,7 @@ def camera(view, aspect, pts=None):
 
 
 def world(name):
-    """天：黄昏是大片乌云，只在一侧裂开一道暖光；夜里近黑。云只给镜头和反光看，不挡模型。"""
+    """天：黄昏是硬边的大块乌云压满（ART 第 11 节）。暖缝只有一处，贴着地平线，在太阳那一侧，只照东西和进反光，镜头里被墙挡住，所以天上没有暖冷的交界线。夜里近黑。"""
     w = bpy.data.worlds.new(name)
     if not w.node_tree:
         w.use_nodes = True
@@ -123,28 +127,47 @@ def world(name):
     L(tc.outputs['Generated'], mp.inputs[0])
     L(mp.outputs[0], no.inputs['Vector'])
     L(no.outputs[0], cr.inputs[0])
-    dark, mid = (('#1b2735', '#33455b') if name == 'dusk' else ('#04080c', '#0a141d'))
     e = cr.color_ramp.elements
-    e[0].position, e[0].color, e[1].position, e[1].color = .42, K.linear(dark), .6, K.linear(mid)
-    out = cr.outputs[0]
+    if name == 'dusk':                                                                      # 三档平涂，交界是硬边：ART 4.2 乌云 #263548 居中
+        cr.color_ramp.interpolation = 'CONSTANT'
+        e[0].position, e[0].color, e[1].position, e[1].color = 0, K.linear('#1c2836'), .47, K.linear('#263548')
+        t = e.new(.6)
+        t.color = K.linear('#34465c')
+    else:
+        e[0].position, e[0].color, e[1].position, e[1].color = .42, K.linear('#04080c'), .6, K.linear('#0a141d')
+    seen = cr.outputs[0]
+    lit = seen
     if name == 'dusk':
-        d, r, m, q = N('ShaderNodeVectorMath'), N('ShaderNodeMapRange'), N('ShaderNodeMix'), N('ShaderNodeMath')
-        d.operation, d.inputs[1].default_value, m.data_type, q.operation = 'DOT_PRODUCT', tuple(skyward), 'RGBA', 'MULTIPLY'
+        hs = N('ShaderNodeHueSaturation')                                                   # 照东西的天光降饱和度（ART-282），镜头直接看到的云不变
+        hs.inputs['Saturation'].default_value = LIGHT[name]['sat']
+        L(seen, hs.inputs['Color'])
+        # 暖缝：太阳那一侧、贴地平线的一条，用云的噪点打碎边，没有直线
+        d, sp, r, r3, m, q = N('ShaderNodeVectorMath'), N('ShaderNodeSeparateXYZ'), N('ShaderNodeMapRange'), N('ShaderNodeMapRange'), N('ShaderNodeMix'), N('ShaderNodeMath')
+        d.operation, d.inputs[1].default_value, m.data_type, q.operation = 'DOT_PRODUCT', tuple(gap), 'RGBA', 'MULTIPLY'
         L(tc.outputs['Generated'], d.inputs[0])
-        r.inputs['From Min'].default_value, r.inputs['From Max'].default_value = .965, .999
-        r.interpolation_type = 'SMOOTHSTEP'
+        r.inputs['From Min'].default_value, r.inputs['From Max'].default_value, r.interpolation_type = .55, .95, 'SMOOTHSTEP'
         L(d.outputs['Value'], r.inputs['Value'])
-        r2 = N('ShaderNodeMapRange')
-        r2.inputs['From Min'].default_value, r2.inputs['From Max'].default_value = .57, .45
-        L(no.outputs[0], r2.inputs['Value'])
+        L(tc.outputs['Generated'], sp.inputs[0])
+        r3.inputs['From Min'].default_value, r3.inputs['From Max'].default_value = .2, .03    # 只在地平线上面很低的一条
+        L(sp.outputs['Z'], r3.inputs['Value'])
         L(r.outputs[0], q.inputs[0])
-        L(r2.outputs[0], q.inputs[1])
-        L(q.outputs[0], m.inputs[0])
-        L(out, m.inputs[6])
-        m.inputs[7].default_value = K.linear('#dca27c')
-        out = m.outputs[2]
-    L(out, bg.inputs['Color'])
-    lp, sw = N('ShaderNodeLightPath'), N('ShaderNodeMapRange')
+        L(r3.outputs[0], q.inputs[1])
+        q2, r2 = N('ShaderNodeMath'), N('ShaderNodeMapRange')
+        q2.operation = 'MULTIPLY'
+        r2.inputs['From Min'].default_value, r2.inputs['From Max'].default_value = .62, .5
+        L(no.outputs[0], r2.inputs['Value'])
+        L(q.outputs[0], q2.inputs[0])
+        L(r2.outputs[0], q2.inputs[1])
+        L(q2.outputs[0], m.inputs[0])
+        L(hs.outputs[0], m.inputs[6])
+        m.inputs[7].default_value = K.linear('#e9a777')
+        lit = m.outputs[2]
+    lp, pick, sw = N('ShaderNodeLightPath'), N('ShaderNodeMix'), N('ShaderNodeMapRange')
+    pick.data_type = 'RGBA'
+    L(lp.outputs['Is Camera Ray'], pick.inputs[0])
+    L(lit, pick.inputs[6])
+    L(seen, pick.inputs[7])
+    L(pick.outputs[2], bg.inputs['Color'])
     sw.inputs['To Min'].default_value, sw.inputs['To Max'].default_value = LIGHT[name]['sky'], LIGHT[name]['seen']
     L(lp.outputs['Is Camera Ray'], sw.inputs['Value'])
     L(sw.outputs[0], bg.inputs['Strength'])
@@ -157,8 +180,8 @@ def light(name, cam, center, az):
     for o in [o for o in stage.objects if o.type == 'LIGHT']:
         bpy.data.objects.remove(o)
     dirn = lambda a, e: Vector((math.sin(az - math.radians(a)) * math.cos(math.radians(e)), -math.cos(az - math.radians(a)) * math.cos(math.radians(e)), math.sin(math.radians(e))))
-    gap = dirn(c['sun'][3] , 9).normalized()                                                # 云缝和暖光在同一侧
-    skyward = Vector((-math.sin(az + .3), math.cos(az + .3), .07)).normalized()               # 画面里能看见的那道暖光：左后方，贴着地平线
+    gap = dirn(c['sun'][3], 3).normalized()                                                 # 云缝和暖光在同一侧，贴着地平线
+    skyward = dirn(c['sun'][3], c['sun'][2]).normalized()                                   # 指向太阳：布景里算塔影用
     col, power, el, a, soft = c['sun']
     lamp('SUN', 'sun', col, power, center + dirn(a, el) * 40, center, soft)
     k = (r / 4) ** 2
@@ -168,10 +191,10 @@ def light(name, cam, center, az):
     lamp('AREA', 'rim', col, w * k * 4, center + dirn(150, 38) * r * 3, center, s * r / 4)
     if 'street' in c:
         col, w = c['street']
-        lamp('SPOT', 'street', col, w * k * 4, center + dirn(-62, 0) * r * 1.25 + Vector((0, 0, r * 2.1)), center, 75)
+        lamp('SPOT', 'street', col, w * k * 4, center + dirn(-62, 0) * r * 1.25 + Vector((0, 0, r * 2.1)), center, 75, .12)      # 街灯照在墙上的光带是硬边（ART-281）
     for p, d in kit.anchors.get('headlights', []):                                          # 车灯照地
         a, b = (kit.root.matrix_world @ K.P(p)), (kit.root.matrix_world @ K.P(Vector(p) + Vector(d)))
-        lamp('SPOT', 'headlight', '#ffe2b0', 700 * k if name == 'night' else 90 * k, a, b, 46)
+        lamp('SPOT', 'headlight', '#ffe2b0', c['head'] * k, a, b, 46)
     for m in kit.mats.values():
         if m.name in K.GLOW:
             next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value = K.GLOW[m.name] * c['glow']
@@ -179,8 +202,8 @@ def light(name, cam, center, az):
     world(name)
 
 
-def floor(bg, cam, center, az):
-    """透明：一块只接影子的地。带背景：路面、白线，后面一段倾斜的装甲墙。"""
+def floor(bg, cam, center, az, name='dusk'):
+    """透明：一块只接影子的地。带背景：路面、白线，后面一段后倾的装甲墙（压顶、栏杆）；黄昏时画面外右侧有一座塔，硬边的影子斜切过墙和远处的地面。"""
     for o in [o for o in bpy.data.objects if o.get('floor')]:
         bpy.data.objects.remove(o)
     before = set(bpy.data.objects)
@@ -194,24 +217,41 @@ def floor(bg, cam, center, az):
         q = K.Kit.__new__(K.Kit)                                                           # 借零件库搭布景，不混进模型
         q.__dict__.update(kit.__dict__)
         q.parts, q.objs, q.col = {}, [], stage
+        q.fine = {**kit.fine, 'bevel': 1}                                                  # 布景的倒角照写的宽度，不按车的精细参数收
         q.root = bpy.data.objects.new('set', None)
         stage.objects.link(q.root)
         q.root.rotation_euler = (0, 0, az)
         q.part('wall')
         # 布景坐标：x 画面右，y 上，z 朝镜头
-        L, H = 80, 6.4
-        z0, z1 = -17, -20
-        cuts = [((x, 0, z0), (x, H, z1)) for x in range(-40, 44, 5)] + [((-L, H * t, z0 + (z1 - z0) * t), (L, H * t, z0 + (z1 - z0) * t)) for t in (.55,)]
-        ps = q.plate([(-L, 0, z0), (L, 0, z0), (L, H, z1), (-L, H, z1)], (0, -.4, -1.2), 'wall', .06, cuts, .09, 'greyDark', .3)
-        q.stripes(ps, (-13, 0, z0), (1, 0, 0), (0, H, z1 - z0), 7.2, 1.5, .9, 2, .5, 'orange')
-        q.box((0, H + .35, z1 - 1.2), (2 * L, .9, 3.4), 'greyDark', .08)
-        for x in range(-31, 32, 7):
-            q.box((x, .55, z0 + 1.6), (2.4, 1.1, .9), 'wall', .08)
-            q.wedge([(x + i * 1.25, y, z0 + 1.6 + j * d) for i in (-1, 1) for j in (-1, 1) for y, d in ((0, .75), (.35, .7), (.5, .45))], 'wall', .04)
+        L, H, th = 90, WALL['h'], math.tan(math.radians(WALL['tilt']))
+        z0 = -WALL['far']
+        z1 = z0 - H * th                                                                   # 墙顶比墙脚靠后：后倾
+        cuts = [((x, 0, z0), (x, H, z1)) for x in range(-42, 46, 6)] + [((-L, H * t, z0 - H * t * th), (L, H * t, z0 - H * t * th)) for t in (.5,)]
+        ps = q.plate([(-L, 0, z0), (L, 0, z0), (L, H, z1), (-L, H, z1)], (0, -.4, -1.6), 'wall', .03, cuts, .07, 'greyDark', .25)
+        q.stripes(ps, (-9.6, 0, z0), (1, 0, 0), (0, H, z1 - z0), 8.2, 1.5, .9, 2, .5, 'orange')
+        # 压顶：比墙面挑出一点，看得见厚度；上面是走道和栏杆
+        q.box((0, H + .32, z1 - 1.25), (2 * L, .64, 3.1), 'wall', .03, name='cap')
+        q.box((0, H - .04, z1 - .02), (2 * L, .1, .5), 'greyDark', 0, name='cap.gap')
+        for x in range(-45, 46, 3):
+            q.pipe([(x, H + .64, z1 - .15), (x, H + 1.74, z1 - .15)], .045, 'gun', 0, 8, 'post')
+        for y in (1.2, 1.72):
+            q.pipe([(-L, H + y, z1 - .15), (L, H + y, z1 - .15)], .04, 'gun', 0, 8, 'rail')
+        for x in range(2, 34, 7):                                                          # 隔离墩只放在塔影里：受光的墩会比车还亮，抢主角
+            q.box((x, .55, z0 + 1.6), (2.4, 1.1, .9), 'wall', .06)
+            q.wedge([(x + i * 1.25, y, z0 + 1.6 + j * d) for i in (-1, 1) for j in (-1, 1) for y, d in ((0, .75), (.35, .7), (.5, .45))], 'wall', .03)
         q.part('road')
-        flat = [K.Panel([Vector(p) for p in ((-60, 0, 40), (60, 0, 40), (60, 0, -13), (-60, 0, -13))], Vector((0, 1, 0)))]
+        flat = [K.Panel([Vector(p) for p in ((-70, 0, 40), (70, 0, 40), (70, 0, z0 + 3), (-70, 0, z0 + 3))], Vector((0, 1, 0)))]
         for x in (-60, -44, -28, -12, 4, 20, 36):
             q.band(flat, (x, 0, -6.4), (1, 0, 0), (0, 0, -1), 8, .34)
+        if name == 'dusk':
+            # 画面外的塔：它的硬边影子从墙脚的 WALL['shade'] 处切上去（墙后倾，所以影子的边是斜的），右边是暗的。塔本身镜头看不见。
+            sun = Matrix.Rotation(-az, 3, 'Z') @ skyward                                   # 指向太阳的方向，换到布景坐标（x 右、y 上、z 朝镜头）
+            sx, sy, sz = sun.x, sun.z, -sun.y
+            k = 22 / math.hypot(sx, sz)                                                    # 塔脚离墙脚 22 米（沿光的方向）
+            tx, tz = WALL['shade'] + sx * k, z0 + sz * k
+            q.part('tower')
+            for o in (q.prism([(tx, 0, tz), (tx + 60, 0, tz), (tx + 60, 0, tz - 30), (tx, 0, tz - 30)], (0, 46, 0), 'greyDark', 0, 'tower'),):
+                o.visible_camera = False
     else:
         g.is_shadow_catcher = True
     for o in set(bpy.data.objects) - before:
@@ -318,7 +358,7 @@ setup()
 glb = job['mode'] == 'glb'
 mod = importlib.import_module(job['name'])
 meta = getattr(mod, 'META', {})
-kit = K.Kit(job['bridge'], flat=glb, seg=1 if glb else 3)
+kit = K.Kit(job['bridge'], flat=glb, seg=1, fine=meta.get('fine'))
 stage = bpy.data.collections.new('stage')
 S.collection.children.link(stage)
 t0 = time.time()
@@ -358,7 +398,7 @@ else:
         for bg in job['bg']:
             cam, center, az = camera({**view, **(SCENE if bg else {}), **job.get('view', {})}, W / H)
             light(name, cam, center, az)
-            floor(bg, cam, center, az)
+            floor(bg, cam, center, az, name)
             a, s = shoot(W, H, not bg)
             for n in job.get('shrink', [1, 2, 4]):
                 f = f"{job['out']}-{name}{'-bg' if bg else ''}-{W // n}.webp"
