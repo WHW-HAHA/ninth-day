@@ -2,6 +2,7 @@
 // 骨头：hull、wheel0L…wheel1R、turret（车顶机枪座）、gun（在 turret 里俯仰）、crate0 / crate1（车斗里的两只弹药箱，卸下一只少一只）。at 里的锚点游戏在用，改形体不改名字。v.no：换车号（默认用参数里的）；v.lite：远处用的简化版。
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
+import { ammoBox } from './ammo-kit.js';
 import { level } from './arsenal-tank.js';
 import { armour, beam, disc, finish, headlight, heavy, livery, mm, occludeKeeping, quad, ram, slab, slash, soot, stencil, strap, tub, wheel } from './arsenal-kit.js';
 
@@ -18,7 +19,7 @@ function arch(k, p, s, x0, x1, O, I) {
 /**
  * 驮马 · 亚洲型（C-225）：主页精细版（src/portal/make/mule.py）的低面数版本。一辆又矮又宽的吉普：四只大轮顶在四个角上，上面四块实心厚拱；引擎盖是一整块往前收窄、往下斜的厚板，
  * 直落到近黑的厚保险杠；一整块厚顶甲压着一圈窄窗缝；车斗里两只钢弹药箱露出斗沿。它没有履带、裙板、炮塔。和精细版有意不同的，都是为了往下看 55 度的对局镜头：轮拱和车门往里收，轮胎比轮拱伸出 0.24，
- * 从上面看得见四个角上四块黑的，中间一道腰；武器站往后挪一点，让出车顶前沿的车号；挡板上多一只探照灯（夜里那道光从这里出来）。
+ * 从上面看得见四个角上四块黑的，中间一道腰；挡板上多一只探照灯（夜里那道光从这里出来）。
  * 明暗：轮胎、保险杠近黑，立面最深的绿，引擎盖、轮拱、斗沿中绿，顶甲和箱盖亮绿。
  */
 function muleCn(p, v) {
@@ -51,13 +52,13 @@ function muleCn(p, v) {
   // 车斗：暗的底、一整块尾板，板上两道竖缝
   quad(k, 'dark', C.pitch, [-1.0, 1.4, -2.7], [1.0, 1.4, -2.7], [1.0, 1.4, -0.98], [-1.0, 1.4, -0.98], [0, 1, 0]);
   const t = (x, y, n = 0) => [x, y, -2.72 - (1.8 - y) * 0.08 - n]; armour(k, [p.hullDark, p.hullDark, p.deck], [t(-1.26, 1.8), t(1.26, 1.8), t(1.26, 0.86), t(-1.26, 0.86)], [0, 0, 0.18], { bevel, skip: [2] }); if (!lite) for (const x of [-0.72, 0.72]) quad(k, 'paint', C.pitch, t(x - 0.03, 0.86, 0.012), t(x + 0.03, 0.86, 0.012), t(x + 0.03, 1.78, 0.012), t(x - 0.03, 1.78, 0.012), [0, 0, -1]);
-  // 白漆：引擎盖一道斜条；车号在顶甲前沿、尾板和两扇车门
-  livery(k, no, p.bone, { slash: { at: [0, 1.98], w: p.slash, faces: [[[[-0.82, 2.6], [0.82, 2.6], [1.05, 1.03], [-1.05, 1.03]], hood]] }, top: { at: [0, ROOF + 0.016, 0.52], h: 0.6 * p.mark }, side: { x: DOOR - 0.005, y: 1.1, z: -0.4, h: 0.48 * p.mark } }, lite); if (!lite) stencil(k, no, t(0, 1.36, 0.016), [-1, 0, 0], [0, 1, 0.08], 0.64 * p.mark, { col: p.bone });
+  // 白漆：引擎盖一道斜条；车号在尾板和两扇车门（车顶不写：武器站压在上面，读不出来；远档只留尾板的）
+  livery(k, no, p.bone, { slash: { at: [0, 1.98], w: p.slash, faces: [[[[-0.82, 2.6], [0.82, 2.6], [1.05, 1.03], [-1.05, 1.03]], hood]] }, side: { x: DOOR - 0.005, y: 1.1, z: -0.4, h: 0.48 * p.mark } }, lite); stencil(k, no, t(0, 1.36, 0.016), [-1, 0, 0], [0, 1, 0.08], 0.64 * p.mark, { col: p.bone });
   slab(k, 'glowS', p.amber, 0.9, ROOF, -0.58, 0.2, 0.18, 0.2, 'lrfb'); slab(k, 'dark', p.dark, 0.9, ROOF + 0.18, -0.58, 0.36, 0.08, 0.36, 'ulrfb'); k.halo(p.amber, p.mastHalo, 0.9, ROOF + 0.12, -0.58, 0.36, 0.0022);      // 警戒灯：顶甲的右后角，比枪管低，转过来不碰
   if (!lite) k.tube('dark', p.dark, [1.05, 1.8, -2.5], [1.05, 3.1, -2.56], 0.03, 0.015, 3);
   AX.forEach((z, i) => S.forEach(s => { wheel(k, 'wheel' + i + (s < 0 ? 'L' : 'R'), s * (OUT - 0.295), R, z, R, 0.55, { lite: true, n: lite ? 8 : 10, rim: C.rubber }); disc(k, 'dark', p.wheel, s * (OUT - 0.01), R, z, R * 0.55, lite ? 6 : 8, 'x', s); if (!lite) disc(k, 'dark', p.gun, s * OUT, R, z, R * 0.22, 6, 'x', s); }));      // 胎侧一整片近黑，轮盘只占五成五：轮胎才显得厚
-  // 两只弹药箱：钢箱，盖上一道白漆带、两道深色的箍；卸下一只少一只
-  for (let i = 0; i < 2; i++) { const x = i ? 0.49 : -0.49, z = -1.84, u = 2.0, band = (col, z0, z1, cls) => quad(k, cls, col, [x - 0.46, u + 0.012, z0], [x + 0.46, u + 0.012, z0], [x + 0.46, u + 0.012, z1], [x - 0.46, u + 0.012, z1], [0, 1, 0]); k.bone('crate' + i, 'hull', x, 1.42, z); slab(k, 'paint', [p.crate, p.crateDark], x, 1.42, z, 0.92, 0.58, 1.3, 'ulrb'); band(p.bone, z - 0.16, z + 0.16, 'conc'); if (!lite) for (const s of S) band(p.dark, z + s * 0.44 - 0.05, z + s * 0.44 + 0.05, 'dark'); }
+  // 两只弹药箱：和卸在地上的是同一种（ammo-kit.js），漆带收窄、和车身的白漆分开；卸下一只少一只
+  for (let i = 0; i < 2; i++) { const x = i ? 0.49 : -0.49, z = -1.84; k.bone('crate' + i, 'hull', x, 1.42, z); k.push(x, 1.42, z, PI / 2); ammoBox(k, 0, 0, 0, 1, { size: [1.3, 0.92, 0.58], band: 0.15, bed: true, lite, cols: { top: p.crate, side: p.crateDark, band: p.crateBand, iron: p.dark } }); k.pop(); }
   // 武器站：矮围圈里一挺机枪，两块前挡板夹着枪，两侧各一块翼板；顶高 2.64
   const gy = 2.46; k.bone('turret', 'hull', 0, ROOF, TZ); tub(k, [p.hullDark, p.deep, C.pitch], 0, ROOF - 0.01, TZ, 0.42, 0.28, { t: 0.16, n: lite ? 6 : 8, lite: true });
   for (const s of S) { const f = (x, y) => [s * x, y, TZ + 0.43 - (y - 2.2) * 0.3]; armour(k, top, [f(0.13, 2.64), f(0.42, 2.64), f(0.42, 2.34), f(0.13, 2.34)], [0, -0.02, -0.12], { back: true, skip: lite ? [1, 2, 3] : [2] }); if (!lite) armour(k, top, [f(0.42, 2.64), [s * 0.58, 2.6, TZ + 0.02], [s * 0.58, 2.34, TZ + 0.02], f(0.42, 2.34)], [-s * 0.1, 0, -0.04], { back: true, skip: [2, 3] }); }
@@ -65,8 +66,8 @@ function muleCn(p, v) {
   k.push(0, gy + 0.02, TZ + 0.5, 0, PI / 2).lathe('metal', lite ? [p.gun, p.dark] : [p.gun, p.gun, p.gun, p.dark], (lite ? [[0.09, 0], [0.055, 0.56], [0.055, 1.36]] : [[0.1, 0], [0.09, 0.5], [0.055, 0.54], [0.055, 1.36], [0, 1.34]]).map(([r, y]) => [r * p.gunThick, y]), lite ? 4 : 5).pop();
   { const y = 2.51, z = TZ + 0.35, x = -0.275; k.on('turret'); quad(k, 'glow', p.lamp, [x - 0.09, y - 0.07, z + 0.02], [x + 0.09, y - 0.07, z + 0.02], [x + 0.09, y + 0.07, z - 0.02], [x - 0.09, y + 0.07, z - 0.02], [0, 0, 1]); k.halo(p.lamp, p.lampHalo, x, y, z + 0.08, 0.32, 0.0026); }      // 探照灯：嵌在左挡板上，跟着枪转
   k.pop(); soot(k, p.ash, 1.0 * p.size, 0.4 * p.size, p.ashK, ['root', 'hull'], [p.bone, v.team]);
-  heavy(k, { white: p.bone, name: '驮马·亚洲型' + (lite ? '·远档' : ''), apart: ['turret'], limit: { flat: 0.7, stout: 0.5, small: 12 + 12 /* 12 片是窗柱、百叶、尾板和车门的缝 */ } });
-  const z = a => mm(a.map(q => q * p.size)); return finish(occludeKeeping(k, 0.16 * p.size, [p.bone, p.deck]), { at: { muzzle: z([0, 0.02, 1.9]), lamp: z([-0.275, 0.43, 0.42]), vent: z([0.2, 1.6, 1.9]), crate: z([0, 0, -3.6]) } });
+  heavy(k, { white: p.bone, name: '驮马·亚洲型' + (lite ? '·远档' : ''), apart: ['turret'], limit: { flat: 0.7, stout: 0.5, small: 12 + 16 /* 16 片是窗柱、百叶、尾板和车门的缝、弹药箱的包角 */ } });
+  const z = a => mm(a.map(q => q * p.size)); return finish(occludeKeeping(k, 0.16 * p.size, [p.bone, p.deck, p.crateBand]), { at: { muzzle: z([0, 0.02, 1.9]), lamp: z([-0.275, 0.43, 0.42]), vent: z([0.2, 1.6, 1.9]), crate: z([0, 0, -3.6]) } });
 }
 
 /** 三型的入口：参数里有甲板色 deck 的（现在只有亚洲型）用新形体，其余还是 C-099 的旧形体，等用户点头再换。 */

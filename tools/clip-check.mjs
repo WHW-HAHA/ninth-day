@@ -32,7 +32,7 @@ const PART = { anvil: TANK, herd: TANK, rain: TRUCK, mule: TRUCK, owl: [['body',
   elephant: [['chest|hips|thigh.|shin.|fore.|arm.', -99, 99], ['head|neck|trunk.', -99, 99]], bear: [['chest|hips|thigh.|shin.|fore.|arm.', -99, 99], ['head|jaw', -99, 99]] };
 /** [x0, x1, z0, z1, y0] of each part in metres, the model facing +z. Source: the resting pose of the baked models in docs/play/assets/models.js (made by src/art/make/), read out with --sizes on 2026-12-29. */
 const BOX = {
-  'unit.anvil.cn': [[-2.2, 2.2, -3.55, 4.46, 0.07]],
+  'unit.anvil.cn': [[-2.17, 2.17, -3.55, 4.46, 0.07]],
   'unit.anvil.us': [[-2.41, 2.41, -3.26, 3.95, 0.05]],
   'unit.anvil.ru': [[-2.15, 2.14, -4.07, 4.16, 0]],
   'unit.herd.cn': [[-2.05, 2.05, -3.69, 3.54, 0.08]],
@@ -44,7 +44,7 @@ const BOX = {
   'unit.mule.cn': [[-1.5, 1.5, -2.87, 2.96, 0]],
   'unit.mule.us': [[-1.35, 1.35, -2.88, 2.95, 0]],
   'unit.mule.ru': [[-1.35, 1.35, -2.88, 2.95, 0]],
-  'unit.owl.cn': [[-1.18, 1.16, -8.32, 6, -1.33], [-3.14, 3.14, -1.5, 1.96, -1.22]],
+  'unit.owl.cn': [[-1.16, 1.15, -8.29, 5.87, -1.5], [-2.95, 2.95, -2.66, 3.63, -1.57]],
   'unit.owl.us': [[-1.2, 1.1, -7.29, 5.21, -1.49], [-3.74, 3.74, -3.3, 3.81, -1.35]],
   'unit.owl.ru': [[-1.18, 1.2, -5.6, 4.63, -1.47], [-3.65, 3.7, -2.71, 2.3, -1.38]],
   'foe.brute': [[-1.49, 1.67, -0.67, 1.2, -0.01]],

@@ -1,6 +1,9 @@
 // What the jeep and the carrier leave on the street (GDD C.36): the ammunition crates with the circle one has to stand in, and the round of shelter about a carrier.
-// Everything comes from the match state (state.crates, players[].kind), so it is there however late somebody joins. The crate's look is a stand-in like the two cars' (C-099).
+// Everything comes from the match state (state.crates, players[].kind), so it is there however late somebody joins.
 import { Kit } from '../art/kit.js';
+import { C } from '../art/tokens.js';
+import { slab } from '../art/make/arsenal-kit.js';
+import { ammoBox } from '../art/make/ammo-kit.js';
 import { stamp } from './kit.js';
 import * as THREE from 'three';
 import { CRATE, UNITS, DT } from '../shared/constants.js';
@@ -9,13 +12,11 @@ import { DUST } from './fx.js';
 import { RING, ARC } from './guides.js';
 import { DAY } from './day.js';
 
-const AMBER = [1.1, 0.55, 0.12], PALE = [0.42, 0.52, 0.58], PI = Math.PI, { min, max, hypot } = Math, WHITE = '#dfeaf2', BLUE = '#3e7fa6', DARK = '#24292c';
-/** One big box with its lid off and two small ones: twice as large as life, or nobody would find it from up there. */
-function shape() {
-  const k = new Kit(), box = (x, z, sx, sy, sz, ry, col) => { k.push(x, 0, z, ry); k.cbox('paint', col, 0, 0, 0, sx, sy, sz, 0.05); k.cbox('dark', DARK, 0, sy * 0.4, 0, sx + 0.04, sy * 0.14, sz + 0.04, 0); k.pop(); };
-  k.shadow(0, 0, 1.7, 1.5, 0.6); box(0, 0, 1.7, 0.85, 1.05, 0.12, WHITE); box(0.95, 0.75, 0.8, 0.5, 0.6, -0.5, BLUE); box(-1.0, 0.65, 0.7, 0.45, 0.6, 0.6, BLUE);
-  for (let i = 0; i < 3; i++) k.push(-0.45 + i * 0.4, 0.86, 0.05).tube('metal', '#8b7a4e', [0, 0, -0.35], [0, 0, 0.35], 0.09, 0.09, 6, true, '#3a3224').pop(); if (!DAY) { k.cbox('glowS', '#ffb25c', 0, 0.86, -0.42, 0.5, 0.07, 0.1, 0); k.halo('#ff9a3c', 0.6, 0, 0.96, -0.42, 0.9, 0.004); }
-  return k.done('hard');
+const AMBER = [1.1, 0.55, 0.12], PALE = [0.42, 0.52, 0.58], PI = Math.PI, { min, max, hypot } = Math;
+/** An open steel box of shells and a closed one beside it (src/art/make/ammo-kit.js, the same as on the jeep's bed): larger than life, or nobody would find them from up there. */
+export function shape(day = DAY) {
+  const k = new Kit(); k.shadow(0.1, 0, 1.9, 1.35, 0.6); k.push(-0.35, 0, 0.1, 0.12); ammoBox(k, 0, 0, 0, 1.4, { open: true, at: -0.12 }); if (!day) { slab(k, 'glowS', C.arsLamp, 0.5, 0.75, -0.46, 0.4, 0.09, 0.12, 'ulf'); k.halo(C.arsLamp, 0.6, 0.5, 0.85, -0.4, 0.9, 0.004); } k.pop();
+  k.push(1.12, 0, 0.35, 1.25); ammoBox(k, 0, 0, 0, 1.05); k.pop(); return { ...k.done('hard'), mat: 'clean' };
 }
 
 export function createCrates(scene, { fx }) {

@@ -10,7 +10,7 @@ export const GROUPS = {
   } },
   vehicle: { name: '车体和装备', of: {
     hullOlive: ['#4c5446', '车体主色'], hullOliveDark: ['#3c433a', '车体暗一档的面、军服'], hullDeep: ['#262b28', '车体最暗处、裤子'], gunmetal: ['#2b3033', '枪炮、支架'], steel: ['#596063', '裸钢、履带'], pitch: ['#0d0f10', '孔洞、格栅底'], rubber: ['#121314', '轮胎、履带胶面'], canvas: ['#5b5342', '帆布、背包'], glassDark: ['#0c1419', '车窗'], humanSkin: ['#a07a60', '士兵的脸'], rotorBlur: ['#5c6b78', '旋翼虚影'], helmetPale: ['#8a9180', '步兵头盔：比军服亮，从上面先看到头'], gunPale: ['#a8b0b2', '步兵枪管：夜里也看得出一条线'], gunGrey: ['#737b7e', '步兵枪身'], brass: ['#8a6a34', '弹链、火箭弹头'], medicWhite: ['#c3c8c0', '医疗兵的白十字（不用红十字）'],
-    liveryWhite: ['#cfcabb', '载具上的条和编号：哑光的暖白漆，不发亮（所有联邦一样）'], liveryWhiteDark: ['#8f8c82', '载具白漆的背光面'], liveryGrey: ['#3a3e43', '雪地白的车用的条和编号：深灰'], uniformOlive: ['#52543b', '士兵的军服：军绿，偏黄的橄榄，和载具底色一家（所有联邦一样）；袖和裤子'], uniformOliveDark: ['#363829', '士兵的军服暗一档：胸挂、背包、腰带、发射筒筒身'], helmetOlive: ['#7b7e60', '士兵的头盔：比军服亮一档的橄榄；也用在弹鼓盘面、操作员的横板'],
+    liveryWhite: ['#cfcabb', '载具上的条和编号：哑光的暖白漆，不发亮（所有联邦一样）'], ammoBand: ['#a5977a', '弹药箱的漆带、炮弹的弹头：米色哑光漆，比载具的白漆暖一点、暗一点'], liveryWhiteDark: ['#8f8c82', '载具白漆的背光面'], liveryGrey: ['#3a3e43', '雪地白的车用的条和编号：深灰'], uniformOlive: ['#52543b', '士兵的军服：军绿，偏黄的橄榄，和载具底色一家（所有联邦一样）；袖和裤子'], uniformOliveDark: ['#363829', '士兵的军服暗一档：胸挂、背包、腰带、发射筒筒身'], helmetOlive: ['#7b7e60', '士兵的头盔：比军服亮一档的橄榄；也用在弹鼓盘面、操作员的横板'],
   } },
   foe: { name: '敌人', of: {
     bruteSkin: ['#a19e93', '巨汉：皮肤'], bruteCloth: ['#2c3038', '巨汉：破裤子'], bruteFist: ['#6f5a54', '巨汉：拳头'], bruteBack: ['#6f6964', '巨汉：背脊'], bruteTooth: ['#b5a88c', '巨汉：獠牙'], maw: ['#140b0c', '嘴里'],

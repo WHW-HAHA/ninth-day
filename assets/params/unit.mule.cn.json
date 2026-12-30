@@ -12,6 +12,7 @@
     "steel": {"name": "保险杠下沿磨亮的一条", "color": "arsRuDark"},
     "crate": {"name": "弹药箱的盖", "color": "rigCn"},
     "crateDark": {"name": "弹药箱的侧面", "color": "rigCnDeep"},
+    "crateBand": {"name": "弹药箱的漆带", "color": "ammoBand"},
     "ash": {"name": "车体下面一截的烟灰", "color": "vehAsh"},
     "bone": {"name": "白漆：斜条和车号", "color": "rigWhite"},
     "amber": {"name": "警戒灯", "color": "arsLamp"},
