@@ -123,6 +123,50 @@
     "model": true
   },
   {
+    "id": "game5",
+    "title": "游戏里的五种车和弹药箱（低面数版，亚洲型）",
+    "what": "坦克、步兵车、火箭车、越野车、直升机照精细版重做成游戏用的低面数版；地上的弹药箱换成军绿钢箱，去掉蓝色。",
+    "pics": [
+      {
+        "f": "docs/play/draft/armour/v3_owl-cn_five-types.jpg",
+        "cap": "五种车在对局镜头里同框"
+      },
+      {
+        "f": "docs/play/draft/armour/v4_crate_five-types-day.jpg",
+        "cap": "白昼"
+      },
+      {
+        "f": "docs/play/draft/armour/v3_owl-cn_before-after.jpg",
+        "cap": "直升机，改前和改后"
+      },
+      {
+        "f": "docs/play/draft/armour/v4_crate_before-after.jpg",
+        "cap": "弹药箱，改前和改后"
+      }
+    ],
+    "state": "美术评审通过，已合并，还没进你桌面的测试版",
+    "note": "图里直升机两片短翼的白条左右对称，之后已改成同一个方向。",
+    "model": true
+  },
+  {
+    "id": "hurt",
+    "title": "快死时屏幕左右两条红",
+    "what": "以前夜里约四成画面发红。现在只有左右两边贴边的窄红带，跟心跳一明一暗，画面中间不变色。",
+    "pics": [
+      {
+        "f": "docs/play/draft/hud/c231_pad_night_hud_v1.jpg",
+        "cap": "iPad 夜里对局的样子"
+      },
+      {
+        "f": "docs/play/draft/hud/c231_shanghai-night_v1.jpg",
+        "cap": "每行三张：改前、四边一圈、左右两条（用的是这种）"
+      }
+    ],
+    "state": "美术评审和设计评审通过，已合并；不同意可以单独退回",
+    "note": "只有静止图，心跳要你自己玩了才知道。",
+    "model": false
+  },
+  {
     "id": "dusk",
     "title": "第八街区：从黑夜换成黄昏",
     "what": "铺满全图了：四面米白斜装甲墙加双橙条，十个闸口，楼压成灰，街灯照出一片一片的暖光，墙外全黑。",
