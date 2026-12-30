@@ -1,5 +1,71 @@
 [
   {
+    "id": "us-game-292",
+    "title": "游戏里的美洲火箭车和吉普",
+    "what": "换成和主页同一辆，用你刚选的沙黄。火箭车从 6 管改成 8 管，和规则里一箱 8 枚对上了。右列精细版有两张是没上色或换色前的旧图，只看形状。",
+    "pics": [
+      {
+        "f": "docs/play/draft/horde-armour/c292_v1_before-after-fine.jpg",
+        "cap": "改前 / 改后 / 主页精细版"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c292_v1_close-crop.jpg",
+        "cap": "对局近景"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c292_v1_game-night-1080p.png",
+        "cap": "对局 夜"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c292_v1_game-day-1080p.png",
+        "cap": "对局 昼"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c292_v1_64px-three-types.png",
+        "cap": "三家俯视对比"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。面数比以前少；帧时间还没单独量。",
+    "pend": "143",
+    "model": true
+  },
+  {
+    "id": "eu-owl-294",
+    "title": "游戏里的欧洲直升机",
+    "what": "换成和主页同一架：上下两层旋翼反着转，宽头，尾巴两片端板。冷灰色。右列精细版的图有两张是换灰色前拍的。",
+    "pics": [
+      {
+        "f": "docs/play/draft/horde-armour/c294_v1_before-after-fine.jpg",
+        "cap": "改前 / 改后 / 主页精细版"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c294_v1_close-crop.jpg",
+        "cap": "对局近景"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c294_v1_game-night-1080p.png",
+        "cap": "对局 夜"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c294_v1_game-day-1080p.png",
+        "cap": "对局 昼"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c294_v1_64px-three-types.png",
+        "cap": "三家俯视对比"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c294_v1_crash-steps.jpg",
+        "cap": "被打下来的过程"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。帧时间还没单独量。",
+    "pend": "142",
+    "model": true
+  },
+  {
     "id": "family-293",
     "title": "全家福「列阵」：亚洲、欧洲成品",
     "what": "照你选的甲重新排：坦克当主角，小队站在前面的灯圈里，后面的车前后拉开，直升机在上方，墙上闸门刷了编号。美洲先放一张低清预览，等坦克新炮塔做好再出成品。",
@@ -27,7 +93,8 @@
     ],
     "state": "推荐同意，然后接进军械页，每个联邦一张。",
     "note": "亚洲直升机的发射箱从正面远看像一个十字，介意的话写在意见里。闸门编号 03 是随手取的。",
-    "pend": "141"
+    "pend": "141",
+    "reply": "同意，记下了。等标尺接好就一起放进军械页。"
   },
   {
     "id": "works-line-290",
@@ -65,7 +132,8 @@
     ],
     "state": "推荐同意，然后接进工厂页。和上一版不同：零件从每个工位墙上的料口送出来，不再沿墙排一长条。",
     "note": "每个工位嫌慢或嫌快，写在意见里。小样的灯光和零件还没精做；真 iPad 还没量。",
-    "pend": "140"
+    "pend": "140",
+    "reply": "同意，记下了。正在接进工厂页。"
   },
   {
     "id": "us-game-288",
@@ -86,7 +154,7 @@
     "pend": "136",
     "model": true,
     "since": "2026-12-30T12:03:34.000Z",
-    "reply": "收到：上次附了换色前的旧图，这次撤掉，重新拍了三档给你选。",
+    "reply": "选甲，就是现在游戏里这档，不用再改。",
     "choices": [
       "乙 稍暗、更暖，偏棕的沙黄（推荐）",
       "甲 现在这档，偏灰一点",

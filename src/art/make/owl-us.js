@@ -3,16 +3,12 @@
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
 import { armour, disc, finish, heavy, mm, occludeKeeping, quad, slab, slash, soot, stencil } from './arsenal-kit.js';
-import { blur, shell } from './owl-arsenal.js';
+import { belly, blur, groundShadow, shell } from './owl-arsenal.js';
 
 const S = [-1, 1], PI = Math.PI, RIM = 0.89, CANT = 44 / 180 * PI;      // RIM：桨盘虚影从半径的几成画起（同亚洲型）；CANT：燕尾每片往外倒多少
 
-/** 地上的影子：机身、短翼、燕尾的俯视轮廓，一块一块不重叠的暗色（特效层 0，全取中间最实的那一点，所以边是硬的）。做法同 owl-cn.js。 */
-function ground(k, W, a) {
-  const face = (...P) => { for (const t of [[0, 1, 2], [0, 2, 3]]) k.fxTri(t.map(i => [P[i][0], 0.045, P[i][1]]), t.map(() => [0, 0]), 0, [a]); }, R = [[-7.7, 0.25], [-3.6, 0.5], [-2.6, 1.3], [1, 1.3], [1.06, 1.02], [4.2, 1.02], [5.86, 0.3]];
-  for (let i = 0; i + 1 < R.length; i++) { const [z, x] = R[i], [v, u] = R[i + 1]; face([-x, z], [-u, v], [u, v], [x, z]); }
-  for (const s of S) { face([s * 1.3, 1], [s * 1.3, -0.75], [s * W, -0.6], [s * W, 0.9]); face([s * 0.25, -6.6], [s * 0.25, -7.7], [s * 1.35, -8.3], [s * 1.35, -7.7]); }
-}
+/** 地上影子的轮廓：机身、短翼、燕尾。 */
+const SHADE = [[-7.7, 0.25], [-3.6, 0.5], [-2.6, 1.3], [1, 1.3], [1.06, 1.02], [4.2, 1.02], [5.86, 0.3]], shade = W => S.flatMap(s => [[[s * 1.3, 1], [s * 1.3, -0.75], [s * W, -0.6], [s * W, 0.9]], [[s * 0.25, -6.6], [s * 0.25, -7.7], [s * 1.35, -8.3], [s * 1.35, -7.7]]]);
 
 /**
  * 串列两级座舱的窄机身：前舱低、后舱高，各压一块厚顶甲，像两级台阶；背上一块喷机号的背甲；两台发动机装在外挂的方短舱里，撑出肩膀；细长的尾梁，尾端两片往外倒的厚板，俯视是一只燕尾，没有尾桨、没有平尾；固定的主起落架。
@@ -81,8 +77,7 @@ export function owlUs(p, { team, lite: thin }) {
   const gy = -0.98, gz = 3.7, end = p.gunTip; k.bone('gun', 'body', 0, -0.78, gz); slab(k, 'dark', [p.gun, p.dark], 0, -1.2, gz, 0.6, 0.48, 0.94, lite ? 'lrfb' : 'ulrfb'); if (!lite) slab(k, 'dark', p.gun, 0.38, -1.14, gz - 0.16, 0.18, 0.32, 0.5, 'urfb');
   { const L = end - (gz + 0.46), g = p.gunThick; k.push(0, gy, gz + 0.46, 0, PI / 2).lathe('metal', lite ? [p.gun] : [p.gun, p.steel, p.gun, p.gun, C.pitch], (lite ? [[0.12, 0], [0.1, L]] : [[0.14, 0], [0.09, 0.4], [0.09, L - 0.3], [0.125, L - 0.28], [0.125, L], [0, L - 0.06]]).map(([r, y]) => [r * g, y]), lite ? 4 : 6).pop(); } k.on('body');
   // 机腹的大探照灯、光柱（起点和旧的一样，动画按它算）、地上的影子
-  if (!lite) k.push(0, -0.86, 1.25, 0, 1.05).lathe('dark', p.gun, [[0.3, -0.2], [0.36, 0.22]], 6, { flat: true }).lathe('glow', p.beam, [[0.33, 0.2], [0, 0.22]], 6).pop();
-  k.bone('beam', 'root', 0, -0.8, 1.15); k.shaft(p.beam, p.beamShaft, [0, -0.8, 1.15], [0, -1.8, 1.15], 0.14, 1, 8); k.on('ground'); ground(k, W, p.shadow); k.pool(p.beam, p.beamPool, 0, 2.2, 4.4, 4.4); k.on('body');
+  belly(k, { gun: p.gun, beam: p.beam, shaft: p.beamShaft, pool: p.beamPool }, -0.86, lite, () => groundShadow(k, SHADE, shade(W), p.shadow));
   soot(k, p.ash, -0.1, -1.15, p.ashK, ['body', 'gun'], [p.bone]);
   heavy(k, { white: p.bone, name: '游隼·美洲型' + (lite ? '·远档' : ''), apart: ['rotorL', 'rotorR'], limit: { flat: 0.58, stout: 0.3, white: [0.065, 0.15], small: 12 + 36 /* 白的占比把旋翼也算进轮廓；36 片是贴在面上的颜色和圆片：八只发射管口、四只小风扇和它们的桨叶、短舱板缝、窗柱、轮盘、灯 */ } });
   return finish(occludeKeeping(k, 0.18, [p.bone, p.hull, p.deck, p.hullDark]), { at: { muzzle: mm([0, gy + 0.78, end + 0.04 - gz]), podL: out[-1], podR: out[1] } });

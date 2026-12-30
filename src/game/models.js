@@ -109,7 +109,7 @@ export function drone(team = TEAM.me) { return stamp(proto('unit.drone', { team 
 
 /* ================= owl ================= */
 export function owl(team = TEAM.me, sys = ARSENALS[0]) {
-  const id = named('owl', sys), G = stamp(proto(id, { team })), u = G.userData, P = u.parts; if (sys !== 'ru') thinner(u, id, team);      // the European one has one mesh for all distances
+  const id = named('owl', sys), G = stamp(proto(id, { team })), u = G.userData, P = u.parts; thinner(u, id, team);
   for (const n of ['podL', 'podR']) { u[n] = new THREE.Object3D(); u[n].position.set(...u.at[n]); P.body.add(u[n]); }
   u.rotors = [P.rotorL, P.rotorR]; u.spin = t => { P.rotorL.rotation.y = t * 24; P.rotorR.rotation.y = -t * 24; };
   // the group sits at flying height; tell it how far the street is below so its light pool lands there
