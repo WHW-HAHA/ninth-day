@@ -85,6 +85,18 @@
 
 ## 记录
 
+### C-326 登录页换成三家新定位；查清联邦开关打开后不过的 22 项
+- 时间：2026-12-30 18:10　谁做的：Opus agent　状态：待验收（登录页等用户看；补丁待合并）
+- 改了：登录页「守得久、看得远、来得早」→「打尸群、攻坚、支援」，数字从规则里算，标明还没接进对局；EXPANSION 5.3 同步；portal-check 的 words 改成对照新规则
+- 查清：22 项里 21 项是测试写死旧数字，1 项是真问题（慢 5% 的小队在东京赶不到关口）；另查出掉线再回来弹药会变多或变少
+- 补丁（未合并）：.tmp/c326/1-muster、2-dropout-load、3-sim-test、4-portal-tag
+- 文件：src/portal/{text,federation}.js、src/portal/fonts.*、src/portal/dossier/fonts.*、tools/portal-check.mjs、docs/design/EXPANSION.md
+- 怎么确认的：打补丁后 sim-test 关、开各 118 项过，net-test 关、开各 50 项过；portal-check 十种屏幕过，words 剩 1 项是技能文案「回血」
+- 没确认的：平衡、帧时间、Safari、真机；C-322 之后的源码上关着的整套
+- 图：docs/play/draft/federations/c326_v1_login.png
+- 提交：
+- 主会话补记：用户 12-30 晚把三家专长改成由升级路径来分、联邦差别变小（upgrades-v1.md），登录页这版说法先不送审，等 PENDING 174 定了再改一次；补丁 2（掉线弹药）合并时打上，补丁 1、3 等联邦倍数定了再看
+
 ### C-322 技能第二批九个的规则，火箭车半箱，蜂群返修
 - 时间：2026-12-30 18:20　谁做的：Opus agent　状态：规则做完，总开关 `SKILL.live` 仍关着；画面没做
 - 加了：直升机、吉普、步兵战车各三个技能；电脑队友会用；统计能看每次帮到多少
