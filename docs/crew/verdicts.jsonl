@@ -28,3 +28,8 @@
 {"id":"w79","title":"教学关的开场，免不免 LOGOS 在场","say":"yes","text":"","wrong":[],"like":[],"pics":[],"at":"2026-12-30T08:49:02.516Z"}
 {"id":"w74","title":"失守那一刻，画面上出现什么","say":"yes","text":"","wrong":[],"like":[],"pics":[],"at":"2026-12-30T08:49:17.600Z"}
 {"id":"w71","title":"三套军械叫什么","say":"fix","text":"重新想名字","wrong":[],"like":[],"pics":[],"at":"2026-12-30T08:49:33.888Z"}
+{"id":"owl8","title":"直升机：机身减薄，旋翼加大（白模，三选一）","say":"yes","text":"选C","wrong":[],"like":[],"pics":["docs/play/draft/blender/owl-v8-clay-4up-fly.jpg","docs/play/draft/blender/owl-v8-clay-4up-park.jpg","docs/play/draft/blender/owl-v8-clay-B-vs-anvil-v5.jpg"],"at":"2026-12-30T08:53:27.469Z"}
+{"id":"jet","title":"战机往哪个方向做（第三版白模，没上色）","say":"drop","text":"","wrong":[],"like":[],"pics":["docs/play/draft/blender/jet-v3-clay-sheet.jpg","docs/play/draft/blender/jet-v3-clay-compare-v2.jpg","docs/play/draft/blender/jet-v1-clay-sheet.jpg"],"at":"2026-12-30T08:53:43.979Z"}
+{"id":"w76","title":"教学关瘦成什么样","say":"yes","text":"","wrong":[],"like":[],"pics":[],"at":"2026-12-30T08:54:00.209Z"}
+{"id":"w69","title":"主页第一版留哪几页","say":"yes","text":"","wrong":[],"like":[],"pics":["docs/play/draft/portal/nd3_pc_globe.png"],"at":"2026-12-30T08:54:28.282Z"}
+{"id":"w70","title":"故事里没写、这次补上的文字","say":"yes","text":"","wrong":[],"like":[],"pics":["docs/play/draft/portal/nd3_pc_globe.png"],"at":"2026-12-30T08:55:23.911Z"}
