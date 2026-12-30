@@ -21,7 +21,8 @@
 - C-262 收总装线的现实照片（Sonnet）：占 `E:\last-street-ref\real\works\`
 - C-263 武器装配产线第一张图（Fable，Blender 建模）：占 `src/portal/make/works/`、`docs/play/draft/works/`
 - C-267 三个联邦的底色小样（Opus）：占 `livery.py`、`herd_eu.py`、`owl_eu.py`、`wick_types.py`；C-268 预留：游戏里的底色和士兵衣服（`src/art/tokens.js`），等小样点头
-- 下一个 CHANGELOG 编号 C-271。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
+- C-271 欧洲旗帜简化（主会话）：等用户选 110
+- 下一个 CHANGELOG 编号 C-272。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 
