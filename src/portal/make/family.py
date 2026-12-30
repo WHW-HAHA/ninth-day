@@ -2,7 +2,7 @@
 # 用法：blender -b -P family.py -- 任务.json。任务里：who = cn 亚洲 / eu 欧洲 / us 美洲；layout = a 列阵 / b 出击；size、samples、out、log、bridge、tmp 同 stage.py；
 #       over = 临时改摆位表里的数（调机位时用，定下来以后写回 LAYOUT）。
 # 光、天、光晕、存图都用 stage.py 的定义（只取它的函数和 LIGHT、WALL，不跑它的主流程）：气氛、冷暖和墙的样子跟着 stage.py 走。
-# 墙照 stage.floor() 的做法搭，只多了「从哪到哪」和「闸口」两个参数（stage.py 只读；以后可以把 floor() 改成带这两个参数，这里就不用抄）。
+# 路面、墙、闸门调 stage.floor() 的 plan 参数搭（C-293），和展示台是同一份墙。
 # 摆位全在 LAYOUT：镜头在原点、往远处看。每样东西写 [右, 远, 转]：画面往右几米、离镜头几米、车头相对「正对镜头」转几度（负 = 车头朝画面左）。
 # 直升机多两个数：[右, 远, 转, 离地几米, 侧倾几度]。换了新模型只改 FAMILY 里的文件名，重跑。
 # 各车按真实比例（只乘各自 META['scale']），不许为了构图缩放。
@@ -24,28 +24,28 @@ _STAGE = os.path.join(HERE, 'stage.py')
 exec(compile(open(_STAGE, encoding='utf-8').read().split('\nsetup()\n')[0], _STAGE, 'exec'), globals())      # K、S、job、LIGHT、WALL、lamp、aim、setup、world、bloom、shoot、save
 
 FAMILY = {
-    'cn': {'anvil': 'anvil', 'herd': 'herd', 'rain': 'rain', 'mule': 'mule', 'owl': 'owl_v8', 'squad': 'cn'},
+    'cn': {'anvil': 'anvil_cn_v6', 'herd': 'herd_cn_v4', 'rain': 'rain_cn_v6', 'mule': 'mule_cn_v5', 'owl': 'owl_v8', 'squad': 'cn'},
     'eu': {'anvil': 'anvil_eu', 'herd': 'herd_eu', 'rain': 'rain_eu', 'mule': 'mule_eu', 'owl': 'owl_eu', 'squad': 'eu'},
     'us': {'anvil': 'anvil_us', 'herd': 'herd_us', 'rain': 'rain_us', 'mule': 'mule_us', 'owl': 'owl_us_v1', 'squad': 'us'},
 }
 
 # cam：h 镜头离地、lens 焦距、pitch 往下看几度、shift 画面平移（不歪竖线）。
-# set：墙脚上的 (0, 0) 摆在画面往右 x 米、远 D 米，墙转开 turn 度（正 = 右边往远处退）；runs 每段墙从哪到哪（沿墙的米数）；stripes 橙条的左脚；gate 闸口从哪到哪；lines 平行于墙的白线离墙几米。
-# light：center、r 补光和轮廓光照着哪里、多大；lamps 每盏 [右, 高, 远, 照向右, 照向高, 照向远, 瓦, 光锥角度, 颜色]，颜色 street 琥珀街灯 / head 车灯色 / moon 冷色。
+# set：stage.floor() 的 plan。at 墙脚原点 [右, 远]，turn 墙转开几度（正 = 右边往远处退）；runs 每段墙从哪到哪（沿墙的米数）；stripes 橙条的左脚；gate 闸口；flag [墙脚处的边, 斜度] 左边一块硬边墙影（family.flag）；lines 白线离墙几米。
+# light：center、r 补光和轮廓光照着哪里、多大；heads 单独给某辆车灯的瓦数；lamps 每盏 [右, 高, 远, 照向右, 照向高, 照向远, 瓦, 光锥角度, 颜色]，颜色 street 琥珀街灯 / head 车灯色 / moon 冷色。
 LAYOUT = {
-    'a': {                                                                                   # 列阵：低机位，坦克在前中，其余左右错开成楔形，小队站在坦克旁，直升机悬在墙前
-        'cam': {'h': 1.1, 'lens': 40, 'pitch': 0, 'shift': [0, .06]},
-        'units': {'anvil': [-.6, 22, -30], 'herd': [11.5, 34, -32], 'rain': [-6, 42, -28], 'mule': [-9.3, 30, -25], 'owl': [3, 52, -45, 7.5, 0]},
-        'squad': {'gunner': [3.3, 19.6, -15], 'rocket': [4.3, 19.7, 12], 'lead': [3.9, 20.8, -30], 'medic': [4.9, 20.6, 20], 'drone': [4.1, 20, 0, 2.9]},
-        'set': {'x': 0, 'D': 58, 'turn': 20, 'runs': [[-70, 80]], 'stripes': [-20, 26], 'lines': [12, 26]},
-        'light': {'center': [2, 32], 'r': 13, 'head': 1300,
-                  'lamps': [[8, 10.5, 15, 0, 0, 21, 5200, 75, 'street'], [16, 11, 26, 8, 0, 31, 3000, 70, 'street'], [-6, 6.6, 58, 3, 9, 52, 12000, 45, 'head']]},
+    'a': {                                                                                   # 列阵（C-293 定稿）
+        'cam': {'h': 3.3, 'lens': 40, 'pitch': 0, 'shift': [0, -.045]},
+        'units': {'anvil': [-1.25, 21.5, -23], 'herd': [11.2, 34, -30], 'rain': [1.7, 43, -26], 'mule': [-8.6, 40, -24], 'owl': [1, 56, -45, 7.6, 0]},
+        'squad': {'gunner': [1.75, 16.6, -20], 'rocket': [2.5, 17.6, -8], 'lead': [3.15, 16.4, -30], 'medic': [3.95, 17.4, 14], 'drone': [4.0, 18, 0, 2.3]},
+        'set': {'at': [12.5, 60], 'turn': 16, 'runs': [[-90, -5.7], [5.7, 90]], 'gate': {'span': [-3.5, 3.5], 'no': '03'}, 'stripes': [-30, 14], 'lines': [12, 26], 'flag': [-24, .7]},
+        'light': {'center': [2, 32], 'r': 13, 'head': 900, 'heads': {'mule': 200, 'anvil': 130},
+                  'lamps': [[5.5, 8.5, 9.5, 1.8, 0, 18.4, 5200, 46, 'street'], [15, 11, 26, 8, 0, 33, 3400, 70, 'street'], [-9, 5, 48, 1, 10, 56, 11000, 45, 'head'], [12, 22, 72, 1, 10, 56, 70000, 40, 'moon']]},
     },
     'b': {                                                                                   # 出击：斜俯，车队从闸口拐出来，坦克打头，小队走在坦克前侧，直升机从墙顶掠过
         'cam': {'h': 5.5, 'lens': 54, 'pitch': 5.6, 'shift': [0, 0]},
         'units': {'anvil': [-.5, 40, -42], 'herd': [7.4, 50.9, -30], 'rain': [13.5, 63.5, -22], 'mule': [10.5, 41, -36], 'owl': [-3, 78, -40, 6.2, 12]},
         'squad': {'gunner': [-.9, 27.6, -50], 'rocket': [.5, 28.5, -34], 'lead': [1.3, 26.5, -46], 'medic': [2.6, 27.6, -30], 'drone': [1.6, 28, -42, 3.4]},
-        'set': {'x': 13.5, 'D': 63.5, 'turn': -22, 'runs': [[-110, -7.2], [7.2, 40]], 'gate': [-5, 5], 'stripes': [-36, -17], 'lines': [16, 34]},
+        'set': {'at': [13.5, 63.5], 'turn': -22, 'runs': [[-110, -7.2], [7.2, 40]], 'gate': {'span': [-5, 5]}, 'stripes': [-36, -17], 'lines': [16, 34]},
         'light': {'center': [4, 44], 'r': 16, 'head': 1300,
                   'lamps': [[7, 10.5, 22, 0, 0, 31, 5600, 75, 'street'], [18, 11, 40, 9, 0, 46, 3000, 70, 'street'], [8, 7, 66, -3, 10, 78, 14000, 45, 'head']]},
     },
@@ -101,64 +101,16 @@ def squad(who, spec):
     units['squad'] = q
 
 
-def build_set(spec, name):
-    """路面、白线、装甲墙（做法和数照 stage.floor()）。墙的坐标：x 沿墙往右，y 上，z 垂直墙面朝外。"""
-    me = bpy.data.meshes.new('ground')
-    s = 500
-    me.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
-    g = bpy.data.objects.new('ground', me)
-    stage.objects.link(g)
-    me.materials.append(kit.mat('road'))
+def flag(edge, lean, name='flag'):
+    """画面外的遮光：沿墙 edge 米往左，墙上落一块硬边斜影（左侧要压文字）。只有影子，镜头和反光里看不见它。edge 墙脚处的边，lean 每升一米往右几米。"""
     q = K.Kit.__new__(K.Kit)
     q.__dict__.update(kit.__dict__)
-    q.parts, q.objs, q.col = {}, [], stage
-    q.fine = {**kit.fine, 'bevel': 1}
-    q.root = bpy.data.objects.new('set', None)
-    stage.objects.link(q.root)
-    q.root.location, q.root.rotation_euler = K.P((spec['x'], 0, -spec['D'])), (0, 0, math.radians(spec['turn']))
-    q.part('wall')
-    H, th, deep_ = WALL['h'], math.tan(math.radians(WALL['tilt'])), WALL['deep']
-    z0, z1 = 0.0, -H * th
-    back = z1 - deep_ - H * th
-    wm = 'wallSun'
-    for x0, x1 in spec['runs']:
-        cuts = [((x, 0, z0), (x, H, z1)) for x in range(-180, 181, 6) if x0 + 1 < x < x1 - 1] + [((x0 - 1, H * .5, z0 - H * .5 * th), (x1 + 1, H * .5, z0 - H * .5 * th))]
-        ps = q.plate([(x0, 0, z0), (x1, 0, z0), (x1, H, z1), (x0, H, z1)], (0, -.4, -1.6), wm, .03, cuts, .07, 'greyDark', .25)
-        for sx in spec.get('stripes', []):
-            if x0 <= sx < x1 - 4:
-                q.stripes(ps, (sx, 0, z0), (1, 0, 0), (0, H, z1 - z0), 8.2, 1.5, .9, 2, .5, 'orangeSun')
-        q.prism([(x0, 0, z0 - .3), (x0, H + .04, z1 - .3), (x0, H + .04, z1 - deep_), (x0, 0, back)], (x1 - x0, 0, 0), wm, .03, 'body')
-        q.prism([(x0, H + .05, z1 - .05 * th), (x0, H + .69, z1 - .69 * th), (x0, H + .69, z1 - deep_), (x0, H + .05, z1 - deep_)], (x1 - x0, 0, 0), wm, .03, 'cap')
-        for x in range(int(math.ceil(x0)) + 1, int(x1), 3):
-            q.pipe([(x, H + .69, z1 - .5), (x, H + 1.79, z1 - .5)], .045, 'gun', 0, 8, 'post')
-        for y in (1.25, 1.77):
-            q.pipe([(x0 + .2, H + y, z1 - .5), (x1 - .2, H + y, z1 - .5)], .04, 'gun', 0, 8, 'rail')
-    if spec.get('gate'):                                                                     # 闸口：两个比墙高一截的深灰闸墩，上面一道横梁，墩上各一盏琥珀灯；门洞里一盏暖灯从里往外照
-        g0, g1 = spec['gate']
-        Hp, w = H + 2.1, 2.2
-        for x in (g0 - w, g1):
-            q.prism([(x, 0, z0 + .9), (x, Hp, z0 + .9 - Hp * th), (x, Hp, z1 - deep_ - .4), (x, 0, back - .5)], (w, 0, 0), 'greyDark', .05, 'pier')
-            q.box((x + w / 2, Hp - .9, z0 + .9 - (Hp - .9) * th + .1), (.7, .32, .2), 'amber', .02)
-        q.box(((g0 + g1) / 2, H + 1.2, z1 - deep_ / 2 - .2), (g1 - g0, 1.5, deep_ + .6), 'greyDark', .05, name='lintel')
-    lit = list(q.objs)
-    q.part('road')
-    flat = [K.Panel([Vector(p) for p in ((-200, 0, 150), (200, 0, 150), (200, 0, 1), (-200, 0, 1))], Vector((0, 1, 0)))]
-    for z in spec.get('lines', []):
-        for x in range(-96, 97, 16):
-            q.band(flat, (x, 0, z), (1, 0, 0), (0, 0, -1), 8, .34, 'line')
-    bpy.context.view_layer.update()
-    M = q.root.matrix_world
-    col, power = LIGHT[name]['wall']                                                        # 只照墙的补光（stage.py C-202）
-    nrm, mid = (M.to_3x3() @ K.P((0, th, 1))).normalized(), M @ K.P((0, H / 2, z0))
-    f = lamp('SUN', 'wallfill', col, power, mid + nrm * 60, mid, 20)
-    grp = bpy.data.collections.new('wallfill')
-    for o in lit:
-        grp.objects.link(o)
-    f.light_linking.receiver_collection, f.light_linking.blocker_collection = grp, grp
-    if spec.get('gate'):
-        o = lamp('POINT', 'gateglow', LIGHT[name]['street'][0], spec.get('glow', 2600), M @ K.P(((g0 + g1) / 2, 3.4, back - 2.5)), M @ K.P((0, 0, 0)))
-        o.data.shadow_soft_size = .05
-    units['set'] = q
+    q.parts, q.objs, q.col, q.root = {}, [], stage, bpy.data.objects['set']
+    q.part(name)
+    z, th = 3.0, math.tan(math.radians(WALL['tilt']))
+    o = q.prism([(edge, -.4, z), (edge + lean * 7, 7, z - 7 * th), (-90, 7, z - 7 * th), (-90, -.4, z)], (0, 0, -.05), 'greyDark', 0, name) or q.objs[-1]
+    o.visible_camera = o.visible_glossy = o.visible_diffuse = False
+    bpy.data.collections['wallfill'].objects.link(o)
 
 
 def lights(spec, name):
@@ -175,10 +127,10 @@ def lights(spec, name):
     lamp('AREA', 'rim', col, w * k * 4, ctr + dirn(150, 38) * r * 3, ctr, s * r / 4)
     tint = {'street': c['street'][0], 'head': '#ffe2b0', 'moon': c['rim'][0]}
     for sx, h, d, tx, ty, td, watts, cone, kind in spec['lamps']:
-        lamp('SPOT', kind, tint[kind], watts, K.P((sx, h, -d)), K.P((tx, ty, -td)), cone, .12)
-    for q in units.values():
+        lamp('SPOT', kind, tint[kind], watts, K.P((sx, h, -d)), K.P((tx, ty, -td)), cone, .12).visible_camera = False
+    for tag, q in units.items():
         for p, d in q.anchors.get('headlights', []):
-            lamp('SPOT', 'headlight', '#ffe2b0', spec.get('head', 1300), q.root.matrix_world @ K.P(p), q.root.matrix_world @ K.P(Vector(p) + Vector(d)), 46)
+            lamp('SPOT', 'headlight', '#ffe2b0', spec.get('heads', {}).get(tag, spec.get('head', 1300)), q.root.matrix_world @ K.P(p), q.root.matrix_world @ K.P(Vector(p) + Vector(d)), 46)
         for n, m in q.mats.items():
             if n in K.GLOW:
                 next(b for b in m.node_tree.nodes if b.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value = K.GLOW[n] * c['glow']
@@ -205,7 +157,6 @@ if len(L['units'].get('owl', [])) > 3:
 for tag, spec in L['units'].items():
     unit(tag, FAMILY[who][tag], spec)
 squad(FAMILY[who]['squad'], L['squad'])
-build_set(L['set'], name)
 C = L['cam']
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
 stage.objects.link(cam)
@@ -213,6 +164,9 @@ cam.data.lens, cam.data.clip_end, (cam.data.shift_x, cam.data.shift_y) = C['lens
 cam.location = K.P((0, C['h'], 0))
 aim(cam, K.P((0, C['h'] - math.tan(math.radians(C['pitch'])) * 100, -100)))
 S.camera = cam
+floor(True, cam, None, 0, name, L['set'])
+if L['set'].get('flag'):
+    flag(*L['set']['flag'])
 lights(L['light'], name)
 bloom()
 PX, PY = job.get('size', [1600, 900])

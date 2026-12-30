@@ -205,13 +205,51 @@ def light(name, cam, center, az):
     world(name)
 
 
-def floor(bg, cam, center, az, name='dusk'):
-    """透明：一块只接影子的地。带背景：路面、白线，后面一段后倾的装甲墙（压顶、栏杆），相对镜头转开 WALL['turn'] 度，左端露出梯形断面；黄昏时画面外右侧有一座塔，硬边的影子斜切过墙和远处的地面。"""
+def gate(q, g, name, H, th, z0, z1, back):
+    """闸口（ART.md 第 5 节的编号闸门）：两个比墙高一截的深灰闸墩、一道横梁。给了 no：中间是陷进墙里的深色闸板，刷巨大编号，上方一排琥珀灯，底边一道橙黑警示条。返回要吃墙面补光的零件。"""
+    n, (g0, g1), w, top = len(q.objs), g['span'], 2.2, H + 2.1
+    street = LIGHT[name].get('street', ('#ffcf9a',))[0]
+    for x in (g0 - w, g1):
+        q.prism([(x, 0, z0 + .9), (x, top, z0 + .9 - top * th), (x, top, z1 - WALL['deep'] - .4), (x, 0, back - .5)], (w, 0, 0), 'greyDark', .05, 'pier')
+        q.box((x + w / 2, top - .9, z0 + .9 - (top - .9) * th + .1), (.7, .32, .2), 'amber', .02)
+    if not g.get('no'):
+        q.box(((g0 + g1) / 2, H + 1.2, z1 - WALL['deep'] / 2 - .2), (g1 - g0, 1.5, WALL['deep'] + .6), 'greyDark', .05, name='lintel')
+        lit = q.objs[n:]
+        M = kit_world(q)
+        o = lamp('POINT', 'gateglow', street, g.get('glow', 2600), M @ K.P(((g0 + g1) / 2, 3.4, back - 2.5)), M @ K.P((0, 0, 0)))
+        o.data.shadow_soft_size = .05
+        return lit
+    at = lambda y, out: z0 - y * th + out                                                    # 和墙面平行的面，out 往外几米
+    mid, door = (g0 + g1) / 2, top - 1.5
+    q.prism([(g0, door, at(door, .55)), (g0, top - .1, at(top - .1, .55)), (g0, top - .1, z1 - 3), (g0, door, z1 - 3)], (g1 - g0, 0, 0), 'greyDark', .05, 'lintel')
+    for i in range(5):                                                                       # 一排琥珀灯，嵌在横梁正面
+        q.box((g0 + (g1 - g0) * (i + .5) / 5, door + .7, at(door + .7, .58)), (.8, .26, .16), 'amber', .02)
+    ps = q.plate([(g0, 0, at(0, -.7)), (g1, 0, at(0, -.7)), (g1, door, at(door, -.7)), (g0, door, at(door, -.7))], (0, 0, -.6), 'greyDark', .04, [((g0, y, at(y, -.7)), (g1, y, at(y, -.7))) for y in (.95, door - .5)], .07, 'pitch', .25)
+    up = (0, 1, -th)
+    q.number(ps, g['no'], (mid, (door + .45) / 2, at((door + .45) / 2, -.7)), (1, 0, 0), up, g.get('size', 3.2), 'mark')
+    low = [p for p in ps if max(v.y for v in p.pts) < 1]
+    k = int((g1 - g0) / 1.1) + 2
+    q.stripes(low, (g0 - .6, 0, at(0, -.7)), (1, 0, 0), up, 1.1, .55, .55, k, .6, 'orangeSun')
+    lit = q.objs[n:]
+    M = kit_world(q)
+    lamp('SPOT', 'gatewash', street, g.get('wash', 900), M @ K.P((mid, top + .6, at(top, 5))), M @ K.P((mid, 2.2, at(2.2, -.7))), 95, .3)
+    return lit
+
+
+def kit_world(q):
+    bpy.context.view_layer.update()
+    return q.root.matrix_world.copy()
+
+
+def floor(bg, cam, center, az, name='dusk', plan=None):
+    """plan（C-293，全家福这类大场面用；不给就是展示台原来的样子）：at (右, 远) 墙脚原点、turn 墙转开几度、runs 每段墙沿墙从哪到哪（米）、stripes 橙条左脚的位置、lines 白线离墙几米、
+    gate {'span': [左, 右], 'no': 编号, 'wash': 照闸面的瓦数, 'glow': 门洞里的瓦数}（有 no = 关着的编号闸门，没有 = 敞开的门洞）。墙的倾角、厚薄、颜色、压顶、栏杆、补光都和展示台是同一份。
+    透明：一块只接影子的地。带背景：路面、白线，后面一段后倾的装甲墙（压顶、栏杆），相对镜头转开 WALL['turn'] 度，左端露出梯形断面；黄昏时画面外右侧有一座塔，硬边的影子斜切过墙和远处的地面。"""
     for o in [o for o in bpy.data.objects if o.get('floor')]:
         bpy.data.objects.remove(o)
     before = set(bpy.data.objects)
     me = bpy.data.meshes.new('ground')
-    s = 200
+    s = 500 if plan else 200
     me.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
     g = bpy.data.objects.new('ground', me)
     stage.objects.link(g)
@@ -227,39 +265,48 @@ def floor(bg, cam, center, az, name='dusk'):
         piv = Vector((0, WALL['far'], 0))                                                  # 车正后方墙脚上的一点：布景绕它转，墙上的东西在画面里的左右位置不变
         q.root.rotation_euler = (0, 0, az + turn)
         q.root.location = Matrix.Rotation(az, 3, 'Z') @ piv - Matrix.Rotation(az + turn, 3, 'Z') @ piv
+        if plan:
+            q.root.location, q.root.rotation_euler = K.P((plan['at'][0], 0, -plan['at'][1])), (0, 0, math.radians(plan['turn']))
         q.part('wall')
         # 布景坐标：x 沿墙往右，y 上，z 垂直墙面朝外
         L, H, th, E, deep = 90, WALL['h'], math.tan(math.radians(WALL['tilt'])), WALL['end'], WALL['deep']
-        z0 = -WALL['far']
+        z0 = 0.0 if plan else -WALL['far']
         z1 = z0 - H * th                                                                   # 墙顶比墙脚靠后：后倾
         wm = 'wallSun'                                                                     # 墙只用这一种固有色（ART-650）；背光和夜里不够亮的，靠下面那盏只照墙的补光
-        n0 = len(q.objs)
-        cuts = [((x, 0, z0), (x, H, z1)) for x in range(-42, 91, 6) if x > E + 1] + [((-L, H * t, z0 - H * t * th), (L, H * t, z0 - H * t * th)) for t in (.5,)]
-        ps = q.plate([(E, 0, z0), (L, 0, z0), (L, H, z1), (E, H, z1)], (0, -.4, -1.6), wm, .03, cuts, .07, 'greyDark', .25)
-        q.stripes(ps, (E - 1.1, 0, z0), (1, 0, 0), (0, H, z1 - z0), 8.2, 1.5, .9, 2, .5, 'orangeSun')
-        lit = q.objs[n0:]                                                                  # 只照墙的补光照这些：墙板和橙条、墙身、压顶、隔离墩
-        # 墙身是实心的梯形：前后两面都往里收，下宽上窄；左端一道略大一圈的端框，断面朝着镜头这一侧
+        lit = []                                                                           # 只照墙的补光照这些：墙板和橙条、墙身、压顶、隔离墩、闸墩
         back = z1 - deep - H * th
-        q.prism([(E, 0, z0 - .3), (E, H + .04, z1 - .3), (E, H + .04, z1 - deep), (E, 0, back)], (L - E, 0, 0), wm, .03, 'body')
-        lit.append(q.objs[-1])
-        q.prism([(E - .5, 0, z0 + .14), (E - .5, H + .69, z1 - .69 * th + .14), (E - .5, H + .69, z1 - deep - .1), (E - .5, 0, back - .24)], (.5, 0, 0), 'greyDark', .03, 'jamb')      # 端框用深灰：断面的梯形在暗天和亮墙之间都读得出，墙的左端也不会比车旁更亮
-        # 压顶：顺着墙面的坡接上去，和墙面齐平不外挑（ART-440），中间留一道 4 厘米的暗缝；上面是走道和栏杆
-        q.prism([(E, H + .05, z1 - .05 * th), (E, H + .69, z1 - .69 * th), (E, H + .69, z1 - deep), (E, H + .05, z1 - deep)], (L - E, 0, 0), wm, .03, 'cap')
-        lit.append(q.objs[-1])
-        for x in range(int(E) + 1, 46, 3):
-            q.pipe([(x, H + .69, z1 - .5), (x, H + 1.79, z1 - .5)], .045, 'gun', 0, 8, 'post')
-        for y in (1.25, 1.77):
-            q.pipe([(E + .2, H + y, z1 - .5), (L, H + y, z1 - .5)], .04, 'gun', 0, 8, 'rail')
+        for x0, x1 in plan['runs'] if plan else [(E, L)]:
+            n0 = len(q.objs)
+            cuts = [((x, 0, z0), (x, H, z1)) for x in range(-180, 181, 6) if x0 + 1 < x <= x1] + [((-L, H * t, z0 - H * t * th), (L, H * t, z0 - H * t * th)) for t in (.5,)]
+            ps = q.plate([(x0, 0, z0), (x1, 0, z0), (x1, H, z1), (x0, H, z1)], (0, -.4, -1.6), wm, .03, cuts, .07, 'greyDark', .25)
+            for x in [v for v in plan.get('stripes', []) if x0 <= v < x1 - 4] if plan else [E - 1.1]:
+                q.stripes(ps, (x, 0, z0), (1, 0, 0), (0, H, z1 - z0), 8.2, 1.5, .9, 2, .5, 'orangeSun')
+            # 墙身是实心的梯形：前后两面都往里收，下宽上窄；左端一道略大一圈的端框，断面朝着镜头这一侧
+            q.prism([(x0, 0, z0 - .3), (x0, H + .04, z1 - .3), (x0, H + .04, z1 - deep), (x0, 0, back)], (x1 - x0, 0, 0), wm, .03, 'body')
+            lit += q.objs[n0:]
+            if not plan:
+                q.prism([(E - .5, 0, z0 + .14), (E - .5, H + .69, z1 - .69 * th + .14), (E - .5, H + .69, z1 - deep - .1), (E - .5, 0, back - .24)], (.5, 0, 0), 'greyDark', .03, 'jamb')      # 端框用深灰：断面的梯形在暗天和亮墙之间都读得出，墙的左端也不会比车旁更亮
+            # 压顶：顺着墙面的坡接上去，和墙面齐平不外挑（ART-440），中间留一道 4 厘米的暗缝；上面是走道和栏杆
+            q.prism([(x0, H + .05, z1 - .05 * th), (x0, H + .69, z1 - .69 * th), (x0, H + .69, z1 - deep), (x0, H + .05, z1 - deep)], (x1 - x0, 0, 0), wm, .03, 'cap')
+            lit.append(q.objs[-1])
+            for x in range(int(x0) + 1, int(x1) if plan else 46, 3):
+                q.pipe([(x, H + .69, z1 - .5), (x, H + 1.79, z1 - .5)], .045, 'gun', 0, 8, 'post')
+            for y in (1.25, 1.77):
+                q.pipe([(x0 + .2, H + y, z1 - .5), (x1 if not plan else x1 - .2, H + y, z1 - .5)], .04, 'gun', 0, 8, 'rail')
+        if plan and plan.get('gate'):
+            lit += gate(q, plan['gate'], name, H, th, z0, z1, back)
         n1 = len(q.objs)
-        for x in range(2, 34, 7):                                                          # 隔离墩只放在塔影里：受光的墩会比车还亮，抢主角
+        for x in [] if plan else range(2, 34, 7):                                                          # 隔离墩只放在塔影里：受光的墩会比车还亮，抢主角
             q.box((x, .55, z0 + 1.6), (2.4, 1.1, .9), wm, .06)
             q.wedge([(x + i * 1.25, y, z0 + 1.6 + j * d) for i in (-1, 1) for j in (-1, 1) for y, d in ((0, .75), (.35, .7), (.5, .45))], wm, .03)
         lit += q.objs[n1:]
         q.part('road')
         flat = [K.Panel([Vector(p) for p in ((-70, 0, 40), (70, 0, 40), (70, 0, z0 + 3), (-70, 0, z0 + 3))], Vector((0, 1, 0)))]
-        for x in (-60, -44, -28, -12, 4, 20, 36):
-            q.band(flat, (x, 0, -6.4), (1, 0, 0), (0, 0, -1), 8, .34, 'line')
-        if name == 'dusk':
+        if plan:
+            flat = [K.Panel([Vector(p) for p in ((-200, 0, 150), (200, 0, 150), (200, 0, 1), (-200, 0, 1))], Vector((0, 1, 0)))]
+        for x, z in [(x, z) for z in plan.get('lines', []) for x in range(-96, 97, 16)] if plan else [(x, -6.4) for x in (-60, -44, -28, -12, 4, 20, 36)]:
+            q.band(flat, (x, 0, z), (1, 0, 0), (0, 0, -1), 8, .34, 'line')
+        if name == 'dusk' and not plan:
             # 画面外的塔：它的硬边影子从墙脚的 WALL['shade'] 处切上去，右边是暗的。塔本身镜头看不见。
             # 影子的边在墙面上斜 WALL['lean'] 度：墙后倾只给十几度，剩下的靠塔朝墙这一侧的边本身是斜的（a = 每升一米往左多少，由 lean 算出来）。
             sun = Matrix.Rotation(-(az + turn), 3, 'Z') @ skyward                          # 指向太阳的方向，换到布景坐标（x 右、y 上、z 朝外）

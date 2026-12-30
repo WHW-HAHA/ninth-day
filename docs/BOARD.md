@@ -23,7 +23,7 @@
 - C-288 已交，在审查页（136）。C-292 美洲火箭车、吉普的游戏低面数版（Opus，12:45 起，限 1 小时）：占 `src/art/make/rain-us.js`、`mule-us.js`、`mule.js`、`arsenal-truck.js` 和两个参数文件。C-294 欧洲直升机的游戏低面数版（Opus，12:45 起，限 1 小时）：占 `owl-ru.js`、`owl-arsenal.js`、`unit.owl.ru.json`
 - C-297 美洲坦克精细版，炮塔用用户选的乙（Opus，12:57 起，限 1 小时）：占新文件 `anvil_us_v8.py`；之后接主页、出游戏版、渲美洲全家福。C-296 美洲颜色三档在审查页（136），选定后改 `tokens.js` 七个色并重出美洲验收图和头像
 - C-283 军械页接上七件已交，在审查页。游戏模型都换完后重出底部按钮的小剪影（`src/portal/dossier/shapes.mjs`）
-- C-284 用户选甲「列阵」。C-293 精渲欧洲那张、三家摆位定稿（Opus，12:45 起，限 1 小时）：占 `src/portal/make/family.py`、`docs/play/draft/family/c293_*`；美洲等 C-291，亚洲等 137
+- C-293 全家福「列阵」亚洲、欧洲成品已交，在审查页（141）。同意后接进军械页（和 C-285 接入同一批文件，排在它后面）；美洲等 C-297，重跑办法在 C-293 报告里
 - C-281、C-282 亚洲四辆加细节：用户都同意了。C-295 一起换进军械页（Opus，12:44 起，限 1 小时）：占 `docs/play/assets/fine/` 四个文件、`export_fine.py`、`src/portal/dossier/` 里登记模型的几行
 - C-279、C-273 用户已同意。C-286 欧洲火箭车、吉普游戏版已交，在审查页（135）
 - C-285 展示页缩放和标尺：用户选乙「图纸标线」，默认打开。C-295 交了就派接入（C-298）：删掉甲那套，按 `.tmp/c285/patch.mjs` 接进 stage、main、fine 和 portal-check；等 C-295 交了再动（同一批文件）

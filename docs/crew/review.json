@@ -1,5 +1,35 @@
 [
   {
+    "id": "family-293",
+    "title": "全家福「列阵」：亚洲、欧洲成品",
+    "what": "照你选的甲重新排：坦克当主角，小队站在前面的灯圈里，后面的车前后拉开，直升机在上方，墙上闸门刷了编号。美洲先放一张低清预览，等坦克新炮塔做好再出成品。",
+    "pics": [
+      {
+        "f": "docs/play/draft/family/c293_v1_cn_1920.webp",
+        "cap": "亚洲"
+      },
+      {
+        "f": "docs/play/draft/family/c293_v1_eu_1920.webp",
+        "cap": "欧洲"
+      },
+      {
+        "f": "docs/play/draft/family/c293_v1_three.jpg",
+        "cap": "三家放一起（美洲是预览）"
+      },
+      {
+        "f": "docs/play/draft/family/c293_v1_before_after.jpg",
+        "cap": "小样和成品对比"
+      },
+      {
+        "f": "docs/play/draft/family/c293_v1_phone_shifted.jpg",
+        "cap": "手机上的取景"
+      }
+    ],
+    "state": "推荐同意，然后接进军械页，每个联邦一张。",
+    "note": "亚洲直升机的发射箱从正面远看像一个十字，介意的话写在意见里。闸门编号 03 是随手取的。",
+    "pend": "141"
+  },
+  {
     "id": "works-line-290",
     "title": "坦克总装线：加长到 14 个工位，能拖动、缩放",
     "what": "照你说的做：轮子一只一只装，炮塔和装甲分块装，倒数第三步才涂装，再喷白条编号，最后点灯下线。每个工位 24 秒，一辆车走完 5 分半。先看录像。想自己拖：双击 E:\\last-street\\docs\\play\\draft\\works\\c290_mock\\index.html。",
