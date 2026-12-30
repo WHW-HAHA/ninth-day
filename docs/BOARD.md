@@ -9,7 +9,7 @@
 用户在审查页同意五件（91、弹药、游戏五种车、残血红、五件精细装甲），直升机要减薄或加大旋翼。
 - 改 `tools/crew/review.html` 后必跑 `node .tmp/crew/peek.mjs`，看真页面开得出来再提交
 - C-244 精细士兵：已交，等用户点（94）。`kit.py` 等建模的几件交完再改（D-097）
-- 欧、美地面车：欧洲四件都同意；美洲步兵车、火箭车造型同意（114），坦克等用户看 119。C-276 美洲五件换沙黄重渲（Opus）：占 `src/portal/make/{anvil,herd,rain,mule}_us.py`、`owl_us_v1.py`
+- 欧、美地面车：欧洲四件都同意；美洲步兵车、火箭车造型同意（114），坦克炮塔用户要重建（119），C-277 出两个白模（Fable）：占新文件 `anvil_us_clay_v5.py`。C-276 美洲四件换沙黄重渲（Opus）：占 `src/portal/make/{herd,rain,mule}_us.py`、`owl_us_v1.py`
 - C-247 直升机白模：用户都同意，不对换。C-255 欧洲型精细版：用户同意（103），接主页前 glb 要从 469 KB 减；C-256 美洲型精做（Fable）：占 `owl_us_v1.py`
 - C-249 墙和闸门照片：已收 40 张
 - C-254 奔袭者主页精细版：用户同意（113）。C-273 游戏低面数版（Opus）：占 `src/art/make/` 里的奔袭者
@@ -22,7 +22,7 @@
 - C-263 产线第一张图：用户同意（112）。C-274 做会动的坦克线（Opus）：占 `src/portal/make/works/`、`src/forge/`
 - C-267 底色小样：欧洲蓝灰、美洲沙黄都定了。C-268 游戏里的底色和士兵衣服（Opus）：占 `src/art/tokens.js`、士兵的造型文件和头像
 - C-271 欧洲旗：用户选丙，已换
-- 下一个 CHANGELOG 编号 C-277。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
+- 下一个 CHANGELOG 编号 C-278。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 
