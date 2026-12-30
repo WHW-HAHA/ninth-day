@@ -9,7 +9,6 @@
 | 编号 | 什么活 | 占着的文件 |
 |---|---|---|
 | C-308 | 高楼、空中连廊盖住小队周围街面时变透明 | `src/game/glass-pass.js`、`look.js`、`city-world.js`、`block-world.js`、`tools/glass-check.mjs`、`house-check.mjs` |
-| C-309 | 呼叫卡和技能图标去卡通，先出三个方向的小样 | 只写 `docs/play/draft/icons/`、`.tmp/c309/` |
 | C-310 | 三只精细行尸，照奔袭者的精细程度；之后接进档案收录页，身后 33 只（用户选甲） | `src/portal/make/horde/husk_v2.py`（新）、`docs/play/draft/horde/` |
 | C-311 | 第八街区教学五步做完当场全部解锁（用户选乙），所有载具都能叫 | `src/portal/main.js` 和它的文案、`src/game/{session,callin,support-aim,works,start,text}.js`、`src/sim/{sim,teach}.js` |
 | C-312 | 地面补给点平时闭合，进圈升起，升好才补给 | `src/game/{depots,rack,ammo}.js`、`src/sim/{supply,bots}.js`、`src/shared/constants.js`、`tools/depot-check.mjs` |
