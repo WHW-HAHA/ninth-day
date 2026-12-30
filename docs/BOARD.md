@@ -29,7 +29,7 @@
 - C-267 底色小样：欧洲蓝灰、美洲沙黄都定了。C-268 游戏里的底色已交，欧洲用户选了更灰的乙，已换（头像和验收图等 C-279 交了一起重出）
 - C-271 欧洲旗：用户选丙，已换
 - C-278 背景音效试听小样已交，在审查页。选定后接进主页、`src/forge`、`src/audio/director.js`（警报已提交，文件空着）；接入时删掉作废的塔声录音，天亮后没声音的老毛病一起补上
-- **流程优化四条（用户 12-30 同意）**：1、2、4 已写进 `PROCESS.md`、`nd-art`、`REVIEW.md`、`PENDING.md`、`HANDOVER.md`；3 是 C-305（Opus，14:01 起，限 40 分钟），占五个旧 skill 目录：
+- **流程优化四条（用户 12-30 同意）**：1、2、4 已写进 `PROCESS.md`、`nd-art`、`REVIEW.md`、`PENDING.md`、`HANDOVER.md`；3 已做完（C-305，151.9 → 19.4 KB）：
   1. 每攒 3 件通过的就合并、跑整套检查、更新测试版，不再攒到几十次提交（写进 `PROCESS.md` 6.7）
   2. 送审前必出「游戏里（或别的页面里）和展示页」同光并排图，并量漆面的亮度和饱和度；大造型先定比例再做细节（写进 `nd-art`、`REVIEW.md` A8e、任务书模板）
   3. 五个旧 skill（`ls-art-style`、`ls-portal`、`ls-scene-design`、`ls-ui-design`、`ls-unit-design`）只留做法、预算、检查命令，原文存成同目录 `reference.md`

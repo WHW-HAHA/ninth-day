@@ -85,6 +85,16 @@
 
 ## 记录
 
+### C-305 五个旧 skill 改成一页短版，原文存档
+- 时间：2026-12-30 14:05　谁做的：Opus agent　状态：主会话验收
+- 改了：ls-art-style、ls-portal、ls-scene-design、ls-ui-design、ls-unit-design 的 SKILL.md 从共 151.9 KB 减到 19.4 KB，每份正文 37 到 45 行。只留先读什么、硬规矩、预算、检查命令、「要做什么看哪一节」的目录，和「已经不算数的」清单。
+- 加了：五份 reference.md，是原文，一字不差。
+- 改了：和 ART.md、REVIEW.md、CLAUDE.md 冲突的旧话，短版写新的（淡玻璃让开视线、队友圈骨白、三个联邦的底色、单位三角形近 1300 远 700）。
+- 怎么确认的：reference.md 和版本库里的旧 SKILL.md 逐字比对无差别；别处引用的小节名都查得到，只有 CHANGELOG 里旧名「军械体系」对应现在的「军械：三个联邦」。
+- 没确认的：命令没有重新跑；门户的六盏灯和罗马数字、夜里亮度数字在第九日里还用不用，等主会话定。
+- 文件：.claude/skills/ls-{art-style,portal,scene-design,ui-design,unit-design}/SKILL.md、reference.md
+- 提交：
+
 ### C-304 档案收录里的奔袭者换成精细模型，这一件改用「夜」展示台
 - 时间：2026-12-30　谁做的：Opus agent　状态：待用户看图
 - 加了：`walker.js`（39 KB，打开档案收录才下载），只替换最前面那只奔袭者，其余 33 只行尸仍是游戏模型；标尺写「站直身高 1.90 米」；`portal-check` 的 `close` 段加奔袭者检查

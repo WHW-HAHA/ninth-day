@@ -79,18 +79,18 @@
 | 三张图（第八街区训练、上海、东京）的布局、地标、预算，三种变异兽 | `docs/design/CITIES.md` |
 | 玩法、数值、单位、关卡 | `docs/design/GDD.md`（附录 B、C 覆盖正文里冲突的内容） |
 | 程序结构、同步协议、接口 | `docs/design/TECH.md` |
-| 整体美术风格、光、颜色、画质档 | `.claude/skills/ls-art-style/SKILL.md` |
+| 画面的性能预算、画质档、镜头、验收图 | `.claude/skills/ls-art-style/SKILL.md` |
 | 操作、开火、弹道阻挡、击杀反馈的通用规则 | `.claude/skills/ls-combat/SKILL.md` |
-| 单位和敌人怎么设计 | `.claude/skills/ls-unit-design/SKILL.md` |
-| 街区、建筑、地标、破坏 | `.claude/skills/ls-scene-design/SKILL.md` |
-| 界面、触屏、小地图、卡片 | `.claude/skills/ls-ui-design/SKILL.md` |
-| 门户页（地球、城市卡、训练入口、档案）的样子、文案、检查 | `.claude/skills/ls-portal/SKILL.md` |
+| 单位和敌人的做法、三角形预算、不能改的名字 | `.claude/skills/ls-unit-design/SKILL.md` |
+| 街区、建筑、破坏的做法和预算 | `.claude/skills/ls-scene-design/SKILL.md` |
+| 对局界面的做法：布局、触屏、字体打包 | `.claude/skills/ls-ui-design/SKILL.md` |
+| 门户页的做法：断点、文案和数字的规矩、检查 | `.claude/skills/ls-portal/SKILL.md` |
 | 弹道、爆炸、音效 | `.claude/skills/ls-fx-audio/SKILL.md` |
 | 素材怎么登记、调、烘焙、验收 | `.claude/skills/ls-assets/SKILL.md` |
 | 做过什么、改过什么 | `docs/CHANGELOG.md` |
 | 给 reviewer 的入口、状态表、三份指南（游戏设计 / 美术和故事 / 优化） | `docs/for-review/README.md` |
 
-上表里 `WORLD.md`、`EXPANSION.md`、`STYLE.md`、`CITIES.md` 和五个旧风格 skill 是末街时期的：讲样子和旧设定（天算、静默塔）的部分作废，做法、预算、检查命令仍然有效。
+上表里 `WORLD.md`、`EXPANSION.md`、`STYLE.md`、`CITIES.md` 和五个旧风格 skill 是末街时期的：讲样子和旧设定（天算、静默塔）的部分作废，做法、预算、检查命令仍然有效。五个旧 skill 已压成一页（用户 12-30 同意），原文在各自目录的 `reference.md`。
 
 ## 硬性要求
 
