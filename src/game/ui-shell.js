@@ -8,7 +8,7 @@ import { badge, where } from './ui-frame.js';
 /** { city, name, sub, no, roman, mark (a colour), arsenal }: city= and arsenal= of the address; block 8 and no arsenal when they are missing. */
 export const PLACE = where(T, new URLSearchParams(location.search));
 /** The night this page was opened in: the same number as the portal's. */
-const NIGHT = night(Date.now());
+export const NIGHT = night(Date.now());
 const $ = id => document.getElementById(id), put = (id, v) => { const e = $(id); if (e) e.textContent = v; };
 
 function fonts() {

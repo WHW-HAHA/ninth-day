@@ -1,5 +1,32 @@
 [
   {
+    "id": "squad-ratio",
+    "title": "主页精细士兵：头和身体的比例选哪种（小样）",
+    "what": "只管主页的精细版，游戏里的士兵不变。上面照你以前定的游戏比例，头盔大；下面是真人比例，头盔小、腿长。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/c240_with_anvil_compare_v1.jpg",
+        "cap": "和你喜欢的坦克站在一起：上照游戏比例，下真人比例"
+      },
+      {
+        "f": "docs/play/draft/blender/c240_clay_ratios_v1.jpg",
+        "cap": "灰模对照：上照游戏比例，下真人比例"
+      },
+      {
+        "f": "docs/play/draft/blender/c240_squad_real_v1.jpg",
+        "cap": "真人比例近看"
+      },
+      {
+        "f": "docs/play/draft/blender/c240_squad_spec_v1.jpg",
+        "cap": "游戏比例近看"
+      }
+    ],
+    "state": "小样，还没精做，这一版美术评审还没看",
+    "note": "推荐真人比例：头盔大的那版站在坦克旁边像玩具。点「同意」就是用真人比例；想要和游戏里一样，写一句「照游戏」。",
+    "pend": "91",
+    "model": true
+  },
+  {
     "id": "cover",
     "title": "主页封面大图（已接进主页）",
     "what": "黄昏的东京外墙：08 号闸门、车队、远处的东京塔和雪山，墙外是尸潮和方碑。第一版太黑，照你给的母版重打了光。",

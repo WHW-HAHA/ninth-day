@@ -2,7 +2,7 @@
 // The shapes are made in src/art/make/ from assets/params/ and arrive baked (src/art/baked.js); this file gives them life: parts, poses, muzzles.
 // Each function returns a THREE.Group; moving parts are in group.userData.parts (rest position in part.userData.p0 / r0).
 import * as THREE from 'three';
-import { MAT, clock, stamp, thing as prop } from './kit.js';
+import { MAT, clock, stamp } from './kit.js';
 import { look } from './look.js';
 import { layout as L } from '../shared/layout.js';
 import { proto } from '../art/baked.js';
@@ -220,16 +220,16 @@ const STATES = { ok: 0, hurt: 1, broken: 2 };
 /** nd：第八街区黄昏的那一版，隔离墩刷双道橙斜条（ART-321）。 */
 export function barricade(w = 18, nd = false) {
   const G = new THREE.Group(), made = {}, u = G.userData; u.parts = {};
-  u.setState = name => { const i = STATES[name]; made[name] ??= (() => { const g = prop(proto('prop.barricade', nd ? { w, st: i, nd: 1 } : { w, st: i })); G.add(g); return g; })(); for (const n in made) made[n].visible = n === name; u.state = name; u.body = made[name].userData.body; u.tris = made[name].userData.tris; u.fxTris = made[name].userData.fxTris; };
+  u.setState = name => { const i = STATES[name]; made[name] ??= (() => { const g = stamp(proto('prop.barricade', nd ? { w, st: i, nd: 1 } : { w, st: i })); G.add(g); return g; })(); for (const n in made) made[n].visible = n === name; u.state = name; u.body = made[name].userData.body; u.tris = made[name].userData.tris; u.fxTris = made[name].userData.fxTris; };
   u.setState('ok'); return G;
 }
 
 /* ================= one stretch of a heap across a street; st: 1 battered ================= */
-export const roadblock = st => prop(proto('prop.roadblock', { st }));
+export const roadblock = st => stamp(proto('prop.roadblock', { st }));
 
 /* ================= relay box ================= */
 export function relay() {
-  const G = prop(proto('prop.relay')), u = G.userData, P = u.parts; let lit = true;
+  const G = stamp(proto('prop.relay')), u = G.userData, P = u.parts; let lit = true;
   u.setLit = v => { lit = v; P.lit.scale.setScalar(v ? 1 : .0001); P.dark.scale.setScalar(v ? .0001 : 1); };
   u.tick = t => { if (!lit) P.dark.scale.setScalar(Math.max(.0001, ease((Math.sin(t * PI * 1.25) + .55) * 2))); };                                              // slow red blink, one every 1.6 s
   u.setLit(true); return G;

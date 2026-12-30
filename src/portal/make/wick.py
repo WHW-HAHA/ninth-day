@@ -1,6 +1,7 @@
-# 灯芯小队 · 主页精细版（规格单 docs/design/ninth-day/specs/human-units/soldiers-v1.md 第 4.3、9 节，S6，C-237）：亚洲型四人加无人机。
+# 灯芯小队 · 主页精细版（规格单 docs/design/ninth-day/specs/human-units/soldiers-v1.md 第 4.3、9 节，S6，C-237；C-240 加比例开关，上一版存在 wick_v1.py）：亚洲型四人加无人机。
 # 小样阶段：造型到位的灰模和一张上色图，没接主页。和游戏里的 src/art/make/wick-troop.js 是同一支队伍：四个大件（圆弹鼓、斜背长筒、头上一块板、比肩宽的浅色箱）位置和朝向照它。
-# 比例不照游戏：游戏为了俯视认得出放大了头盔和枪；这里是真人比例，1.80 米、7.5 头身，枪 0.9 米上下。
+# 比例有两套，任务文件后面加 --ratio spec（默认，照规格单第 32 行和游戏版：盔占 1/6、肩高 72%、胯 47.5%、衣摆以下 44%、枪 ×1.15）或 --ratio real（C-237 的真人比例）。
+# 两套总高一样，只有 RATIOS 里的数不同；零件照旧写真人比例的局部坐标，躯干整个往下挪，头、盔、枪在自己的坐标里放大，所以背具、护具、手自己跟着走。选哪套由用户定。
 # 坐标同 kit.py（米；y 上、z 朝前）。人脸朝 +z 时 +x 是他的左手边。机枪和游戏一样在 +x 那一侧。
 # 人是「先摆骨头再长肉」：髋、膝、踝、肩、肘、腕由 ik() 算出来，衣服是一圈圈多边形沿骨头放样（limb、loft），所以改姿势只改 POSE 里的数，不用重捏。
 # 两种用法：stage.py 当普通模型用（build(k)；WICK=tank 时把铁砧也摆进来）；或直接 blender -P wick.py -- 任务.json 出灰模和剪影的格子。
@@ -25,9 +26,19 @@ TAU = math.tau
 SKIN = {
     'w.cloth': ('uniformOlive', '#52543b', .95, 0, 'plain'), 'w.dark': ('uniformOliveDark', '#363829', .95, 0, 'plain'), 'w.helm': ('helmetOlive', '#7b7e60', .85, 0, 'paint'),
     'w.plate': ('gunmetal', '#3a3f41', .7, 0, 'paint'), 'w.gun': ('gunmetal', '#2b3033', .5, .35, 'metal'), 'w.boot': ('hullDeep', '#262b28', .85, 0, 'plain'),
-    'w.white': ('infMedicHelm', '#a19d8f', .85, 0, 'paint'), 'w.face': (None, '#7b6757', .8, 0, 'plain'), 'w.hole': ('pitch', '#0d0f10', .9, 0, 'plain'),
-    'w.team': (None, '#d8681c', .85, 0, 'plain'), 'w.brass': (None, '#4f4029', .62, .3, 'plain'), 'w.lens': ('glassDark', '#11181c', .1, 0, 'plain'),
+    'w.white': ('infMedicHelm', '#a19d8f', .85, 0, 'paint'), 'w.face': (None, '#a88468', .8, 0, 'plain'), 'w.hole': ('pitch', '#0d0f10', .9, 0, 'plain'),
+    'w.brass': (None, '#4f4029', .62, .3, 'plain'), 'w.lens': ('glassDark', '#11181c', .1, 0, 'plain'),
 }
+
+# down 躯干（连骨盆、背具）往下挪多少；hip 髋关节在骨盆坐标里的高度；thigh、shin 两节腿骨；hem 衣摆底边；
+# top 盔顶；helm 盔的宽、高、长放大几倍；face 脸放大几倍、eye 眼睛放到多高（贴着盔檐下面）；gun 枪放大几倍；back 头大了以后，挨着后脑的背具往后让多少
+RATIOS = {
+    'real': {'down': 0, 'hip': .93, 'thigh': .42, 'shin': .418, 'hem': .80, 'top': 1.86, 'helm': (1, 1, 1), 'face': 1, 'eye': 1.68, 'gun': 1, 'back': 0},
+    'spec': {'down': -.09, 'hip': .973, 'thigh': .418, 'shin': .372, 'hem': .90, 'top': 1.95, 'helm': (1.39, 1.48, 1.3), 'face': 1.35, 'eye': 1.69, 'gun': 1.15, 'back': .06},
+}
+RATIO = sys.argv[sys.argv.index('--ratio') + 1] if '--ratio' in sys.argv else 'spec'
+RT = RATIOS[RATIO]
+MISS = []                                                                                   # ik 够不着时差多少米：手脚和胳膊腿脱开就会记在这里
 
 
 def skins(k):
@@ -67,6 +78,8 @@ def ik(a, c, l1, l2, pole):
     """两节骨头：a 到 c，中间那一节（肘、膝）朝 pole 鼓。够不着就伸直。"""
     d = c - a
     L = min(d.length, (l1 + l2) * .999)
+    if d.length - L > .002:
+        MISS.append(round(d.length - L, 3))
     d.normalize()
     x = (l1 * l1 - l2 * l2 + L * L) / (2 * L)
     p = pole - d * pole.dot(d)
@@ -117,13 +130,17 @@ class Man:
     def __init__(self, k, name, pos, yaw, pose, seed):
         self.k, self.name, self.pose, self.rnd = k, name, pose, random.Random(seed)
         self.G = Matrix.Translation(pos) @ Matrix.Rotation(yaw, 4, 'Y')
+        self.B = self.G @ Matrix.Translation((0, RT['down'], 0))                             # 和 G 同朝向，跟着躯干的高度走；脚用 G，身上的东西用 B
         k.part(name, pos)
         px, py, pz = pose.get('pelvis', (0, 0, 0))
-        self.P = self.G @ Matrix.Translation((px, .95 + py, pz)) @ Matrix.Rotation(pose.get('hipyaw', 0), 4, 'Y') @ Matrix.Rotation(pose.get('hiproll', 0), 4, 'Z') @ Matrix.Translation((0, -.95, 0))
+        self.P = self.B @ Matrix.Translation((px, .95 + py, pz)) @ Matrix.Rotation(pose.get('hipyaw', 0), 4, 'Y') @ Matrix.Rotation(pose.get('hiproll', 0), 4, 'Z') @ Matrix.Translation((0, -.95, 0))
         tp, ty, tr = pose.get('torso', (0, 0, 0))
         self.T = self.P @ Matrix.Translation((0, 1.02, 0)) @ Matrix.Rotation(ty, 4, 'Y') @ Matrix.Rotation(tp, 4, 'X') @ Matrix.Rotation(tr, 4, 'Z') @ Matrix.Translation((0, -1.02, 0))
         hp, hy, hr = pose.get('head', (0, 0, 0))
         self.H = self.T @ Matrix.Translation((0, 1.52, -.01)) @ Matrix.Rotation(hy, 4, 'Y') @ Matrix.Rotation(hp, 4, 'X') @ Matrix.Rotation(hr, 4, 'Z') @ Matrix.Translation((0, -1.54, .01))
+        (a, b, c), f = RT['helm'], RT['face']
+        self.HH = self.H @ Matrix.Translation((0, RT['top'], 0)) @ Matrix.Diagonal((a, b, c, 1)) @ Matrix.Translation((0, -1.86, 0))
+        self.HF = self.H @ Matrix.Translation((0, RT['eye'], 0)) @ Matrix.Scale(f, 4) @ Matrix.Translation((0, -1.68, 0))
         self.wide = pose.get('wide', 1)
 
     # 局部坐标里的零件
@@ -144,7 +161,8 @@ class Man:
         return self.prism(M, [(a, y, z) for z, y in prof], (b - a, 0, 0), mat, bevel, name)
 
     def lathe(self, M, at, ax, prof, mat, n=12, smooth=0, **o):
-        return self.k.lathe(M @ V(at), M.to_3x3() @ V(ax), prof, mat, n, smooth=smooth, **o)
+        s = M.to_3x3().col[2].length                                                        # 坐标系放大了（枪 ×1.15），半径和长度跟着放大
+        return self.k.lathe(M @ V(at), M.to_3x3() @ V(ax), [(a * s, b * s) for a, b in prof], mat, n, smooth=smooth, **o)
 
     def rings(self, M, rows, mat, n=12, e=2.5, jit=0, **o):
         """一摞水平的圈：[(y, 半宽, 前, 后[, 往前挪])…]"""
@@ -218,10 +236,10 @@ class Man:
     def leg(self, s, foot, toe, pole=(0, 0, 1), heel=0):
         """foot：脚踝在地上的位置 (x, z)；toe：脚尖外撇多少弧度；heel：脚跟抬起。"""
         k, w = self.k, 1 + (self.wide - 1) * .5
-        a = self.P @ V((s * .098 * w, .93, 0))
+        a = self.P @ V((s * .098 * w, RT['hip'], 0))
         an = self.G @ V((foot[0], .105 + heel, foot[1]))
         fwd = self.G.to_3x3() @ V((math.sin(toe), 0, math.cos(toe)))
-        b, c = ik(a, an, .42, .418, fwd + self.G.to_3x3() @ V((s * .12, 0, 0)))
+        b, c = ik(a, an, RT['thigh'], RT['shin'], fwd + self.G.to_3x3() @ V((s * .12, 0, 0)))
         L = Limb(a, b, c, fwd, .12)
         j = .03
         R = lambda u, x, f, q: L.ring(u, x * w, f * w, q * w, 8, 2.5, j, self.rnd)
@@ -255,7 +273,8 @@ class Man:
     # ---------- 躯干和头 ----------
     def torso(self):
         k, T, P, w = self.k, self.T, self.P, self.wide
-        self.rings(P, [(.80, .15, .1, .115), (.84, .18, .125, .14), (.9, .182, .128, .14), (.97, .17, .12, .125), (1.02, .158, .112, .11)], 'w.cloth', 12, 2.6, .018, wide=w, name='skirt')
+        h = lambda y: .97 - (.97 - y) * (.97 - RT['hem']) / .17
+        self.rings(P, [(h(.80), .15, .1, .115), (h(.84), .18, .125, .14), (h(.9), .182, .128, .14), (.97, .17, .12, .125), (1.02, .158, .112, .11)], 'w.cloth', 12, 2.6, .018, wide=w, name='skirt')
         self.rings(T, [(1.0, .155, .108, .105), (1.12, .165, .115, .112), (1.26, .185, .128, .125), (1.37, .192, .122, .13), (1.43, .172, .1, .115), (1.475, .105, .068, .09), (1.51, .07, .058, .07)], 'w.cloth', 12, 2.6, .015, wide=w, name='jacket')
         # 防弹背心：深一档的布，比上衣鼓出一圈；领口斜着收
         self.rings(T, [(1.045, .165, .12, .118), (1.05, .176, .132, .128), (1.2, .188, .146, .14), (1.33, .186, .15, .146), (1.395, .155, .14, .138), (1.4, .14, .125, .125)], 'w.dark', 12, 3.0, 0, wide=w, name='vest')
@@ -280,15 +299,16 @@ class Man:
         self.rings(T, [(1.455, .1, .082, .1), (1.505, .096, .09, .096), (1.55, .086, .086, .088), (1.552, .07, .07, .07)], 'w.cloth', 10, 2.3, .02, name='collar')
 
     def head(self, helm='w.helm'):
-        k, H = self.k, self.H
-        self.rings(H, [(1.46, .066, .062, .07, -.005), (1.53, .061, .064, .066), (1.555, .05, .092, .062), (1.578, .056, .103, .07), (1.615, .069, .102, .085), (1.65, .073, .103, .092), (1.662, .068, .096, .088)], 'w.dark', 10, 2.3, .01, name='gaiter')      # 脖套拉到鼻梁
-        self.rings(H, [(1.64, .068, .092, .088), (1.68, .074, .092, .096), (1.72, .076, .098, .1), (1.76, .07, .09, .09)], 'w.face', 10, 2.3, name='face')
+        k, H = self.k, self.HF
+        self.rings(H, [(1.46, .066, .062, .07, -.005), (1.53, .061, .064, .066), (1.555, .05, .092, .062), (1.578, .056, .103, .07), (1.612, .069, .102, .085), (1.638, .073, .102, .092), (1.646, .068, .094, .088)], 'w.dark', 10, 2.3, .01, name='gaiter')      # 脖套拉到鼻尖，上面露出鼻梁、眼睛和眉骨（ART-863）
+        self.rings(H, [(1.63, .068, .092, .088), (1.68, .074, .092, .096), (1.72, .076, .098, .1), (1.76, .07, .09, .09)], 'w.face', 10, 2.3, name='face')
         self.wedge(H, [(-.012, 1.64, .1), (.012, 1.64, .1), (0, 1.642, .122), (-.008, 1.695, .092), (.008, 1.695, .092), (0, 1.69, .102)], 'w.face', 0, 'nose')
-        self.wedge(H, [(x, y, z) for x in (-.017, .017) for y, z in ((1.6, .1), (1.655, .1), (1.65, .118))] + [(0, 1.645, .128), (0, 1.61, .116)], 'w.dark', 0, 'gaiter.nose')
+        self.wedge(H, [(x, y, z) for x in (-.017, .017) for y, z in ((1.59, .1), (1.64, .1), (1.636, .118))] + [(0, 1.634, .128), (0, 1.6, .116)], 'w.dark', 0, 'gaiter.nose')
         for s in S:
-            self.wedge(H, [(s * x, y, z) for x, y, z in ((.014, 1.676, .096), (.05, 1.673, .083), (.05, 1.687, .084), (.014, 1.688, .097), (.03, 1.68, .08))], 'w.hole', 0, 'eye')
+            self.wedge(H, [(s * x, y, z) for x, y, z in ((.017, 1.677, .096), (.046, 1.675, .085), (.046, 1.685, .086), (.017, 1.687, .097), (.03, 1.68, .08))], 'w.hole', 0, 'eye')
             self.wedge(H, [(s * x, y, z) for x, y, z in ((.008, 1.69, .096), (.056, 1.69, .08), (.054, 1.712, .088), (.01, 1.712, .102), (.03, 1.698, .101))], 'w.face', 0, 'brow')
         # 圆盔带一圈窄檐：前高后低，两侧盖住耳朵
+        H = self.HH
         def R(w, f, b, yf, ys, yb):
             out = []
             for x, z in oval(w, f, b, 12, 2.25):
@@ -300,15 +320,10 @@ class Man:
         loft(k, [R(.1, .114, .117, 1.727, 1.686, 1.664), R(.095, .108, .11, 1.77, 1.75, 1.74)], 'w.hole', 'helmet.in', (False, True))
         for s in S:                                                                         # 侧面导轨、下颌带
             self.wedge(H, [(s * x, y, z) for x in (.108, .124) for y, z in ((1.732, .045), (1.752, .045), (1.72, -.06), (1.745, -.06))], 'w.plate', .006, 'rail')
-            self.strap(H, [(s * .092, 1.70, .02), (s * .083, 1.63, .035), (s * .058, 1.575, .07), (0, 1.553, .085)], (0, 1.62, 0), .016, .006, 'w.boot', 'chin')
+            self.strap(self.HF, [(s * .092, 1.70, .02), (s * .083, 1.63, .035), (s * .058, 1.575, .07), (0, 1.553, .085)], (0, 1.62, 0), .016, .006, 'w.boot', 'chin')
         self.box(H, (0, 1.735, -.142), (.075, .05, .03), 'w.plate', .01, name='helm.box')
         self.box(H, (.093, 1.79, .085), (.036, .034, .05), 'w.plate', .008, name='helm.lamp')
         self.box(H, (.093, 1.79, .112), (.022, .02, .008), 'amber', 0, name='helm.light')
-
-    def team(self, s=1):
-        """队伍识别橙：左肩的背带上套一小片，全身只有这一处。"""
-        a, b = V((s * .135, 1.465, .085)), V((s * .15, 1.37, .128))
-        self.strap(self.T, [a.lerp(b, .1), a.lerp(b, .62)], (s * .09, 1.32, 0), .054, .025, 'w.team', 'team')
 
     def lantern(self, M, c):
         """包上的一盏小提灯：琥珀。"""
@@ -328,7 +343,7 @@ class Man:
         """M：原点在握把顶，z 朝枪口，y 朝上。全长 0.93（short 减去一截）。不是任何现成的型号：机匣和护木是一整块折角的壳，枪托是斜切的一块。"""
         G, D = 'w.gun', 'w.plate'
         e = .6 - short
-        M = M @ Matrix.Diagonal((1.22, 1.06, 1, 1))
+        M = M @ Matrix.Diagonal((1.22, 1.06, 1, 1))                                         # 大小由 M 带进来（big()）
         self.side(M, [(-.12, .0), (.03, -.024), (.2, -.024), (.24, 0), (.27, .012), (.27, .06), (.22, .082), (-.06, .082), (-.12, .062)], .0255, G, .012, 'receiver')
         self.side(M, [(.262, -.004), (e - .03, .004), (e, .02), (e, .058), (e - .02, .072), (.262, .078)], .0235, D, .012, 'handguard')
         for s in S:
@@ -356,14 +371,29 @@ def sling(m, pts, core=(0, 1.3, 0)):
     m.strap(m.T, pts, core, .034, .009, 'w.boot', 'sling')
 
 
+def big(M):
+    """枪的坐标系按比例放大，原点（握把）不动。"""
+    return M @ Matrix.Scale(RT['gun'], 4)
+
+
+def hang(m, g, up, down):
+    """挂枪的背带（ART-863）：枪托环 → up 这几个点翻过肩；护木环 → down 这几个点绕到腋下。浅一档的织带，压在深色背心上看得见；两头各一只扣环。"""
+    T, back = m.T, m.T.inverted()
+    for at, pts, core in (((0, -.045, -.3), up, (0, 1.3, 0)), ((0, .0, .47), down, (0, 1.0, 0))):
+        a = g @ V(at)
+        m.strap(T, [back @ a, *pts], core, .038, .009, 'w.helm', 'sling')
+        m.box(g, at, (.066, .03, .034), 'w.plate', .006, name='sling.ring')
+
+
 def gunner(k, pos, yaw):
     """机枪手：背架上一只圆弹鼓，转管机枪挂在腰侧、枪口朝前下方，一条供弹槽从鼓接到枪。"""
     m = Man(k, 'm0', pos, yaw, {'pelvis': (-.02, -.028, 0), 'hipyaw': .1, 'torso': (.06, .3, -.03), 'head': (.1, -.36, .02), 'wide': 1.09}, 3)
-    m.torso(); m.head(); m.team(); m.packstraps(-.16)
+    m.torso(); m.head(); m.packstraps(-.16)
     m.leg(1, (.2, .13), .28); m.leg(-1, (-.2, -.1), -.42)
     G, D = 'w.gun', 'w.plate'
     # 枪：原点在后握把
-    g = m.G @ frame((.295, .985, .05), (-.05, -.2, 1), (0, 1, 0))
+    g = big(m.B @ frame((.295, .985, .05), (-.05, -.2, 1), (0, 1, 0)))
+    u, bk = RT['gun'], RT['back']
     m.side(g, [(.05, -.1), (.36, -.1), (.42, -.065), (.42, .07), (.37, .1), (.1, .1), (.05, .065)], .075, D, .03, 'gat.body')
     m.side(g, [(.1, -.075), (.33, -.075), (.36, -.05), (.36, .045), (.1, .045)], (.07, .092), G, .02, 'gat.side')
     m.side(g, [(.12, .095), (.32, .095), (.29, .15), (.14, .15)], .045, G, .02, 'gat.motor')
@@ -379,13 +409,13 @@ def gunner(k, pos, yaw):
     m.side(g, [(-.062, .03), (-.022, .02), (-.03, -.11), (-.068, -.11)], .017, 'w.boot', .01, 'gat.grip')
     m.side(g, [(.055, -.09), (.055, -.065), (-.05, -.1), (-.068, -.105), (-.06, -.125), (-.03, -.122)], .014, G, .008, 'gat.brace')
     h = [g @ V(p) for p in ((-.0, .148, .16), (-.0, .215, .17), (-.0, .215, .32), (-.0, .148, .33))]
-    k.pipe(h, .0135, G, .03, 8, 'gat.handle')
+    k.pipe(h, .0135 * u, G, .03, 8, 'gat.handle')
     N = g.to_3x3()
-    w1 = m.hand(g @ V((0, -.035, -.045)), N @ V((0, 1, .1)), N @ V((1, 0, 0)), N @ V((0, 0, -1)), .02)
-    w2 = m.hand(g @ V((0, .215, .245)), N @ V((0, 0, 1)), N @ V((0, 1, 0)), N @ V((-1, 0, 0)), .016)
+    w1 = m.hand(g @ V((0, -.035, -.045)), N @ V((0, 1, .1)), N @ V((1, 0, 0)), N @ V((0, 0, -1)), .02 * u)
+    w2 = m.hand(g @ V((0, .215, .245)), N @ V((0, 0, 1)), N @ V((0, 1, 0)), N @ V((-1, 0, 0)), .016 * u)
     m.arm(1, w1, (.5, -.25, -1)); m.arm(-1, w2, (-1, -.55, -.1))
     # 腰间承重臂：背心侧面到枪，两节
-    a, b, c = m.T @ V((.2, 1.1, -.03)), m.G @ V((.41, 1.02, .02)), g @ V((.095, -.02, .2))
+    a, b, c = m.T @ V((.2, 1.1, -.03)), m.B @ V((.41, 1.02, .02)), g @ V((.095, -.02, .2))
     for p, q in ((a, b), (b, c)):
         M = frame(p, q - p, (0, 1, 0))
         m.box(M, (0, 0, (q - p).length / 2), (.03, .055, (q - p).length), D, .012, name='load.arm')
@@ -395,9 +425,9 @@ def gunner(k, pos, yaw):
     T = m.T
     m.side(T, [(-.14, 1.04), (-.14, 1.42), (-.19, 1.42), (-.215, 1.3), (-.215, 1.04)], .15, 'w.dark', .02, 'pack')
     for s in S:
-        m.side(T, [(-.18, 1.06), (-.22, 1.06), (-.44, 1.33), (-.44, 1.4), (-.4, 1.4), (-.2, 1.2)], (s * .11 - .014, s * .11 + .014), G, .01, 'rack')
+        m.side(T, [(-.18, 1.06), (-.22, 1.06), (-.44 - bk, 1.33), (-.44 - bk, 1.4), (-.4 - bk, 1.4), (-.2, 1.2)], (s * .11 - .014, s * .11 + .014), G, .01, 'rack')
     ax = V((0, .88, -.475)).normalized()
-    c0 = V((0, 1.525, -.415))
+    c0 = V((0, 1.525, -.415 - bk))
     R = .29
     m.lathe(T, c0 - ax * .12, ax, [(R - .025, 0), (R, .02), (R, .055), (R - .012, .06), (R - .012, .12), (R, .125), (R, .165), (R - .02, .185)], G, 20, name='drum')
     m.lathe(T, c0 + ax * .06, ax, [(R - .022, 0), (R - .03, .014), (.09, .022), (.082, .04), (.05, .046), (0, .046)], 'w.helm', 20, name='drum.lid')
@@ -407,7 +437,7 @@ def gunner(k, pos, yaw):
         m.wedge(M, [(x, y, z) for x in (-.014, .014) for y, z in ((.1, -.01), (.24, -.012), (.105, .014), (.23, .008))], 'w.helm', .008, 'drum.rib')
     m.lantern(T, (-.2, 1.3, -.2))
     # 供弹槽：一节一节的链板，从鼓的侧面垂到枪
-    P = [T @ V((.235, 1.45, -.34)), T @ V((.4, 1.4, -.36)), m.G @ V((.5, .98, -.14)), g @ V((.14, .035, .2))]
+    P = [T @ V((.235, 1.45, -.34 - bk)), T @ V((.4, 1.4, -.36 - bk)), m.B @ V((.5, .98, -.14)), g @ V((.14, .035, .2))]
     B = lambda t: P[0] * (1 - t) ** 3 + P[1] * 3 * t * (1 - t) ** 2 + P[2] * 3 * t * t * (1 - t) + P[3] * t ** 3
     n = 19
     for i in range(n):
@@ -422,13 +452,13 @@ def gunner(k, pos, yaw):
 
 def patrol(m, at, d, up, reach=.38, pole=((-1, -.6, -.55), (1, -.75, -.35)), left=True, short=0):
     """步枪横在身前、枪口朝下。at、d、up 写在躯干坐标里。"""
-    g = m.T @ frame(at, d, up)
+    g, u = big(m.T @ frame(at, d, up)), RT['gun']
     m.rifle(g, short)
     N = g.to_3x3()
-    w = m.hand(g @ V((0, -.062, -.03)), N @ V((0, 1, .2)), N @ V((-1, 0, -.1)), N @ V((0, 0, -1)), .018)
+    w = m.hand(g @ V((0, -.062, -.03)), N @ V((0, 1, .2)), N @ V((-1, 0, -.1)), N @ V((0, 0, -1)), .018 * u)
     m.arm(-1, w, pole[0])
     if left:
-        w = m.hand(g @ V((0, .03, reach)), N @ V((0, 0, 1)), N @ V((.25, -1, 0)), N @ V((1, .1, 0)), .036)
+        w = m.hand(g @ V((0, .03, reach / u)), N @ V((0, 0, 1)), N @ V((.25, -1, 0)), N @ V((1, .1, 0)), .036 * u)
         m.arm(1, w, pole[1])
     return g
 
@@ -436,7 +466,7 @@ def patrol(m, at, d, up, reach=.38, pole=((-1, -.6, -.55), (1, -.75, -.35)), lef
 def rocket(k, pos, yaw):
     """火箭筒手：一根和人差不多长的筒斜挎在背上，两头都伸出身体；步枪横在身前。"""
     m = Man(k, 'm1', pos, yaw, {'pelvis': (.035, -.012, 0), 'hiproll': -.05, 'torso': (.07, -.08, .045), 'head': (.16, .3, -.02), 'wide': .97}, 5)
-    m.torso(); m.head(); m.team(); m.packstraps()
+    m.torso(); m.head(); m.packstraps()
     m.leg(1, (.12, .0), .2); m.leg(-1, (-.17, .15), -.38)
     g = patrol(m, (-.115, 1.13, .275), (.8, -.56, .1), (.5, .8, .12))
     sling(m, [(-.2, 1.17, .18), (-.16, 1.33, .165), (-.05, 1.46, .1), (.09, 1.51, .0), (.13, 1.42, -.13), (.2, 1.25, -.1), (.215, 1.1, .05), (.2, 1.03, .2)])
@@ -467,28 +497,29 @@ def rocket(k, pos, yaw):
 def lead(k, pos, yaw):
     """操作员：窄而高的电台包，顶上一块板高过头盔；左前臂一块平板，低头看；步枪挂在胸前。"""
     m = Man(k, 'm2', pos, yaw, {'pelvis': (-.03, -.012, 0), 'hiproll': .045, 'torso': (.05, .05, -.03), 'head': (.3, .16, 0)}, 9)
-    m.torso(); m.head(); m.team(); m.packstraps()
+    m.torso(); m.head(); m.packstraps()
     m.leg(-1, (-.125, .0), -.2); m.leg(1, (.16, .15), .36)
     T, O, D, G = m.T, 'w.dark', 'w.plate', 'w.gun'
+    up = -RT['down']                                                                        # 躯干往下挪了多少，天线座就加高多少：顶上那块板始终高过头盔
     m.side(T, [(-.14, 1.0), (-.14, 1.5), (-.17, 1.62), (-.34, 1.62), (-.37, 1.56), (-.37, 1.0)], .165, O, .025, 'radio')
     m.side(T, [(-.36, 1.06), (-.36, 1.5), (-.395, 1.47), (-.395, 1.09)], .125, D, .016, 'radio.back')
     for i in range(4):
         m.box(T, (0, 1.38 - i * .035, -.396), (.17, .014, .008), 'w.hole', 0, name='vent')
-    m.side(T, [(-.175, 1.6), (-.335, 1.6), (-.32, 1.9), (-.2, 1.9)], .085, G, .02, 'mast')
-    m.side(T, [(-.2, 1.64), (-.31, 1.64), (-.305, 1.8), (-.205, 1.8)], .098, D, .014, 'mast.plate')
-    M = T @ Matrix.Translation((0, 1.945, -.262)) @ Matrix.Rotation(-.3, 4, 'X')
+    m.side(T, [(-.175, 1.6), (-.335, 1.6), (-.32, 1.9 + up), (-.2, 1.9 + up)], .085, G, .02, 'mast')
+    m.side(T, [(-.2, 1.64), (-.31, 1.64), (-.305, 1.8 + up), (-.205, 1.8 + up)], .098, D, .014, 'mast.plate')
+    M = T @ Matrix.Translation((0, 1.945 + up, -.262)) @ Matrix.Rotation(-.3, 4, 'X')
     m.wedge(M, [(x * i, y, z) for i in S for x, y, z in ((.215, -.022, -.105), (.215, -.022, .105), (.235, .004, -.12), (.235, .004, .12), (.225, .024, -.112), (.225, .024, .112))], 'w.helm', .01, 'board')
     for x in (-.115, 0, .115):
         m.box(M, (x, .026, 0), (.012, .008, .19), D, .004, name='board.rib')
     m.box(M, (0, -.035, 0), (.13, .04, .12), G, .01, name='board.foot')
-    k.pipe([T @ V(p) for p in ((-.13, 1.6, -.3), (-.14, 1.75, -.31), (-.17, 2.42, -.36))], .0055, G, .05, 6, 'whip')
+    k.pipe([T @ V(p) for p in ((-.13, 1.6, -.3), (-.14, 1.75, -.31), (-.17, 2.42 + up, -.36))], .0055, G, .05, 6, 'whip')
     m.lathe(T, (-.13, 1.6, -.3), (0, 1, 0), [(.017, 0), (.017, .09), (.009, .11)], D, 8, name='whip.base')
     k.pipe([T @ V(p) for p in ((.12, 1.5, -.37), (.185, 1.42, -.3), (.2, 1.3, -.1), (.18, 1.2, .08))], .009, 'rubber', .06, 7, 'cord')
     m.lantern(T, (-.2, 1.42, -.26))
-    # 步枪斜挂在身前，枪口朝下
-    g = T @ frame((-.165, .99, .235), (.1, -1, .02), (.75, .1, .66))
+    # 步枪斜挂在身前，枪口朝下；往右让出 14 厘米、斜 17 度，枪托不再从右手里穿过去
+    g = big(T @ frame((-.305, .99, .265), (.391, -.926, .02), (.687, .317, .66)))
     m.rifle(g, .06)
-    sling(m, [(-.17, 1.25, .16), (-.13, 1.38, .16), (-.03, 1.47, .1), (.08, 1.51, .0), (.1, 1.42, -.13)])
+    hang(m, g, [(-.15, 1.4, .2), (-.04, 1.46, .15), (.07, 1.505, .05), (.1, 1.5, -.03), (.1, 1.42, -.13)], [(-.235, .86, .2), (-.245, 1.0, .08), (-.21, 1.1, -.06), (-.16, 1.16, -.15)])
     # 左前臂抬在胸前，平板绑在小臂上；右手扶着板边
     wl = T @ V((-.02, 1.235, .385))
     L = m.arm(1, wl, (.9, -.7, -.2))
@@ -513,32 +544,33 @@ def lead(k, pos, yaw):
 def medic(k, pos, yaw):
     """医疗兵：比肩宽的浅色硬壳箱，上盖往后斜，箱顶横捆一卷担架；一只手搭在枪上，一只手攥着背带。箱子背面留空，符号等用户设计。"""
     m = Man(k, 'm3', pos, yaw, {'pelvis': (.035, -.014, 0), 'hiproll': -.045, 'torso': (.1, -.04, .03), 'head': (.06, .72, 0)}, 14)
-    m.torso(); m.head('w.white'); m.team(-1); m.packstraps()
+    m.torso(); m.head('w.white'); m.packstraps()
     m.leg(1, (.125, -.02), .22); m.leg(-1, (-.16, .13), -.36)
-    patrol(m, (-.15, 1.09, .235), (.55, -.83, .08), (.8, .55, .15), left=False)
-    sling(m, [(-.19, 1.16, .17), (-.15, 1.33, .165), (-.05, 1.46, .1), (.07, 1.51, .0), (.1, 1.42, -.13)])
+    g = patrol(m, (-.15, 1.09, .235), (.55, -.83, .08), (.8, .55, .15), left=False)
+    hang(m, g, [(-.18, 1.42, .19), (-.06, 1.46, .15), (.06, 1.505, .06), (.1, 1.5, -.03), (.1, 1.42, -.13)], [(.215, .86, .19), (.24, 1.0, .06), (.21, 1.1, -.06), (.16, 1.16, -.15)])
     T, W, D = m.T, 'w.white', 'w.plate'
     # 左手攥着左肩背带
     N = T.to_3x3()
     w = m.hand(T @ V((.15, 1.325, .165)), N @ V((-.1, 1, -.25)), N @ V((-.15, 0, 1)), N @ V((1, -.25, .1)), .017)
     m.arm(1, w, (.7, -1, -.25))
     # 箱子
-    x, z0, z1 = .31, -.16, -.43
+    bk = RT['back']
+    x, z0, z1 = .31, -.16 - bk, -.43 - bk
     m.side(T, [(z0, 1.0), (z0, 1.36), (z1 - .012, 1.36), (z1, 1.0)], x, W, .03, 'case')
     m.side(T, [(z0, 1.372), (z0, 1.62), (z0 - .1, 1.62), (z1 - .012, 1.45), (z1 - .012, 1.372)], x, W, .03, 'case.lid')
     m.side(T, [(z0 + .01, 1.34), (z0 + .01, 1.4), (z1 + .01, 1.4), (z1 + .01, 1.34)], x - .012, 'w.hole', 0, 'case.gap')
     for s in S:
         m.box(T, (s * .19, 1.366, z1 - .016), (.05, .07, .022), D, .01, name='latch')
-        m.box(T, (s * (x + .004), 1.366, -.29), (.02, .07, .055), D, .01, name='latch')
+        m.box(T, (s * (x + .004), 1.366, -.29 - bk), (.02, .07, .055), D, .01, name='latch')
         m.wedge(T, [(s * (x + a), y, z1 + b) for a, b in ((.009, -.012), (.009, .05), (-.06, -.012)) for y in (.99, 1.055)] + [(s * (x - .03), .99, z1 + .05)], D, .01, 'case.foot')
-    m.side(T, [(-.135, 1.03), (-.135, 1.45), (-.17, 1.45), (-.17, 1.03)], .16, 'w.dark', .014, 'case.pad')
-    m.lathe(T, (-.4, 1.69, -.235), (1, 0, 0), [(.05, 0), (.068, .008), (.068, .792), (.05, .8)], 'w.dark', 9, name='stretcher')
+    m.side(T, [(-.135, 1.03), (-.135, 1.45), (-.17 - bk, 1.45), (-.17 - bk, 1.03)], .16, 'w.dark', .014, 'case.pad')
+    m.lathe(T, (-.4, 1.69, -.235 - bk), (1, 0, 0), [(.05, 0), (.068, .008), (.068, .792), (.05, .8)], 'w.dark', 9, name='stretcher')
     for a in (-.4, .4):
         for y, z in ((.022, .0), (-.022, .015)):
-            m.lathe(T, (a - math.copysign(.02, a), 1.69 + y, -.235 + z), (math.copysign(1, a), 0, 0), [(.015, 0), (.015, .07)], 'w.gun', 8, name='pole')
+            m.lathe(T, (a - math.copysign(.02, a), 1.69 + y, -.235 - bk + z), (math.copysign(1, a), 0, 0), [(.015, 0), (.015, .07)], 'w.gun', 8, name='pole')
     for a in (-.2, .2):
-        m.lathe(T, (a - .022, 1.69, -.235), (1, 0, 0), [(.069, 0), (.077, .003), (.077, .041), (.069, .044)], 'w.boot', 9, name='roll.strap')
-        m.box(T, (a, 1.63, -.235), (.05, .05, .15), 'w.boot', .008, name='roll.seat')
+        m.lathe(T, (a - .022, 1.69, -.235 - bk), (1, 0, 0), [(.069, 0), (.077, .003), (.077, .041), (.069, .044)], 'w.boot', 9, name='roll.strap')
+        m.box(T, (a, 1.63, -.235 - bk), (.05, .05, .15), 'w.boot', .008, name='roll.seat')
     return m
 
 
@@ -551,7 +583,6 @@ def drone(k, pos, yaw, pitch=.08):
     G, D = 'w.gun', 'w.plate'
     m.wedge(M, [(i * x, y, z) for i in S for x, y, z in ((.05, .045, .1), (.075, .045, -.1), (.1, .0, .09), (.105, .0, -.13), (.06, -.04, .13), (.07, -.04, -.12), (.04, .012, .185), (.05, .02, -.18))], D, .014, 'hull')
     m.wedge(M, [(i * x, y, z) for i in S for x, y, z in ((.04, .044, .05), (.055, .044, -.1), (.03, .068, .02), (.042, .068, -.08))], G, .01, 'hump')
-    m.box(M, (0, .071, -.03), (.03, .005, .05), 'w.team', 0, name='team')
     for a in S:
         for b in S:
             c = V((a * .265, .035, b * .235))
@@ -607,6 +638,14 @@ def build(k, spots=None, air=((.0, 0, 0), 0)):
                 o.parent = e
         e.scale, e.location, e.rotation_euler = (sc,) * 3, K.P(at), (0, 0, yaw)
         M = Matrix.Translation(at) @ Matrix.Rotation(yaw, 4, 'Y') @ Matrix.Scale(sc, 4)
+        # 镜头只照坦克和四个人站的地方算，不看人的高矮胖瘦：两种比例的机位才会一模一样
+        import numpy as np
+        import __main__ as st
+        bpy.context.view_layer.update()
+        see = [o.matrix_world @ V(c) for o in k.objs for c in o.bound_box] + [K.P((x + a, y, z + b)) for (x, _, z), _ in spots for a in (-.5, .5) for b in (-.5, .5) for y in (0, 2.0)]
+        if hasattr(st, 'camera'):
+            cam0 = st.camera
+            st.camera = lambda view, aspect, pts=None: cam0(view, aspect, np.array([tuple(p) for p in see]))
         k.anchors['headlights'] = [(tuple(M @ V(p)), tuple(M.to_3x3() @ V(d))) for p, d in k.anchors.get('headlights', [])]
     out = []
     for f, (p, yaw) in zip(MEN, spots):
@@ -616,6 +655,8 @@ def build(k, spots=None, air=((.0, 0, 0), 0)):
     a = len(k.objs)
     drone(k, *air)
     out.append(k.objs[a:])
+    if MISS:
+        print('LOG 够不着', MISS)
     return out
 
 
@@ -669,7 +710,13 @@ def main():
             me.calc_loop_triangles()
             n += len(me.loop_triangles)
         return n
-    log = {'tris': [count(g) for g in groups], 'build_s': round(time.time() - t0, 1), 'objs': len(k.objs)}
+    def tall(objs):                                                                         # 量摆好姿势以后的样子：脚底到盔顶、盔高、总高里各占多少
+        y = lambda names: [(o.matrix_world @ q.co)[2] for o in objs if o.name.split('.')[0] in names for q in o.data.vertices]
+        a, b = y(('helmet',)), y(('sole',))
+        t = max(a) - min(b)
+        return {'top': round(t, 3), 'helmet': round((max(a) - min(a)) / t, 3)}
+    bpy.context.view_layer.update()
+    log = {'ratio': RATIO, 'miss': MISS, 'tall': [tall(g) for g in groups[:4]], 'tris': [count(g) for g in groups], 'build_s': round(time.time() - t0, 1), 'objs': len(k.objs)}
     low = job['bridge'].get('low')
     lows = []
     for i, q in enumerate(low or []):                                                       # 游戏低面数版：每人单独一块，已经缩到和这里一样高

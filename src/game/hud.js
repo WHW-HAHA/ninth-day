@@ -10,7 +10,7 @@ import { drawSea } from './sea-map.js';
 import { drawSupport } from './support-view.js';
 import { sealing } from './works.js';
 import { badge, hudHTML } from './ui-frame.js';
-import { PLACE } from './ui-shell.js';
+import { PLACE, NIGHT } from './ui-shell.js';
 import { panels, WHOLE } from './panels.js';
 import { lesson } from './tapwalk.js';
 import { createTeachLine } from './teach-line.js';
@@ -153,8 +153,8 @@ export function createHud({ stage, input, on }) {
 
   return {
     say,
-    /** A wave is called: all the gates it goes for in one line, not one line each (that pushed the Tally and the first of them off the list). A click goes to my own gate if it is one of them, else to the nearest that stands. */
-    assault(list) { if (!list?.length || !cur) return; const u = cur.players[seat], far = i => (i === u.gate ? -1 : Math.hypot(L.GATES[i].x - u.x, L.GATES[i].z - u.z) + (cur.gates[i].broken ? 1e4 : 0)), go = [...list].sort((a, b) => far(a) - far(b))[0]; say(T.assault(gateList(list, short())), 'hot', 'gate:' + go, s => !list.some(i => s.gates[i].hot)); },
+    /** A wave is called: all the gates it goes for in one line, not one line each (that pushed the Tally and the first of them off the list). A click goes to my own gate if it is one of them, else to the nearest that stands. Before it, once a wave, which night it is (ART.md 3, nd-ui 9): only on an empty list, for it must never push an alarm off (GD-276), and not in a lesson. */
+    assault(list) { if (!list?.length || !cur) return; if (!cur.teach && !feed.length) say(T.ui.era(NIGHT)); const u = cur.players[seat], far = i => (i === u.gate ? -1 : Math.hypot(L.GATES[i].x - u.x, L.GATES[i].z - u.z) + (cur.gates[i].broken ? 1e4 : 0)), go = [...list].sort((a, b) => far(a) - far(b))[0]; say(T.assault(gateList(list, short())), 'hot', 'gate:' + go, s => !list.some(i => s.gates[i].hot)); },
     call(code, e = {}) { if (code === 'hot') return; if (code === 'bossPlaza' || code === 'siegePlaza') { say(T.plaza(CHIEF, touching, !!cur?.zones.some(z => z.dark)), 'hot', 'tower:0'); return; }
       const f = T.call[code]; if (f) say(f(e.gate === undefined ? '' : gateName(e.gate), e.zone !== undefined ? zoneName(e.zone) : '', e.line), code === 'lineLost' ? 'hot line' : code === 'lineBack' ? 'ok line' : URGENT.has(code) ? 'hot' : code === 'brute' || code === 'spitter' || code === 'dog' || code === 'charger' ? '' : 'ok', code === 'zoneLit' || code === 'gateRepaired' || code === 'waveEnd' ? '' : e.zone !== undefined ? 'zone:' + e.zone : e.gate !== undefined ? 'gate:' + e.gate : code.startsWith('tower') ? 'tower:0' : '', OVER[code]?.(e)); },
     /** The line that answers a click on a notice. */

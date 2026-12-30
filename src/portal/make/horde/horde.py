@@ -1,6 +1,6 @@
-# 第九日 · 主页档案的精细版尸潮（C-236 小样）：转录体三只（瘦高、宽肩厚背、胖）和奔袭者一只。
+# 第九日 · 主页档案的精细版尸潮（C-236 小样；C-239 返工：奔袭者重摆、胖的挺肚子、不拧圈、背景换失守区；上一版另存在 horde_v1.py）：转录体三只（瘦高、宽肩厚背、胖）和奔袭者一只。
 # 单独运行，不经 tools/blender.mjs（kit.py、stage.py 这次只读，缺的都写在这里）：
-#   blender -b -P horde.py -- <sheet|sil|dusk3|dusk1|join-sil|join-tank> <输出文件> <宽> <采样> [别的图…]
+#   blender -b -P horde.py -- <sheet|sil|cmp|cmpsil|dusk3|dusk1|join-sil|join-tank> <输出文件> <宽> <采样> [别的图…]
 # 坐标用 Blender 的：z 朝上，人面朝 -Y，x 是人的左手边。尺寸是米，照真人比例（约 7.5 头身），腿长四只一样（和游戏里一致：步幅按腿长算）。
 # 做法：每只是几条「放样」拼的：躯干（就是上衣）、胯、两条腿（就是裤子）、两条胳膊、头、手、鞋。每一圈是 6 到 8 个点的多边形，不平滑，所以是大切面。
 # 体型和姿势的数字照 src/game/walker.js 的 build()：前倾、驼背、头前探、肩一高一低、缺前臂。
@@ -16,7 +16,7 @@ S = bpy.context.scene
 U, F, R = Vector((0, 0, 1)), Vector((0, -1, 0)), Vector((1, 0, 0))
 
 # 颜色（线性值）：近黑，没有高光；血是近黑的褐（游戏里 BLOODY 约 .034,.021,.017）
-COL = {'hair': (.010, .010, .011), 'skin': (.023, .021, .020), 'shoe': (.008, .008, .009), 'blood': (.021, .014, .011), 'legs': (.011, .012, .015), 'legs2': (.016, .015, .014),
+COL = {'hair': (.010, .010, .011), 'skin': (.023, .021, .020), 'shoe': (.006, .0065, .008), 'blood': (.021, .014, .011), 'legs': (.011, .012, .015), 'legs2': (.016, .015, .014),
        'topA': (.020, .022, .027), 'topB': (.024, .021, .016), 'topC': (.026, .026, .028), 'topD': (.016, .018, .020)}
 
 
@@ -86,7 +86,7 @@ class Body:
             self.mats.append(m)
         return self.mats.index(m)
 
-    def loft(self, rings, mat, cap0=False, cap1=False, amp=.004, rag=0.):
+    def loft(self, rings, mat, cap0=False, cap1=False, amp=.0012, rag=0.):
         """rag：最后一圈的点沿轴向参差多少（破的下摆、袖口、裤脚）。"""
         bm, sd = self.bm, self.seed
         if rag:
@@ -103,9 +103,17 @@ class Body:
         if cap1:
             bm.faces.new(vs[-1]).material_index = mi
 
+    def sheet(self, rows, mat):
+        """一张不闭合的薄片：敞开的外套。rows 每行点数一样。"""
+        bm, mi = self.bm, self.mi(mat)
+        vs = [[bm.verts.new(p) for p in r] for r in rows]
+        for a, b in zip(vs, vs[1:]):
+            for i in range(len(a) - 1):
+                bm.faces.new((a[i], a[i + 1], b[i + 1], b[i])).material_index = mi
+
     def limb(self, J, spec, ref, mat, n=6, **kw):
         """沿着折线 J 放样。spec 每项 (u, 半宽, 前半厚, 后半厚)；u=1.5 是第二段的中点。"""
-        # 每一圈拧开一点：切面就成了斜着走的三角面，像布的褶和肌肉的走向，不是一根直筒
+        # C-239：不再逐圈拧（TWIST 默认 0）：面是少而大的直折面；褶只在肘、膝、腰，用 crease() 加
         self.loft([ring(at(J, u), tan(J, u), ref, n, w, df, db, e=.9, off=.5 + TWIST * (hh(i, self.seed, len(spec), w * 40) - .5)) for i, (u, w, df, db) in enumerate(spec)], mat, **kw)
 
     def tetra(self, a, b, c, d, mat):
@@ -113,9 +121,9 @@ class Body:
         for f in ((0, 1, 2), (0, 2, 3), (0, 3, 1), (1, 3, 2)):
             self.bm.faces.new([v[i] for i in f]).material_index = self.mi(mat)
 
-    def hand(self, W, along, s, mat, curl=.5, k=1.):
+    def hand(self, W, along, s, mat, curl=.5, k=1., wide=None, splay=1.):
         along = along.normalized()
-        wide = F * s
+        wide = wide or F * s
         wide = (wide - along * wide.dot(along)).normalized()
         nrm = along.cross(wide)
         rect = lambda c, hw, ht: [c + wide * hw + nrm * ht, c - wide * hw + nrm * ht, c - wide * hw - nrm * ht, c + wide * hw - nrm * ht]
@@ -125,8 +133,8 @@ class Body:
             o = (i - 1.5) / 1.5
             base = kn + wide * o * .034 * k
             ln = (.082 - abs(o - .2) * .02) * k
-            d1 = (along + wide * o * .22 + nrm * .4 * curl * (1 + .5 * hh(i, self.seed, s))).normalized()
-            d2 = (along + wide * o * .12 + nrm * 1.3 * curl * (.5 + hh(i, self.seed + 3, s))).normalized()
+            d1 = (along + wide * o * .22 * splay + nrm * .4 * curl * (1 + .5 * hh(i, self.seed, s))).normalized()
+            d2 = (along + wide * o * .12 * splay + nrm * 1.3 * curl * (.5 + hh(i, self.seed + 3, s))).normalized()
             m = base + d1 * ln * .55
             self.loft([rect(base, .0098 * k, .0095 * k), rect(m, .0088 * k, .0085 * k), rect(m + d2 * ln * .5, .006 * k, .006 * k)], mat, cap1=True, amp=.0005)
         tb = W + along * .028 * k + wide * s * .034 * k
@@ -144,6 +152,25 @@ class Body:
         self.loft(rs, mat, cap0=True, cap1=True, amp=.0015)
 
 
+def lerp_spec(spec, u):
+    for a, b in zip(spec, spec[1:]):
+        if a[0] <= u <= b[0]:
+            k = (u - a[0]) / ((b[0] - a[0]) or 1)
+            return tuple(x + (y - x) * k for x, y in zip(a, b))
+    return spec[0] if u < spec[0][0] else spec[-1]
+
+
+def crease(spec, u, du=.12, k=1.17):
+    """在关节 u 处加一道褶：前后各鼓一圈，正中收一圈。够不着就原样返回。"""
+    if not (spec[0][0] < u - du and u + du < spec[-1][0]):
+        return spec
+    sc = lambda q, m: (q[0],) + tuple(v * m for v in q[1:])
+    return [q for q in spec if q[0] < u - du - .03] + [sc(lerp_spec(spec, u - du), k), sc(lerp_spec(spec, u), .92), sc(lerp_spec(spec, u + du), k)] + [q for q in spec if q[0] > u + du + .03]
+
+
+MEAS = {}
+
+
 def figure(name, P):
     b = Body(name, P['seed'])
     lean, hunch, th, tl, al = P['lean'], P['hunch'], P.get('thin', 1.), P.get('tl', 1.), P.get('al', 1.)
@@ -154,12 +181,12 @@ def figure(name, P):
     S2 = S1 + up(lean + hunch * .5) * .19 * tl
     S3 = S2 + up(lean + hunch) * .17 * tl
     S4 = S3 + up(lean + hunch * 1.3 + .12) * .055
-    hb = S4 + up(lean + hunch + P['neck']) * .06
+    hb = S4 + up(lean + hunch + P['neck']) * .06 * P.get('nlen', 1.)
     d0, d1, d2, d3 = up(lean), up(lean + hunch * .5), up(lean + hunch), up(lean + hunch * 1.3 + .12)
     ff = lambda d: F                                                                         # 前：ring() 里自己会对着轴摆正
     hump = P.get('hump', 1.)
     # 上衣：下摆松着垂到胯下，参差；胸厚在前，背厚在后；肩线一高一低
-    T = [(S0 - d0 * P.get('drop', .11), d0, .2 * P.get('hem', 1.), .135 * max(bl * .8, 1), .14, 0, .78),
+    T = [(S0 - d0 * P.get('drop', .11), d0, .2 * P.get('hem', 1.), .135 * max(bl * .8, 1) * P.get('hemd', 1.), .14, 0, .78),
          (S0, d0, .178 * P.get('hipw', 1.), .12 * max(bl * .9, 1), .13, 0, .8),
          (S0.lerp(S1, .65), d0, .158 * max(bl * .8, 1) * th, .108 * bl, .105, 0, .85),
          (S1.lerp(S2, .35), d1, .156 * max(bl * .72, 1) * th, .105 * (1 + (bl - 1) * .7), .105 * dp, 0, .85),
@@ -168,11 +195,37 @@ def figure(name, P):
          (S3, d2, sh, .082 * dp, .112 * dp * hump, tilt, .7),
          (S3.lerp(S4, .62), d3, sh * .52, .066, .094 * hump, tilt * .5, .85),
          (S4, d3, .062, .056, .066, 0, 1.)]
-    b.loft([ring(c, t, F, 8, w, df, db, e=e, skew=k, off=.5 + TWIST * .45 * (hh(i, b.seed, 7) - .5)) for i, (c, t, w, df, db, k, e) in enumerate(T)], top, amp=.007)
+    bel = P.get('belly', 0.)                                                                # 肚子前挺（ART-860）：只加前半厚，胯上最鼓，往上收
+    T[1], T[2], T[3] = T[1][:3] + (T[1][3] + bel * .25,) + T[1][4:], T[2][:3] + (T[2][3] + bel,) + T[2][4:], T[3][:3] + (T[3][3] + bel * .7,) + T[3][4:]
+    T.insert(2, (S0.lerp(S1, .36), d0, T[2][2] * 1.07, T[2][3] * 1.06, T[2][4] * 1.07, 0, .85))   # 腰上一道褶
+    fr = lambda c, t, df: -(c + (F - t.normalized() * F.dot(t.normalized())).normalized() * df).y
+    MEAS[name] = dict(belly_over_chest=round(max(fr(c, t, df) for c, t, w, df, db, k, e in T[1:5]) - max(fr(c, t, df) for c, t, w, df, db, k, e in T[5:8]), 3))
+    b.loft([ring(c, t, F, 8, w, df, db, e=e, skew=k, off=.5 + TWIST * .45 * (hh(i, b.seed, 7) - .5)) for i, (c, t, w, df, db, k, e) in enumerate(T)], top, amp=.002)
     # 让下摆破：再放一圈更低的碎边
     hemc, hemt = T[0][0], T[0][1]
-    b.loft([ring(hemc, hemt, F, 8, T[0][2], T[0][3], T[0][4], e=.78), ring(hemc - hemt * .035, hemt, F, 8, T[0][2] * 1.02, T[0][3] * 1.03, T[0][4], e=.78)][::-1], top, rag=0, amp=.004)
-    b.loft([ring(hemc - hemt * .035, hemt, F, 8, T[0][2] * 1.02, T[0][3] * 1.03, T[0][4], e=.78), ring(hemc - hemt * .07, hemt, F, 8, T[0][2] * .9, T[0][3] * .9, T[0][4] * .9, e=.78)], top, rag=.05, amp=.004)
+    if not P.get('coat'):
+      b.loft([ring(hemc, hemt, F, 8, T[0][2], T[0][3], T[0][4], e=.78), ring(hemc - hemt * .035, hemt, F, 8, T[0][2] * 1.02, T[0][3] * 1.03, T[0][4], e=.78)][::-1], top, rag=0, amp=.004)
+    if P.get('coat'):                                                                       # 敞开的外套：左右两片，前襟离开身子往后掀，过了胯再往后飘 coat 米；两片一高一低
+        fl = P['coat']
+        for s in (-1, 1):
+            rows = []
+            for (c, t, w, df, db, k_, e_), op, sw in ((T[7], .0, .0), (T[5], .04, .04), (T[3], .09, .1), (T[0], .12, .17)):
+                t = t.normalized()
+                f = (F - t * F.dot(t)).normalized()
+                r = t.cross(f)
+                rows.append([c - f * (db + .014) + r * s * .012, c + r * s * (w + .016) - f * db * .25, c + r * s * (w * .9 + op) + f * (df * .5 + op * .7) - t * sw])
+            B = (-F + U * (.42 if s > 0 else -.04)).normalized()                               # 往正后方飘，一片扬得高一片低
+            t = hemt.normalized()
+            f = (F - t * F.dot(t)).normalized()
+            r = t.cross(f)
+            w, db = T[0][2], T[0][4]
+            jg = lambda i: B * .05 * (hh(i, s, b.seed) - .5)
+            rows.append([hemc + B * fl * .45 - f * db * .9 + r * s * .03, hemc + B * fl * .5 + r * s * w * .98 - f * .02, hemc + B * fl * .6 + r * s * (w + .13) + f * .09])
+            rows.append([hemc + B * fl * .8 - f * db * .5 + r * s * .07 + jg(0), hemc + B * (fl + .05) + r * s * w * .75 - f * .0 + jg(1), hemc + B * fl * .9 + r * s * (w + .09) + f * .07 + jg(2)])
+            b.sheet(rows, top)
+        MEAS[name]['coat_behind_hip'] = round(fl + P.get('drop', .11) - .1, 3)
+    else:
+      b.loft([ring(hemc - hemt * .035, hemt, F, 8, T[0][2] * 1.02, T[0][3] * 1.03, T[0][4], e=.78), ring(hemc - hemt * .07, hemt, F, 8, T[0][2] * .9, T[0][3] * .9, T[0][4] * .9, e=.78)], top, rag=.05, amp=.004)
     # 胯（裤腰到裆）
     b.loft([ring(S0.lerp(S1, .5), d0, F, 8, .15 * th, .1, .1, e=.85), ring(S0, d0, F, 8, .165 * th * P.get('hipw', 1.), .105, .118, e=.85), ring(S0 - d0 * .1, d0, F, 8, .12 * th, .085, .1, e=.85)], legs, cap1=True)
     t3 = d2.normalized()
@@ -191,6 +244,8 @@ def figure(name, P):
         q = lambda u, w, d=None: (u, w * ak, (d or w * 1.06) * ak, (d or w * 1.06) * ak)
         sk = [q(.6, .04), q(1., .05), q(1.2, .05), q(1.6, .043), q(2., .037), q(2.28, .039), q(2.7, .03, .028), q(2.97, .025, .02)]
         sv = [q(.5, .045), q(1., .058), q(1.2, .06 * g), q(1.6, .055 * g), q(2., .05 * g), q(2.4, .049 * g), q(2.82, .042 * g)]
+        ar = P.get('aref', F)
+        sv = crease(sv, 2.0, k=1.13)
         if gone:
             J = [Jp, J0, J1, J1 + ud * .05]
             b.limb(J, sk[:4] + [q(1.95, .036), (2.4, .02, .02, .02)], F, 'skin', cap1=True)
@@ -200,14 +255,15 @@ def figure(name, P):
         J2 = J1 + dn(a['fo'][0], a['fo'][1], s) * .255 * al
         hd_ = dn(a['fo'][0] + a.get('wr', .25), a['fo'][1] - .1, s)
         J = [Jp, J0, J1, J2]
-        b.limb(J, sk, F, 'skin')
+        b.limb(J, sk, ar, 'skin')
+        MEAS[name]['arm%+d' % s] = dict(len=round((J1 - J0).length + (J2 - J1).length, 3), deg_above_level=round(math.degrees(math.atan2((J2 - J0).z, (J2 - J0).y)), 1))
         sl = a.get('sleeve', 'short')
         if sl == 'long':
-            b.limb(J, sv, F, top, rag=a.get('rag', .02))
+            b.limb(J, sv, ar, top, rag=a.get('rag', .02))
         else:
             e_ = 1.62 if sl == 'short' else 1.36
-            b.limb(J, sv[:3] + [q(e_ - .2, .058 * g), q(e_, .058 * g)], F, top, rag=a.get('rag', .025))
-        b.hand(J2, hd_, s, 'skin', curl=a.get('curl', .5), k=a.get('hk', 1.))
+            b.limb(J, [v for v in sv if v[0] < e_ - .25] + [q(e_ - .2, .058 * g), q(e_, .058 * g)], ar, top, rag=a.get('rag', .025))
+        b.hand(J2, hd_, s, 'skin', curl=a.get('curl', .5), k=a.get('hk', 1.), wide=a.get('wide'), splay=a.get('splay', 1.))
     # 腿：脚踝定在地上，膝盖算出来
     for s in (-1, 1):
         g = P['legs'][s]
@@ -217,12 +273,14 @@ def figure(name, P):
         kf = (F * math.cos(yaw * .5 - g.get('knock', .0)) + R * s * math.sin(yaw * .5 - g.get('knock', .0)))
         K, A = ik(H, A, .43, .41, kf)
         J = [H, K, A]
+        kd = K - H - (A - H) * ((K - H).dot(A - H) / (A - H).length_squared)
+        MEAS[name]['leg%+d' % s] = dict(knee_in_deg=round(math.degrees(math.atan2(-kd.x * s, -kd.y)), 1), foot_lift=round(g.get('lift', 0.), 3), knee_bend_deg=round(180 - math.degrees((H - K).angle(A - K)), 1))
         lk = g.get('k', 1.) * th * P.get('legk', 1.)
         ref = kf
         cut = g.get('cut', 1.9)
         b.limb(J, [(0, .08 * lk, .08 * lk, .09 * lk), (.6, .06 * lk, .064 * lk, .06 * lk), (1., .047, .052, .047), (1.3, .045, .04, .056), (1.75, .032, .033, .036), (2., .03, .03, .034)], ref, 'skin')
         sp = [(0, .092 * lk, .09 * lk, .1 * lk), (.18, .09 * lk, .088 * lk, .098 * lk), (.62, .072 * lk, .076 * lk, .072 * lk), (1., .06 * lk, .064 * lk, .058 * lk), (1.3, .057 * lk, .052 * lk, .066 * lk), (1.6, .053 * lk, .052 * lk, .058 * lk), (1.9, .054 * lk, .054 * lk, .056 * lk)]
-        sp = [q for q in sp if q[0] < cut - .05] + [(cut, .056 * lk, .056 * lk, .058 * lk)]
+        sp = crease([q for q in sp if q[0] < cut - .05] + [(cut, .056 * lk, .056 * lk, .058 * lk)], 1.0, du=.09, k=1.1)
         b.limb(J, sp, ref, legs, rag=g.get('rag', .03))
         b.foot(A, s, yaw, pitch, 'shoe')
     # 脖子和头
@@ -233,6 +291,7 @@ def figure(name, P):
     Hu, Hf = M @ Hu, M @ Hf
     Hr = Hu.cross(Hf)
     nk = P.get('nk', 1.)
+    MEAS[name].update(torso_deg_from_level=round(math.degrees(math.atan2((S3 - S0).z, -(S3 - S0).y)), 1), neck_vs_spine_deg=round(math.degrees(P['neck']), 1), head_back_deg=round(math.degrees(hp), 1), face_below_level_deg=round(math.degrees(math.asin(-Hf.z)), 1), sh=sh, tl=tl, al=al)
     b.limb([S4 - d3 * .03, hb, hb + Hu * .06], [(0, .062 * nk, .057 * nk, .064 * nk), (.6, .052 * nk, .05 * nk, .056 * nk), (1.6, .05 * nk, .05 * nk, .055)], F, 'skin', n=6, amp=.002)
     hc = hb + Hf * .012
     H8 = [(-.012, .028, .038, .028, .042), (.03, .056, .074, .052, .016), (.082, .069, .088, .08, .0), (.118, .072, .074, .094, 0), (.146, .074, .093, .1, 0), (.196, .068, .08, .098, 0), (.234, .04, .044, .06, -.006)]
@@ -274,6 +333,8 @@ def figure(name, P):
     lo = min(v.co.z for v in bm.verts)
     for v in bm.verts:
         v.co.z -= lo
+    ys, zs = [v.co.y for v in bm.verts], [v.co.z for v in bm.verts]
+    MEAS[name].update(side_len=round(max(ys) - min(ys), 2), height=round(max(zs), 2), head_top=round((hc + Hu * .234 * hd).z - lo, 2))
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -282,7 +343,7 @@ def figure(name, P):
     return me
 
 
-TWIST = float(os.environ.get('TWIST', .55))
+TWIST = float(os.environ.get('TWIST', 0))
 COL_OF = {}
 MATS = {}
 
@@ -323,14 +384,16 @@ FIG = {
                   head=(.55, -.16, -.25),
                   arms={-1: dict(up=(.3, .2), fo=(.62, .12), sleeve='long', k=1.22, hk=1.12, loose=1.08, curl=.6, rag=.03), 1: dict(up=(-.05, .26), fo=(.3, .12), sleeve='long', k=1.22, hk=1.12, loose=1.08, curl=.45, rag=.06)},
                   legs={-1: dict(x=.13, fwd=-.2, lift=.05, pitch=.38, yaw=.3, knock=.1, k=1.1), 1: dict(x=.12, fwd=.19, yaw=.18, knock=.05, k=1.1)}),
-    'fat': dict(seed=23, hip=.875, sh=.215, tl=1., al=.92, dp=1.15, bl=2.15, hd=1., lean=.06, hunch=.34, neck=.5, tilt=.11, hem=1.2, hipw=1.2, top='topC', legk=1.3, hipy=.04, jaw=.01, nk=1.5, jowl=1.22, drop=.17, hair=.05,
+    'fat': dict(seed=23, hip=.875, sh=.215, tl=1., al=.92, dp=1.15, bl=2.15, hd=1., lean=.06, hunch=.34, neck=.5, tilt=.11, hem=1.04, hemd=.68, hipw=1.2, top='topC', legk=1.3, hipy=.04, jaw=.01, nk=1.5, jowl=1.22, drop=.17, hair=.05, belly=.1,
                 head=(.42, .2, .12),
                 arms={-1: dict(up=(.0, .3), fo=(.3, .2), sleeve='short', k=1.3, hk=1.05, loose=1.08, curl=.5), 1: dict(up=(-.12, .34), fo=(.18, .24), sleeve='short', k=1.3, hk=1.05, loose=1.08, curl=.6)},
                 legs={-1: dict(x=.17, fwd=.12, yaw=.34, k=1.25), 1: dict(x=.18, fwd=-.1, yaw=.4, k=1.25, lift=.0)}),
-    'runner': dict(seed=37, hip=.78, sh=.178, tl=1.04, al=1.1, dp=.88, bl=.8, thin=.82, lean=.62, hunch=.42, neck=.25, tilt=.12, hem=.86, hipw=.9, top='topD', hipy=-.05, hair=.05, jaw=.02, drop=.1, legk=1.12, rags=[(2.2, .03, .1, .27, .06, .2), (1.2, -.07, .1, .17, .04, .5), (.2, .05, -.12, .2, .05, 2.9)],
-                   head=(1.05, .12, .1),
-                   arms={-1: dict(up=(-1.25, .14), fo=(-1.0, .2), sleeve='long', curl=.25, wr=-.15, rag=.07, loose=1.22), 1: dict(up=(-.9, .16), fo=(-1.3, .1), sleeve='torn', curl=.3, wr=-.15, rag=.06, loose=1.2)},
-                   legs={-1: dict(x=.07, fwd=.4, lift=.3, pitch=.3, yaw=.05, cut=1.9, rag=.05), 1: dict(x=.08, fwd=-.52, lift=.115, pitch=.95, yaw=.1, cut=1.5, rag=.08)}),
+    # C-239（ART-859）：不是短跑。上身压到离水平 17 度左右，脖子顺着脊柱伸，头后仰看前方；两臂后掠一高一低；前脚落地、膝内扣；外套敞着往后飘；没有头发
+    'runner': dict(seed=37, hip=.67, sh=.17, tl=1.1, al=1.2, dp=.86, bl=.8, thin=.82, lean=1.22, hunch=.1, neck=-.12, nlen=1.5, tilt=.2, hem=.86, hipw=.9, top='topD', jaw=.05, drop=.08, legk=1.1, coat=.3, aref=U,
+                   head=(.6, .38, .12),
+                   arms={-1: dict(up=(-1.32, .1), fo=(-1.2, .16), sleeve='long', curl=.12, wr=.12, rag=.07, loose=1.18, wide=-U, splay=2.6),
+                         1: dict(up=(-1.66, .2), fo=(-1.78, .12), sleeve='torn', curl=.1, wr=-.2, rag=.06, loose=1.15, wide=U, splay=3.)},
+                   legs={-1: dict(x=.04, fwd=.2, lift=0., pitch=.0, yaw=-.14, knock=.14, cut=1.9, rag=.05), 1: dict(x=.1, fwd=-.52, lift=.035, pitch=.6, yaw=.3, cut=1.5, rag=.08)}),
 }
 NAMES = {'thin': '转录体：瘦高，少一截前臂', 'broad': '转录体：宽肩厚背', 'fat': '转录体：胖', 'runner': '奔袭者'}
 
@@ -544,10 +607,27 @@ def final(tmp_png, out):
 
 
 def build_all():
-    return {k: figure(k, P) for k, P in FIG.items()}
+    m = {k: figure(k, P) for k, P in FIG.items()}
+    print('MEAS ' + json.dumps(MEAS))
+    return m
 
 
-SHOT = os.path.join(TMP, f'c236-{os.getpid()}.png')
+def old_runner():
+    """上一版（C-236 v1）的奔袭者：直接用另存的 horde_v1.py 里的 figure()，拧圈也照旧，好和新的并排。"""
+    import importlib.util
+    av = sys.argv
+    sys.dont_write_bytecode = True                                                           # 不在源码目录里留 __pycache__
+    sys.argv = ['x', '--', 'none', 'x', '1', '1']
+    sp = importlib.util.spec_from_file_location('horde_v1', os.path.join(HERE, 'horde_v1.py'))
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    sys.argv = av
+    me = m.figure('runner', m.FIG['runner'])
+    me.name = 'runner_v1'
+    return me
+
+
+SHOT = os.path.join(TMP, f'c239-{os.getpid()}.png')
 
 if MODE in ('sheet', 'sil'):
     clear()
@@ -569,7 +649,7 @@ if MODE in ('sheet', 'sil'):
         for i, k in enumerate(order):
             text(NAMES[k], xs[i], 0, -.3, .13)
             text(f'{n[k]} 个三角形', xs[i], 0, -.5, .1, col=(.55, .55, .55))
-        text('C-236 小样 v1 · 灰模 · 主页档案的精细版（Blender）', -3.75, 0, 6.75, .15, align='LEFT')
+        text('C-239 返工 v1 · 灰模 · 主页档案的精细版（Blender）', -3.75, 0, 6.75, .15, align='LEFT')
         for o in S.collection.objects:
             if o.type == 'FONT':
                 o.visible_shadow = False
@@ -591,27 +671,67 @@ if MODE in ('sheet', 'sil'):
         for rot in (math.pi / 2, 0):
             for k in order:
                 put(M[k], x, 0, 0, rot)
-                x += 1.75 if (k == 'runner' or rot) else 1.4
+                x += (1.95 if rot else 1.2) if k == 'fat' else 1.75 if (k == 'runner' or rot) else 1.4
             x += .2
-        text('精细版（Blender，C-236 小样 v1）· 侧面四只、正面四只：瘦高（少一截前臂）、宽肩厚背、胖、奔袭者', -6.9, 0, 2.02, .1, col=(.12, .12, .12), align='LEFT')
+        text('精细版（Blender，C-239 返工 v1）· 侧面四只、正面四只：瘦高（少一截前臂）、宽肩厚背、胖、奔袭者', -6.9, 0, 2.02, .1, col=(.12, .12, .12), align='LEFT')
         S.view_settings.exposure = 0
         cam((0, -30, .98), (0, 0, .98), ortho=14.0)
         render(WIDE, round(WIDE * 2.42 / 14.0), SHOT)
         final(SHOT, OUT)
 
+elif MODE in ('cmp', 'cmpsil'):                                                            # 奔袭者新旧并排：灰模三个角度，或者纯黑侧面剪影
+    clear()
+    gpu()
+    new, old = figure('runner', FIG['runner']), old_runner()
+    n = {'new': tris(new), 'old': tris(old)}
+    print('TRIS ' + json.dumps(n))
+    print('MEAS ' + json.dumps(MEAS))
+    if MODE == 'cmp':
+        S.view_layers[0].material_override = flat('clay', (.42, .42, .42))
+        plain_world((.035, .037, .042), (.16, .17, .19))
+        for j, (rot, nm) in enumerate(((0, '正面'), (math.pi / 2, '侧面'), (math.radians(38), '四分之三'))):
+            z = (2 - j) * 1.95
+            put(old, -1.35, 0, z, rot)
+            put(new, 1.45, 0, z, rot)
+            text(nm, -3.1, 0, z + .8, .13, align='LEFT')
+        text('上一版（C-236 v1）  %d 个三角形' % n['old'], -1.35, 0, -.28, .11)
+        text('这一版（C-239）  %d 个三角形' % n['new'], 1.45, 0, -.28, .11)
+        text('C-239 奔袭者返工 · 灰模 · 新旧并排', -3.1, 0, 5.75, .14, align='LEFT')
+        for o in S.collection.objects:
+            if o.type == 'FONT':
+                o.visible_shadow = False
+        cam((0, -30, 2.75), (0, 0, 2.75), ortho=6.5)
+        lamp('SUN', (1, .97, .92), 3.2, (-12, -20, 22), (0, 0, 3), 4)
+        lamp('SUN', (.6, .7, 1), .9, (16, 6, 8), (0, 0, 3), 8)
+        S.view_settings.exposure = 0
+        render(WIDE, round(WIDE * 6.7 / 6.5), SHOT)
+    else:
+        S.view_layers[0].material_override = flat('black', (0, 0, 0), emit=True)
+        plain_world((.815, .79, .745))
+        put(old, -1.45, 0, 0, math.pi / 2)
+        put(new, 1.35, 0, 0, math.pi / 2)
+        text('上一版（C-236 v1）', -1.45, 0, 1.72, .1, col=(.12, .12, .12))
+        text('这一版（C-239）', 1.35, 0, 1.72, .1, col=(.12, .12, .12))
+        text('奔袭者 · 纯黑侧面剪影 · 同一比例尺', -2.9, 0, 1.95, .1, col=(.12, .12, .12), align='LEFT')
+        S.view_settings.exposure = 0
+        cam((0, -30, .98), (0, 0, .98), ortho=6.0)
+        render(WIDE, round(WIDE * 2.3 / 6.0), SHOT)
+    final(SHOT, OUT)
+
 elif MODE in ('dusk3', 'dusk1'):
     clear()
     gpu()
     M = build_all()
-    az = math.radians(-24 if MODE == 'dusk3' else -44)
-    if MODE == 'dusk3':
-        put(M['thin'], -.92, .12, 0, math.radians(-12))
-        put(M['broad'], .0, -.22, 0, math.radians(-30))
-        put(M['fat'], 1.0, .2, 0, math.radians(-40))
-        tgt, wide, lens = Vector((.05, 0, .93)), 4.3, 85
+    az = math.radians(-40 if MODE == 'dusk3' else -66)                                       # 合影：约 40 度的四分之三侧面；单只：接近正侧面，看那个长楔形
+    side0, back0 = Vector((math.cos(az), math.sin(az), 0)), Vector((-math.sin(az), math.cos(az), 0))
+    if MODE == 'dusk3':                                                                      # 三只转录体前后错开，不按高矮排队（排成一行像「进化图」）；奔袭者从镜头这一侧抢到最前面
+        for k, a, b_, rot in (('fat', -1.8, .9, -8), ('thin', -.8, -.15, 5), ('broad', .2, .8, -14), ('runner', 1.5, -1.0, -4)):
+            q = side0 * a + back0 * b_
+            put(M[k], q.x, q.y, 0, math.radians(rot))
+        tgt, wide, lens = Vector((0, 0, .9)), 5.5, 85
     else:
         put(M['runner'], 0, 0, 0, 0)
-        tgt, wide, lens = Vector((0, -.1, .8)), 3.0, 85
+        tgt, wide, lens = Vector((0, -.05, .78)), 3.0, 85
     dist = wide / 2 / (18 / lens)
     c = tgt + Vector((math.sin(az), -math.cos(az), 0)) * dist
     c.z = .72                                                                                # 镜头压低：人比地平线高出一大截
@@ -622,9 +742,11 @@ elif MODE in ('dusk3', 'dusk1'):
     g = bpy.data.meshes.new('ground')
     g.from_pydata([(-900, -900, 0), (900, -900, 0), (900, 900, 0), (-900, 900, 0)], [], [(0, 1, 2, 3)])
     go = bpy.data.objects.new('ground', g)
-    g.materials.append(flat('road', (.12, .122, .13), rough=.3))
+    road = flat('road', (.2, .2, .205), rough=1.)
+    next(n for n in road.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Specular IOR Level'].default_value = 0.   # 哑光，不反光（C-239）
+    g.materials.append(road)
     S.collection.objects.link(go)
-    paint, ruin = flat('paint', (.5, .49, .46), rough=.8), flat('ruin', (.04, .044, .062), emit=True)      # 远楼罩在暮色里，比近处的身子浅一档：身子压在它前面不会糊成一片
+    paint, ruin, ruin2 = flat('paint', (.5, .49, .46), rough=.8), flat('ruin', (.062, .066, .088), emit=True), flat('ruin2', (.034, .038, .054), emit=True)      # 远楼罩在暮色里，比近处的身子浅一档：身子压在它前面不会糊成一片
     o0 = Vector((tgt.x, tgt.y, 0))
     for i in range(-3, 6):
         a0 = o0 + back * 2.6 + side * (i * 4.2 - 1.5)
@@ -633,22 +755,57 @@ elif MODE in ('dusk3', 'dusk1'):
         m.from_pydata([(v.x, v.y, .004) for v in q], [], [(0, 1, 2, 3)])
         m.materials.append(paint)
         S.collection.objects.link(bpy.data.objects.new('line', m))
-    for i in range(44):
-        w_, h_, d_ = 7 + 11 * hh(i, 1), 4 + 30 * hh(i, 2) ** 2.6, 380 + 160 * hh(i, 3)
-        a0 = o0 + back * d_ + side * ((i - 21.5) * 9.5 + 14 * hh(i, 4))
-        m = bpy.data.meshes.new('ruin')
-        bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=1)
-        cut = hh(i, 5)
-        for v in bm.verts:
-            top_ = v.co.z > 0
-            v.co = Vector((v.co.x * w_, v.co.y * w_, (v.co.z + .5) * h_ * ((.55 + .45 * hh(i, v.co.x, v.co.y)) if top_ and cut < .0 else 1)))
-        bm.to_mesh(m)
-        bm.free()
-        m.materials.append(ruin)
-        ob = bpy.data.objects.new('ruin', m)
-        ob.location, ob.rotation_euler = a0, (0, 0, az + hh(i, 6) * .5)
-        S.collection.objects.link(ob)
+    # C-239：远处不再是方盒楼。失守区的剪影：打穿了的墙（一格一格的窗洞、塌成斜口的顶）、歪了的路灯杆。都是立着的平片，只发一点暗光，不求精细
+    def cutout(base, quads, m_):
+        vs, fs = [], []
+        for q in quads:
+            n_ = len(vs)
+            for x, h in q:
+                p_ = base + side * x
+                vs.append((p_.x, p_.y, h))
+            fs.append((n_, n_ + 1, n_ + 2, n_ + 3))
+        me_ = bpy.data.meshes.new('ruin')
+        me_.from_pydata(vs, [], fs)
+        me_.materials.append(m_)
+        S.collection.objects.link(bpy.data.objects.new('ruin', me_))
+
+    def wall(i, x, d_, wd, ht, m_):
+        qs, cx, hprev, j = [], -wd / 2, 3 * max(1, round(ht * (.5 + .5 * hh(i, 1)) / 3)), 0
+        while cx < wd / 2:
+            cw = 1.2 + 1.2 * hh(i, j, 2)
+            r_ = hh(i, j, 3)
+            if r_ < .1:                                                                      # 打穿的一段：从上一段的顶斜着塌到地
+                h1 = .3 + .6 * hh(i, j, 5)
+            elif r_ < .42 or hprev < 1.:                                                     # 断口：顶换一层，斜着接
+                h1 = max(1.4, min(ht, hprev + 3 * (1 if hh(i, j, 4) < .4 or hprev < 1. else -1) * (2 if hh(i, j, 6) < .25 else 1)))
+            else:                                                                            # 平顶，只差一点
+                h1 = hprev + (hh(i, j, 4) - .5) * .5
+            if j % 2 or min(hprev, h1) < 5.6:                                                # 墙垛，或者矮得开不了窗的一段
+                qs.append(((cx, 0), (cx + cw, 0), (cx + cw, h1), (cx, hprev)))
+            else:                                                                            # 开窗的一段：底层是实墙（贴着地平线的亮缝里不能出现亮方格，会像亮着灯的窗），二层往上才有窗洞
+                top_, k_, y0 = min(hprev, h1), 1, 0
+                qs.append(((cx, 0), (cx + .32, 0), (cx + .32, top_), (cx, top_)))                # 窗洞两边各留一条墙：单独剩下的一格是「日」字，不是悬空的横条
+                qs.append(((cx + cw - .32, 0), (cx + cw, 0), (cx + cw, top_), (cx + cw - .32, top_)))
+                while k_ * 3 + 2.6 < top_:
+                    qs.append(((cx, y0), (cx + cw, y0), (cx + cw, k_ * 3 + 1.), (cx, k_ * 3 + 1.)))
+                    y0, k_ = k_ * 3 + 2.3, k_ + 1
+                qs.append(((cx, y0), (cx + cw, y0), (cx + cw, h1), (cx, hprev)))
+            cx, hprev, j = cx + cw, h1, j + 1
+        cutout(o0 + back * d_ + side * x, qs, m_)
+
+    def pole(x, d_, ht, tilt_, arm, m_):
+        tx = ht * math.tan(tilt_)
+        ax, az_ = math.cos(tilt_ + .25) * arm, -math.sin(tilt_ + .25) * arm * (1 if arm > 0 else -1)
+        cutout(o0 + back * d_ + side * x, [((-.09, 0), (.09, 0), (tx + .06, ht), (tx - .06, ht)), ((tx, ht - .12), (tx, ht + .04), (tx + ax, ht + az_ + .04), (tx + ax, ht + az_ - .1)),
+                                           ((tx + ax * .82, ht + az_ * .82 - .22), (tx + ax * .82, ht + az_ * .82), (tx + ax * 1.08, ht + az_ * 1.08), (tx + ax * 1.08, ht + az_ * 1.08 - .22))], m_)
+
+    kk = 5.5 / 3.                                                                            # 单只和合影用同一套远近：远景占画面的比例一样
+    for i in range(9):                                                                       # 远的一排：高一些，罩在暮色里更浅
+        wall(i, (i - 4) * 13 * kk + 6 * hh(i, 7) * kk, (75 + 30 * hh(i, 8)) * kk, 9 + 8 * hh(i, 9), 6 + 9 * hh(i, 10) ** 1.5, ruin)
+    for i, (x, wd, ht) in enumerate(((-11, 7, 4.2), (-4.2, 4, 2.2), (7.5, 8, 5.), (14, 5, 2.6))):                       # 近的一排：矮断墙，深一档；人身后那一段留空
+        wall(20 + i, x * kk, (30 + 6 * hh(i, 11)) * kk, wd, ht, ruin2)
+    for x, d_, ht, tl_, arm in ((-7.6, 30, 8.5, .2, 1.7), (4.6, 34, 8., -.11, -1.6), (11.5, 44, 8.5, .06, 1.6), (-14, 52, 8.5, -.3, -1.6)):
+        pole(x * kk, d_ * kk, ht, tl_, arm, ruin2)
     figs = bpy.data.collections.new('figs')
     for o in S.collection.objects:
         if o.name in FIG:
