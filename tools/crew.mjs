@@ -12,8 +12,8 @@ const LATE = 60, STILL = 12;                 // minutes: a job is cut to fit in 
 // The owner's review page (/review): docs/crew/review.json says what to look at, every answer is added to docs/crew/verdicts.jsonl and the last one per item counts.
 const REVIEW = path.join(ROOT, 'docs', 'crew', 'review.json'), VERDICTS = process.env.VERDICTS ?? path.join(ROOT, 'docs', 'crew', 'verdicts.jsonl'), ITEMS = () => JSON.parse(fs.readFileSync(REVIEW, 'utf8'));
 const votes = () => { const o = {}; try { for (const l of fs.readFileSync(VERDICTS, 'utf8').split('\n')) if (l) { const v = JSON.parse(l); o[v.id] = v; } } catch {} return o; };
-// what still waits for the owner, counted as the review page counts it: no answer yet, or new pictures since the answer
-const asks = () => { try { const v = votes(); return ITEMS().filter(i => !v[i.id] || (i.since && v[i.id].at < i.since)).map(i => i.title); } catch { return null; } };       // null: the list cannot be read just now
+// what still waits for the owner, counted as the review page counts it: no answer yet, or new pictures since the answer; `chat` is when it was settled in the conversation instead
+const asks = () => { try { const v = votes(); return ITEMS().filter(i => !(i.chat && i.chat >= (i.since ?? '')) && (!v[i.id] || (i.since && v[i.id].at < i.since))).map(i => i.title); } catch { return null; } };       // null: the list cannot be read just now
 function vote(q, r) {
   const say = (c, o) => { r.writeHead(c, { 'content-type': 'application/json; charset=utf-8' }); r.end(JSON.stringify(o)); };
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin ?? '')) return say(403, { error: 'origin' });       // only this page may answer for the owner

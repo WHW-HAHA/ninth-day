@@ -24,6 +24,7 @@ big.onclick=()=>big.close();
 function mark(){const d=I.filter(i=>V[i.id]).length;document.getElementById('left').textContent=d===I.length?'全部看完了，可以去睡了':`看了 ${d} 件，还剩 ${I.length-d} 件`;I.forEach((i,n)=>{document.getElementById('d'+n).className=V[i.id]?.say??''})}
 const WRONG=['太暗','太亮','太红','颜色不对','光不对','像玩具','造型不对','太简单','太乱','看不清','气势不够','不像第九日'],LIKE=['我给的母版图','EVA','终结者','生化危机','Dust Front','战锤 40k'];
 const ways=i=>i.word?[['yes','按推荐'],['fix','不同意，我写意见']]:[['yes','同意'],['fix','方向对，再改一版'],['rebuild',i.model?'推倒，照参考用 Blender 重建':'推倒，照参考重做'],['three','换方向，先出三个小样'],['drop','完全舍弃，退回改前']];
+const told=i=>i.chat&&i.chat>=(i.since??'');  // settled in the conversation, not here
 function card(i,n){
   const saved=V[i.id],W=ways(i),wrong=new Set(saved?.wrong),like=new Set(saved?.like),said=$('div',{className:'said'});said.setAttribute('role','status');const heard=$('div',{className:'said state'});
   const box=$('textarea',{placeholder:'想补一句就写在这里，写完自动存（可以不写）',value:localStorage['rv-'+i.id]??saved?.text??''});box.setAttribute('aria-label',i.title+'：意见');
@@ -31,7 +32,7 @@ function card(i,n){
   const pick=(i.choices??[]).map(c=>{const b=$('button',{type:'button',className:'chip',textContent:c});b.onclick=()=>{const rest=box.value.trim();box.value='选'+c+(rest&&!i.choices.some(x=>rest.startsWith('选'+x))?'；'+rest:'');send('yes')};return b});
   const chips=(all,set)=>all.map(c=>{const b=$('button',{type:'button',className:'chip',textContent:c});b.setAttribute('aria-pressed',set.has(c));b.onclick=()=>{set.has(c)?set.delete(c):set.add(c);b.setAttribute('aria-pressed',set.has(c));V[i.id]?send(V[i.id].say):hint()};return b});
   const hint=()=>{said.className='said bad';said.textContent='还没存：上面再点一个处理办法。'};
-  const show=()=>{const v=V[i.id];heard.textContent=v?(i.reply?'Claude：'+i.reply:'已存好，Claude 还没读到。'):'';pick.forEach((b,k)=>b.setAttribute('aria-pressed',v?.say==='yes'&&!!v.text?.startsWith('选'+i.choices[k])));go.forEach((b,k)=>b.setAttribute('aria-pressed',v?.say===W[k][0]));said.className='said';said.textContent=v?'已存：'+[W.find(w=>w[0]===v.say)[1],v.wrong?.length?'不对的：'+v.wrong.join('、'):'',v.like?.length?'照着：'+v.like.join('、'):'',v.text].filter(Boolean).join('；'):''};
+  const show=()=>{const v=V[i.id];heard.textContent=v||told(i)?(i.reply?'Claude：'+i.reply:'已存好，Claude 还没读到。'):'';pick.forEach((b,k)=>b.setAttribute('aria-pressed',v?.say==='yes'&&!!v.text?.startsWith('选'+i.choices[k])));go.forEach((b,k)=>b.setAttribute('aria-pressed',v?.say===W[k][0]));said.className='said';said.textContent=v?'已存：'+[W.find(w=>w[0]===v.say)[1],v.wrong?.length?'不对的：'+v.wrong.join('、'):'',v.like?.length?'照着：'+v.like.join('、'):'',v.text].filter(Boolean).join('；'):''};
   let line=Promise.resolve();
   const send=say=>line=line.then(async()=>{const text=box.value.trim();
     if(say==='fix'&&!text&&!wrong.size){said.className='said bad';said.textContent=i.word?'先在下面写一句你想要什么，再点「不同意」。':'勾一个「哪里不对」，或者写一句，再点「再改一版」。';return}
@@ -42,7 +43,7 @@ function card(i,n){
     ...i.pics.map(p=>{if(/\.m4a$/.test(p.f)){const a=$('audio',{src:src(p.f),controls:true,loop:true,preload:'none'});a.onplay=()=>document.querySelectorAll('audio').forEach(x=>x!==a&&x.pause());return $('figure',{},$('figcaption',{textContent:p.cap}),a)}if(/\.mp4$/.test(p.f))return $('figure',{},$('figcaption',{textContent:p.cap}),$('video',{src:src(p.f),controls:true,loop:true,muted:true,playsInline:true,preload:'metadata'}));const m=$('img',{src:src(p.f),alt:p.cap,loading:n<2?'eager':'lazy'});m.onclick=()=>{big.firstChild.src=m.src;big.firstChild.alt=p.cap;big.showModal()};return $('figure',{},$('figcaption',{textContent:p.cap}),m)}),$('div',{className:'ask'},pick.length?row('选一个',...pick):'',row('怎么处理',...(pick.length?go.slice(1):go)),...(i.word?[]:[row('哪里不对',...chips(WRONG,wrong)),row('照谁做',...chips(LIKE,like))]),box,said,heard))}
 // Whatever has an answer when the page opens is put away at the bottom. New pictures for an item get a "since" in review.json: an older answer no longer counts and the item comes back up.
 fetch('/review.json').then(r=>r.json()).then(j=>{V=j.votes;for(const i of j.items)if(i.since&&V[i.id]&&V[i.id].at<i.since)delete V[i.id];
-  const all=j.items,wait=all.filter(i=>['fix','rebuild','three'].includes(V[i.id]?.say)),done=all.filter(i=>['yes','drop'].includes(V[i.id]?.say));I=all.filter(i=>!V[i.id]);let n=I.length;
+  const all=j.items,wait=all.filter(i=>['fix','rebuild','three'].includes(V[i.id]?.say)),done=all.filter(i=>['yes','drop'].includes(V[i.id]?.say)||!V[i.id]&&told(i));I=all.filter(i=>!V[i.id]&&!told(i));let n=I.length;
   document.getElementById('dots').append(...I.map((i,k)=>$('a',{id:'d'+k,href:'#i'+k,textContent:k+1,title:i.title})));
   const box=(name,l)=>l.length?$('details',{},$('summary',{textContent:`${name}：${l.length} 件`}),...l.map(i=>card(i,n++))):'';
   document.getElementById('list').replaceChildren(...(I.length?I.map(card):[$('p',{className:'what',textContent:'没有等你看的了。有新图会出现在这里。'})]),box('等我改好再给你看',wait),box('已归档',done));mark();if(/^#i\d+$/.test(location.hash))document.querySelector(location.hash)?.scrollIntoView()}).catch(()=>{document.getElementById('list').textContent='读不到清单，刷新一下试试。'});
