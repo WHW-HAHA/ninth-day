@@ -24,6 +24,8 @@ class Strip extends THREE.Mesh {
     let a = 0, b = n - 1; while (a < n && !hit(a)) a++; if (a === n) return false; while (!hit(b)) b--;
     if (sun) { this.sa = from[a]; this.sb = from[b + 1]; } else this.geometry.setDrawRange(this.a = from[a], (this.b = from[b + 1]) - from[a]); return true;
   }
+  /** Triangles it gives the map of the sun, as of the last look (fixed-shadows.js). */
+  get shade() { return this.geometry.index ? (this.sb - this.sa) / 3 : this.geometry.attributes.position.count / 3; }
   onBeforeShadow() { const g = this.geometry; if (!g.index) return; g.index = dark.lean ? this.lean : this.cast; g.setDrawRange(this.sa, this.sb - this.sa); }
   onAfterShadow() { const g = this.geometry; if (!g.index) return; g.index = this.see; g.setDrawRange(this.a, this.b - this.a); }
 }

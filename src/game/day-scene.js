@@ -113,8 +113,9 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
     /** A block taken back: the dust is thrown outwards from the relay box. */
     cleared(x, z) { const [r, g, b] = look.dustColor; for (let ring = 0; ring < 3; ring++) for (let i = 0, n = 26; i < n; i++) { const a = (i + Math.random()) / n * TAU, v = 16 + ring * 9 + Math.random() * 6; fx.put(DUST, x + Math.cos(a) * 3, 0.8 + Math.random() * 2, z + Math.sin(a) * 3, Math.cos(a) * v, 0.8 + Math.random() * 1.4, Math.sin(a) * v, 1.5 + Math.random() * 0.9, 1.6, 6.5, r, g, b, 0, 1.0, ring * 0.12); } },
     crushed(c) { const [r, g, b] = look.dustColor; for (let i = 0; i < 9; i++) { const a = Math.random() * TAU; fx.put(DUST, c.x + Math.cos(a), 0.6, c.z + Math.sin(a), Math.cos(a) * 4, 1.2, Math.sin(a) * 4, 1, 0.8, 2.4, r, g, b, 0, 2); } sunDirty = true; },
-    moved() { sunDirty = true; },
-    frame(dt) { slow += dt; sunAge += dt; if (slow > 0.4) { slow = 0; pile(); } if (sunDirty && sunAge > stage.tier.sunGap) { sunDirty = false; sunAge = 0; renderer.shadowMap.needsUpdate = true; } area?.follow(); airU.uK.value = mix(1, 0.8, rig.map); },
+    /** torn: it lies in more than one draw (a house: walls, roof, rooms), so a map that is half drawn has to begin again. A car or a crate is one draw and waits for the next. */
+    moved(torn = false) { if (!(torn && stage.fixed.again())) sunDirty = true; },
+    frame(dt) { slow += dt; sunAge += dt; if (slow > 0.4) { slow = 0; pile(); } if (sunDirty && sunAge > stage.tier.sunGap - 0.1 && !stage.fixed.busy) { sunDirty = false; sunAge = 0; stage.fixed.ask(); }      /* 0.1: about what the slices take, so the new map is there when it used to be */ area?.follow(); airU.uK.value = mix(1, 0.8, rig.map); },
     castShadows, placeSun,
   };
   return D;

@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { layout as L } from '../shared/layout.js';
+import { layout as L } from '../shared/layout.js'; import { createFixedShadows } from './fixed-shadows.js';
 
 // px: most pixels drawn (a 4K or phone screen is scaled up from this), aa: samples, bloom, dust: share of rain and smoke, shadow: size of the map that is drawn once,
 // cast: shadows that move, moon: shadows by night, sunGap: seconds between two redraws of the fixed shadows, pass: post passes at most besides the picture itself.
@@ -50,7 +50,7 @@ export function createStage(tierName) {
   };
   /* ---------- things that never move ----------
      Left alone, the renderer walks every node of the city twice a frame (matrices, then frustum). These hang under one holder whose child list
-     holds only what the camera sees. While the fixed shadows are redrawn everything is back in the list. */
+     holds only what the camera sees. While the fixed shadows are redrawn at one go everything is back in the list; when they are redrawn in slices (fixed-shadows.js) they look for themselves. */
   const still = [], holder = new THREE.Object3D(), seen = [], fr = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere(); holder.matrixAutoUpdate = false; holder.name = 'still'; scene.add(holder);
   holder.updateMatrixWorld = () => { for (const o of holder.children) if (o.isGroup && live.has(o)) o.updateMatrixWorld(); }; const live = new Set();
   /** o: a mesh in place, or a group with its radius r in metres. moving: parts of it are animated, so its matrices are kept up while it is in view. */
@@ -65,6 +65,8 @@ export function createStage(tierName) {
     for (const e of still) { ball.center.set(e.x, e.y, e.z); ball.radius = e.r; if (all || fr.intersectsSphere(ball)) seen[n++] = e.o; } seen.length = n; holder.children = seen;
   }
 
+  const fixed = createFixedShadows({ renderer, scene, things: () => [...scene.children.filter(o => o !== holder), ...still.map(e => e.o)], fresh: () => { for (const o of live) o.updateMatrixWorld(); } });
+
   const ray = new THREE.Vector3();
   return {
     renderer, scene, camera, composer, look, rig, resize, tiers: TIERS, get W() { return W; }, get H() { return H; }, get tier() { return T; }, bloom: bl,
@@ -73,7 +75,7 @@ export function createStage(tierName) {
     setSamples(n) { for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); } }, get samples() { return composer.renderTarget1.samples; },
     /** Street point under a screen pixel. */
     ground(px, py, out) { ray.set(px / W * 2 - 1, 1 - py / H * 2, 0.5).unproject(camera).sub(camera.position); const k = (0.3 - camera.position.y) / Math.min(-0.05, ray.y); out.x = camera.position.x + ray.x * k; out.z = camera.position.z + ray.z * k; return out; },
-    keep,
+    keep, fixed,
     render() { renderer.info.reset(); cull(); composer.render(); renderer.shadowMap.needsUpdate = false; },   // three leaves the flag up when no light casts
     /** For tools: one frame taken apart. Which kind of thing was submitted how often, and how much of the scene graph the renderer has to walk to find it. */
     census() {

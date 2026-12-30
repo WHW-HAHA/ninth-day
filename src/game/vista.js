@@ -125,6 +125,7 @@ export function createVista({ scene, camera, stage }) {
     let r = 0; o.traverse(q => { if (q.geometry) { if (!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); r = max(r, q.geometry.boundingSphere.radius); } }); return r > 0 && r < 24;
   };
   function leave(top) {
+    stage.fixed.whole = top;
     if (!top || stage.renderer.shadowMap.needsUpdate) { for (const [o, m] of out) o.layers.mask = m; out.clear(); far.clear(); return; }      // whatever is left out still throws its shadow
     if (!out.size) for (const o of scene.children) if (SMALL.has(o.name) || o.name === 'fx' && o.renderOrder === 4) drop(o);      // 4: the lines on the ground (guides.js)
     { for (const l of [scene.children, still?.children ?? []]) for (const o of l) if (!far.has(o) && speck(o)) far.add(o); far.forEach(drop); if (GONE && (DAY || uD.value > 0.5)) for (const o of scene.children) if (o.name === 'crowd') drop(o); }      // again every frame: a unit that changes its gear gets new parts
