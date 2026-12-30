@@ -204,8 +204,8 @@ export function digits(k, no, at, right, up, h, o = {}) {
   for (const ch of text) { const P = ([u, v]) => O.clone().addScaledVector(R, x + u * h).addScaledVector(U, (v - 0.5) * h); for (const t of SPRAY[+ch]) T.push([P(t[0]), P(t[1]), P(t[2]), o.col ?? C.arsBone]); x += (0.56 + gap) * h; }
   k.emit(o.cls ?? 'conc', T); return T.length;
 }
-/** 算暗角（Kit.occlude），但喷在外面的字不变暗：暗角是粗格子算的，偶尔会把贴着板面的整个数字压成底色。col：字的颜色。 */
-export function occludeKeeping(k, cell, col) { const c = k.a.c, h = new THREE.Color(col), at = []; for (let i = 0; i < c.length; i += 3) if (c[i] === h.r && c[i + 1] === h.g && c[i + 2] === h.b) at.push(i); k.occlude(cell); for (const i of at) { c[i] = h.r; c[i + 1] = h.g; c[i + 2] = h.b; } return k; }
+/** 算暗角（Kit.occlude），但喷在外面的字不变暗：暗角是粗格子算的，偶尔会把贴着板面的整个数字压成底色。col：字的颜色，可以是一组（大块平板的颜色也写进来，板面就不会顺着三角形斜着变暗）。 */
+export function occludeKeeping(k, cell, col) { const c = k.a.c, at = []; for (const q of [].concat(col)) { const h = new THREE.Color(q); for (let i = 0; i < c.length; i += 3) if (c[i] === h.r && c[i + 1] === h.g && c[i + 2] === h.b) at.push([i, h]); } k.occlude(cell); for (const [i, h] of at) { c[i] = h.r; c[i + 1] = h.g; c[i + 2] = h.b; } return k; }
 /** 烟灰：低处成片的渐变（顶点色，不花三角形）。y0 以上干净，到 y1 最黑，amount 最多盖住几成。on：只染这几个部件（骨头名的数组，省略 = 全部）；keep：这几种颜色不染（识别色、编号）；发光的面不染。在 occlude() 之前调用。 */
 export function soot(k, col, y0, y1, amount = 0.7, on = null, keep = []) {
   const a = k.a, c = new THREE.Color(col), ids = on && new Set(on.map(n => k.idx(n))), K = keep.map(h => new THREE.Color(h)); for (let v = 0; v < a.p.length / 3; v++) {
@@ -296,7 +296,7 @@ export function livery(k, no, col, L, lite) {
  * 自查厚重感（规格单第 1.2 节的表），在 finish() 之前调用，量的是缩放后的米。返回一张数表；超了的写在 bad 里，o.name 写了、又是在 node 里（烘焙）就打印出来。只量，不改模型。
  * o：bore 炮管外半径（缩放后），white 白漆颜色，track [内沿, 外沿]（缩放后），limit 改上下限，例如吉普 { flat: 0.7, stout: 0.5 }。
  * 颜色三档（ART-811、812）：俯视看到的履带、甲板顶、炮塔顶要由暗到亮，每档至少差 L.step 级；wheel 写负重轮的颜色，就查它比侧裙立面暗一档。级 = 模型底色的 0 到 255，没算光。
- * 炮塔（规格单 9.9）：limit.head [最小, 最大] 炮塔宽 ÷ 车体宽，limit.reach [最小, 最大] 炮口伸出车体前沿几米。车体前沿 = 首上甲板外侧两角，不算船艏；不写就只量不查。
+ * 炮塔（规格单 9.9）：limit.head [最小, 最大] 炮塔宽 ÷ 车体宽，limit.reach [最小, 最大] 炮口伸出车体前沿几米；limit.pod：炮塔侧面离中线这么远以外的挂件（牧犬的导弹箱）不算进炮塔宽。车体前沿 = 首上甲板外侧两角，不算船艏；不写就只量不查。
  * 主体 = 炮、旋翼以外的部件里，最长边不小于 0.8 米的块（天线、灯、箱子这类小件不算）；小件 = 车轮、负重轮、履带板、漆和灯以外最长边 0.12 到 0.8 米的块。俯视用 4 厘米的格子从正上方看一遍。
  */
 export function heavy(k, o = {}) {
@@ -317,7 +317,7 @@ export function heavy(k, o = {}) {
   if (o.track) { const t = o.track[1] - o.track[0]; R.履带宽 = r(t); R.履带占比 = r(t / W2); R.俯视露出履带 = r(strip[strip.length >> 1] ?? 0); if (t < L.track - 1e-3) bad.push(`履带窄 ${R.履带宽}`); if (R.履带占比 < L.share) bad.push(`履带占比 ${R.履带占比}`); if (R.俯视露出履带 < L.show - S) bad.push(`俯视只露出 ${R.俯视露出履带} 履带`); }
   { const lev = v => 255 * (0.2126 * A.c[v * 3] + 0.7152 * A.c[v * 3 + 1] + 0.0722 * A.c[v * 3 + 2]) ** (1 / 2.2), med = l => (l.sort((a, b) => a - b), l[l.length >> 1]), top = [[], [], []], near = (v, c) => Math.abs(A.c[v * 3] - c.r) + Math.abs(A.c[v * 3 + 1] - c.g) + Math.abs(A.c[v * 3 + 2] - c.b) < 2e-3, skirt = [], rim = o.wheel && new THREE.Color(o.wheel); let head = 0, front = -9e9, muzzle = -9e9, ring = 0;
     for (const q of T) { if (q.glow || q.paint) continue; const v = q.t * 9, a = [0, 1, 2].map(j => lev(q.t * 3 + j)), l = (a[0] + a[1] + a[2]) / 3, paint = A.s[v / 3 * 4 + 1] === 0.12, tower = /turret|launcher|box/.test(q.b), [ax, ay, az, bx, by, bz, cx, cy, cz] = P.slice(v, v + 9), n = [(by - ay) * (cz - az) - (bz - az) * (cy - ay), (bz - az) * (cx - ax) - (bx - ax) * (cz - az), (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)], s = Math.hypot(...n);
-      if (rim && near(q.t * 3, rim)) ring = Math.max(ring, l); if (q.b.startsWith('barrel')) muzzle = Math.max(muzzle, az, bz, cz); if (tower && paint) head = Math.max(head, ...[ax, bx, cx].map(Math.abs)); if (paint && !tower && !q.roll && !q.gun && s) { if (Math.abs(n[0]) > 0.7 * s && Math.min(...[ax, bx, cx].map(Math.abs)) > wide * 0.9) skirt.push(l); if (Math.abs(n[1]) > 0.7 * s) for (const [x, z] of [[ax, az], [bx, bz], [cx, cz]]) if (Math.abs(x) > wide * 0.6) front = Math.max(front, z); } }
+      if (rim && near(q.t * 3, rim)) ring = Math.max(ring, l); if (q.b.startsWith('barrel')) muzzle = Math.max(muzzle, az, bz, cz); if (tower && paint && !(L.pod && Math.min(...[ax, bx, cx].map(Math.abs)) > L.pod - 1e-3)) head = Math.max(head, ...[ax, bx, cx].map(Math.abs)); if (paint && !tower && !q.roll && !q.gun && s) { if (Math.abs(n[0]) > 0.7 * s && Math.min(...[ax, bx, cx].map(Math.abs)) > wide * 0.9) skirt.push(l); if (Math.abs(n[1]) > 0.7 * s) for (const [x, z] of [[ax, az], [bx, bz], [cx, cz]]) if (Math.abs(x) > wide * 0.6) front = Math.max(front, z); } }
     for (let i = 0; i < w * d; i++) if (B[i] >= 0 && W[i] > 1) { const q = T[B[i]], v = q.t * 3, l = (lev(v) + lev(v + 1) + lev(v + 2)) / 3; if (W[i] === 2) top[0].push(l); else if (A.s[v * 4 + 1] === 0.12) top[/turret|launcher|box/.test(q.b) ? 2 : 1].push(l); }
     if (o.track && top.every(l => l.length)) { const [a, b, c] = top.map(med); R.三档 = [a, b, c].map(v => Math.round(v)).join('/'); if (b - a < L.step || c - b < L.step) bad.push(`履带、甲板顶、炮塔顶要由暗到亮，现在 ${R.三档}`); }
     if (rim && skirt.length) { const s = med(skirt); R.负重轮比侧裙 = `${Math.round(ring)}/${Math.round(s)}`; if (s - ring < L.step) bad.push(`负重轮不比侧裙暗 ${R.负重轮比侧裙}`); }

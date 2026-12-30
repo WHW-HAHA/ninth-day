@@ -25,6 +25,7 @@ export function level(k, y, reach = 0.3) {
  *      wheels [[z, y, 半径]×2] 前后两个带履带板的轮（先前后后）, road [[z…], y, 半径] 裙板下面露出来的负重轮, zf, zr 车头车尾, ash 烟灰渐变到哪个高度为止（裙板顶）, ring [y, z] 座圈, gun [y, z] 耳轴（炮塔里的坐标，z 从座圈中心算）,
  *      mg [x, y, z] 车长机枪的枪口（炮塔里的坐标，和 gun 同一套；不写就是炮旁边的并列机枪）, vent [x, y, z] 受伤冒烟的地方（不写就是动力舱盖）,
  *      name 写了就在烘焙时量厚重感（kit 的 heavy()，超了报警）, barrel 炮管本身的半径（bore 里最长那一段，量粗细用）, twin 灯壳顶的颜色：写了就用通用的两格小灯 headlight(), wheelCol 负重轮的颜色（不蒙烟灰，要用一种车体上没用过的颜色，比侧裙立面暗一档）, limit 改 heavy() 的上下限（牧犬：{ head: [0, 0.55], reach: [0, 1] }）, wheelN 负重轮边数, shoeCol 履带板的颜色,
+ *      flatCol 不算暗角的一种颜色（大块平板的顶面：四个角明暗不一时会顺着三角形出一道斜影）,
  *      bore [[半径, 长度]…] 炮管轮廓（从 gun 的 z 往前 0.5 米起）, boreCols() 每一段的颜色（炮管上不画色箍，只做同色台阶，ART-810）, lamps [x, y, z] 前灯, tails [x, y, z] 尾灯, hull(k, q)、turret(k, q)、mantlet(k, q)：各体系自己画。q = { p, team, lite, S } }
  */
 export function tank(p, { team, lite }, D) {
@@ -48,5 +49,5 @@ export function tank(p, { team, lite }, D) {
   // 动画和开火要用的尺寸都跟着模型走（src/game/models.js、unit-anim.js）：muzzle 相对炮管；mg 相对炮塔；links 前后轮的半径，履带按它转；vent 相对整车
   if (D.name) heavy(k, { name: D.name + (lite ? ' 远' : ' 近'), white: p.bone, bore: D.barrel * U.gunThick * U.turret * U.size, track: D.track.map(x => x * U.size), wheel: D.wheelCol, limit: { head: [0.75, 2], reach: [2.5, 9], ...D.limit } });      // 量厚重感要的几个数；烘焙时超了会报
   const T = U.turret * U.size, mg = D.mg ?? [0.36, gy + 0.05, gz + 1.1], vent = D.vent ?? [0.5, 2, D.zr + 1.1];
-  return finish(occludeKeeping(k, 0.2 * U.size, p.bone), { at: { muzzle: [0, 0, +(L * U.gunLength * T).toFixed(3)], mg: mm([mg[0] * T, (mg[1] - ry) * T, mg[2] * T]), links: mm(D.wheels.map(w => w[2] * U.size)), vent: mm(vent.map(v => v * U.size)) } });
+  return finish(occludeKeeping(k, 0.2 * U.size, D.flatCol ? [p.bone, D.flatCol] : p.bone), { at: { muzzle: [0, 0, +(L * U.gunLength * T).toFixed(3)], mg: mm([mg[0] * T, (mg[1] - ry) * T, mg[2] * T]), links: mm(D.wheels.map(w => w[2] * U.size)), vent: mm(vent.map(v => v * U.size)) } });
 }
