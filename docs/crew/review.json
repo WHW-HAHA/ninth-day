@@ -1,2591 +1,2583 @@
 [
-  {
-    "id": "film-anvil-cn",
-    "title": "宣传片「铁砧」亚洲型：48 秒的分镜",
-    "word": true,
-    "what": "一句话：墙破了，它顶上去。\n0–5 秒 空街，一动不动。\n5–7 秒 黑底大字「外墙失守」。\n7–20 秒 装炮塔、扣装甲、喷编号、车灯亮，越切越快。\n20–26 秒 坦克开进灯下，仰拍，6 秒不切。\n26–28 秒 炮口特写，全静。\n28–38 秒 开火，用实机画面。\n38–42 秒 烟散，它还在原地。\n42–48 秒 落版「铁砧」「第九日」。",
-    "pics": [],
-    "note": "推荐同意。同意后先用现成的图和录像剪一条动态小样看节奏，不先花时间渲染。"
-  },
-  {
-    "id": "page-304",
-    "title": "主页档案收录：精细奔袭者",
-    "what": "你同意过的「扑」姿势奔袭者接进了「档案收录」的行尸那一页，光照和军械页同一套夜景，能放大，带标尺。现在身后站着 33 只行尸，它显得偏小，所以要定身后站几只。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal-fine/c304_v1_walker_1920.jpg",
-        "cap": "甲：身后 33 只（现在页面里的样子）"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c304_v1_option_fewer_4_and_10.jpg",
-        "cap": "左：丙，4 只；右：乙，10 只"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c304_v1_walker_close_wheel.jpg",
-        "cap": "放大看"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c304_v1_before_after.jpg",
-        "cap": "换之前、换之后"
-      }
-    ],
-    "choices": [
-      "甲 33 只：最像尸潮，奔袭者最小",
-      "乙 10 只：还像一群，奔袭者大一些（推荐）",
-      "丙 4 只：奔袭者最大，不像尸潮"
-    ],
-    "state": "等你选",
-    "note": "推荐乙。身后那些行尸还是游戏里的低面数模型，和奔袭者放在一起显得粗、个头也偏大，等精细行尸做好再换。",
-    "pend": "153"
-  },
-  {
-    "id": "works-303",
-    "title": "产线换成主页那辆新坦克，改了模型能自动更新",
-    "what": "总装线上现在就是军械页加过细节的亚洲坦克，新小件都有自己的工位。以后改了模型，跑一条命令约半分钟更新；忘了更新，检查会报错；多出来的零件没安排工位，也会报错。试着加了一只箱子，全过程走通。原来暖灯把军绿照成土黄，已经调到和展示页接近。",
-    "pics": [
-      {
-        "f": "docs/play/draft/works/c303_v2_colour.jpg",
-        "cap": "颜色：改前、现在、主页那辆"
-      },
-      {
-        "f": "docs/play/draft/works/c303_v2_long.png",
-        "cap": "最后几站：灰底漆、喷漆、编号、下线"
-      },
-      {
-        "f": "docs/play/draft/works/c303_v1_model-changed.jpg",
-        "cap": "试着给模型加一只箱子，产线跟着有了"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。同意后再做步兵车、火箭车、吉普、直升机。真 iPad 还没试。",
-    "pend": "152",
-    "reply": "同意，记下了。其他车的产线先不做，等你说开始。"
-  },
-  {
-    "id": "page-300",
-    "title": "主页军械页：欧洲、美洲小队和美洲坦克",
-    "what": "三件都换成精细模型，这样三个联邦的 18 件装备就都是精细版了。美洲坦克标出了「外挂装甲」。底部一排小剪影也按新模型重拍了。美洲小队的介绍改了一句：灯在头盔上，不在枪下面。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal-fine/c300_v1_squad_before_after.jpg",
-        "cap": "小队 换前 / 换后"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c300_v1_anvil_us_before_after.jpg",
-        "cap": "美洲坦克 换前 / 换后"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c300_v1_squad_three.jpg",
-        "cap": "三家小队并排"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c300_v2_page_us_wick.png",
-        "cap": "页面 美洲小队"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c300_v2_page_ru_wick.png",
-        "cap": "页面 欧洲小队"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c300_v2_page_us_anvil.png",
-        "cap": "页面 美洲坦克"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c300_v1_pad_phone.jpg",
-        "cap": "iPad 和手机"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。三家小队造型一样，只有颜色不同；想让三家士兵的装备也有区别，写在意见里。",
-    "pend": "151",
-    "model": true,
-    "reply": "同意，记下了。"
-  },
-  {
-    "id": "page-298",
-    "title": "主页军械页：缩放、标尺、三张全家福",
-    "what": "滚轮、按钮、双指都能放大缩小，双击复位。标尺是你选的「图纸标线」，默认打开，数字从模型上量。左下角多一张「全家福」卡片，点开看大图，切联邦跟着换。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_handling.mp4",
-        "cap": "操作录像 14 秒"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_family_asia_1920.png",
-        "cap": "亚洲全家福"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_family_america_1920.png",
-        "cap": "美洲全家福"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_family_europe_1920.png",
-        "cap": "欧洲全家福"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_ruler_tank_1920.png",
-        "cap": "标尺 坦克"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_ruler_heli_1920.png",
-        "cap": "标尺 直升机"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_zoom_nearest_1920.png",
-        "cap": "放到最大"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_pad_tank.png",
-        "cap": "iPad"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c298_v1_phone_family.png",
-        "cap": "手机"
-      }
-    ],
-    "note": "推荐同意。主页打开速度不变。欧洲、美洲小队和美洲坦克的精细版还在接，接好就有标尺。",
-    "pend": "148",
-    "state": "等你看",
-    "reply": "同意，记下了。"
-  },
-  {
-    "id": "works-page-299",
-    "title": "工厂页接上长产线",
-    "what": "选坦克时，工厂页下面多了这条一直循环的产线，14 个工位，能左右拖、缩放、复位。地上亮着的编号是你那辆车真实装到哪一步。没开工时编号不亮；别的车先写一句「产线画面还没装好」。线上现在还是旧款坦克，正在换成新款。",
-    "pics": [
-      {
-        "f": "docs/play/draft/works/c299_v1_use.mp4",
-        "cap": "操作录像 17 秒"
-      },
-      {
-        "f": "docs/play/draft/works/c299_v1_pc-making.jpg",
-        "cap": "电脑 整页"
-      },
-      {
-        "f": "docs/play/draft/works/c299_v1_pc-first-screen.jpg",
-        "cap": "电脑 刚打开的第一屏"
-      },
-      {
-        "f": "docs/play/draft/works/c299_v1_pc-other.jpg",
-        "cap": "选直升机时"
-      },
-      {
-        "f": "docs/play/draft/works/c299_v1_pad.jpg",
-        "cap": "iPad"
-      },
-      {
-        "f": "docs/play/draft/works/c299_v1_phone.jpg",
-        "cap": "手机"
-      },
-      {
-        "f": "docs/play/draft/works/c299_v1_pad-wheels-v2.jpg",
-        "cap": "放大看轮子"
-      }
-    ],
-    "note": "推荐同意。产线放在下面，要往下滚才看全：放最上面会把「交付」按钮和六座城挤出第一屏。",
-    "pend": "149",
-    "state": "等你看",
-    "reply": "同意，记下了。线上的坦克正在换成新款。"
-  },
-  {
-    "id": "us-tank-game-301",
-    "title": "游戏里的美洲坦克",
-    "what": "换成和主页同一辆：前低后高、直边，正面一整块斜板，两侧各三只外挂装甲箱，炮塔本体比车身窄，车号 746。面数比以前少近两成。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde-armour/c301_v1_before-after-fine.jpg",
-        "cap": "改前 / 改后 / 主页精细版"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c301_v1_close-crop.jpg",
-        "cap": "对局近景"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c301_v1_game-night-1080p.png",
-        "cap": "对局 夜"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c301_v1_game-day-1080p.png",
-        "cap": "对局 昼"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c301_v1_64px-three-types.png",
-        "cap": "三家俯视对比"
-      }
-    ],
-    "note": "推荐同意。为了俯视看得清，履带露出来一条，车顶编号也比主页的大。帧时间还没单独量。",
-    "pend": "150",
-    "model": true,
-    "state": "等你看",
-    "reply": "同意，记下了。"
-  },
-  {
-    "id": "family-us-302",
-    "title": "美洲全家福",
-    "what": "和你同意过的亚洲、欧洲两张同一个机位、同一套光。坦克用今天刚同意的新炮塔。",
-    "pics": [
-      {
-        "f": "docs/play/draft/family/c302_v1_us_2400.jpg",
-        "cap": "美洲"
-      },
-      {
-        "f": "docs/play/draft/family/c302_v1_three.jpg",
-        "cap": "三张放在一起：亚洲、欧洲、美洲"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。同意后和另外两张一起放进军械页。",
-    "pend": "147",
-    "reply": "同意，记下了。三张一起接进军械页。"
-  },
-  {
-    "id": "line-sync",
-    "title": "产线要不要跟着装甲单位走",
-    "word": true,
-    "what": "现在线上只有亚洲坦克，而且是加细节之前的上一版。做别的车时，页面写「产线画面还没装好」。打算改成一套通用产线：车间、机械臂、喷漆共用，每种车只配一张「先装什么、后装什么」的表，零件从主页那辆精细模型自动拆出来。以后模型改了，跑一条命令重新生成；忘了跑，检查会报错。",
-    "pics": [],
-    "choices": [
-      "甲 先把坦克换成新版并做好自动更新，再依次加步兵车、火箭车、吉普、直升机（推荐）",
-      "乙 只做坦克，换成新版并能自动更新",
-      "丙 先不动，保持现在的样子"
-    ],
-    "state": "等你选",
-    "note": "推荐甲。选哪种车才下载哪种的产线，每种估计约 400 KB。",
-    "pend": "146",
-    "reply": "收到：先做好坦克，把自动更新的逻辑做完善，再做其他车。不另建 skill：已有的 nd-works（装配产线）就管这个，做完坦克后把「加一种车怎么做」写进去。"
-  },
-  {
-    "id": "anvil-us-297",
-    "title": "美洲坦克精细版：炮塔用你选的乙「斜面」",
-    "what": "炮塔的高度、宽度、前脸都和你选的白模一样，只补了细节：板缝和板厚、舱盖、瞄准镜、发烟弹筒、尾部储物篮。车体没变。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/anvil-us-v8-night-1920.jpg",
-        "cap": "夜景主图"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v8-front-low.jpg",
-        "cap": "正面近看"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v8-four-way.jpg",
-        "cap": "原版 / 你选的白模 / 精细版 / 亚洲坦克"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v8-with-anvil-eu.jpg",
-        "cap": "和欧洲坦克并排"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v8-rear.jpg",
-        "cap": "侧后方"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v8-top55.jpg",
-        "cap": "俯视"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v8-turret-turn.jpg",
-        "cap": "炮塔转一圈"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v8-64px-three.jpg",
-        "cap": "三家缩到很小时"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。同意后接进主页（会标注「外挂装甲」）、做游戏里的低面数版、渲美洲全家福。缩到很小时车顶的 746 读不清。",
-    "pend": "145",
-    "model": true,
-    "reply": "同意，记下了。接主页、做游戏版、渲美洲全家福都已开始。"
-  },
-  {
-    "id": "page-cn-295",
-    "title": "主页军械页：亚洲四辆换成加细节的新版",
-    "what": "坦克、火箭车、步兵车、吉普换成你同意过的加细节版本。轮廓、颜色不变。选到哪辆才下载哪辆，主页打开速度不变。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal-fine/c295_before_after.jpg",
-        "cap": "左：换前　右：换后"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c295_close.jpg",
-        "cap": "近看"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c295_anvil_cn_1920.jpg",
-        "cap": "坦克"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c295_rain_cn_1920.jpg",
-        "cap": "火箭车"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c295_herd_cn_1920.jpg",
-        "cap": "步兵车"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c295_mule_cn_1920.jpg",
-        "cap": "吉普"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c295_pad.jpg",
-        "cap": "iPad 尺寸"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c295_phone.jpg",
-        "cap": "手机尺寸"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。火箭车最后一根轴的轮子里、左前灯旁边有两处透光，旧版就有，还没修。真 iPad 上转动卡不卡没量。",
-    "pend": "144",
-    "model": true,
-    "reply": "同意，记下了。"
-  },
-  {
-    "id": "us-game-292",
-    "title": "游戏里的美洲火箭车和吉普",
-    "what": "换成和主页同一辆，用你刚选的沙黄。火箭车从 6 管改成 8 管，和规则里一箱 8 枚对上了。右列精细版有两张是没上色或换色前的旧图，只看形状。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde-armour/c292_v1_before-after-fine.jpg",
-        "cap": "改前 / 改后 / 主页精细版"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c292_v1_close-crop.jpg",
-        "cap": "对局近景"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c292_v1_game-night-1080p.png",
-        "cap": "对局 夜"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c292_v1_game-day-1080p.png",
-        "cap": "对局 昼"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c292_v1_64px-three-types.png",
-        "cap": "三家俯视对比"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。面数比以前少；帧时间还没单独量。",
-    "pend": "143",
-    "model": true,
-    "reply": "同意，记下了。"
-  },
-  {
-    "id": "eu-owl-294",
-    "title": "游戏里的欧洲直升机",
-    "what": "换成和主页同一架：上下两层旋翼反着转，宽头，尾巴两片端板。冷灰色。右列精细版的图有两张是换灰色前拍的。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde-armour/c294_v1_before-after-fine.jpg",
-        "cap": "改前 / 改后 / 主页精细版"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c294_v1_close-crop.jpg",
-        "cap": "对局近景"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c294_v1_game-night-1080p.png",
-        "cap": "对局 夜"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c294_v1_game-day-1080p.png",
-        "cap": "对局 昼"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c294_v1_64px-three-types.png",
-        "cap": "三家俯视对比"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c294_v1_crash-steps.jpg",
-        "cap": "被打下来的过程"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。帧时间还没单独量。",
-    "pend": "142",
-    "model": true,
-    "reply": "同意，记下了。"
-  },
-  {
-    "id": "family-293",
-    "title": "全家福「列阵」：亚洲、欧洲成品",
-    "what": "照你选的甲重新排：坦克当主角，小队站在前面的灯圈里，后面的车前后拉开，直升机在上方，墙上闸门刷了编号。美洲先放一张低清预览，等坦克新炮塔做好再出成品。",
-    "pics": [
-      {
-        "f": "docs/play/draft/family/c293_v1_cn_1920.webp",
-        "cap": "亚洲"
-      },
-      {
-        "f": "docs/play/draft/family/c293_v1_eu_1920.webp",
-        "cap": "欧洲"
-      },
-      {
-        "f": "docs/play/draft/family/c293_v1_three.jpg",
-        "cap": "三家放一起（美洲是预览）"
-      },
-      {
-        "f": "docs/play/draft/family/c293_v1_before_after.jpg",
-        "cap": "小样和成品对比"
-      },
-      {
-        "f": "docs/play/draft/family/c293_v1_phone_shifted.jpg",
-        "cap": "手机上的取景"
-      }
-    ],
-    "state": "推荐同意，然后接进军械页，每个联邦一张。",
-    "note": "亚洲直升机的发射箱从正面远看像一个十字，介意的话写在意见里。闸门编号 03 是随手取的。",
-    "pend": "141",
-    "reply": "同意，记下了。等标尺接好就一起放进军械页。"
-  },
-  {
-    "id": "works-line-290",
-    "title": "坦克总装线：加长到 14 个工位，能拖动、缩放",
-    "what": "照你说的做：轮子一只一只装，炮塔和装甲分块装，倒数第三步才涂装，再喷白条编号，最后点灯下线。每个工位 24 秒，一辆车走完 5 分半。先看录像。想自己拖：双击 E:\\last-street\\docs\\play\\draft\\works\\c290_mock\\index.html。",
-    "pics": [
-      {
-        "f": "docs/play/draft/works/c290_line.mp4",
-        "cap": "录像 27 秒"
-      },
-      {
-        "f": "docs/play/draft/works/c290_line-long.jpg",
-        "cap": "整条线"
-      },
-      {
-        "f": "docs/play/draft/works/c290_default-1920.jpg",
-        "cap": "打开时的画面"
-      },
-      {
-        "f": "docs/play/draft/works/c290_wheels.jpg",
-        "cap": "轮子一只一只装"
-      },
-      {
-        "f": "docs/play/draft/works/c290_turret.jpg",
-        "cap": "炮塔分块装"
-      },
-      {
-        "f": "docs/play/draft/works/c290_paint-before-after.jpg",
-        "cap": "涂装"
-      },
-      {
-        "f": "docs/play/draft/works/c290_phone.jpg",
-        "cap": "手机"
-      }
-    ],
-    "state": "推荐同意，然后接进工厂页。和上一版不同：零件从每个工位墙上的料口送出来，不再沿墙排一长条。",
-    "note": "每个工位嫌慢或嫌快，写在意见里。小样的灯光和零件还没精做；真 iPad 还没量。",
-    "pend": "140",
-    "reply": "同意，记下了。正在接进工厂页。"
-  },
-  {
-    "id": "us-game-288",
-    "title": "游戏里的美洲颜色：三档，选一档",
-    "what": "你说还是太亮。上次后面几张造型图是换色前拍的旧图，是我没撤掉，这次全撤了。现在是同一辆车、同一个地方的三档，最右边是展示页的美洲三辆，拿来当标准。车和士兵一起换。",
-    "pics": [
-      {
-        "f": "docs/play/draft/livery/c296_v3_us-three-levels.jpg",
-        "cap": "甲、乙、丙，右边是展示页"
-      },
-      {
-        "f": "docs/play/draft/livery/c296_v3_us-three-levels-game.jpg",
-        "cap": "默认镜头，夜"
-      }
-    ],
-    "state": "推荐乙：色味最接近展示页。丙已经比展示页还暗，看着不像沙黄了。",
-    "note": "步兵车和直升机的造型如果也有意见，写在意见里。",
-    "pend": "136",
-    "model": true,
-    "since": "2026-12-30T12:03:34.000Z",
-    "reply": "选甲，就是现在游戏里这档，不用再改。",
-    "choices": [
-      "乙 稍暗、更暖，偏棕的沙黄（推荐）",
-      "甲 现在这档，偏灰一点",
-      "丙 明显更暗，接近深棕"
-    ]
-  },
-  {
-    "id": "ruler-285",
-    "title": "展示页能放大缩小，加标尺：选一种样子",
-    "what": "滚轮、双指或按钮缩放，双击复位；尺寸从模型上量，旁边站一个 1.8 米的人。先看录像。想自己试：双击 E:\\last-street\\.tmp\\c285\\demo\\index.html，顶上能切换甲、乙。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal-ruler/c285_v1_handling.mp4",
-        "cap": "操作录像 13 秒"
-      },
-      {
-        "f": "docs/play/draft/portal-ruler/c285_v1_compare.png",
-        "cap": "甲乙对比"
-      },
-      {
-        "f": "docs/play/draft/portal-ruler/c285_v1_tank_yi_1920.png",
-        "cap": "乙 坦克"
-      },
-      {
-        "f": "docs/play/draft/portal-ruler/c285_v1_tank_jia_1920.png",
-        "cap": "甲 坦克"
-      },
-      {
-        "f": "docs/play/draft/portal-ruler/c285_v1_zoom_in_1920.png",
-        "cap": "放到最大"
-      },
-      {
-        "f": "docs/play/draft/portal-ruler/c285_v1_heli_yi_1920.png",
-        "cap": "乙 直升机"
-      },
-      {
-        "f": "docs/play/draft/portal-ruler/c285_v1_pad_yi.png",
-        "cap": "乙 iPad"
-      },
-      {
-        "f": "docs/play/draft/portal-ruler/c285_v1_phone_yi.png",
-        "cap": "乙 手机"
-      }
-    ],
-    "choices": [
-      "乙 图纸标线：细白线贴着外缘，默认打开（推荐）",
-      "甲 地面标尺：刻度画在地上，身后立高度尺"
-    ],
-    "state": "推荐乙：读数最清楚，不抢车，手机上也干净。甲更像街上的东西，但远端的数字压扁了看不清。",
-    "note": "军械页多下载 12 KB，首页不变。美洲、欧洲的士兵还没有精细模型，暂时不标尺寸。",
-    "pend": "139",
-    "reply": "收到，用乙，默认打开。等亚洲四辆换进军械页后马上接进去（同一批文件）。"
-  },
-  {
-    "id": "us-turret7",
-    "title": "美洲坦克的炮塔：改薄了，前脸选一种",
-    "what": "照你说的：留丙的前低后高，整个压薄；两块前装甲和炮塔顶接平、和侧面齐平，不再是两个肿块。还是没上细节的白模，选定后精做。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v7-b-front-low-c6-a-b.jpg",
-        "cap": "正面：上一版、甲、乙"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v7-a-night-old-c6-a-b.jpg",
-        "cap": "原版、上一版、甲、乙"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v7-d-with-anvil-v5.jpg",
-        "cap": "和亚洲坦克并排"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v7-c-top55-size.jpg",
-        "cap": "俯视和尺寸"
-      }
-    ],
-    "choices": [
-      "乙 斜面：顶平到前沿，正面一整块往后仰的板（推荐）",
-      "甲 楔面：顶往前往下斜，正面最薄"
-    ],
-    "state": "推荐乙：最像原版，和亚洲坦克放一起也压得住。甲最薄，但和亚洲坦克的长楔有点像。",
-    "note": "",
-    "pend": "138",
-    "model": true,
-    "reply": "收到，用乙。正在精做，做好放上来。"
-  },
-  {
-    "id": "cn-detail-281",
-    "title": "亚洲步兵车和吉普：加细节",
-    "what": "和你已经同意的亚洲火箭车、坦克同一种做法：只补分板、螺栓、舱盖、百叶、工具箱，轮廓、颜色、车号不变。每组四格：改前、改后、欧洲、美洲。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/herd-cn-v4-before-after-eu-us.jpg",
-        "cap": "步兵车 对比"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-cn-v5-before-after-eu-us.jpg",
-        "cap": "吉普 对比"
-      },
-      {
-        "f": "docs/play/draft/blender/herd-cn-v4-night-1920.jpg",
-        "cap": "步兵车 改后"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-cn-v5-night-1920.jpg",
-        "cap": "吉普 改后"
-      },
-      {
-        "f": "docs/play/draft/blender/herd-cn-v4-rear.jpg",
-        "cap": "步兵车 车尾"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-cn-v5-rear.jpg",
-        "cap": "吉普 车尾"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。同意后亚洲四辆一起换进主页军械页，并渲亚洲的全家福。",
-    "pend": "137",
-    "model": true,
-    "reply": "同意，记下了。亚洲四辆正在一起换进主页军械页，亚洲的全家福也开始渲了。"
-  },
-  {
-    "id": "eu-game-286",
-    "title": "游戏里的欧洲火箭车和吉普",
-    "what": "换成和主页同一辆，颜色是你同意的冷灰。左改前，中改后，右主页精细版（精细版的图是换色前拍的）。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde-armour/c286_v1_before-after-fine.jpg",
-        "cap": "改前 / 改后 / 主页精细版"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c286_v1_game-night-1080p.png",
-        "cap": "对局 夜"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c286_v1_game-day-1080p.png",
-        "cap": "对局 昼"
-      },
-      {
-        "f": "docs/play/draft/horde-armour/c286_v1_64px-three-types.png",
-        "cap": "三家俯视对比"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。面数比以前少；帧时间还没单独量。",
-    "pend": "135",
-    "model": true,
-    "reply": "同意，记下了。"
-  },
-  {
-    "id": "sound-c278",
-    "title": "背景音效：听一听，选一个方向",
-    "what": "一共 9 个场景，每个都有甲、乙两版，另外各有一段「一整局」。甲只有环境声：风、机器、远炮、尸潮。乙是同样的环境，下面垫一条很低的长音，局势越紧它越紧。先听最上面两段「一整局」最快。",
-    "pics": [
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_match.m4a",
-        "cap": "甲 · 一整局，92 秒，带枪声和警报"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_match.m4a",
-        "cap": "乙 · 一整局，92 秒，带枪声和警报"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_home.m4a",
-        "cap": "甲 · 主页"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_home.m4a",
-        "cap": "乙 · 主页"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_works.m4a",
-        "cap": "甲 · 产线页"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_works.m4a",
-        "cap": "乙 · 产线页"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_muster.m4a",
-        "cap": "甲 · 集结"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_muster.m4a",
-        "cap": "乙 · 集结"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_assault.m4a",
-        "cap": "甲 · 尸潮来袭"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_assault.m4a",
-        "cap": "乙 · 尸潮来袭"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_lull.m4a",
-        "cap": "甲 · 两波之间"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_lull.m4a",
-        "cap": "乙 · 两波之间"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_critical.m4a",
-        "cap": "甲 · 中枢告急"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_critical.m4a",
-        "cap": "乙 · 中枢告急"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_boss.m4a",
-        "cap": "甲 · 首领现身"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_boss.m4a",
-        "cap": "乙 · 首领现身"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_dawn.m4a",
-        "cap": "甲 · 天亮"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_dawn.m4a",
-        "cap": "乙 · 天亮"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/a_lost.m4a",
-        "cap": "甲 · 失守"
-      },
-      {
-        "f": "docs/play/draft/sound/c278_v1/b_lost.m4a",
-        "cap": "乙 · 失守"
-      }
-    ],
-    "choices": [
-      "主页和游戏用乙，产线页用甲（推荐）",
-      "全部用甲",
-      "全部用乙"
-    ],
-    "state": "声音我听不见，只量过响度和接缝，好不好听由你定。推荐混用：游戏里枪声大，乙的低音能让人听出局势变了；产线页要挂很久，长音容易腻。",
-    "note": "哪一段不像、太吵或太闷，直接在下面写场景名和意见。",
-    "pend": "134",
-    "word": true,
-    "model": false
-  },
-  {
-    "id": "family-c284",
-    "title": "三个联邦的全家福：选一种排法",
-    "what": "低清小样，先定怎么摆。甲：低机位一字排开，坦克当主角。乙：车队从闸口拐出来，小队站在灯圈里，直升机从墙顶掠过。欧洲摆了两种，亚洲和美洲各出了一张乙。",
-    "pics": [
-      {
-        "f": "docs/play/draft/family/c284_v1_eu_a_1600.jpg",
-        "cap": "甲 列阵"
-      },
-      {
-        "f": "docs/play/draft/family/c284_v1_eu_b_1600.jpg",
-        "cap": "乙 出击"
-      },
-      {
-        "f": "docs/play/draft/family/c284_v1_three_b.jpg",
-        "cap": "乙：三家放在一起"
-      },
-      {
-        "f": "docs/play/draft/family/c284_v1_phone_b.jpg",
-        "cap": "乙：手机上裁出来的样子"
-      }
-    ],
-    "choices": [
-      "甲 列阵",
-      "乙 出击（推荐）"
-    ],
-    "state": "推荐乙：有前后层次，像出发的一刻；左边和下边留得出放文字的地方。精细渲染时会给闸口刷上编号，把直升机降一点，不让旋翼碰到画面上沿。",
-    "note": "美洲坦克的炮塔和亚洲两辆的细节做完后，再渲正式版。",
-    "pend": "133",
-    "model": false,
-    "reply": "选甲「列阵」，记下了。先把欧洲那张精渲，三家用同一套摆位；美洲等坦克炮塔定，亚洲等步兵车和吉普你点头。"
-  },
-  {
-    "id": "alarm-c272",
-    "title": "游戏里的作战室警报",
-    "what": "你选的最透的那档，做进游戏了。第一波、最后一波、首领现身、中枢告急、失守会出全屏大警报，约 1.5 秒后收成顶上一条；其他事只出一条。教学关没有大警报。",
-    "pics": [
-      {
-        "f": "docs/play/draft/alarm/c272_wave.mp4",
-        "cap": "录像：来袭，再收成一条"
-      },
-      {
-        "f": "docs/play/draft/alarm/c272_gate.mp4",
-        "cap": "录像：告急到失守"
-      },
-      {
-        "f": "docs/play/draft/alarm/c272_wave-night.jpg",
-        "cap": "来袭，夜"
-      },
-      {
-        "f": "docs/play/draft/alarm/c272_wave-day.jpg",
-        "cap": "来袭，昼"
-      },
-      {
-        "f": "docs/play/draft/alarm/c272_boss.jpg",
-        "cap": "首领现身"
-      },
-      {
-        "f": "docs/play/draft/alarm/c272_lost.jpg",
-        "cap": "失守"
-      },
-      {
-        "f": "docs/play/draft/alarm/c272_pad.jpg",
-        "cap": "iPad"
-      },
-      {
-        "f": "docs/play/draft/alarm/c272_phone.jpg",
-        "cap": "手机"
-      }
-    ],
-    "state": "推荐同意。小队和街一直看得见；但小队正好在闸口时，红板会盖住路障外的尸潮约 1.5 秒。嫌挡就点「方向对再改一版」，我把红板再压扁、往上提。",
-    "note": "声音我听不见，等更新测试版后你听一下吵不吵。",
-    "pend": "132",
-    "model": false,
-    "reply": "同意，记下了。整套检查过后进测试版。"
-  },
-  {
-    "id": "page-c283",
-    "title": "主页军械页：欧洲三辆、美洲四件",
-    "what": "你同意过的精细模型都接进军械页了：欧洲坦克、火箭车、吉普，美洲步兵车、火箭车、吉普、直升机。介绍文字也按新模型改了。欧洲坦克的引线现在写「外挂装甲」，图是改字之前拍的。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal-fine/c283_tank_eu_1920.jpg",
-        "cap": "欧洲坦克"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c283_rain_eu_1920.jpg",
-        "cap": "欧洲火箭车"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c283_mule_eu_1920.jpg",
-        "cap": "欧洲吉普"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c283_herd_us_1920.jpg",
-        "cap": "美洲步兵车"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c283_rain_us_1920.jpg",
-        "cap": "美洲火箭车"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c283_mule_us_1920.jpg",
-        "cap": "美洲吉普"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c283_owl_us_1920.jpg",
-        "cap": "美洲直升机"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c283_all_pad.jpg",
-        "cap": "iPad 尺寸，七件拼图"
-      }
-    ],
-    "state": "推荐同意。选到哪件才下载哪件，主页打开速度不变；真 iPad 上还没量过。",
-    "note": "底部按钮上的小剪影还是旧外形，等游戏里的模型都换完一起更新。",
-    "pend": "131",
-    "model": false,
-    "reply": "同意，记下了。"
-  },
-  {
-    "id": "us-turret6",
-    "title": "美洲坦克的炮塔：三个小样，选一个",
-    "what": "照你说的：留原版的风格，平顶、直边、厚盾、一排装甲箱；大小在原版和上一版中间，侧面立高约是原版的两倍。只是没上细节的白模，选定后再精做。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v6-b-night-old-a-b-c.jpg",
-        "cap": "原版、甲、乙、丙，同一个角度"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v6-a-top55-size.jpg",
-        "cap": "俯视和尺寸"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v6-c-with-anvil-v5.jpg",
-        "cap": "各自和亚洲坦克并排"
-      }
-    ],
-    "choices": [
-      "甲 忠实原版：收小、加高，尾舱收窄（推荐）",
-      "乙 正面重：两块前盾更大、往前探",
-      "丙 尾舱重：前低后高"
-    ],
-    "state": "推荐甲，它就是原版收小加高，最不会跑偏。原版炮塔占车身 84%，三个小样都是 57% 左右，上一版是 42%。",
-    "note": "",
-    "pend": "129",
-    "model": true,
-    "reply": "收到：用丙的前低后高，但整个炮塔再压薄，两块前装甲削薄、和炮塔连成一体，不要像两个肿块。改好再放上来给你看。"
-  },
-  {
-    "id": "cn-detail-282",
-    "title": "亚洲火箭车和坦克加细节",
-    "what": "你说亚洲的精细程度不够了。这两辆补了舱盖、柜门、百叶、分板缝、螺栓、吊环这些，轮廓、颜色、编号没动。步兵车和吉普还在做。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/rain-cn-v6-four-way.jpg",
-        "cap": "火箭车：改前、改后、欧洲、美洲"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-cn-v6-four-way.jpg",
-        "cap": "坦克：改前、改后、欧洲、美洲"
-      },
-      {
-        "f": "docs/play/draft/blender/rain-cn-v6-night-1920.jpg",
-        "cap": "火箭车改后"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-cn-v6-night-1920.jpg",
-        "cap": "坦克改后"
-      },
-      {
-        "f": "docs/play/draft/blender/rain-cn-v6-rear-four-way.jpg",
-        "cap": "火箭车侧后方"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-cn-v6-rear-four-way.jpg",
-        "cap": "坦克侧后方"
-      }
-    ],
-    "state": "推荐同意。火箭车变化明显；坦克是在你喜欢的那辆上轻轻加了一层，远看差别不大。",
-    "note": "同意后等步兵车和吉普交了，四辆一起换进军械页。",
-    "pend": "130",
-    "model": true,
-    "reply": "收到，同意。等亚洲步兵车和吉普的细节交了，四辆一起换进军械页。"
-  },
-  {
-    "id": "eu-game-279",
-    "title": "游戏里的欧洲：颜色照展示页调好了",
-    "what": "你说游戏里饱和度太高，照展示页做。第一张上排是游戏里改前、改后，下面是展示页。车和士兵一起换。",
-    "pics": [
-      {
-        "f": "docs/play/draft/livery/c289_v1_eu-game-vs-display.jpg",
-        "cap": "上：游戏里改前、改后（夜、昼）；下：展示页"
-      },
-      {
-        "f": "docs/play/draft/livery/c289_v1_near-night-1080p.jpg",
-        "cap": "三家同框，夜"
-      },
-      {
-        "f": "docs/play/draft/livery/c289_v1_near-day-1080p.jpg",
-        "cap": "三家同框，昼"
-      }
-    ],
-    "state": "推荐同意。造型还是上次那两辆，没动。火箭车和吉普也已是新颜色，造型正在换。",
-    "note": "",
-    "pend": "126",
-    "model": false,
-    "reply": "收到，同意。游戏里的欧洲就用这个冷灰，火箭车和吉普正在换造型。",
-    "since": "2026-12-30T11:25:50.000Z"
-  },
-  {
-    "id": "works-anim-274",
-    "title": "会动的坦克总装线",
-    "what": "流水线走走停停，三只机械臂依次把负重轮和履带、炮塔、侧裙板装上车，最后喷上编号。和你同意的那张图比，装的零件更整块，每辆车带着自己的一套零件往前走，不然动起来零件会凭空冒出来。机位、灯光、颜色没变。",
-    "pics": [
-      {
-        "f": "docs/play/draft/works/c274_cycle.mp4",
-        "cap": "录像，10.6 秒一个循环"
-      },
-      {
-        "f": "docs/play/draft/works/c274_still-1920.jpg",
-        "cap": "动的一版，停下来的一帧"
-      },
-      {
-        "f": "docs/play/draft/works/c263_line-2400.jpg",
-        "cap": "你同意的那张静图"
-      },
-      {
-        "f": "docs/play/draft/works/c274_phone.jpg",
-        "cap": "手机"
-      }
-    ],
-    "choices": [
-      "甲 一直循环，地上亮着的编号表示你的车装到哪一步（推荐）",
-      "乙 走到你的进度就停住，画面不再动"
-    ],
-    "state": "推荐选甲：工厂看上去一直在开工。还没接进工厂页，iPad 上没量过。",
-    "note": "打开工厂页才下载这些图，电脑约 1.2 MB，手机约 0.6 MB，不影响主页打开。",
-    "pend": "128",
-    "model": false,
-    "reply": "收到：一直循环，风格不变。产线加长、步骤加多：轮子一只一只装，炮塔和装甲分块拼，最后才涂装、下线；画面能左右拖动和缩放。先出长产线的小样给你看。"
-  },
-  {
-    "id": "runner-game-273",
-    "title": "游戏里的奔袭者",
-    "what": "换成你选的「扑」的姿势：身子前倾，一爪探前，一爪举在头边。推近看得出来；默认镜头下一只只有约 22 像素高，和旧版差别不大，主要靠跑得快来认。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde/c273_beside_fine_v3.jpg",
-        "cap": "主页精细版和游戏版并排"
-      },
-      {
-        "f": "docs/play/draft/horde/c273_near_night_old-new_v3.jpg",
-        "cap": "推近：改前、改后"
-      },
-      {
-        "f": "docs/play/draft/horde/c273_game_night_old-new_v3.jpg",
-        "cap": "默认镜头：改前、改后"
-      },
-      {
-        "f": "docs/play/draft/horde/c273_run_night_v3.mp4",
-        "cap": "跑动录像"
-      }
-    ],
-    "state": "推荐就用这版。想在远处更显眼，可以整体放大一点，点「方向对再改一版」写一句就行。",
-    "note": "",
-    "pend": "127",
-    "model": false,
-    "reply": "收到，同意，就用这版，不放大。下次更新测试版时放进去。"
-  },
-  {
-    "id": "page-c275",
-    "title": "主页军械页：亚洲小队、欧洲步兵车、欧洲直升机",
-    "what": "三件精细模型接进网页了，这是页面实际的样子。造型你都同意过，这次看放在页面里对不对。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal-fine/c275_squad_cn_1920.jpg",
-        "cap": "亚洲步兵小队"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c275_herd_eu_1920.jpg",
-        "cap": "欧洲步兵车"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c275_owl_eu_1920.jpg",
-        "cap": "欧洲直升机（机号 731 会换掉）"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c275_squad_cn_pad.jpg",
-        "cap": "小队，平板尺寸"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c275_squad_cn_phone.jpg",
-        "cap": "小队，手机竖屏"
-      }
-    ],
-    "state": "已进开发版，等你看",
-    "note": "推荐同意。选到哪件才下载哪件，主页打开速度没变。小队那挺机枪是三根管，页面文字从「六管机枪」改成了「转管机枪」。欧洲三辆和美洲四件正在接。",
-    "pend": "124",
-    "reply": "收到，同意。这三件留在军械页；下次更新测试版时一起放进去。"
-  },
-  {
-    "id": "us-turret5",
-    "title": "美洲坦克的新炮塔：甲还是乙",
-    "what": "炮塔缩短、收窄、立高：原来占车身 84%，现在约 40%，也不再是一整块长方形。车体没动。这是没有细节的白模，只看形状。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v5-b-top55-size.jpg",
-        "cap": "从上往下看：旧版、甲、乙"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v5-c-with-anvil-v5.jpg",
-        "cap": "和亚洲坦克并排：上面是甲，下面是乙"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v5-a-night-old-a-b.jpg",
-        "cap": "同一角度：旧版、甲、乙"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-clay-v5-d-64px-b.jpg",
-        "cap": "游戏里的实际大小"
-      }
-    ],
-    "state": "白模，等你选",
-    "choices": [
-      "甲 盾形，前宽后窄（推荐）",
-      "甲，但炮塔后半再加长一点",
-      "乙 八角墩，下宽上窄"
-    ],
-    "note": "推荐甲：更低更宽，压得住，正面保留两块大厚盾。乙更高，板块更碎。嫌炮塔太小就选第二个。选定后精做，直接上沙黄。",
-    "pend": "121",
-    "reply": "收到：留原版的风格，平顶、直边、厚盾、一排装甲箱；大小取在原版和新版中间，再加高，不要面包。出三个小样给你挑。"
-  },
-  {
-    "id": "us-four-sand",
-    "title": "美洲四件换成沙黄：直升机、吉普、步兵车、火箭车",
-    "what": "造型没动，只换颜色。喷车号的那块板用深一档的沙黄，字才看得清。坦克等你选好炮塔再上色。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/us-four-sand-v1.jpg",
-        "cap": "四件，夜"
-      },
-      {
-        "f": "docs/play/draft/blender/herd-us-sand-vs-asia-europe-night-v1.jpg",
-        "cap": "步兵车：亚洲、美洲、欧洲"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-us-sand-vs-asia-europe-night-v1.jpg",
-        "cap": "直升机：亚洲、美洲、欧洲"
-      },
-      {
-        "f": "docs/play/draft/blender/rain-us-sand-vs-asia-europe-night-v1.jpg",
-        "cap": "火箭车三家"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-us-sand-vs-asia-europe-night-v1.jpg",
-        "cap": "吉普三家"
-      }
-    ],
-    "state": "主页精细版，等你看颜色",
-    "note": "同意的话接进主页军械页。美洲和欧洲直升机现在都是 731 号，接之前给欧洲那架换一个。",
-    "pend": "122",
-    "reply": "收到，同意。等军械页的文件空出来就把这四件接进主页，欧洲直升机同时换号。"
-  },
-  {
-    "id": "eu-grey-game",
-    "title": "游戏里的三家颜色：欧洲要多灰",
-    "what": "车和士兵都换好了：亚洲军绿、欧洲蓝灰、美洲沙黄。同一个蓝灰放进游戏，被游戏的光照得发天蓝。",
-    "pics": [
-      {
-        "f": "docs/play/draft/livery/c268_v1_eu-options.jpg",
-        "cap": "看中间和右边两列：中间是甲，右边是乙。左边是没压暗的，不选"
-      },
-      {
-        "f": "docs/play/draft/livery/c268_v1_before-after.jpg",
-        "cap": "改前和改后"
-      },
-      {
-        "f": "docs/play/draft/livery/c268_v1_64px.png",
-        "cap": "实际大小，夜、黄昏、昼；最下一排去掉颜色"
-      }
-    ],
-    "state": "游戏里已换好，等你选欧洲的灰度",
-    "note": "推荐乙：更接近你说的「偏灰色」，三家仍分得开。只改游戏里的，主页的精细模型你已经同意，不动。",
-    "pend": "120",
-    "choices": [
-      "甲 现在这版，偏蓝",
-      "乙 更灰，饱和度再减 45%（推荐）"
-    ],
-    "reply": "收到，选乙。游戏里的欧洲换成更灰的一版，主页精细模型不动。"
-  },
-  {
-    "id": "anvil-us-fine",
-    "title": "美洲型坦克精细版（只看造型）",
-    "what": "炮塔本体宽 3.96 米，比车身（4.4 米）窄；宽出去的是外挂装甲：正面两块厚盾，两侧各四只装甲箱，用挂臂吊着，图里标了。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/anvil-us-v1-with-anvil-v5.jpg",
-        "cap": "左：你喜欢的亚洲型；右：美洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v1-addon-armour.jpg",
-        "cap": "标注：哪些是本体，哪些是外挂装甲"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-us-v1-vs-white.jpg",
-        "cap": "白模对精做"
-      }
-    ],
-    "choices": [
-      "造型同意，侧面装甲箱加厚",
-      "造型同意，就这样"
-    ],
-    "state": "精细版，颜色还没定",
-    "note": "推荐「侧面装甲箱加厚」：正面两块盾够重，侧面那一排只有半米高，站在亚洲型旁边显薄。换颜色反正要重出图，一起改。颜色先不用管。",
-    "pend": "119",
-    "model": true,
-    "reply": "收到，只重做炮塔：缩短、收窄、立面加高，不再是一整块长方形；车体和风格保留，颜色用沙黄。先出两个白模给你挑。"
-  },
-  {
-    "id": "us-colour",
-    "title": "美洲的颜色，选一个",
-    "what": "每一行是一种，左边亚洲、中间欧洲、右边美洲，车和士兵同色。\n甲 沙黄、乙 深海军蓝、丙 炭黑、丁 深棕。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/livery-v1-us-options-night-2896.jpg",
-        "cap": "主页的夜景"
-      },
-      {
-        "f": "docs/play/draft/blender/livery-v1-us-options-day-2896.jpg",
-        "cap": "白天，漆的本来颜色"
-      },
-      {
-        "f": "docs/play/draft/blender/livery-v1-us-options-64px.png",
-        "cap": "游戏里的大小（左边原大，右边放大）"
-      }
-    ],
-    "choices": [
-      "甲 沙黄",
-      "乙 深海军蓝",
-      "丙 炭黑",
-      "丁 深棕"
-    ],
-    "state": "颜色小样",
-    "note": "推荐「乙 深海军蓝」：夜里只有它一眼就和另外两家分开，也是你最早说的颜色。白天看着有点艳，选它的话我会压灰一点。\n甲不建议：夜里和亚洲的军绿太近。\n顺便看一眼中间那列：欧洲的蓝灰在白天比你照片里显得更蓝。要更灰就写一句。",
-    "pend": "115",
-    "model": false,
-    "reply": "收到，美洲定沙黄。五件美洲装备正在换色，游戏里的车和三家士兵的衣服也一起改。你没说欧洲要更灰，就保持现在的蓝灰。"
-  },
-  {
-    "id": "anvil-eu-fine",
-    "title": "欧洲型坦克精细版",
-    "what": "照你说的改了：炮塔本体宽 3.7 米，比车身（4.4 米）窄；宽出去的是外挂装甲，和本体之间留了缝，用挂臂吊着，标注图里写明了。\n外挂装甲加高了将近一倍，不再显薄。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/anvil-eu-v1-with-anvil-v5.jpg",
-        "cap": "左：你喜欢的亚洲型；右：欧洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-eu-v1-annotated-b.jpg",
-        "cap": "标注：哪些是本体，哪些是外挂装甲"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-eu-v1-vs-white.jpg",
-        "cap": "白模对精做"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-eu-v1-rear.jpg",
-        "cap": "左后方，挂臂和缝看得最清楚"
-      }
-    ],
-    "state": "精细版，还没接进主页",
-    "note": "推荐同意。为了加厚，外挂装甲的上沿比炮塔顶高出 16 厘米，这是白模里没有的。可替换装甲先没做。",
-    "pend": "117",
-    "model": true,
-    "reply": "收到，同意。排在士兵小队后面接进主页军械页。"
-  },
-  {
-    "id": "eu-rain-mule",
-    "title": "欧洲型火箭车、吉普精细版",
-    "what": "照你同意的白模精做，换上了欧洲的蓝灰。\n火箭车：八只大轮全露，单独的驾驶室，一只大发射箱。\n吉普：方正的分块门板，车顶机枪带挡板，车尾背一只备胎。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/rain-eu-fine-vs-asia-night-v3.jpg",
-        "cap": "火箭车。左：欧洲型；右：亚洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-eu-fine-vs-asia-night-v3.jpg",
-        "cap": "吉普。左：欧洲型；右：亚洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/rain-eu-fine-vs-clay-v3.jpg",
-        "cap": "火箭车：白模对精做"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-eu-fine-vs-clay-v3.jpg",
-        "cap": "吉普：白模对精做"
-      }
-    ],
-    "state": "精细版，还没接进主页",
-    "note": "推荐同意。和白模只有一处不同：吉普的格栅收窄了。夜里暖灯下，蓝灰看着更接近灰。",
-    "pend": "116",
-    "model": true,
-    "reply": "收到，同意。排在士兵小队后面接进主页军械页。"
-  },
-  {
-    "id": "page-asia4",
-    "title": "主页军械页：亚洲型四件换成精细模型",
-    "what": "火箭车、步兵车、吉普、直升机都站进你选的夜景了，能用手转着看，和坦克同一个场景。\n直升机停在地上。各件只在点到它时才下载，主页打开没有变慢。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal-fine/c265_rain_1920.jpg",
-        "cap": "火箭车"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c265_herd_1920.jpg",
-        "cap": "步兵车"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c265_mule_1920.jpg",
-        "cap": "吉普"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c265_owl_1920.jpg",
-        "cap": "直升机"
-      },
-      {
-        "f": "docs/play/draft/portal-fine/c265_compare_standard_night.jpg",
-        "cap": "上：你选的夜景标准图；下：网页里的四件"
-      }
-    ],
-    "state": "已合并，测试版还没更新",
-    "note": "推荐同意。直升机的机腹和火箭筒口还偏暗。真的 iPad 没试过。",
-    "pend": "118",
-    "model": true,
-    "reply": "收到，同意。下次更新桌面「末街」时带上。"
-  },
-  {
-    "id": "alarm2",
-    "title": "作战室警报第二版：放疏、半透明",
-    "what": "照你说的改了：警告块从 74 块减到 20 块，只留顶上和两边，中间和下半屏全让开；红色从占画面四成多降到一成半。\n警告块半透明，底下的街道、楼和尸潮都看得见；字压在一小块实红上，看得清。\n图上从左到右三档，越往右越透。",
-    "pics": [
-      {
-        "f": "docs/play/draft/alarm/c261_v2_wave.mp4",
-        "cap": "尸潮来袭，中间那档（点播放，7 秒）"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_v2_gate.mp4",
-        "cap": "关口告急，中间那档（6 秒）"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_v2_opacity.jpg",
-        "cap": "三档透明度：上排夜里，中排白天，下排尸潮最密"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_v2_v1-vs-v2.jpg",
-        "cap": "上一版对这一版"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_v2_phone-side.jpg",
-        "cap": "手机上"
-      }
-    ],
-    "choices": [
-      "深一点（65%）",
-      "中间（45%）",
-      "最透（25%）"
-    ],
-    "state": "小样，还没进游戏",
-    "note": "推荐「中间」：深的那档夜里接近实心，最透的那档警告块几乎看不见了。\n你选了我就做进游戏，并且按上次的推荐：只在第一波、最后一波、首领现身、中枢告急、失守时这样全屏，其余只用顶上一条。不想这样就写一句。",
-    "pend": "108",
-    "model": false,
-    "reply": "收到：选最透的 25%。开始做进游戏，只在第一波、最后一波、首领现身、中枢告急、失守时全屏，其余只用顶上一条。"
-  },
-  {
-    "id": "us-herd-rain",
-    "title": "美洲型步兵车、火箭车（只看造型）",
-    "what": "照你同意的白模精做。\n步兵车：两侧六块厚侧裙加一排附加装甲，车头右半是深色百叶，炮塔带导弹箱，白斜条在车尾。\n火箭车：厚板驾驶室只开窄观察窗，后面八管发射箱外面套一圈深灰框架。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/herd-us-fine-vs-asia-night.jpg",
-        "cap": "步兵车。左：亚洲型；右：美洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/rain-us-fine-vs-asia-night.jpg",
-        "cap": "火箭车。左：亚洲型；右：美洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/herd-us-fine-vs-clay.jpg",
-        "cap": "步兵车：你同意的白模对精做"
-      },
-      {
-        "f": "docs/play/draft/blender/rain-us-fine-vs-clay.jpg",
-        "cap": "火箭车：你同意的白模对精做"
-      }
-    ],
-    "state": "精细版，颜色还没定",
-    "note": "推荐同意造型。颜色先不用管：图里是上一版的漆，你选了美洲的新底色，这两辆和直升机、吉普一起换。",
-    "pend": "114",
-    "model": true,
-    "reply": "收到：两辆的造型都同意。等你选好美洲的颜色一起换。"
-  },
-  {
-    "id": "runner-fine",
-    "title": "奔袭者 · 主页精细版",
-    "what": "照你选的甲「扑」精做：头压低夹在两肩之间，一只爪探到最前，一只举在头边；手指一节一节分得清，头发往后飘，嘴张开。\n第一版太暗，看不清脸和手，我退回去重打了光。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde/c254_runner_front_v3-night-bg-1920.webp",
-        "cap": "迎面"
-      },
-      {
-        "f": "docs/play/draft/horde/c254_runner_3q_v3-night-bg-1920.webp",
-        "cap": "侧前方"
-      },
-      {
-        "f": "docs/play/draft/horde/c254_runner_crowd_v3-night-bg-1920.webp",
-        "cap": "和三只普通丧尸在一起"
-      },
-      {
-        "f": "docs/play/draft/horde/c254_gray_c248a-vs-c254_3views_v2.jpg",
-        "cap": "左：你选的白模；右：精做后，没上色"
-      }
-    ],
-    "state": "精细版，还没接进主页，游戏里也没换",
-    "note": "推荐同意，主页用迎面那张：最凶，也最清楚。弱点是侧前方那张腿被压短了，扑的劲头不如迎面。你同意后，我照它做游戏里的简化版。",
-    "pend": "113",
-    "model": true,
-    "reply": "收到：同意。开始照它做游戏里的低面数版，主页用迎面那张。"
-  },
-  {
-    "id": "works-line1",
-    "title": "武器装配产线，第一张图",
-    "what": "全部用 Blender 搭的亚洲坦克总装线，零件都是从你喜欢的那辆坦克上拆下来的。\n五个工位：空车体 → 装轮子和动力 → 大机械臂吊炮塔 → 挂装甲 → 喷编号、亮灯下线。后面是零件传送带，墙上是吊轨。\n进度和页面对得上：造到几成，线上就停在第几个工位。",
-    "pics": [
-      {
-        "f": "docs/play/draft/works/c263_line-2400.jpg",
-        "cap": "整条线"
-      },
-      {
-        "f": "docs/play/draft/works/c263_turret-close.jpg",
-        "cap": "机械臂吊装炮塔"
-      },
-      {
-        "f": "docs/play/draft/works/c263_page-1920.jpg",
-        "cap": "放进工厂页的样子（排版示意，还不是真网页）"
-      },
-      {
-        "f": "docs/play/draft/works/c263_page-phone.jpg",
-        "cap": "手机上的排法"
-      }
-    ],
-    "state": "小样，还不会动，没接进网页",
-    "note": "推荐同意，下一步做成会动的：传送带往前走，机械臂吊装，车一辆辆下线。\n动画我打算先渲好再放进网页，画面和这张图一样，iPad 也不卡；代价是不能用手转视角。每种车大约多下载 1.3 MB，只在打开工厂页时才下载。\n同意的话，另外四种车和三个联邦照这条线换车就行。",
-    "pend": "112",
-    "model": false,
-    "reply": "收到：同意。开始做会动的坦克总装线。"
-  },
-  {
-    "id": "flag-eu2",
-    "title": "欧洲旗帜简化，三选一",
-    "what": "城堡、盾尖、金星、墨绿和米白都保留；去掉六个窗洞、多余的垛口和层层台阶。\n甲：一整座城，中间一扇门。\n乙：两座塔加一个盾尖，三块拼成，金星站在塔中间，和亚洲旗一样大。\n丙：三座塔并排，离现在的样子最近。",
-    "pics": [
-      {
-        "f": "docs/play/draft/flags/europe-simple-v1.png",
-        "cap": "上排三个方案；中排是现在的三面旗；下排是缩小以后"
-      }
-    ],
-    "choices": [
-      "甲",
-      "乙",
-      "丙"
-    ],
-    "state": "小样，还没换进游戏",
-    "note": "推荐「乙」：和亚洲旗一样是三块拼成、留细缝、中间一颗星，三面旗放在一起最像一家，缩到最小也还认得出是城。",
-    "pend": "110",
-    "model": false,
-    "reply": "收到：选丙，三座塔。已经换进旗帜文件，下次更新测试版时主页就能看到。"
-  },
-  {
-    "id": "mule-us-fine",
-    "title": "美洲型吉普 · 主页精细版",
-    "what": "照你同意的白模精做，深橄榄灰，条和编号白色。\n轮拱从薄折板改成一整块厚侧框，前拱、门槛、后拱是同一块板。窗加了厚框，车头是装甲百叶和分段保险杠。\n白斜条放在车斗，编号放在车头，和亚洲型正好相反，好分辨。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/mule-us-fine-night.jpg",
-        "cap": "夜景"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-us-fine-vs-asia-night.jpg",
-        "cap": "左：亚洲型；右：美洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-us-fine-vs-anvil-v5-night.jpg",
-        "cap": "和亚洲坦克站在一起"
-      },
-      {
-        "f": "docs/play/draft/blender/mule-us-fine-vs-clay.jpg",
-        "cap": "白模对成品"
-      }
-    ],
-    "state": "精细版，还没接进主页",
-    "note": "推荐同意。缩到最小、只剩黑影时，它和亚洲型吉普还分不开；有颜色时分得开。",
-    "pend": "111",
-    "model": true,
-    "reply": "收到：同意。颜色跟着美洲的新底色一起换。"
-  },
-  {
-    "id": "owl-us-fine",
-    "title": "美洲型直升机 · 主页精细版",
-    "what": "照你同意的白模精做，漆照你给的第二张照片：深橄榄灰，条和编号白色。\n三处换成了我们自己的设计：机头改成尖的装甲鼻；旋翼顶上的圆鼓换成一块扁盖；尾巴改成两片外倾的燕尾，里面嵌小风扇。\n旋翼从四片加到五片，从上往下看更容易和亚洲型分开。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/owl-us-v1-r5-night-bg-1920.webp",
-        "cap": "夜景，停机"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-us-v1-r5-night-fly-bg-1920.webp",
-        "cap": "夜景，飞行"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-us-v1-r5-vs-anvil-night-2400.webp",
-        "cap": "和你喜欢的亚洲坦克站在一起，比大小和颜色"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-us-v1-r3-clay-grey-paint.jpg",
-        "cap": "左：你同意的白模；中：换掉三处以后；右：上色（这张是换颜色之前渲的，漆还是灰的）"
-      }
-    ],
-    "state": "精细版，还没接进主页",
-    "note": "推荐同意。美洲的漆这两天还会再调准一点点（更接近照片里的灰），接进主页时用最后的颜色。",
-    "pend": "109",
-    "model": true,
-    "reply": "收到：造型同意，颜色不要深橄榄灰。欧洲的蓝灰定了；美洲正在试四种：沙黄、深海军蓝、炭黑、深棕，和亚洲、欧洲并排给你选。"
-  },
-  {
-    "id": "alarm1",
-    "title": "各阶段的作战室警报（小样）",
-    "what": "甲「斜闸」：警告块是一段斜条，横着成排铺满，1.2 秒后收成顶上一条。\n乙「方牌」：一块牌一个字，收到右边一列。\n集结用橙，尸潮、告急、失守用红，天亮解除用骨白。全屏时中间留空，看得见自己的小队；大片的红不闪，只有顶上几段斜条会闪。教学关只有顶上一条，不全屏。",
-    "pics": [
-      {
-        "f": "docs/play/draft/alarm/c261_wave.mp4",
-        "cap": "甲 · 尸潮来袭（点播放，7 秒）"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_gate.mp4",
-        "cap": "甲 · 关口告急（6 秒）"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_dawn.mp4",
-        "cap": "甲 · 天亮，警报解除（4 秒）"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_a-vs-b.jpg",
-        "cap": "甲和乙，同一时刻并排"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_stages.jpg",
-        "cap": "甲的全部阶段"
-      },
-      {
-        "f": "docs/play/draft/alarm/c261_phone-side.jpg",
-        "cap": "甲在手机上"
-      }
-    ],
-    "choices": [
-      "甲，只在大事时全屏",
-      "甲，每一波都全屏",
-      "乙"
-    ],
-    "state": "小样，还没进游戏",
-    "note": "推荐「甲，只在大事时全屏」：第一波、最后一波、首领现身、中枢告急、失守才全屏，其余只用顶上一条。一局有八波，每波都全屏会腻，也挡战场。乙在手机上没地方放。\n全屏那 1.2 秒大约六成画面是红的，用了一个比平时更深的警报红。",
-    "pend": "108",
-    "model": false,
-    "reply": "收到：全屏太密、挡住了，要透明一些。正在改：警告块减到三分之一左右，只靠两边和上沿，中间让开；块半透明，出深浅三档给你挑。"
-  },
-  {
-    "id": "turrets4",
-    "title": "欧美坦克的炮塔装甲加夸张（白模）",
-    "what": "照亚洲型的力度重做了炮塔，车体没动。\n美洲型：正面两块厚盾，两侧各一排四只装甲箱，后面拖一只和炮塔一样宽的大尾舱。炮塔宽 4.4 米加到 5 米。\n欧洲型：箭头形，两块主甲外面再挂一层厚甲，后面是窄长的尾舱。炮塔宽 3.4 米加到 5.1 米。\n还差一点：两型的装甲立面没有亚洲型高（亚洲 1.05 米，美洲 0.7，欧洲 0.58），欧洲型看着最薄。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/anvil-types-v4-three-sides-b.jpg",
-        "cap": "亚洲、美洲、欧洲并排，同一个镜头和比例"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-types-v4-before-after-b.jpg",
-        "cap": "改前（v3）和改后（v4）"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-types-v4-64px-b.jpg",
-        "cap": "缩到游戏里的大小，分不分得开"
-      }
-    ],
-    "choices": [
-      "两型都同意",
-      "美洲同意，欧洲再加厚",
-      "两型都再加厚"
-    ],
-    "state": "白模小样，没上色",
-    "note": "推荐「美洲同意，欧洲再加厚」：精做欧洲型时把外挂装甲往上下加高，补到接近美洲型。",
-    "pend": "105",
-    "model": true,
-    "reply": "收到：两型都同意，开始精做。炮塔本体收到不宽过车身，宽出去的做成看得出是挂上去的外装甲，展示时标注「外挂装甲」；可替换先不做。颜色用你刚给的照片。"
-  },
-  {
-    "id": "herd-eu-fine",
-    "title": "欧洲型步兵车精细版（主页用）",
-    "what": "照你同意的白模上色做细，车号 425。\n有三处和白模不一样，是为了缩小后和亚洲型分得开：车头两角切得更深，车尾的凹口更深，导弹箱挪到了炮塔右后角。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/herd-eu-v3-night-1920.jpg",
-        "cap": "主页夜景"
-      },
-      {
-        "f": "docs/play/draft/blender/herd-eu-v3-vs-white.jpg",
-        "cap": "左：你同意的白模；右：成品"
-      },
-      {
-        "f": "docs/play/draft/blender/herd-eu-v3-with-anvil-v5.jpg",
-        "cap": "和你喜欢的坦克站在一起"
-      },
-      {
-        "f": "docs/play/draft/blender/herd-eu-v3-round.jpg",
-        "cap": "转一圈"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。",
-    "pend": "106",
-    "model": true,
-    "reply": "收到，同意。和其他几件一起接进主页军械页。"
-  },
-  {
-    "id": "page-anvil",
-    "title": "精细坦克站进主页军械页（夜景）",
-    "what": "你喜欢的那辆精细坦克已经接进军械页，能用手转着看。场景就是你选的第三张：装甲墙、橙条、青蓝的夜、琥珀街灯、车灯亮着。\n整个军械页的 18 件都换成了这个夜景，不过另外 17 件还是游戏里的低面数模型，要等你点头再一件件换。\n主页打开速度没变；坦克只在看到它时才下载，第一次出现比原来慢约 0.3 秒。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal/c253_v1_pc.jpg",
-        "cap": "电脑"
-      },
-      {
-        "f": "docs/play/draft/portal/c253_v2_compare_standard_night.jpg",
-        "cap": "左：你选的标准图；右：网页里的样子"
-      },
-      {
-        "f": "docs/play/draft/portal/c253_v1_compare_before_after.jpg",
-        "cap": "改前和改后"
-      },
-      {
-        "f": "docs/play/draft/portal/c253_v1_pad.jpg",
-        "cap": "iPad"
-      },
-      {
-        "f": "docs/play/draft/portal/c253_v1_close.jpg",
-        "cap": "近看"
-      },
-      {
-        "f": "docs/play/draft/portal/c253_v1_back.jpg",
-        "cap": "转到背面"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。同意后把你点过头的几件都这样接进去：直升机、火箭车、步兵车、吉普、士兵。网页里的光比原图平一点，铲子上沿少一道亮线，接其余几件时一起补。真的 iPad 还没试过。",
-    "pend": "104",
-    "reply": "收到，同意。马上把你点过头的精细件一件件接进去：亚洲的火箭车、步兵车、吉普、直升机，欧洲的直升机和步兵车，还有士兵小队。"
-  },
-  {
-    "id": "owl-eu-fine",
-    "title": "欧洲型直升机精细版（主页用）",
-    "what": "照你同意的白模上色做细，大形没动：上下两层旋翼，没有尾桨，尾部两块竖板。\n两层旋翼中间的机构看得出怎么转；机炮挂在右侧，短翼下是火箭筒和导弹。\n机号 731，两片短翼各一道白斜条，桨尖一圈窄白环，和亚洲型一样。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/owl-eu-fine-night-1920.jpg",
-        "cap": "停机，主页夜景"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-eu-fine-night-fly-1920.jpg",
-        "cap": "飞起来"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-eu-fine-with-anvil-1920.jpg",
-        "cap": "和你喜欢的坦克站在一起"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-eu-fine-clay-vs-fine.jpg",
-        "cap": "左：你同意的白模；右：精细版"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-eu-fine-night-close.jpg",
-        "cap": "近看"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。夜里前轮和机头正面偏暗，接进主页时一起调灯。",
-    "pend": "103",
-    "model": true,
-    "reply": "收到，同意。先把模型文件减小，再接进主页军械页；夜里偏暗的前轮和机头一起补光。"
-  },
-  {
-    "id": "w102",
-    "word": true,
-    "title": "武器装配产线：要不要新建一个 skill",
-    "what": "你要的流水线、传送带、机械臂、零部件组装，现在九个美术 skill 都不管厂房里面的机器。按你定的规矩，先问你再建。\n\n我写好了草稿，管这些：\n・车间内部、流水线、传送带、机械臂、吊车、零件和半成品\n・一条线走五步：空车体 → 装履带和动力 → 吊炮塔 → 挂装甲 → 喷编号点灯。灯亮就是造好了\n・页面上造到几成，线上那辆就装到几成\n・样子是战时的地下总装线：厚墙粗梁、琥珀工作灯，和你选的主页夜景是同一个世界\n\n挂机规则不变。先只做亚洲坦克这一条线，出一张图给你看，点头后再做动画。",
-    "pics": [],
-    "state": "等你点头",
-    "note": "推荐按推荐：同意就建 skill，当场派人出第一张图。",
-    "pend": "102",
-    "reply": "收到，同意。skill 建好了，车间、机械臂和零件都用 Blender 建模。先出一张亚洲坦克线的图给你看。"
-  },
-  {
-    "id": "owl-cn8-game",
-    "title": "游戏里的亚洲型直升机（C 案）",
-    "what": "对局里用的低面数版，也改成了 C 案：机身变窄，旋翼从 9.4 米加大到 14 米，五片桨叶改成四片。\n旋翼大了，但桨叶之间很空，下面的小队和尸潮照样看得清。\n窄街里下车时，它会停在屋顶高度，不落到街面，免得桨尖扫进楼里。",
-    "pics": [
-      {
-        "f": "docs/play/draft/armour/v5_owl-cn_before-after.jpg",
-        "cap": "改前（左）和改后（右）"
-      },
-      {
-        "f": "docs/play/draft/armour/v5_owl-cn_game-dusk-1080p.png",
-        "cap": "对局里，黄昏"
-      },
-      {
-        "f": "docs/play/draft/armour/v5_owl-cn_game-day-1080p.png",
-        "cap": "对局里，白昼"
-      },
-      {
-        "f": "docs/play/draft/armour/v5_owl-cn_pad-dusk-1133x744.png",
-        "cap": "iPad 尺寸"
-      },
-      {
-        "f": "docs/play/draft/armour/v5_owl-cn_walls.jpg",
-        "cap": "中：原来桨尖扫进楼；右：改好以后"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。跑完整套检查后更新桌面「末街」测试版。",
-    "pend": "101",
-    "model": true,
-    "reply": "收到，同意。跑完整套检查后更新桌面「末街」测试版。"
-  },
-  {
-    "id": "owl-cn8-fine",
-    "title": "亚洲型直升机精细版（主页用）",
-    "what": "照你选的 C 案做完了：机身最瘦，旋翼最大。\n桨叶有了厚薄，桨尖往后掠；机身、背部和短翼连成一整块。\n站在你选的夜景里。桨尖那圈窄白环是新加的，夜里看得出旋翼有多大。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/owl-v8-fine-night.jpg",
-        "cap": "停机，主页夜景"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-v8-fine-fly-night.jpg",
-        "cap": "飞起来"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-v8-fine-vs-anvil-v5-night.jpg",
-        "cap": "和你喜欢的坦克站在一起"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-v8-fine-compare-v7.jpg",
-        "cap": "改前（左）和改后（右）"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-v8-fine-top-vs-clay.jpg",
-        "cap": "从上往下看：上一版、C 案白模、精细版"
-      }
-    ],
-    "state": "等你看",
-    "note": "推荐同意。同意后接进主页军械页。",
-    "pend": "100",
-    "model": true,
-    "reply": "收到，同意。等坦克在主页上做通，就照同样的做法把它接进军械页。"
-  },
-  {
-    "id": "types-us3",
-    "title": "美洲型四种车重做：参考美国最新装备（白模）",
-    "what": "坦克：又长又平的大炮塔，侧裙一排等长平板。\n步兵车：车头钝，两条履带露在前面，侧面挂两排装甲块。\n火箭车：多面体驾驶室，整箱换弹。\n吉普：四只大轮顶在四角，前面高格栅。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/types-v3-three-sides.jpg",
-        "cap": "三个联邦并排（各格大小不完全等比）"
-      },
-      {
-        "f": "docs/play/draft/blender/types-us-v3-sheet.jpg",
-        "cap": "四辆车：游戏镜头和近景"
-      },
-      {
-        "f": "docs/play/draft/blender/types-us-v3-compare-v2.jpg",
-        "cap": "你否掉的那版和现在"
-      }
-    ],
-    "state": "白模小样，没上色",
-    "note": "推荐同意步兵车和火箭车；坦克和吉普精做时要改：坦克和欧洲型太像，要把炮塔和侧裙拉开；吉普的轮拱薄得像玩具，要做成和车身一体的厚板。整件点同意，我就按这个改着做。",
-    "pend": "99",
-    "model": true,
-    "reply": "收到。欧美两型坦克的炮塔装甲照亚洲型的力度重做，先出白模给你看；步兵车、火箭车、吉普按同意做，吉普轮拱改成厚板。"
-  },
-  {
-    "id": "types-eu3",
-    "title": "欧洲型四种车重做：参考德国最新装备（白模）",
-    "what": "坦克：箭头炮塔、长炮、平直的厚侧甲。\n步兵车：长斜车首、整面高侧甲。\n火箭车：平头驾驶室，一整口八管大箱。\n吉普：整壳乘员舱，车尾挂备胎。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/types-eu-v3-sheet.jpg",
-        "cap": "四辆车：游戏镜头和近景"
-      },
-      {
-        "f": "docs/play/draft/blender/types-v3-three-sides.jpg",
-        "cap": "三个联邦并排（各格大小不完全等比）"
-      },
-      {
-        "f": "docs/play/draft/blender/types-eu-v3-vs-asia.jpg",
-        "cap": "和你保留的亚洲型并排"
-      },
-      {
-        "f": "docs/play/draft/blender/types-eu-v3-vs-v2.jpg",
-        "cap": "你否掉的那版和现在"
-      }
-    ],
-    "state": "白模小样，没上色",
-    "note": "推荐同意。精做时我会改两处：坦克炮口现在是实心圆头，像根管子，要开孔收细；步兵车缩小后和亚洲型还有点像，要再拉开。",
-    "pend": "98",
-    "model": true,
-    "reply": "收到，同意。步兵车先精做；坦克炮塔按你后来说的加夸张，先出白模给你看；火箭车和吉普接着做。"
-  },
-  {
-    "id": "owl-eu3",
-    "title": "欧洲型直升机重做：参考卡-52（白模）",
-    "what": "上下两层旋翼，没有尾桨，座舱宽、腰收窄，尾部两块竖板。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/owl-types-v3-clay-3up.jpg",
-        "cap": "左：你选的亚洲型；中：美洲型；右：欧洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-types-v3-64px.jpg",
-        "cap": "缩到游戏里那么小的剪影"
-      }
-    ],
-    "state": "白模小样，没上色",
-    "note": "推荐同意：从上往下看，一眼就和另外两架分得开。",
-    "pend": "96",
-    "model": true,
-    "reply": "收到，同意。不对换，这架还是欧洲型，正在精做，用你选的夜景出图。"
-  },
-  {
-    "id": "owl-us3",
-    "title": "美洲型直升机重做：参考 AH-64（白模）",
-    "what": "前低后高两级座舱，细长尾巴，两侧挂发动机，旋翼顶上一只圆鼓。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/owl-types-v3-clay-3up.jpg",
-        "cap": "左：你选的亚洲型；中：美洲型；右：欧洲型"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-types-v3-64px.jpg",
-        "cap": "缩到游戏里那么小的剪影"
-      }
-    ],
-    "state": "白模小样，没上色",
-    "note": "大形可以，但太像 AH-64 本身，近未来的感觉不够。推荐同意大形，精做时把机头圆筒、旋翼顶的圆鼓和尾桨换成我们自己的设计。想保留得更像，就写一句。",
-    "pend": "97",
-    "model": true,
-    "reply": "收到，不对换了，这架还是美洲型。正在精做，机头、旋翼顶和尾桨换成我们自己的设计。"
-  },
-  {
-    "id": "runner2",
-    "title": "奔袭者重做：照终结者（白模，二选一）",
-    "what": "瘦硬的骨架，关节外露，脸始终对着你。\n甲「扑」：腾空扑来，两只爪在前。\n乙「追」：戴兜帽，脸是黑洞，一只手往前探。",
-    "choices": [
-      "甲",
-      "乙"
-    ],
-    "pics": [
-      {
-        "f": "docs/play/draft/horde/c248_gray_old-a-b_v1.jpg",
-        "cap": "左：你否掉的上一版；中：甲；右：乙"
-      },
-      {
-        "f": "docs/play/draft/horde/c248_sil_horde-old-a-b_v1.jpg",
-        "cap": "剪影：和普通丧尸比"
-      },
-      {
-        "f": "docs/play/draft/horde/c248_dusk_a_1920_v1.jpg",
-        "cap": "甲，黄昏"
-      },
-      {
-        "f": "docs/play/draft/horde/c248_dusk_b_1920_v1.jpg",
-        "cap": "乙，黄昏"
-      }
-    ],
-    "state": "白模小样，没有精做",
-    "note": "推荐甲：侧面一眼就是扑过来抓人。两案正面都还弱，甲的手偏大，乙的兜帽像方盒，选定后精做时改。",
-    "pend": "95",
-    "model": true,
-    "reply": "收到，用甲。正在精做：正面更凶、手改小、和坦克同框。"
-  },
-  {
-    "id": "squad3",
-    "title": "主页精细士兵：精做完成",
-    "what": "按你选的真人比例做完了。肩和装备加厚，布料、目镜、弹链、医疗箱都重做，操作员改成单膝跪地。只用在主页，游戏里的士兵不变。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/squad-v3-before-after.jpg",
-        "cap": "上是改前的小样，下是现在"
-      },
-      {
-        "f": "docs/play/draft/blender/squad-v3-with-anvil.jpg",
-        "cap": "和你喜欢的坦克站在一起：改前、黄昏、夜"
-      },
-      {
-        "f": "docs/play/draft/blender/squad-v3-close.jpg",
-        "cap": "四个人近看，下面是正面和背面"
-      }
-    ],
-    "state": "做完了，还没接进主页",
-    "note": "推荐同意。点了就接进主页。背后墙上的橙条偏大，接主页时用没有背景的那版，不受影响。",
-    "pend": "94",
-    "model": true,
-    "reply": "收到，同意。等精细坦克接进主页的路做通，就接着放士兵。"
-  },
-  {
-    "id": "owl8",
-    "title": "直升机：机身减薄，旋翼加大（白模，三选一）",
-    "what": "照你说的改。最左边是现在的，旋翼只有机身长度的三分之二。\nA 只加大旋翼，机身照旧。\nB 旋翼加大到和机身差不多长，机身收窄约四分之一。\nC 机身最瘦，旋翼最大。",
-    "choices": [
-      "A",
-      "B",
-      "C"
-    ],
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/owl-v8-clay-4up-fly.jpg",
-        "cap": "飞起来的样子：现在、A、B、C"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-v8-clay-4up-park.jpg",
-        "cap": "停着的样子：现在、A、B、C"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-v8-clay-B-vs-anvil-v5.jpg",
-        "cap": "B 和你喜欢的坦克站在一起"
-      }
-    ],
-    "state": "白模小样，没上色",
-    "note": "推荐 B：一眼能飞起来，装甲板、短翼和火箭箱没缩，站在坦克旁边仍有分量。A 侧面看还是厚，C 俯视像一根杆。选定后主页版和游戏版一起改。",
-    "pend": "93",
-    "model": true,
-    "reply": "收到，用 C。主页精细版上色和游戏版一起开做。"
-  },
-  {
-    "id": "types3",
-    "title": "三个联邦的车怎么从外形分开（白模，没上色）",
-    "what": "五种车各三型。亚洲型像楔子；美洲型是平顶方块；欧洲型是八边炮塔加车尾一只横桶。只看大形，不看细节。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/types-v2-top.jpg",
-        "cap": "游戏里的镜头（从上往下看）"
-      },
-      {
-        "f": "docs/play/draft/blender/types-v2-sheet.jpg",
-        "cap": "主页的镜头"
-      },
-      {
-        "f": "docs/play/draft/blender/types-v2-compare-v1.jpg",
-        "cap": "改了的五辆：左旧右新"
-      }
-    ],
-    "state": "美术评审说方向成立；它要求改的四处已改好",
-    "note": "左边一列是做完的精细车，右边两列只搭了大块，所以看着粗糙。欧洲型吉普的前轮挡板还有点像翅膀，精做时收。你同意方向后才精做。",
-    "pend": "86",
-    "model": true,
-    "reply": "收到。亚洲的四种地面车保留；欧洲型照德国最新装备和卡-52，美洲型照美国最新装备和 AH-64，正在推倒重做白模。"
-  },
-  {
-    "id": "jet",
-    "title": "战机往哪个方向做（第三版白模，没上色）",
-    "what": "厚重的攻击机：平头、厚直翼、翼下挂大航弹，机腹贴近地面。这一版把座舱加高，进气口挪到座舱后面。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/jet-v3-clay-sheet.jpg",
-        "cap": "第三版：主页镜头、和坦克并排、侧面、正面、俯视"
-      },
-      {
-        "f": "docs/play/draft/blender/jet-v3-clay-compare-v2.jpg",
-        "cap": "第二版和第三版并排"
-      },
-      {
-        "f": "docs/play/draft/blender/jet-v1-clay-sheet.jpg",
-        "cap": "不要的第一版：像现实里的战斗机"
-      }
-    ],
-    "state": "等你定方向，同意后才上色",
-    "note": "够厚重，看得出驾驶舱。我觉得正面还有点像船的驾驶台，整体偏科幻；不喜欢就选「先出三个小样」。",
-    "pend": "88",
-    "model": true,
-    "reply": "收到，这一版战机停掉，游戏里保持现在的样子。想重做时给我参考图或说一声。"
-  },
-  {
-    "id": "runner-pose",
-    "title": "主页精细奔袭者：姿势选哪种（小样）",
-    "what": "跑得快的那种僵尸。重做了一版，身子压低了，但还有点像速滑选手，请你定下一步往哪改。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde/c239_dusk_runner_1920_v1.jpg",
-        "cap": "现在这版"
-      },
-      {
-        "f": "docs/play/draft/horde/c239_sil_runner_old-new_v1.jpg",
-        "cap": "剪影：左旧右新"
-      },
-      {
-        "f": "docs/play/draft/horde/c239_dusk_four_1920_v1.jpg",
-        "cap": "和三只普通僵尸站在一起"
-      }
-    ],
-    "state": "小样；美术评审说长身形对了，姿势还太稳",
-    "note": "推荐 A：身形不变，精做时让它失去平衡，像下一步就要摔倒。点「同意」就是 A。想要 B（一只手够着地、半趴着扑，更不像人，游戏里的动作也要重做），写一句「选 B」。",
-    "pend": "92",
-    "model": true,
-    "reply": "收到。推倒，照终结者重做，先出白模。"
-  },
-  {
-    "id": "cover",
-    "title": "主页封面大图（已接进主页）",
-    "what": "黄昏的东京外墙：08 号闸门、车队、远处的东京塔和雪山，墙外是尸潮和方碑。第一版太黑，照你给的母版重打了光。",
-    "pics": [
-      {
-        "f": "docs/play/draft/cover/cover-hook-v1-pc-1920.png",
-        "cap": "电脑上真实的页面"
-      },
-      {
-        "f": "docs/play/draft/cover/cover-hook-v1-phone-390.png",
-        "cap": "手机竖屏"
-      },
-      {
-        "f": "docs/play/draft/cover/cover-v2-title-wide-1920.png",
-        "cap": "叠上标题的样子"
-      },
-      {
-        "f": "docs/play/draft/cover/cover-v2-vs-master06.webp",
-        "cap": "左是你给的母版，右是第二版"
-      },
-      {
-        "f": "docs/play/draft/cover/cover-v2-vs-v1.webp",
-        "cap": "左第一版，右第二版"
-      }
-    ],
-    "state": "美术评审通过，已接进主页；不同意可以单独退回",
-    "note": "墙面还很干净，没有母版上的弹孔和污渍。",
-    "pend": "66",
-    "model": true,
-    "reply": "收到，保留。桌面「末街」里的开场最后一屏就是实机效果。"
-  },
-  {
-    "id": "w76",
-    "title": "教学关瘦成什么样",
-    "what": "推荐：3 波，约 5 分钟。只有丧尸，第 3 波加跑得快的。一步教一件事：走、打、补弹、点灯、叫坦克。没有首领、升级卡、战机、舰炮，楼不塌。只在单机里玩。",
-    "pics": [],
-    "state": "等你定，只是文字上的决定",
-    "note": "你说过第八街区只是教学关，不要太复杂。",
-    "pend": "76",
-    "word": true,
-    "reply": "收到，按推荐。"
-  },
-  {
-    "id": "w69",
-    "title": "主页第一版留哪几页",
-    "what": "推荐：七页都留。「战区」只留一格，写「建设中」。六座城的编号不重排。\n正式版里上海、东京的「守城」也写「建设中」，因为旧图不进正式版；测试版照旧能进。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal/nd3_pc_globe.png",
-        "cap": "现在的主界面"
-      }
-    ],
-    "state": "等你定，只是文字上的决定",
-    "note": "",
-    "pend": "69",
-    "word": true,
-    "reply": "收到，按推荐。"
-  },
-  {
-    "id": "w70",
-    "title": "故事里没写、这次补上的文字",
-    "what": "推荐：先用，以后在页面上看到哪句不对再改。补的是这些：\n· 夜数：2026-12-29 是第 4391 夜，每过一天加一，倒推宣战日是 2038-06-01\n· 公报里把敌人叫「继任者」，LOGOS 只出现在纪事和它自己的东西上\n· 被守的东西在界面上叫「中枢」\n· 六座城的别称：巨闸、层墙、孤岛、光城、雾城、冰堡\n· 半夜零点的战报由「零号公约」发：「第 N 夜。六座城亮着 6 座。」\n· 纪事分八章，章名是新起的\n· 敌人六类的英文名，和零号公约那句话的英文\n· 莫斯科的战区：北线、冰河、南郊；东京的战区：荒川、东京湾、武藏野\n· 「它的建筑没有门，没有窗，没有字」从旧设定留下\n· 欧洲的铁砧「莫斯科总装」；美洲的游隼「雷达不联网」",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal/nd3_pc_globe.png",
-        "cap": "现在的主界面"
-      }
-    ],
-    "state": "等你定，只是文字上的决定",
-    "note": "",
-    "pend": "70",
-    "word": true,
-    "reply": "收到，先用着，以后看到哪句不对随时说。"
-  },
-  {
-    "id": "w71",
-    "title": "三套军械叫什么（照中美欧的命名习惯，加数字）",
-    "what": "亚洲用中国的「某某式」，数字是定型年份，故事里 2038 年宣战，所以是四几式。美洲用美国的 M 加数字，直升机用 AH。欧洲用德国的「代号加数字、改进型号」。\n\n　　　　　　亚洲　　　　　　美洲　　　　　　欧洲\n坦克　　　　41 式铁砧　　　M1540 铁砧　　铁砧 3A1\n火箭车　　　43 式连枷　　　M1542 连枷　　连枷 2A1\n步兵车　　　44 式牧犬　　　M1543 牧犬　　牧犬 2A2\n吉普　　　　42 式驮马　　　M1545 驮马　　驮马 1A3\n直升机　　　直-44 游隼　　　AH-82 游隼　　游隼 2A1\n\n第一种就是上面这样，数字和代号一起写。\n第二种亚洲和美洲只写数字，比如「41 式坦克」「M1540 坦克」；欧洲照旧写「铁砧 3A1」。",
-    "pics": [],
-    "state": "等你定，只是文字上的决定",
-    "note": "推荐第一种：有真装备的味道，玩家又能靠代号认出是哪种车。这些数字是我们自己编的，网上查了亚洲和美洲的几个，没查到真的装备在用；欧洲的没查。士兵小队先不加数字。",
-    "pend": "71",
-    "word": true,
-    "since": "2026-12-30T08:58:36.000Z",
-    "choices": [
-      "一：数字加代号",
-      "二：只用数字"
-    ],
-    "reply": "收到，先放着，等你告诉我名字。页面上暂时还写亚洲型、美洲型、欧洲型。"
-  },
-  {
-    "id": "w74",
-    "title": "失守那一刻，画面上出现什么",
-    "what": "推荐：先只留「灯一盏盏灭」，等你的 LOGOS 图来了再加东西。",
-    "pics": [],
-    "state": "等你定，只是文字上的决定",
-    "note": "旧的冷白光柱你已经让人关掉了。",
-    "pend": "74",
-    "word": true,
-    "reply": "收到，按推荐。"
-  },
-  {
-    "id": "w77",
-    "title": "第八街区在故事里是什么",
-    "what": "推荐：零号公约共用的训练区，六座城照同一张图纸各建一片。墙外是真的尸潮，这是新队长的第一夜。",
-    "pics": [],
-    "state": "等你定，只是文字上的决定",
-    "note": "",
-    "pend": "77",
-    "word": true,
-    "reply": "收到，按推荐。"
-  },
-  {
-    "id": "w79",
-    "title": "教学关的开场，免不免 LOGOS 在场",
-    "what": "推荐：免，因为教学关没有开场。开始页、每波开始、结算三处照做。",
-    "pics": [],
-    "state": "等你定，只是文字上的决定",
-    "note": "你定过开始页、开场、每波开始、结算四处都要有 LOGOS。",
-    "pend": "79",
-    "word": true,
-    "reply": "收到，按推荐。"
-  },
-  {
-    "id": "w80",
-    "title": "训练区的墙刷什么颜色的斜条",
-    "what": "推荐：工业橙，和你给的母版一样。东京以后靠天空树和下町来认，不靠墙的颜色。",
-    "pics": [],
-    "state": "等你定，只是文字上的决定",
-    "note": "",
-    "pend": "80",
-    "word": true,
-    "reply": "收到，按推荐。"
-  },
-  {
-    "id": "w84",
-    "title": "要不要收一批现实照片当建模参考",
-    "what": "推荐：收。军车、装甲墙、闸门的侧面和背面，现在建模时缺依据。只收允许自由使用的，只存在你这台电脑上。",
-    "pics": [],
-    "state": "等你定，只是文字上的决定",
-    "note": "原来还想收熊、牛、象的照片；你说兽由你给素材，这部分不收了。",
-    "pend": "84",
-    "word": true,
-    "reply": "收到，开始收。"
-  },
-  {
-    "id": "w85",
-    "title": "绿色归谁用",
-    "what": "推荐：在美术总规里补一句：发亮的黄绿只给喷吐者的弹，和它吐弹那一下；别处不用。",
-    "pics": [
-      {
-        "f": "docs/play/draft/beasts/spit_v1_one_steps_before-after.png",
-        "cap": "喷吐者在黑处吐弹，改前和改后"
-      }
-    ],
-    "state": "等你定，只是文字上的决定",
-    "note": "图是喷吐者吐弹时的样子。",
-    "pend": "85",
-    "word": true,
-    "reply": "收到，已写进美术总规。"
-  },
-  {
-    "id": "w87",
-    "title": "首领「噬灯者」是什么来历",
-    "what": "推荐：LOGOS 抄坏的东西，不是它自己造的。这样它就不发 LOGOS 的红光，胸口那团橙光也去掉（橙是我们的颜色）。",
-    "pics": [],
-    "state": "等你定，只是文字上的决定",
-    "note": "只定来历。样子等你给兽的素材，现在不动手。",
-    "pend": "87",
-    "word": true,
-    "reply": "收到，怪兽不做，已停。等你的参考图。"
-  },
-  {
-    "id": "squad-ratio",
-    "title": "主页精细士兵：头和身体的比例选哪种（小样）",
-    "what": "只管主页的精细版，游戏里的士兵不变。上面照你以前定的游戏比例，头盔大；下面是真人比例，头盔小、腿长。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/c240_with_anvil_compare_v1.jpg",
-        "cap": "和你喜欢的坦克站在一起：上照游戏比例，下真人比例"
-      },
-      {
-        "f": "docs/play/draft/blender/c240_clay_ratios_v1.jpg",
-        "cap": "灰模对照：上照游戏比例，下真人比例"
-      },
-      {
-        "f": "docs/play/draft/blender/c240_squad_real_v1.jpg",
-        "cap": "真人比例近看"
-      },
-      {
-        "f": "docs/play/draft/blender/c240_squad_spec_v1.jpg",
-        "cap": "游戏比例近看"
-      }
-    ],
-    "state": "小样，还没精做；美术评审也推荐真人比例",
-    "note": "推荐真人比例：头盔大的那版站在坦克旁边像玩具。点「同意」就是用真人比例；想要和游戏里一样，写一句「照游戏」。",
-    "pend": "91",
-    "model": true
-  },
-  {
-    "id": "armour3",
-    "title": "坦克、火箭车、步兵车、吉普、直升机（Blender 精细版）",
-    "what": "五件照你喜欢的那辆坦克做成一家：低矮宽大、大块厚板、军绿配白色编号。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/armour-five-v2.jpg",
-        "cap": "上排黄昏，下排夜。从左：坦克、连枷、牧犬、驮马、游隼"
-      },
-      {
-        "f": "docs/play/draft/blender/owl-v7-compare-v5.jpg",
-        "cap": "直升机「游隼」：左改前，右改后。机头那条发光带没了"
-      },
-      {
-        "f": "docs/play/draft/blender/herd-v3-compare-v2.jpg",
-        "cap": "步兵车「牧犬」改前改后，看车头那块黑板的宽度"
-      }
-    ],
-    "state": "美术评审通过",
-    "note": "步兵车车头的黑板和车一样宽，挡住了履带前端。评审和我都建议保持，因为你喜欢的坦克也是这样；想露出履带就写一句「改窄」。",
-    "pend": "90",
-    "model": true
-  },
-  {
-    "id": "ammo",
-    "title": "弹药（Blender 精细版）",
-    "what": "炮弹、霰弹、火箭、导弹、直升机火箭、小队火箭弹、航弹、弹药箱，按真实大小摆在一起，右边是坦克的一只轮子。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/ammo-v1-dusk-bg-2400.webp",
-        "cap": "黄昏"
-      },
-      {
-        "f": "docs/play/draft/blender/ammo-v1-close.jpg",
-        "cap": "每一件的特写"
-      },
-      {
-        "f": "docs/play/draft/blender/ammo-v1-vs-anvil.jpg",
-        "cap": "和你喜欢的坦克并排"
-      }
-    ],
-    "state": "美术评审通过，可以放主页",
-    "note": "只用在主页。游戏里飞行的弹药已经重做过，弹药箱的低面数版还没做。",
-    "pend": "",
-    "model": true
-  },
-  {
-    "id": "game5",
-    "title": "游戏里的五种车和弹药箱（低面数版，亚洲型）",
-    "what": "坦克、步兵车、火箭车、越野车、直升机照精细版重做成游戏用的低面数版；地上的弹药箱换成军绿钢箱，去掉蓝色。",
-    "pics": [
-      {
-        "f": "docs/play/draft/armour/v3_owl-cn_five-types.jpg",
-        "cap": "五种车在对局镜头里同框"
-      },
-      {
-        "f": "docs/play/draft/armour/v4_crate_five-types-day.jpg",
-        "cap": "白昼"
-      },
-      {
-        "f": "docs/play/draft/armour/v3_owl-cn_before-after.jpg",
-        "cap": "直升机，改前和改后"
-      },
-      {
-        "f": "docs/play/draft/armour/v4_crate_before-after.jpg",
-        "cap": "弹药箱，改前和改后"
-      }
-    ],
-    "state": "美术评审通过，已合并，还没进你桌面的测试版",
-    "note": "图里直升机两片短翼的白条左右对称，之后已改成同一个方向。",
-    "model": true
-  },
-  {
-    "id": "hurt",
-    "title": "快死时屏幕左右两条红",
-    "what": "以前夜里约四成画面发红。现在只有左右两边贴边的窄红带，跟心跳一明一暗，画面中间不变色。",
-    "pics": [
-      {
-        "f": "docs/play/draft/hud/c231_pad_night_hud_v1.jpg",
-        "cap": "iPad 夜里对局的样子"
-      },
-      {
-        "f": "docs/play/draft/hud/c231_shanghai-night_v1.jpg",
-        "cap": "每行三张：改前、四边一圈、左右两条（用的是这种）"
-      }
-    ],
-    "state": "美术评审和设计评审通过，已合并；不同意可以单独退回",
-    "note": "只有静止图，心跳要你自己玩了才知道。",
-    "model": false
-  },
-  {
-    "id": "dusk",
-    "title": "第八街区：从黑夜换成黄昏",
-    "what": "铺满全图了：四面米白斜装甲墙加双橙条，十个闸口，楼压成灰，街灯照出一片一片的暖光，墙外全黑。",
-    "pics": [
-      {
-        "f": "docs/play/draft/block8/nd2_v1_compare_night_now.jpg",
-        "cap": "左：原来的夜；右：现在。北闸、东闸、中枢"
-      },
-      {
-        "f": "docs/play/draft/block8/nd2_v1_map_nohud.png",
-        "cap": "全图：墙内亮，墙外黑"
-      },
-      {
-        "f": "docs/play/draft/block8/nd2_v1_vs_master.jpg",
-        "cap": "左：你给的母版；右：第八街区"
-      },
-      {
-        "f": "docs/play/draft/block8/nd1_v2_triptych_gate.jpg",
-        "cap": "过程：最左原来，中间发紫的第一版，最右小样"
-      }
-    ],
-    "state": "铺满全图做完，美术评审通过；你同意后才换成默认样子",
-    "note": "图里的红是还没压暗的血；补给点还是旧的货车，换成升降架是另一件。",
-    "pend": "83",
-    "model": true
-  },
-  {
-    "id": "horde",
-    "title": "尸潮：压到近黑",
-    "what": "尸潮在灯下不再是土黄色，永远比脚下的地暗；墙外那一大片红去掉。",
-    "pics": [
-      {
-        "f": "docs/play/draft/horde/v1_gate_close_old-new.jpg",
-        "cap": "闸口近看：左改前，右改后；上夜下昼"
-      },
-      {
-        "f": "docs/play/draft/horde/v1_map_night_old-new.jpg",
-        "cap": "全图夜里：上改前，下改后"
-      },
-      {
-        "f": "docs/play/draft/horde/v1_pad_night_old-new.jpg",
-        "cap": "iPad 大小：左改前，右改后"
-      }
-    ],
-    "state": "做好了，等合并",
-    "note": "",
-    "pend": "",
-    "model": true
-  },
-  {
-    "id": "blood",
-    "title": "血：压到近黑的褐",
-    "what": "满街的鲜红压暗，面积设上限，让红色只留给 LOGOS。会动到你以前通过的击杀反馈。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blood/v1_pair_blood_night_near.jpg",
-        "cap": "夜里近看：左改前，右改后"
-      },
-      {
-        "f": "docs/play/draft/blood/v1_pair_blood_day_near.jpg",
-        "cap": "白天近看：左改前，右改后"
-      },
-      {
-        "f": "docs/play/draft/blood/v1_pair_blood_night_battle.jpg",
-        "cap": "夜里打得最凶时：左改前，右改后"
-      }
-    ],
-    "state": "做好了，等合并",
-    "note": "强灯下的尸堆还是锈褐，不是全黑。没有录像，动起来够不够劲要你自己玩了才知道。",
-    "pend": "72"
-  },
-  {
-    "id": "livery",
-    "title": "载具：军绿或灰，条和编号全用白色",
-    "what": "去掉红、蓝、黄的联邦色块。",
-    "pics": [
-      {
-        "f": "docs/play/draft/livery/v1_table_near.jpg",
-        "cap": "每两列一组：左改前，右改后；依次是亚洲、美洲、欧洲"
-      },
-      {
-        "f": "docs/play/draft/livery/v1_table_day.jpg",
-        "cap": "同样的车在对局里的大小"
-      },
-      {
-        "f": "docs/play/draft/livery/v1_with_master03.jpg",
-        "cap": "和你给的母版放一起"
-      }
-    ],
-    "state": "做好了，等合并",
-    "note": "牧犬、驮马的三个联邦是同一个模型，去掉颜色后分不出是哪家。",
-    "pend": "78",
-    "model": true
-  },
-  {
-    "id": "beasts",
-    "title": "街上的兽：身上只留一道红",
-    "what": "身体压到炭色，眼睛不发光，背上黑板只有一道竖直红线；喷吐者的绿囊不再发光。",
-    "pics": [
-      {
-        "f": "docs/play/draft/beasts/v2_c175_brute_near_v2-v4-v5.jpg",
-        "cap": "巨汉近看，三版并排，最右是现在"
-      },
-      {
-        "f": "docs/play/draft/beasts/v2_c175_siege_tokyo_night_v1-v2.jpg",
-        "cap": "攻城兽在对局里：上一版和现在，脚边的白框换成了暗红"
-      },
-      {
-        "f": "docs/play/draft/beasts/v1_c175_total_before-after.jpg",
-        "cap": "八件总表：每两列左改前，右改后（巨汉的红斑是旧图，现在已去掉）"
-      }
-    ],
-    "state": "返工做完，美术评审通过，等合并",
-    "note": "没有灯的地方，巨汉和喷吐者会完全看不见。攻城兽在琥珀灯下仍偏暖褐。",
-    "pend": "73",
-    "model": true
-  },
-  {
-    "id": "tank",
-    "title": "主页用的精细坦克（Blender）",
-    "what": "炮管收细到真实比例，镜头拉远，黄昏的光重打：墙是米白斜墙，地面吃到暖光，不再发紫。",
-    "pics": [
-      {
-        "f": "docs/play/draft/blender/anvil-v5-dusk-bg-2400.webp",
-        "cap": "现在：黄昏大图"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-v5-compare-v3.jpg",
-        "cap": "左第三版，右第五版：黄昏、夜、单独的车"
-      },
-      {
-        "f": "docs/play/draft/blender/anvil-v5-compare-master06.jpg",
-        "cap": "上排母版，下排左第三版、右第五版"
-      }
-    ],
-    "state": "返工做完，美术评审通过",
-    "note": "夜景的墙比上一版灰一点。",
-    "pend": "",
-    "model": true
-  },
-  {
-    "id": "depot",
-    "title": "补给点：改成升降弹药架",
-    "what": "有电时弹药架从地下升起，断电沉下去。原来是一辆停着的货车。",
-    "pics": [
-      {
-        "f": "docs/play/draft/depot/nd_v2_compare_old_v1_v2.jpg",
-        "cap": "左：原来的货车；中：第一版；右：现在。上排是对局里的大小，下排放大两倍"
-      },
-      {
-        "f": "docs/play/draft/depot/nd_v2_states.jpg",
-        "cap": "四种状态：能用、断电、有人站在井口、缺弹药"
-      },
-      {
-        "f": "docs/play/draft/depot/nd_v2_day_dusk.jpg",
-        "cap": "白天和黄昏"
-      },
-      {
-        "f": "docs/play/draft/depot/nd_v1_compare_three_and_old.jpg",
-        "cap": "当初的三个方向（A 是现在这个），想换方向可以看这张"
-      }
-    ],
-    "state": "样子美术评审通过；你同意后正式放进游戏",
-    "note": "坦克冲过来时架子还不会提前沉，会穿过去一下，正式做时一起修好并录像确认。",
-    "pend": "82",
-    "model": true
-  },
-  {
-    "id": "seethrough",
-    "title": "楼挡住小队时变半透明",
-    "what": "挡住你小队的那栋楼整栋变淡，像一块玻璃，别的楼不动。推荐带边线的：点「同意」就是带边线；想要不带线的，写一句「不带线」。",
-    "pics": [
-      {
-        "f": "docs/play/draft/seethrough/v3_pad_c_line_dusk.png",
-        "cap": "黄昏，带边线（推荐）"
-      },
-      {
-        "f": "docs/play/draft/seethrough/v3_pad_c_noline_dusk.png",
-        "cap": "黄昏，不带边线"
-      },
-      {
-        "f": "docs/play/draft/seethrough/v3_pad_c_line_day.png",
-        "cap": "白天，带边线（推荐）"
-      },
-      {
-        "f": "docs/play/draft/seethrough/v3_pad_c_noline_day.png",
-        "cap": "白天，不带边线"
-      },
-      {
-        "f": "docs/play/draft/seethrough/v3_compare.png",
-        "cap": "试过的几种并排"
-      }
-    ],
-    "state": "小样，不是游戏里的最终效果",
-    "note": "每张图里丧尸的位置不一样，别比丧尸。黄昏图中间的红牌是补给提示，和这次无关。正式做时边线从 8 条减到 6 条，白天的线会更清楚。",
-    "pend": "",
-    "since": "2026-12-30T01:03:00.000Z"
-  },
-  {
-    "id": "colours",
-    "title": "整体颜色",
-    "what": "颜色表按新主美改了一遍：白天的屋顶压暗，灯和标识统一。变化不大，是别的改动的底子。",
-    "pics": [
-      {
-        "f": "docs/play/draft/colours/v1_pair_night.jpg",
-        "cap": "夜：左改前，右改后"
-      },
-      {
-        "f": "docs/play/draft/colours/v1_pair_day.jpg",
-        "cap": "昼：左改前，右改后"
-      }
-    ],
-    "state": "做好了，等合并",
-    "note": "",
-    "pend": ""
-  },
-  {
-    "id": "rings",
-    "title": "叫火力时地上的圈",
-    "what": "黄黑宽带换成橙黑细线，里面不铺颜色；自己叫的多一道内线。火箭的实心红盘也去掉。",
-    "pics": [
-      {
-        "f": "docs/play/draft/fx/c181_ring_night_v1.jpg",
-        "cap": "战机和舰炮：左改前，右改后"
-      },
-      {
-        "f": "docs/play/draft/fx/c181_rocket-rings_patch_v1.jpg",
-        "cap": "火箭：左改前，右改后"
-      },
-      {
-        "f": "docs/play/draft/fx/c181_ring_day_v1.jpg",
-        "cap": "白天"
-      }
-    ],
-    "state": "美术评审通过，等合并",
-    "note": "夜里三十人挤在一起时，自己脚下的圈会被白光盖住，改前就这样。",
-    "pend": ""
-  },
-  {
-    "id": "callin",
-    "title": "叫战机、舰炮的击杀数字",
-    "what": "只弹一个总数，停在落点上方，不再跳来跳去或被面板挡住。",
-    "pics": [
-      {
-        "f": "docs/play/draft/callin/v8_phone_before_after.png",
-        "cap": "手机：左改前，右改后"
-      },
-      {
-        "f": "docs/play/draft/callin/v8_pc_before_after.png",
-        "cap": "电脑：左改前，右改后"
-      }
-    ],
-    "state": "做好了，等合并",
-    "note": "",
-    "pend": ""
-  },
-  {
-    "id": "home",
-    "title": "主界面：换成第九日",
-    "what": "名字、故事、旗帜都换新；左边五组数只留一个大数「夺回的街区」；圣彼得堡换成莫斯科。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal/nd0_pc_globe.png",
-        "cap": "改前"
-      },
-      {
-        "f": "docs/play/draft/portal/nd3_pc_globe.png",
-        "cap": "改后"
-      },
-      {
-        "f": "docs/play/draft/portal/nd3_pair_side_login.jpg",
-        "cap": "登记页：上改前，下改后"
-      },
-      {
-        "f": "docs/play/draft/portal/nd3_pair_pc_introend.jpg",
-        "cap": "开场最后一屏"
-      }
-    ],
-    "state": "做好了，等合并",
-    "note": "",
-    "pend": "64 65 67 68"
-  },
-  {
-    "id": "globe",
-    "title": "主页的地球：乌云压城",
-    "what": "去掉轨道环、白网和红点，乌云盖住地球，只在六座城漏出灯光，黑色方碑从云里穿出来。",
-    "pics": [
-      {
-        "f": "docs/play/draft/portal/nd4_triptych_pc.jpg",
-        "cap": "左现在，中淡云，右实云"
-      },
-      {
-        "f": "docs/play/draft/portal/nd4b_pc_globe.png",
-        "cap": "实云放大"
-      },
-      {
-        "f": "docs/play/draft/portal/nd4b_phone_globe.png",
-        "cap": "实云在手机上"
-      }
-    ],
-    "state": "小样，美术评审在看",
-    "note": "我觉得实云有点像石头球，方碑太小，会再改一版。这里先看这个方向你要不要。",
-    "pend": "75",
-    "model": true
-  },
-  {
-    "id": "overall",
-    "title": "整体方向：是你想要的第九日吗",
-    "what": "看完上面的，和你给的母版放在一起比。",
-    "pics": [
-      {
-        "f": "docs/design/ninth-day/ref/tokyo/03-street-defence.png",
-        "cap": "母版：东京街头防线"
-      },
-      {
-        "f": "docs/play/draft/block8/nd1_v2_gate_nohud.png",
-        "cap": "现在：第八街区闸口"
-      },
-      {
-        "f": "docs/design/ninth-day/ref/tokyo/05-skytree-blackout.png",
-        "cap": "母版：断电的天空树"
-      }
-    ],
-    "state": "总的一票",
-    "note": "不同意的话，写一句最不对的是哪里：颜色、光、造型，还是气氛。",
-    "pend": ""
-  }
+ {
+  "id": "page-304",
+  "title": "主页档案收录：精细奔袭者",
+  "what": "你同意过的「扑」姿势奔袭者接进了「档案收录」的行尸那一页，光照和军械页同一套夜景，能放大，带标尺。现在身后站着 33 只行尸，它显得偏小，所以要定身后站几只。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal-fine/c304_v1_walker_1920.jpg",
+    "cap": "甲：身后 33 只（现在页面里的样子）"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c304_v1_option_fewer_4_and_10.jpg",
+    "cap": "左：丙，4 只；右：乙，10 只"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c304_v1_walker_close_wheel.jpg",
+    "cap": "放大看"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c304_v1_before_after.jpg",
+    "cap": "换之前、换之后"
+   }
+  ],
+  "choices": [
+   "甲 33 只：最像尸潮，奔袭者最小",
+   "乙 10 只：还像一群，奔袭者大一些（推荐）",
+   "丙 4 只：奔袭者最大，不像尸潮"
+  ],
+  "state": "等你选",
+  "note": "推荐乙。身后那些行尸还是游戏里的低面数模型，和奔袭者放在一起显得粗、个头也偏大，等精细行尸做好再换。",
+  "pend": "153"
+ },
+ {
+  "id": "works-303",
+  "title": "产线换成主页那辆新坦克，改了模型能自动更新",
+  "what": "总装线上现在就是军械页加过细节的亚洲坦克，新小件都有自己的工位。以后改了模型，跑一条命令约半分钟更新；忘了更新，检查会报错；多出来的零件没安排工位，也会报错。试着加了一只箱子，全过程走通。原来暖灯把军绿照成土黄，已经调到和展示页接近。",
+  "pics": [
+   {
+    "f": "docs/play/draft/works/c303_v2_colour.jpg",
+    "cap": "颜色：改前、现在、主页那辆"
+   },
+   {
+    "f": "docs/play/draft/works/c303_v2_long.png",
+    "cap": "最后几站：灰底漆、喷漆、编号、下线"
+   },
+   {
+    "f": "docs/play/draft/works/c303_v1_model-changed.jpg",
+    "cap": "试着给模型加一只箱子，产线跟着有了"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。同意后再做步兵车、火箭车、吉普、直升机。真 iPad 还没试。",
+  "pend": "152",
+  "reply": "同意，记下了。其他车的产线先不做，等你说开始。"
+ },
+ {
+  "id": "page-300",
+  "title": "主页军械页：欧洲、美洲小队和美洲坦克",
+  "what": "三件都换成精细模型，这样三个联邦的 18 件装备就都是精细版了。美洲坦克标出了「外挂装甲」。底部一排小剪影也按新模型重拍了。美洲小队的介绍改了一句：灯在头盔上，不在枪下面。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal-fine/c300_v1_squad_before_after.jpg",
+    "cap": "小队 换前 / 换后"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c300_v1_anvil_us_before_after.jpg",
+    "cap": "美洲坦克 换前 / 换后"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c300_v1_squad_three.jpg",
+    "cap": "三家小队并排"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c300_v2_page_us_wick.png",
+    "cap": "页面 美洲小队"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c300_v2_page_ru_wick.png",
+    "cap": "页面 欧洲小队"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c300_v2_page_us_anvil.png",
+    "cap": "页面 美洲坦克"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c300_v1_pad_phone.jpg",
+    "cap": "iPad 和手机"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。三家小队造型一样，只有颜色不同；想让三家士兵的装备也有区别，写在意见里。",
+  "pend": "151",
+  "model": true,
+  "reply": "同意，记下了。"
+ },
+ {
+  "id": "page-298",
+  "title": "主页军械页：缩放、标尺、三张全家福",
+  "what": "滚轮、按钮、双指都能放大缩小，双击复位。标尺是你选的「图纸标线」，默认打开，数字从模型上量。左下角多一张「全家福」卡片，点开看大图，切联邦跟着换。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_handling.mp4",
+    "cap": "操作录像 14 秒"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_family_asia_1920.png",
+    "cap": "亚洲全家福"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_family_america_1920.png",
+    "cap": "美洲全家福"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_family_europe_1920.png",
+    "cap": "欧洲全家福"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_ruler_tank_1920.png",
+    "cap": "标尺 坦克"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_ruler_heli_1920.png",
+    "cap": "标尺 直升机"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_zoom_nearest_1920.png",
+    "cap": "放到最大"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_pad_tank.png",
+    "cap": "iPad"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c298_v1_phone_family.png",
+    "cap": "手机"
+   }
+  ],
+  "note": "推荐同意。主页打开速度不变。欧洲、美洲小队和美洲坦克的精细版还在接，接好就有标尺。",
+  "pend": "148",
+  "state": "等你看",
+  "reply": "同意，记下了。"
+ },
+ {
+  "id": "works-page-299",
+  "title": "工厂页接上长产线",
+  "what": "选坦克时，工厂页下面多了这条一直循环的产线，14 个工位，能左右拖、缩放、复位。地上亮着的编号是你那辆车真实装到哪一步。没开工时编号不亮；别的车先写一句「产线画面还没装好」。线上现在还是旧款坦克，正在换成新款。",
+  "pics": [
+   {
+    "f": "docs/play/draft/works/c299_v1_use.mp4",
+    "cap": "操作录像 17 秒"
+   },
+   {
+    "f": "docs/play/draft/works/c299_v1_pc-making.jpg",
+    "cap": "电脑 整页"
+   },
+   {
+    "f": "docs/play/draft/works/c299_v1_pc-first-screen.jpg",
+    "cap": "电脑 刚打开的第一屏"
+   },
+   {
+    "f": "docs/play/draft/works/c299_v1_pc-other.jpg",
+    "cap": "选直升机时"
+   },
+   {
+    "f": "docs/play/draft/works/c299_v1_pad.jpg",
+    "cap": "iPad"
+   },
+   {
+    "f": "docs/play/draft/works/c299_v1_phone.jpg",
+    "cap": "手机"
+   },
+   {
+    "f": "docs/play/draft/works/c299_v1_pad-wheels-v2.jpg",
+    "cap": "放大看轮子"
+   }
+  ],
+  "note": "推荐同意。产线放在下面，要往下滚才看全：放最上面会把「交付」按钮和六座城挤出第一屏。",
+  "pend": "149",
+  "state": "等你看",
+  "reply": "同意，记下了。线上的坦克正在换成新款。"
+ },
+ {
+  "id": "us-tank-game-301",
+  "title": "游戏里的美洲坦克",
+  "what": "换成和主页同一辆：前低后高、直边，正面一整块斜板，两侧各三只外挂装甲箱，炮塔本体比车身窄，车号 746。面数比以前少近两成。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde-armour/c301_v1_before-after-fine.jpg",
+    "cap": "改前 / 改后 / 主页精细版"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c301_v1_close-crop.jpg",
+    "cap": "对局近景"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c301_v1_game-night-1080p.png",
+    "cap": "对局 夜"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c301_v1_game-day-1080p.png",
+    "cap": "对局 昼"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c301_v1_64px-three-types.png",
+    "cap": "三家俯视对比"
+   }
+  ],
+  "note": "推荐同意。为了俯视看得清，履带露出来一条，车顶编号也比主页的大。帧时间还没单独量。",
+  "pend": "150",
+  "model": true,
+  "state": "等你看",
+  "reply": "同意，记下了。"
+ },
+ {
+  "id": "family-us-302",
+  "title": "美洲全家福",
+  "what": "和你同意过的亚洲、欧洲两张同一个机位、同一套光。坦克用今天刚同意的新炮塔。",
+  "pics": [
+   {
+    "f": "docs/play/draft/family/c302_v1_us_2400.jpg",
+    "cap": "美洲"
+   },
+   {
+    "f": "docs/play/draft/family/c302_v1_three.jpg",
+    "cap": "三张放在一起：亚洲、欧洲、美洲"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。同意后和另外两张一起放进军械页。",
+  "pend": "147",
+  "reply": "同意，记下了。三张一起接进军械页。"
+ },
+ {
+  "id": "line-sync",
+  "title": "产线要不要跟着装甲单位走",
+  "word": true,
+  "what": "现在线上只有亚洲坦克，而且是加细节之前的上一版。做别的车时，页面写「产线画面还没装好」。打算改成一套通用产线：车间、机械臂、喷漆共用，每种车只配一张「先装什么、后装什么」的表，零件从主页那辆精细模型自动拆出来。以后模型改了，跑一条命令重新生成；忘了跑，检查会报错。",
+  "pics": [],
+  "choices": [
+   "甲 先把坦克换成新版并做好自动更新，再依次加步兵车、火箭车、吉普、直升机（推荐）",
+   "乙 只做坦克，换成新版并能自动更新",
+   "丙 先不动，保持现在的样子"
+  ],
+  "state": "等你选",
+  "note": "推荐甲。选哪种车才下载哪种的产线，每种估计约 400 KB。",
+  "pend": "146",
+  "reply": "收到：先做好坦克，把自动更新的逻辑做完善，再做其他车。不另建 skill：已有的 nd-works（装配产线）就管这个，做完坦克后把「加一种车怎么做」写进去。"
+ },
+ {
+  "id": "anvil-us-297",
+  "title": "美洲坦克精细版：炮塔用你选的乙「斜面」",
+  "what": "炮塔的高度、宽度、前脸都和你选的白模一样，只补了细节：板缝和板厚、舱盖、瞄准镜、发烟弹筒、尾部储物篮。车体没变。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-us-v8-night-1920.jpg",
+    "cap": "夜景主图"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v8-front-low.jpg",
+    "cap": "正面近看"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v8-four-way.jpg",
+    "cap": "原版 / 你选的白模 / 精细版 / 亚洲坦克"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v8-with-anvil-eu.jpg",
+    "cap": "和欧洲坦克并排"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v8-rear.jpg",
+    "cap": "侧后方"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v8-top55.jpg",
+    "cap": "俯视"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v8-turret-turn.jpg",
+    "cap": "炮塔转一圈"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v8-64px-three.jpg",
+    "cap": "三家缩到很小时"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。同意后接进主页（会标注「外挂装甲」）、做游戏里的低面数版、渲美洲全家福。缩到很小时车顶的 746 读不清。",
+  "pend": "145",
+  "model": true,
+  "reply": "同意，记下了。接主页、做游戏版、渲美洲全家福都已开始。"
+ },
+ {
+  "id": "page-cn-295",
+  "title": "主页军械页：亚洲四辆换成加细节的新版",
+  "what": "坦克、火箭车、步兵车、吉普换成你同意过的加细节版本。轮廓、颜色不变。选到哪辆才下载哪辆，主页打开速度不变。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal-fine/c295_before_after.jpg",
+    "cap": "左：换前　右：换后"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c295_close.jpg",
+    "cap": "近看"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c295_anvil_cn_1920.jpg",
+    "cap": "坦克"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c295_rain_cn_1920.jpg",
+    "cap": "火箭车"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c295_herd_cn_1920.jpg",
+    "cap": "步兵车"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c295_mule_cn_1920.jpg",
+    "cap": "吉普"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c295_pad.jpg",
+    "cap": "iPad 尺寸"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c295_phone.jpg",
+    "cap": "手机尺寸"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。火箭车最后一根轴的轮子里、左前灯旁边有两处透光，旧版就有，还没修。真 iPad 上转动卡不卡没量。",
+  "pend": "144",
+  "model": true,
+  "reply": "同意，记下了。"
+ },
+ {
+  "id": "us-game-292",
+  "title": "游戏里的美洲火箭车和吉普",
+  "what": "换成和主页同一辆，用你刚选的沙黄。火箭车从 6 管改成 8 管，和规则里一箱 8 枚对上了。右列精细版有两张是没上色或换色前的旧图，只看形状。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde-armour/c292_v1_before-after-fine.jpg",
+    "cap": "改前 / 改后 / 主页精细版"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c292_v1_close-crop.jpg",
+    "cap": "对局近景"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c292_v1_game-night-1080p.png",
+    "cap": "对局 夜"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c292_v1_game-day-1080p.png",
+    "cap": "对局 昼"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c292_v1_64px-three-types.png",
+    "cap": "三家俯视对比"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。面数比以前少；帧时间还没单独量。",
+  "pend": "143",
+  "model": true,
+  "reply": "同意，记下了。"
+ },
+ {
+  "id": "eu-owl-294",
+  "title": "游戏里的欧洲直升机",
+  "what": "换成和主页同一架：上下两层旋翼反着转，宽头，尾巴两片端板。冷灰色。右列精细版的图有两张是换灰色前拍的。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde-armour/c294_v1_before-after-fine.jpg",
+    "cap": "改前 / 改后 / 主页精细版"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c294_v1_close-crop.jpg",
+    "cap": "对局近景"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c294_v1_game-night-1080p.png",
+    "cap": "对局 夜"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c294_v1_game-day-1080p.png",
+    "cap": "对局 昼"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c294_v1_64px-three-types.png",
+    "cap": "三家俯视对比"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c294_v1_crash-steps.jpg",
+    "cap": "被打下来的过程"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。帧时间还没单独量。",
+  "pend": "142",
+  "model": true,
+  "reply": "同意，记下了。"
+ },
+ {
+  "id": "family-293",
+  "title": "全家福「列阵」：亚洲、欧洲成品",
+  "what": "照你选的甲重新排：坦克当主角，小队站在前面的灯圈里，后面的车前后拉开，直升机在上方，墙上闸门刷了编号。美洲先放一张低清预览，等坦克新炮塔做好再出成品。",
+  "pics": [
+   {
+    "f": "docs/play/draft/family/c293_v1_cn_1920.webp",
+    "cap": "亚洲"
+   },
+   {
+    "f": "docs/play/draft/family/c293_v1_eu_1920.webp",
+    "cap": "欧洲"
+   },
+   {
+    "f": "docs/play/draft/family/c293_v1_three.jpg",
+    "cap": "三家放一起（美洲是预览）"
+   },
+   {
+    "f": "docs/play/draft/family/c293_v1_before_after.jpg",
+    "cap": "小样和成品对比"
+   },
+   {
+    "f": "docs/play/draft/family/c293_v1_phone_shifted.jpg",
+    "cap": "手机上的取景"
+   }
+  ],
+  "state": "推荐同意，然后接进军械页，每个联邦一张。",
+  "note": "亚洲直升机的发射箱从正面远看像一个十字，介意的话写在意见里。闸门编号 03 是随手取的。",
+  "pend": "141",
+  "reply": "同意，记下了。等标尺接好就一起放进军械页。"
+ },
+ {
+  "id": "works-line-290",
+  "title": "坦克总装线：加长到 14 个工位，能拖动、缩放",
+  "what": "照你说的做：轮子一只一只装，炮塔和装甲分块装，倒数第三步才涂装，再喷白条编号，最后点灯下线。每个工位 24 秒，一辆车走完 5 分半。先看录像。想自己拖：双击 E:\\last-street\\docs\\play\\draft\\works\\c290_mock\\index.html。",
+  "pics": [
+   {
+    "f": "docs/play/draft/works/c290_line.mp4",
+    "cap": "录像 27 秒"
+   },
+   {
+    "f": "docs/play/draft/works/c290_line-long.jpg",
+    "cap": "整条线"
+   },
+   {
+    "f": "docs/play/draft/works/c290_default-1920.jpg",
+    "cap": "打开时的画面"
+   },
+   {
+    "f": "docs/play/draft/works/c290_wheels.jpg",
+    "cap": "轮子一只一只装"
+   },
+   {
+    "f": "docs/play/draft/works/c290_turret.jpg",
+    "cap": "炮塔分块装"
+   },
+   {
+    "f": "docs/play/draft/works/c290_paint-before-after.jpg",
+    "cap": "涂装"
+   },
+   {
+    "f": "docs/play/draft/works/c290_phone.jpg",
+    "cap": "手机"
+   }
+  ],
+  "state": "推荐同意，然后接进工厂页。和上一版不同：零件从每个工位墙上的料口送出来，不再沿墙排一长条。",
+  "note": "每个工位嫌慢或嫌快，写在意见里。小样的灯光和零件还没精做；真 iPad 还没量。",
+  "pend": "140",
+  "reply": "同意，记下了。正在接进工厂页。"
+ },
+ {
+  "id": "us-game-288",
+  "title": "游戏里的美洲颜色：三档，选一档",
+  "what": "你说还是太亮。上次后面几张造型图是换色前拍的旧图，是我没撤掉，这次全撤了。现在是同一辆车、同一个地方的三档，最右边是展示页的美洲三辆，拿来当标准。车和士兵一起换。",
+  "pics": [
+   {
+    "f": "docs/play/draft/livery/c296_v3_us-three-levels.jpg",
+    "cap": "甲、乙、丙，右边是展示页"
+   },
+   {
+    "f": "docs/play/draft/livery/c296_v3_us-three-levels-game.jpg",
+    "cap": "默认镜头，夜"
+   }
+  ],
+  "state": "推荐乙：色味最接近展示页。丙已经比展示页还暗，看着不像沙黄了。",
+  "note": "步兵车和直升机的造型如果也有意见，写在意见里。",
+  "pend": "136",
+  "model": true,
+  "since": "2026-12-30T12:03:34.000Z",
+  "reply": "选甲，就是现在游戏里这档，不用再改。",
+  "choices": [
+   "乙 稍暗、更暖，偏棕的沙黄（推荐）",
+   "甲 现在这档，偏灰一点",
+   "丙 明显更暗，接近深棕"
+  ]
+ },
+ {
+  "id": "ruler-285",
+  "title": "展示页能放大缩小，加标尺：选一种样子",
+  "what": "滚轮、双指或按钮缩放，双击复位；尺寸从模型上量，旁边站一个 1.8 米的人。先看录像。想自己试：双击 E:\\last-street\\.tmp\\c285\\demo\\index.html，顶上能切换甲、乙。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal-ruler/c285_v1_handling.mp4",
+    "cap": "操作录像 13 秒"
+   },
+   {
+    "f": "docs/play/draft/portal-ruler/c285_v1_compare.png",
+    "cap": "甲乙对比"
+   },
+   {
+    "f": "docs/play/draft/portal-ruler/c285_v1_tank_yi_1920.png",
+    "cap": "乙 坦克"
+   },
+   {
+    "f": "docs/play/draft/portal-ruler/c285_v1_tank_jia_1920.png",
+    "cap": "甲 坦克"
+   },
+   {
+    "f": "docs/play/draft/portal-ruler/c285_v1_zoom_in_1920.png",
+    "cap": "放到最大"
+   },
+   {
+    "f": "docs/play/draft/portal-ruler/c285_v1_heli_yi_1920.png",
+    "cap": "乙 直升机"
+   },
+   {
+    "f": "docs/play/draft/portal-ruler/c285_v1_pad_yi.png",
+    "cap": "乙 iPad"
+   },
+   {
+    "f": "docs/play/draft/portal-ruler/c285_v1_phone_yi.png",
+    "cap": "乙 手机"
+   }
+  ],
+  "choices": [
+   "乙 图纸标线：细白线贴着外缘，默认打开（推荐）",
+   "甲 地面标尺：刻度画在地上，身后立高度尺"
+  ],
+  "state": "推荐乙：读数最清楚，不抢车，手机上也干净。甲更像街上的东西，但远端的数字压扁了看不清。",
+  "note": "军械页多下载 12 KB，首页不变。美洲、欧洲的士兵还没有精细模型，暂时不标尺寸。",
+  "pend": "139",
+  "reply": "收到，用乙，默认打开。等亚洲四辆换进军械页后马上接进去（同一批文件）。"
+ },
+ {
+  "id": "us-turret7",
+  "title": "美洲坦克的炮塔：改薄了，前脸选一种",
+  "what": "照你说的：留丙的前低后高，整个压薄；两块前装甲和炮塔顶接平、和侧面齐平，不再是两个肿块。还是没上细节的白模，选定后精做。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v7-b-front-low-c6-a-b.jpg",
+    "cap": "正面：上一版、甲、乙"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v7-a-night-old-c6-a-b.jpg",
+    "cap": "原版、上一版、甲、乙"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v7-d-with-anvil-v5.jpg",
+    "cap": "和亚洲坦克并排"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v7-c-top55-size.jpg",
+    "cap": "俯视和尺寸"
+   }
+  ],
+  "choices": [
+   "乙 斜面：顶平到前沿，正面一整块往后仰的板（推荐）",
+   "甲 楔面：顶往前往下斜，正面最薄"
+  ],
+  "state": "推荐乙：最像原版，和亚洲坦克放一起也压得住。甲最薄，但和亚洲坦克的长楔有点像。",
+  "note": "",
+  "pend": "138",
+  "model": true,
+  "reply": "收到，用乙。正在精做，做好放上来。"
+ },
+ {
+  "id": "cn-detail-281",
+  "title": "亚洲步兵车和吉普：加细节",
+  "what": "和你已经同意的亚洲火箭车、坦克同一种做法：只补分板、螺栓、舱盖、百叶、工具箱，轮廓、颜色、车号不变。每组四格：改前、改后、欧洲、美洲。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/herd-cn-v4-before-after-eu-us.jpg",
+    "cap": "步兵车 对比"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-cn-v5-before-after-eu-us.jpg",
+    "cap": "吉普 对比"
+   },
+   {
+    "f": "docs/play/draft/blender/herd-cn-v4-night-1920.jpg",
+    "cap": "步兵车 改后"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-cn-v5-night-1920.jpg",
+    "cap": "吉普 改后"
+   },
+   {
+    "f": "docs/play/draft/blender/herd-cn-v4-rear.jpg",
+    "cap": "步兵车 车尾"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-cn-v5-rear.jpg",
+    "cap": "吉普 车尾"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。同意后亚洲四辆一起换进主页军械页，并渲亚洲的全家福。",
+  "pend": "137",
+  "model": true,
+  "reply": "同意，记下了。亚洲四辆正在一起换进主页军械页，亚洲的全家福也开始渲了。"
+ },
+ {
+  "id": "eu-game-286",
+  "title": "游戏里的欧洲火箭车和吉普",
+  "what": "换成和主页同一辆，颜色是你同意的冷灰。左改前，中改后，右主页精细版（精细版的图是换色前拍的）。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde-armour/c286_v1_before-after-fine.jpg",
+    "cap": "改前 / 改后 / 主页精细版"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c286_v1_game-night-1080p.png",
+    "cap": "对局 夜"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c286_v1_game-day-1080p.png",
+    "cap": "对局 昼"
+   },
+   {
+    "f": "docs/play/draft/horde-armour/c286_v1_64px-three-types.png",
+    "cap": "三家俯视对比"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。面数比以前少；帧时间还没单独量。",
+  "pend": "135",
+  "model": true,
+  "reply": "同意，记下了。"
+ },
+ {
+  "id": "sound-c278",
+  "title": "背景音效：听一听，选一个方向",
+  "what": "一共 9 个场景，每个都有甲、乙两版，另外各有一段「一整局」。甲只有环境声：风、机器、远炮、尸潮。乙是同样的环境，下面垫一条很低的长音，局势越紧它越紧。先听最上面两段「一整局」最快。",
+  "pics": [
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_match.m4a",
+    "cap": "甲 · 一整局，92 秒，带枪声和警报"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_match.m4a",
+    "cap": "乙 · 一整局，92 秒，带枪声和警报"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_home.m4a",
+    "cap": "甲 · 主页"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_home.m4a",
+    "cap": "乙 · 主页"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_works.m4a",
+    "cap": "甲 · 产线页"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_works.m4a",
+    "cap": "乙 · 产线页"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_muster.m4a",
+    "cap": "甲 · 集结"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_muster.m4a",
+    "cap": "乙 · 集结"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_assault.m4a",
+    "cap": "甲 · 尸潮来袭"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_assault.m4a",
+    "cap": "乙 · 尸潮来袭"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_lull.m4a",
+    "cap": "甲 · 两波之间"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_lull.m4a",
+    "cap": "乙 · 两波之间"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_critical.m4a",
+    "cap": "甲 · 中枢告急"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_critical.m4a",
+    "cap": "乙 · 中枢告急"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_boss.m4a",
+    "cap": "甲 · 首领现身"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_boss.m4a",
+    "cap": "乙 · 首领现身"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_dawn.m4a",
+    "cap": "甲 · 天亮"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_dawn.m4a",
+    "cap": "乙 · 天亮"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/a_lost.m4a",
+    "cap": "甲 · 失守"
+   },
+   {
+    "f": "docs/play/draft/sound/c278_v1/b_lost.m4a",
+    "cap": "乙 · 失守"
+   }
+  ],
+  "choices": [
+   "主页和游戏用乙，产线页用甲（推荐）",
+   "全部用甲",
+   "全部用乙"
+  ],
+  "state": "声音我听不见，只量过响度和接缝，好不好听由你定。推荐混用：游戏里枪声大，乙的低音能让人听出局势变了；产线页要挂很久，长音容易腻。",
+  "note": "哪一段不像、太吵或太闷，直接在下面写场景名和意见。",
+  "pend": "134",
+  "word": true,
+  "model": false
+ },
+ {
+  "id": "family-c284",
+  "title": "三个联邦的全家福：选一种排法",
+  "what": "低清小样，先定怎么摆。甲：低机位一字排开，坦克当主角。乙：车队从闸口拐出来，小队站在灯圈里，直升机从墙顶掠过。欧洲摆了两种，亚洲和美洲各出了一张乙。",
+  "pics": [
+   {
+    "f": "docs/play/draft/family/c284_v1_eu_a_1600.jpg",
+    "cap": "甲 列阵"
+   },
+   {
+    "f": "docs/play/draft/family/c284_v1_eu_b_1600.jpg",
+    "cap": "乙 出击"
+   },
+   {
+    "f": "docs/play/draft/family/c284_v1_three_b.jpg",
+    "cap": "乙：三家放在一起"
+   },
+   {
+    "f": "docs/play/draft/family/c284_v1_phone_b.jpg",
+    "cap": "乙：手机上裁出来的样子"
+   }
+  ],
+  "choices": [
+   "甲 列阵",
+   "乙 出击（推荐）"
+  ],
+  "state": "推荐乙：有前后层次，像出发的一刻；左边和下边留得出放文字的地方。精细渲染时会给闸口刷上编号，把直升机降一点，不让旋翼碰到画面上沿。",
+  "note": "美洲坦克的炮塔和亚洲两辆的细节做完后，再渲正式版。",
+  "pend": "133",
+  "model": false,
+  "reply": "选甲「列阵」，记下了。先把欧洲那张精渲，三家用同一套摆位；美洲等坦克炮塔定，亚洲等步兵车和吉普你点头。"
+ },
+ {
+  "id": "alarm-c272",
+  "title": "游戏里的作战室警报",
+  "what": "你选的最透的那档，做进游戏了。第一波、最后一波、首领现身、中枢告急、失守会出全屏大警报，约 1.5 秒后收成顶上一条；其他事只出一条。教学关没有大警报。",
+  "pics": [
+   {
+    "f": "docs/play/draft/alarm/c272_wave.mp4",
+    "cap": "录像：来袭，再收成一条"
+   },
+   {
+    "f": "docs/play/draft/alarm/c272_gate.mp4",
+    "cap": "录像：告急到失守"
+   },
+   {
+    "f": "docs/play/draft/alarm/c272_wave-night.jpg",
+    "cap": "来袭，夜"
+   },
+   {
+    "f": "docs/play/draft/alarm/c272_wave-day.jpg",
+    "cap": "来袭，昼"
+   },
+   {
+    "f": "docs/play/draft/alarm/c272_boss.jpg",
+    "cap": "首领现身"
+   },
+   {
+    "f": "docs/play/draft/alarm/c272_lost.jpg",
+    "cap": "失守"
+   },
+   {
+    "f": "docs/play/draft/alarm/c272_pad.jpg",
+    "cap": "iPad"
+   },
+   {
+    "f": "docs/play/draft/alarm/c272_phone.jpg",
+    "cap": "手机"
+   }
+  ],
+  "state": "推荐同意。小队和街一直看得见；但小队正好在闸口时，红板会盖住路障外的尸潮约 1.5 秒。嫌挡就点「方向对再改一版」，我把红板再压扁、往上提。",
+  "note": "声音我听不见，等更新测试版后你听一下吵不吵。",
+  "pend": "132",
+  "model": false,
+  "reply": "同意，记下了。整套检查过后进测试版。"
+ },
+ {
+  "id": "page-c283",
+  "title": "主页军械页：欧洲三辆、美洲四件",
+  "what": "你同意过的精细模型都接进军械页了：欧洲坦克、火箭车、吉普，美洲步兵车、火箭车、吉普、直升机。介绍文字也按新模型改了。欧洲坦克的引线现在写「外挂装甲」，图是改字之前拍的。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal-fine/c283_tank_eu_1920.jpg",
+    "cap": "欧洲坦克"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c283_rain_eu_1920.jpg",
+    "cap": "欧洲火箭车"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c283_mule_eu_1920.jpg",
+    "cap": "欧洲吉普"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c283_herd_us_1920.jpg",
+    "cap": "美洲步兵车"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c283_rain_us_1920.jpg",
+    "cap": "美洲火箭车"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c283_mule_us_1920.jpg",
+    "cap": "美洲吉普"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c283_owl_us_1920.jpg",
+    "cap": "美洲直升机"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c283_all_pad.jpg",
+    "cap": "iPad 尺寸，七件拼图"
+   }
+  ],
+  "state": "推荐同意。选到哪件才下载哪件，主页打开速度不变；真 iPad 上还没量过。",
+  "note": "底部按钮上的小剪影还是旧外形，等游戏里的模型都换完一起更新。",
+  "pend": "131",
+  "model": false,
+  "reply": "同意，记下了。"
+ },
+ {
+  "id": "us-turret6",
+  "title": "美洲坦克的炮塔：三个小样，选一个",
+  "what": "照你说的：留原版的风格，平顶、直边、厚盾、一排装甲箱；大小在原版和上一版中间，侧面立高约是原版的两倍。只是没上细节的白模，选定后再精做。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v6-b-night-old-a-b-c.jpg",
+    "cap": "原版、甲、乙、丙，同一个角度"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v6-a-top55-size.jpg",
+    "cap": "俯视和尺寸"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v6-c-with-anvil-v5.jpg",
+    "cap": "各自和亚洲坦克并排"
+   }
+  ],
+  "choices": [
+   "甲 忠实原版：收小、加高，尾舱收窄（推荐）",
+   "乙 正面重：两块前盾更大、往前探",
+   "丙 尾舱重：前低后高"
+  ],
+  "state": "推荐甲，它就是原版收小加高，最不会跑偏。原版炮塔占车身 84%，三个小样都是 57% 左右，上一版是 42%。",
+  "note": "",
+  "pend": "129",
+  "model": true,
+  "reply": "收到：用丙的前低后高，但整个炮塔再压薄，两块前装甲削薄、和炮塔连成一体，不要像两个肿块。改好再放上来给你看。"
+ },
+ {
+  "id": "cn-detail-282",
+  "title": "亚洲火箭车和坦克加细节",
+  "what": "你说亚洲的精细程度不够了。这两辆补了舱盖、柜门、百叶、分板缝、螺栓、吊环这些，轮廓、颜色、编号没动。步兵车和吉普还在做。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/rain-cn-v6-four-way.jpg",
+    "cap": "火箭车：改前、改后、欧洲、美洲"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-cn-v6-four-way.jpg",
+    "cap": "坦克：改前、改后、欧洲、美洲"
+   },
+   {
+    "f": "docs/play/draft/blender/rain-cn-v6-night-1920.jpg",
+    "cap": "火箭车改后"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-cn-v6-night-1920.jpg",
+    "cap": "坦克改后"
+   },
+   {
+    "f": "docs/play/draft/blender/rain-cn-v6-rear-four-way.jpg",
+    "cap": "火箭车侧后方"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-cn-v6-rear-four-way.jpg",
+    "cap": "坦克侧后方"
+   }
+  ],
+  "state": "推荐同意。火箭车变化明显；坦克是在你喜欢的那辆上轻轻加了一层，远看差别不大。",
+  "note": "同意后等步兵车和吉普交了，四辆一起换进军械页。",
+  "pend": "130",
+  "model": true,
+  "reply": "收到，同意。等亚洲步兵车和吉普的细节交了，四辆一起换进军械页。"
+ },
+ {
+  "id": "eu-game-279",
+  "title": "游戏里的欧洲：颜色照展示页调好了",
+  "what": "你说游戏里饱和度太高，照展示页做。第一张上排是游戏里改前、改后，下面是展示页。车和士兵一起换。",
+  "pics": [
+   {
+    "f": "docs/play/draft/livery/c289_v1_eu-game-vs-display.jpg",
+    "cap": "上：游戏里改前、改后（夜、昼）；下：展示页"
+   },
+   {
+    "f": "docs/play/draft/livery/c289_v1_near-night-1080p.jpg",
+    "cap": "三家同框，夜"
+   },
+   {
+    "f": "docs/play/draft/livery/c289_v1_near-day-1080p.jpg",
+    "cap": "三家同框，昼"
+   }
+  ],
+  "state": "推荐同意。造型还是上次那两辆，没动。火箭车和吉普也已是新颜色，造型正在换。",
+  "note": "",
+  "pend": "126",
+  "model": false,
+  "reply": "收到，同意。游戏里的欧洲就用这个冷灰，火箭车和吉普正在换造型。",
+  "since": "2026-12-30T11:25:50.000Z"
+ },
+ {
+  "id": "works-anim-274",
+  "title": "会动的坦克总装线",
+  "what": "流水线走走停停，三只机械臂依次把负重轮和履带、炮塔、侧裙板装上车，最后喷上编号。和你同意的那张图比，装的零件更整块，每辆车带着自己的一套零件往前走，不然动起来零件会凭空冒出来。机位、灯光、颜色没变。",
+  "pics": [
+   {
+    "f": "docs/play/draft/works/c274_cycle.mp4",
+    "cap": "录像，10.6 秒一个循环"
+   },
+   {
+    "f": "docs/play/draft/works/c274_still-1920.jpg",
+    "cap": "动的一版，停下来的一帧"
+   },
+   {
+    "f": "docs/play/draft/works/c263_line-2400.jpg",
+    "cap": "你同意的那张静图"
+   },
+   {
+    "f": "docs/play/draft/works/c274_phone.jpg",
+    "cap": "手机"
+   }
+  ],
+  "choices": [
+   "甲 一直循环，地上亮着的编号表示你的车装到哪一步（推荐）",
+   "乙 走到你的进度就停住，画面不再动"
+  ],
+  "state": "推荐选甲：工厂看上去一直在开工。还没接进工厂页，iPad 上没量过。",
+  "note": "打开工厂页才下载这些图，电脑约 1.2 MB，手机约 0.6 MB，不影响主页打开。",
+  "pend": "128",
+  "model": false,
+  "reply": "收到：一直循环，风格不变。产线加长、步骤加多：轮子一只一只装，炮塔和装甲分块拼，最后才涂装、下线；画面能左右拖动和缩放。先出长产线的小样给你看。"
+ },
+ {
+  "id": "runner-game-273",
+  "title": "游戏里的奔袭者",
+  "what": "换成你选的「扑」的姿势：身子前倾，一爪探前，一爪举在头边。推近看得出来；默认镜头下一只只有约 22 像素高，和旧版差别不大，主要靠跑得快来认。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde/c273_beside_fine_v3.jpg",
+    "cap": "主页精细版和游戏版并排"
+   },
+   {
+    "f": "docs/play/draft/horde/c273_near_night_old-new_v3.jpg",
+    "cap": "推近：改前、改后"
+   },
+   {
+    "f": "docs/play/draft/horde/c273_game_night_old-new_v3.jpg",
+    "cap": "默认镜头：改前、改后"
+   },
+   {
+    "f": "docs/play/draft/horde/c273_run_night_v3.mp4",
+    "cap": "跑动录像"
+   }
+  ],
+  "state": "推荐就用这版。想在远处更显眼，可以整体放大一点，点「方向对再改一版」写一句就行。",
+  "note": "",
+  "pend": "127",
+  "model": false,
+  "reply": "收到，同意，就用这版，不放大。下次更新测试版时放进去。"
+ },
+ {
+  "id": "page-c275",
+  "title": "主页军械页：亚洲小队、欧洲步兵车、欧洲直升机",
+  "what": "三件精细模型接进网页了，这是页面实际的样子。造型你都同意过，这次看放在页面里对不对。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal-fine/c275_squad_cn_1920.jpg",
+    "cap": "亚洲步兵小队"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c275_herd_eu_1920.jpg",
+    "cap": "欧洲步兵车"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c275_owl_eu_1920.jpg",
+    "cap": "欧洲直升机（机号 731 会换掉）"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c275_squad_cn_pad.jpg",
+    "cap": "小队，平板尺寸"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c275_squad_cn_phone.jpg",
+    "cap": "小队，手机竖屏"
+   }
+  ],
+  "state": "已进开发版，等你看",
+  "note": "推荐同意。选到哪件才下载哪件，主页打开速度没变。小队那挺机枪是三根管，页面文字从「六管机枪」改成了「转管机枪」。欧洲三辆和美洲四件正在接。",
+  "pend": "124",
+  "reply": "收到，同意。这三件留在军械页；下次更新测试版时一起放进去。"
+ },
+ {
+  "id": "us-turret5",
+  "title": "美洲坦克的新炮塔：甲还是乙",
+  "what": "炮塔缩短、收窄、立高：原来占车身 84%，现在约 40%，也不再是一整块长方形。车体没动。这是没有细节的白模，只看形状。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v5-b-top55-size.jpg",
+    "cap": "从上往下看：旧版、甲、乙"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v5-c-with-anvil-v5.jpg",
+    "cap": "和亚洲坦克并排：上面是甲，下面是乙"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v5-a-night-old-a-b.jpg",
+    "cap": "同一角度：旧版、甲、乙"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-clay-v5-d-64px-b.jpg",
+    "cap": "游戏里的实际大小"
+   }
+  ],
+  "state": "白模，等你选",
+  "choices": [
+   "甲 盾形，前宽后窄（推荐）",
+   "甲，但炮塔后半再加长一点",
+   "乙 八角墩，下宽上窄"
+  ],
+  "note": "推荐甲：更低更宽，压得住，正面保留两块大厚盾。乙更高，板块更碎。嫌炮塔太小就选第二个。选定后精做，直接上沙黄。",
+  "pend": "121",
+  "reply": "收到：留原版的风格，平顶、直边、厚盾、一排装甲箱；大小取在原版和新版中间，再加高，不要面包。出三个小样给你挑。"
+ },
+ {
+  "id": "us-four-sand",
+  "title": "美洲四件换成沙黄：直升机、吉普、步兵车、火箭车",
+  "what": "造型没动，只换颜色。喷车号的那块板用深一档的沙黄，字才看得清。坦克等你选好炮塔再上色。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/us-four-sand-v1.jpg",
+    "cap": "四件，夜"
+   },
+   {
+    "f": "docs/play/draft/blender/herd-us-sand-vs-asia-europe-night-v1.jpg",
+    "cap": "步兵车：亚洲、美洲、欧洲"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-us-sand-vs-asia-europe-night-v1.jpg",
+    "cap": "直升机：亚洲、美洲、欧洲"
+   },
+   {
+    "f": "docs/play/draft/blender/rain-us-sand-vs-asia-europe-night-v1.jpg",
+    "cap": "火箭车三家"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-us-sand-vs-asia-europe-night-v1.jpg",
+    "cap": "吉普三家"
+   }
+  ],
+  "state": "主页精细版，等你看颜色",
+  "note": "同意的话接进主页军械页。美洲和欧洲直升机现在都是 731 号，接之前给欧洲那架换一个。",
+  "pend": "122",
+  "reply": "收到，同意。等军械页的文件空出来就把这四件接进主页，欧洲直升机同时换号。"
+ },
+ {
+  "id": "eu-grey-game",
+  "title": "游戏里的三家颜色：欧洲要多灰",
+  "what": "车和士兵都换好了：亚洲军绿、欧洲蓝灰、美洲沙黄。同一个蓝灰放进游戏，被游戏的光照得发天蓝。",
+  "pics": [
+   {
+    "f": "docs/play/draft/livery/c268_v1_eu-options.jpg",
+    "cap": "看中间和右边两列：中间是甲，右边是乙。左边是没压暗的，不选"
+   },
+   {
+    "f": "docs/play/draft/livery/c268_v1_before-after.jpg",
+    "cap": "改前和改后"
+   },
+   {
+    "f": "docs/play/draft/livery/c268_v1_64px.png",
+    "cap": "实际大小，夜、黄昏、昼；最下一排去掉颜色"
+   }
+  ],
+  "state": "游戏里已换好，等你选欧洲的灰度",
+  "note": "推荐乙：更接近你说的「偏灰色」，三家仍分得开。只改游戏里的，主页的精细模型你已经同意，不动。",
+  "pend": "120",
+  "choices": [
+   "甲 现在这版，偏蓝",
+   "乙 更灰，饱和度再减 45%（推荐）"
+  ],
+  "reply": "收到，选乙。游戏里的欧洲换成更灰的一版，主页精细模型不动。"
+ },
+ {
+  "id": "anvil-us-fine",
+  "title": "美洲型坦克精细版（只看造型）",
+  "what": "炮塔本体宽 3.96 米，比车身（4.4 米）窄；宽出去的是外挂装甲：正面两块厚盾，两侧各四只装甲箱，用挂臂吊着，图里标了。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-us-v1-with-anvil-v5.jpg",
+    "cap": "左：你喜欢的亚洲型；右：美洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v1-addon-armour.jpg",
+    "cap": "标注：哪些是本体，哪些是外挂装甲"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-us-v1-vs-white.jpg",
+    "cap": "白模对精做"
+   }
+  ],
+  "choices": [
+   "造型同意，侧面装甲箱加厚",
+   "造型同意，就这样"
+  ],
+  "state": "精细版，颜色还没定",
+  "note": "推荐「侧面装甲箱加厚」：正面两块盾够重，侧面那一排只有半米高，站在亚洲型旁边显薄。换颜色反正要重出图，一起改。颜色先不用管。",
+  "pend": "119",
+  "model": true,
+  "reply": "收到，只重做炮塔：缩短、收窄、立面加高，不再是一整块长方形；车体和风格保留，颜色用沙黄。先出两个白模给你挑。"
+ },
+ {
+  "id": "us-colour",
+  "title": "美洲的颜色，选一个",
+  "what": "每一行是一种，左边亚洲、中间欧洲、右边美洲，车和士兵同色。\n甲 沙黄、乙 深海军蓝、丙 炭黑、丁 深棕。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/livery-v1-us-options-night-2896.jpg",
+    "cap": "主页的夜景"
+   },
+   {
+    "f": "docs/play/draft/blender/livery-v1-us-options-day-2896.jpg",
+    "cap": "白天，漆的本来颜色"
+   },
+   {
+    "f": "docs/play/draft/blender/livery-v1-us-options-64px.png",
+    "cap": "游戏里的大小（左边原大，右边放大）"
+   }
+  ],
+  "choices": [
+   "甲 沙黄",
+   "乙 深海军蓝",
+   "丙 炭黑",
+   "丁 深棕"
+  ],
+  "state": "颜色小样",
+  "note": "推荐「乙 深海军蓝」：夜里只有它一眼就和另外两家分开，也是你最早说的颜色。白天看着有点艳，选它的话我会压灰一点。\n甲不建议：夜里和亚洲的军绿太近。\n顺便看一眼中间那列：欧洲的蓝灰在白天比你照片里显得更蓝。要更灰就写一句。",
+  "pend": "115",
+  "model": false,
+  "reply": "收到，美洲定沙黄。五件美洲装备正在换色，游戏里的车和三家士兵的衣服也一起改。你没说欧洲要更灰，就保持现在的蓝灰。"
+ },
+ {
+  "id": "anvil-eu-fine",
+  "title": "欧洲型坦克精细版",
+  "what": "照你说的改了：炮塔本体宽 3.7 米，比车身（4.4 米）窄；宽出去的是外挂装甲，和本体之间留了缝，用挂臂吊着，标注图里写明了。\n外挂装甲加高了将近一倍，不再显薄。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-eu-v1-with-anvil-v5.jpg",
+    "cap": "左：你喜欢的亚洲型；右：欧洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-eu-v1-annotated-b.jpg",
+    "cap": "标注：哪些是本体，哪些是外挂装甲"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-eu-v1-vs-white.jpg",
+    "cap": "白模对精做"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-eu-v1-rear.jpg",
+    "cap": "左后方，挂臂和缝看得最清楚"
+   }
+  ],
+  "state": "精细版，还没接进主页",
+  "note": "推荐同意。为了加厚，外挂装甲的上沿比炮塔顶高出 16 厘米，这是白模里没有的。可替换装甲先没做。",
+  "pend": "117",
+  "model": true,
+  "reply": "收到，同意。排在士兵小队后面接进主页军械页。"
+ },
+ {
+  "id": "eu-rain-mule",
+  "title": "欧洲型火箭车、吉普精细版",
+  "what": "照你同意的白模精做，换上了欧洲的蓝灰。\n火箭车：八只大轮全露，单独的驾驶室，一只大发射箱。\n吉普：方正的分块门板，车顶机枪带挡板，车尾背一只备胎。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/rain-eu-fine-vs-asia-night-v3.jpg",
+    "cap": "火箭车。左：欧洲型；右：亚洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-eu-fine-vs-asia-night-v3.jpg",
+    "cap": "吉普。左：欧洲型；右：亚洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/rain-eu-fine-vs-clay-v3.jpg",
+    "cap": "火箭车：白模对精做"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-eu-fine-vs-clay-v3.jpg",
+    "cap": "吉普：白模对精做"
+   }
+  ],
+  "state": "精细版，还没接进主页",
+  "note": "推荐同意。和白模只有一处不同：吉普的格栅收窄了。夜里暖灯下，蓝灰看着更接近灰。",
+  "pend": "116",
+  "model": true,
+  "reply": "收到，同意。排在士兵小队后面接进主页军械页。"
+ },
+ {
+  "id": "page-asia4",
+  "title": "主页军械页：亚洲型四件换成精细模型",
+  "what": "火箭车、步兵车、吉普、直升机都站进你选的夜景了，能用手转着看，和坦克同一个场景。\n直升机停在地上。各件只在点到它时才下载，主页打开没有变慢。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal-fine/c265_rain_1920.jpg",
+    "cap": "火箭车"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c265_herd_1920.jpg",
+    "cap": "步兵车"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c265_mule_1920.jpg",
+    "cap": "吉普"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c265_owl_1920.jpg",
+    "cap": "直升机"
+   },
+   {
+    "f": "docs/play/draft/portal-fine/c265_compare_standard_night.jpg",
+    "cap": "上：你选的夜景标准图；下：网页里的四件"
+   }
+  ],
+  "state": "已合并，测试版还没更新",
+  "note": "推荐同意。直升机的机腹和火箭筒口还偏暗。真的 iPad 没试过。",
+  "pend": "118",
+  "model": true,
+  "reply": "收到，同意。下次更新桌面「末街」时带上。"
+ },
+ {
+  "id": "alarm2",
+  "title": "作战室警报第二版：放疏、半透明",
+  "what": "照你说的改了：警告块从 74 块减到 20 块，只留顶上和两边，中间和下半屏全让开；红色从占画面四成多降到一成半。\n警告块半透明，底下的街道、楼和尸潮都看得见；字压在一小块实红上，看得清。\n图上从左到右三档，越往右越透。",
+  "pics": [
+   {
+    "f": "docs/play/draft/alarm/c261_v2_wave.mp4",
+    "cap": "尸潮来袭，中间那档（点播放，7 秒）"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_v2_gate.mp4",
+    "cap": "关口告急，中间那档（6 秒）"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_v2_opacity.jpg",
+    "cap": "三档透明度：上排夜里，中排白天，下排尸潮最密"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_v2_v1-vs-v2.jpg",
+    "cap": "上一版对这一版"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_v2_phone-side.jpg",
+    "cap": "手机上"
+   }
+  ],
+  "choices": [
+   "深一点（65%）",
+   "中间（45%）",
+   "最透（25%）"
+  ],
+  "state": "小样，还没进游戏",
+  "note": "推荐「中间」：深的那档夜里接近实心，最透的那档警告块几乎看不见了。\n你选了我就做进游戏，并且按上次的推荐：只在第一波、最后一波、首领现身、中枢告急、失守时这样全屏，其余只用顶上一条。不想这样就写一句。",
+  "pend": "108",
+  "model": false,
+  "reply": "收到：选最透的 25%。开始做进游戏，只在第一波、最后一波、首领现身、中枢告急、失守时全屏，其余只用顶上一条。"
+ },
+ {
+  "id": "us-herd-rain",
+  "title": "美洲型步兵车、火箭车（只看造型）",
+  "what": "照你同意的白模精做。\n步兵车：两侧六块厚侧裙加一排附加装甲，车头右半是深色百叶，炮塔带导弹箱，白斜条在车尾。\n火箭车：厚板驾驶室只开窄观察窗，后面八管发射箱外面套一圈深灰框架。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/herd-us-fine-vs-asia-night.jpg",
+    "cap": "步兵车。左：亚洲型；右：美洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/rain-us-fine-vs-asia-night.jpg",
+    "cap": "火箭车。左：亚洲型；右：美洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/herd-us-fine-vs-clay.jpg",
+    "cap": "步兵车：你同意的白模对精做"
+   },
+   {
+    "f": "docs/play/draft/blender/rain-us-fine-vs-clay.jpg",
+    "cap": "火箭车：你同意的白模对精做"
+   }
+  ],
+  "state": "精细版，颜色还没定",
+  "note": "推荐同意造型。颜色先不用管：图里是上一版的漆，你选了美洲的新底色，这两辆和直升机、吉普一起换。",
+  "pend": "114",
+  "model": true,
+  "reply": "收到：两辆的造型都同意。等你选好美洲的颜色一起换。"
+ },
+ {
+  "id": "runner-fine",
+  "title": "奔袭者 · 主页精细版",
+  "what": "照你选的甲「扑」精做：头压低夹在两肩之间，一只爪探到最前，一只举在头边；手指一节一节分得清，头发往后飘，嘴张开。\n第一版太暗，看不清脸和手，我退回去重打了光。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde/c254_runner_front_v3-night-bg-1920.webp",
+    "cap": "迎面"
+   },
+   {
+    "f": "docs/play/draft/horde/c254_runner_3q_v3-night-bg-1920.webp",
+    "cap": "侧前方"
+   },
+   {
+    "f": "docs/play/draft/horde/c254_runner_crowd_v3-night-bg-1920.webp",
+    "cap": "和三只普通丧尸在一起"
+   },
+   {
+    "f": "docs/play/draft/horde/c254_gray_c248a-vs-c254_3views_v2.jpg",
+    "cap": "左：你选的白模；右：精做后，没上色"
+   }
+  ],
+  "state": "精细版，还没接进主页，游戏里也没换",
+  "note": "推荐同意，主页用迎面那张：最凶，也最清楚。弱点是侧前方那张腿被压短了，扑的劲头不如迎面。你同意后，我照它做游戏里的简化版。",
+  "pend": "113",
+  "model": true,
+  "reply": "收到：同意。开始照它做游戏里的低面数版，主页用迎面那张。"
+ },
+ {
+  "id": "works-line1",
+  "title": "武器装配产线，第一张图",
+  "what": "全部用 Blender 搭的亚洲坦克总装线，零件都是从你喜欢的那辆坦克上拆下来的。\n五个工位：空车体 → 装轮子和动力 → 大机械臂吊炮塔 → 挂装甲 → 喷编号、亮灯下线。后面是零件传送带，墙上是吊轨。\n进度和页面对得上：造到几成，线上就停在第几个工位。",
+  "pics": [
+   {
+    "f": "docs/play/draft/works/c263_line-2400.jpg",
+    "cap": "整条线"
+   },
+   {
+    "f": "docs/play/draft/works/c263_turret-close.jpg",
+    "cap": "机械臂吊装炮塔"
+   },
+   {
+    "f": "docs/play/draft/works/c263_page-1920.jpg",
+    "cap": "放进工厂页的样子（排版示意，还不是真网页）"
+   },
+   {
+    "f": "docs/play/draft/works/c263_page-phone.jpg",
+    "cap": "手机上的排法"
+   }
+  ],
+  "state": "小样，还不会动，没接进网页",
+  "note": "推荐同意，下一步做成会动的：传送带往前走，机械臂吊装，车一辆辆下线。\n动画我打算先渲好再放进网页，画面和这张图一样，iPad 也不卡；代价是不能用手转视角。每种车大约多下载 1.3 MB，只在打开工厂页时才下载。\n同意的话，另外四种车和三个联邦照这条线换车就行。",
+  "pend": "112",
+  "model": false,
+  "reply": "收到：同意。开始做会动的坦克总装线。"
+ },
+ {
+  "id": "flag-eu2",
+  "title": "欧洲旗帜简化，三选一",
+  "what": "城堡、盾尖、金星、墨绿和米白都保留；去掉六个窗洞、多余的垛口和层层台阶。\n甲：一整座城，中间一扇门。\n乙：两座塔加一个盾尖，三块拼成，金星站在塔中间，和亚洲旗一样大。\n丙：三座塔并排，离现在的样子最近。",
+  "pics": [
+   {
+    "f": "docs/play/draft/flags/europe-simple-v1.png",
+    "cap": "上排三个方案；中排是现在的三面旗；下排是缩小以后"
+   }
+  ],
+  "choices": [
+   "甲",
+   "乙",
+   "丙"
+  ],
+  "state": "小样，还没换进游戏",
+  "note": "推荐「乙」：和亚洲旗一样是三块拼成、留细缝、中间一颗星，三面旗放在一起最像一家，缩到最小也还认得出是城。",
+  "pend": "110",
+  "model": false,
+  "reply": "收到：选丙，三座塔。已经换进旗帜文件，下次更新测试版时主页就能看到。"
+ },
+ {
+  "id": "mule-us-fine",
+  "title": "美洲型吉普 · 主页精细版",
+  "what": "照你同意的白模精做，深橄榄灰，条和编号白色。\n轮拱从薄折板改成一整块厚侧框，前拱、门槛、后拱是同一块板。窗加了厚框，车头是装甲百叶和分段保险杠。\n白斜条放在车斗，编号放在车头，和亚洲型正好相反，好分辨。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/mule-us-fine-night.jpg",
+    "cap": "夜景"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-us-fine-vs-asia-night.jpg",
+    "cap": "左：亚洲型；右：美洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-us-fine-vs-anvil-v5-night.jpg",
+    "cap": "和亚洲坦克站在一起"
+   },
+   {
+    "f": "docs/play/draft/blender/mule-us-fine-vs-clay.jpg",
+    "cap": "白模对成品"
+   }
+  ],
+  "state": "精细版，还没接进主页",
+  "note": "推荐同意。缩到最小、只剩黑影时，它和亚洲型吉普还分不开；有颜色时分得开。",
+  "pend": "111",
+  "model": true,
+  "reply": "收到：同意。颜色跟着美洲的新底色一起换。"
+ },
+ {
+  "id": "owl-us-fine",
+  "title": "美洲型直升机 · 主页精细版",
+  "what": "照你同意的白模精做，漆照你给的第二张照片：深橄榄灰，条和编号白色。\n三处换成了我们自己的设计：机头改成尖的装甲鼻；旋翼顶上的圆鼓换成一块扁盖；尾巴改成两片外倾的燕尾，里面嵌小风扇。\n旋翼从四片加到五片，从上往下看更容易和亚洲型分开。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/owl-us-v1-r5-night-bg-1920.webp",
+    "cap": "夜景，停机"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-us-v1-r5-night-fly-bg-1920.webp",
+    "cap": "夜景，飞行"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-us-v1-r5-vs-anvil-night-2400.webp",
+    "cap": "和你喜欢的亚洲坦克站在一起，比大小和颜色"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-us-v1-r3-clay-grey-paint.jpg",
+    "cap": "左：你同意的白模；中：换掉三处以后；右：上色（这张是换颜色之前渲的，漆还是灰的）"
+   }
+  ],
+  "state": "精细版，还没接进主页",
+  "note": "推荐同意。美洲的漆这两天还会再调准一点点（更接近照片里的灰），接进主页时用最后的颜色。",
+  "pend": "109",
+  "model": true,
+  "reply": "收到：造型同意，颜色不要深橄榄灰。欧洲的蓝灰定了；美洲正在试四种：沙黄、深海军蓝、炭黑、深棕，和亚洲、欧洲并排给你选。"
+ },
+ {
+  "id": "alarm1",
+  "title": "各阶段的作战室警报（小样）",
+  "what": "甲「斜闸」：警告块是一段斜条，横着成排铺满，1.2 秒后收成顶上一条。\n乙「方牌」：一块牌一个字，收到右边一列。\n集结用橙，尸潮、告急、失守用红，天亮解除用骨白。全屏时中间留空，看得见自己的小队；大片的红不闪，只有顶上几段斜条会闪。教学关只有顶上一条，不全屏。",
+  "pics": [
+   {
+    "f": "docs/play/draft/alarm/c261_wave.mp4",
+    "cap": "甲 · 尸潮来袭（点播放，7 秒）"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_gate.mp4",
+    "cap": "甲 · 关口告急（6 秒）"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_dawn.mp4",
+    "cap": "甲 · 天亮，警报解除（4 秒）"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_a-vs-b.jpg",
+    "cap": "甲和乙，同一时刻并排"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_stages.jpg",
+    "cap": "甲的全部阶段"
+   },
+   {
+    "f": "docs/play/draft/alarm/c261_phone-side.jpg",
+    "cap": "甲在手机上"
+   }
+  ],
+  "choices": [
+   "甲，只在大事时全屏",
+   "甲，每一波都全屏",
+   "乙"
+  ],
+  "state": "小样，还没进游戏",
+  "note": "推荐「甲，只在大事时全屏」：第一波、最后一波、首领现身、中枢告急、失守才全屏，其余只用顶上一条。一局有八波，每波都全屏会腻，也挡战场。乙在手机上没地方放。\n全屏那 1.2 秒大约六成画面是红的，用了一个比平时更深的警报红。",
+  "pend": "108",
+  "model": false,
+  "reply": "收到：全屏太密、挡住了，要透明一些。正在改：警告块减到三分之一左右，只靠两边和上沿，中间让开；块半透明，出深浅三档给你挑。"
+ },
+ {
+  "id": "turrets4",
+  "title": "欧美坦克的炮塔装甲加夸张（白模）",
+  "what": "照亚洲型的力度重做了炮塔，车体没动。\n美洲型：正面两块厚盾，两侧各一排四只装甲箱，后面拖一只和炮塔一样宽的大尾舱。炮塔宽 4.4 米加到 5 米。\n欧洲型：箭头形，两块主甲外面再挂一层厚甲，后面是窄长的尾舱。炮塔宽 3.4 米加到 5.1 米。\n还差一点：两型的装甲立面没有亚洲型高（亚洲 1.05 米，美洲 0.7，欧洲 0.58），欧洲型看着最薄。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-types-v4-three-sides-b.jpg",
+    "cap": "亚洲、美洲、欧洲并排，同一个镜头和比例"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-types-v4-before-after-b.jpg",
+    "cap": "改前（v3）和改后（v4）"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-types-v4-64px-b.jpg",
+    "cap": "缩到游戏里的大小，分不分得开"
+   }
+  ],
+  "choices": [
+   "两型都同意",
+   "美洲同意，欧洲再加厚",
+   "两型都再加厚"
+  ],
+  "state": "白模小样，没上色",
+  "note": "推荐「美洲同意，欧洲再加厚」：精做欧洲型时把外挂装甲往上下加高，补到接近美洲型。",
+  "pend": "105",
+  "model": true,
+  "reply": "收到：两型都同意，开始精做。炮塔本体收到不宽过车身，宽出去的做成看得出是挂上去的外装甲，展示时标注「外挂装甲」；可替换先不做。颜色用你刚给的照片。"
+ },
+ {
+  "id": "herd-eu-fine",
+  "title": "欧洲型步兵车精细版（主页用）",
+  "what": "照你同意的白模上色做细，车号 425。\n有三处和白模不一样，是为了缩小后和亚洲型分得开：车头两角切得更深，车尾的凹口更深，导弹箱挪到了炮塔右后角。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/herd-eu-v3-night-1920.jpg",
+    "cap": "主页夜景"
+   },
+   {
+    "f": "docs/play/draft/blender/herd-eu-v3-vs-white.jpg",
+    "cap": "左：你同意的白模；右：成品"
+   },
+   {
+    "f": "docs/play/draft/blender/herd-eu-v3-with-anvil-v5.jpg",
+    "cap": "和你喜欢的坦克站在一起"
+   },
+   {
+    "f": "docs/play/draft/blender/herd-eu-v3-round.jpg",
+    "cap": "转一圈"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。",
+  "pend": "106",
+  "model": true,
+  "reply": "收到，同意。和其他几件一起接进主页军械页。"
+ },
+ {
+  "id": "page-anvil",
+  "title": "精细坦克站进主页军械页（夜景）",
+  "what": "你喜欢的那辆精细坦克已经接进军械页，能用手转着看。场景就是你选的第三张：装甲墙、橙条、青蓝的夜、琥珀街灯、车灯亮着。\n整个军械页的 18 件都换成了这个夜景，不过另外 17 件还是游戏里的低面数模型，要等你点头再一件件换。\n主页打开速度没变；坦克只在看到它时才下载，第一次出现比原来慢约 0.3 秒。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal/c253_v1_pc.jpg",
+    "cap": "电脑"
+   },
+   {
+    "f": "docs/play/draft/portal/c253_v2_compare_standard_night.jpg",
+    "cap": "左：你选的标准图；右：网页里的样子"
+   },
+   {
+    "f": "docs/play/draft/portal/c253_v1_compare_before_after.jpg",
+    "cap": "改前和改后"
+   },
+   {
+    "f": "docs/play/draft/portal/c253_v1_pad.jpg",
+    "cap": "iPad"
+   },
+   {
+    "f": "docs/play/draft/portal/c253_v1_close.jpg",
+    "cap": "近看"
+   },
+   {
+    "f": "docs/play/draft/portal/c253_v1_back.jpg",
+    "cap": "转到背面"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。同意后把你点过头的几件都这样接进去：直升机、火箭车、步兵车、吉普、士兵。网页里的光比原图平一点，铲子上沿少一道亮线，接其余几件时一起补。真的 iPad 还没试过。",
+  "pend": "104",
+  "reply": "收到，同意。马上把你点过头的精细件一件件接进去：亚洲的火箭车、步兵车、吉普、直升机，欧洲的直升机和步兵车，还有士兵小队。"
+ },
+ {
+  "id": "owl-eu-fine",
+  "title": "欧洲型直升机精细版（主页用）",
+  "what": "照你同意的白模上色做细，大形没动：上下两层旋翼，没有尾桨，尾部两块竖板。\n两层旋翼中间的机构看得出怎么转；机炮挂在右侧，短翼下是火箭筒和导弹。\n机号 731，两片短翼各一道白斜条，桨尖一圈窄白环，和亚洲型一样。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/owl-eu-fine-night-1920.jpg",
+    "cap": "停机，主页夜景"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-eu-fine-night-fly-1920.jpg",
+    "cap": "飞起来"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-eu-fine-with-anvil-1920.jpg",
+    "cap": "和你喜欢的坦克站在一起"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-eu-fine-clay-vs-fine.jpg",
+    "cap": "左：你同意的白模；右：精细版"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-eu-fine-night-close.jpg",
+    "cap": "近看"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。夜里前轮和机头正面偏暗，接进主页时一起调灯。",
+  "pend": "103",
+  "model": true,
+  "reply": "收到，同意。先把模型文件减小，再接进主页军械页；夜里偏暗的前轮和机头一起补光。"
+ },
+ {
+  "id": "w102",
+  "word": true,
+  "title": "武器装配产线：要不要新建一个 skill",
+  "what": "你要的流水线、传送带、机械臂、零部件组装，现在九个美术 skill 都不管厂房里面的机器。按你定的规矩，先问你再建。\n\n我写好了草稿，管这些：\n・车间内部、流水线、传送带、机械臂、吊车、零件和半成品\n・一条线走五步：空车体 → 装履带和动力 → 吊炮塔 → 挂装甲 → 喷编号点灯。灯亮就是造好了\n・页面上造到几成，线上那辆就装到几成\n・样子是战时的地下总装线：厚墙粗梁、琥珀工作灯，和你选的主页夜景是同一个世界\n\n挂机规则不变。先只做亚洲坦克这一条线，出一张图给你看，点头后再做动画。",
+  "pics": [],
+  "state": "等你点头",
+  "note": "推荐按推荐：同意就建 skill，当场派人出第一张图。",
+  "pend": "102",
+  "reply": "收到，同意。skill 建好了，车间、机械臂和零件都用 Blender 建模。先出一张亚洲坦克线的图给你看。"
+ },
+ {
+  "id": "owl-cn8-game",
+  "title": "游戏里的亚洲型直升机（C 案）",
+  "what": "对局里用的低面数版，也改成了 C 案：机身变窄，旋翼从 9.4 米加大到 14 米，五片桨叶改成四片。\n旋翼大了，但桨叶之间很空，下面的小队和尸潮照样看得清。\n窄街里下车时，它会停在屋顶高度，不落到街面，免得桨尖扫进楼里。",
+  "pics": [
+   {
+    "f": "docs/play/draft/armour/v5_owl-cn_before-after.jpg",
+    "cap": "改前（左）和改后（右）"
+   },
+   {
+    "f": "docs/play/draft/armour/v5_owl-cn_game-dusk-1080p.png",
+    "cap": "对局里，黄昏"
+   },
+   {
+    "f": "docs/play/draft/armour/v5_owl-cn_game-day-1080p.png",
+    "cap": "对局里，白昼"
+   },
+   {
+    "f": "docs/play/draft/armour/v5_owl-cn_pad-dusk-1133x744.png",
+    "cap": "iPad 尺寸"
+   },
+   {
+    "f": "docs/play/draft/armour/v5_owl-cn_walls.jpg",
+    "cap": "中：原来桨尖扫进楼；右：改好以后"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。跑完整套检查后更新桌面「末街」测试版。",
+  "pend": "101",
+  "model": true,
+  "reply": "收到，同意。跑完整套检查后更新桌面「末街」测试版。"
+ },
+ {
+  "id": "owl-cn8-fine",
+  "title": "亚洲型直升机精细版（主页用）",
+  "what": "照你选的 C 案做完了：机身最瘦，旋翼最大。\n桨叶有了厚薄，桨尖往后掠；机身、背部和短翼连成一整块。\n站在你选的夜景里。桨尖那圈窄白环是新加的，夜里看得出旋翼有多大。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/owl-v8-fine-night.jpg",
+    "cap": "停机，主页夜景"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-v8-fine-fly-night.jpg",
+    "cap": "飞起来"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-v8-fine-vs-anvil-v5-night.jpg",
+    "cap": "和你喜欢的坦克站在一起"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-v8-fine-compare-v7.jpg",
+    "cap": "改前（左）和改后（右）"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-v8-fine-top-vs-clay.jpg",
+    "cap": "从上往下看：上一版、C 案白模、精细版"
+   }
+  ],
+  "state": "等你看",
+  "note": "推荐同意。同意后接进主页军械页。",
+  "pend": "100",
+  "model": true,
+  "reply": "收到，同意。等坦克在主页上做通，就照同样的做法把它接进军械页。"
+ },
+ {
+  "id": "types-us3",
+  "title": "美洲型四种车重做：参考美国最新装备（白模）",
+  "what": "坦克：又长又平的大炮塔，侧裙一排等长平板。\n步兵车：车头钝，两条履带露在前面，侧面挂两排装甲块。\n火箭车：多面体驾驶室，整箱换弹。\n吉普：四只大轮顶在四角，前面高格栅。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/types-v3-three-sides.jpg",
+    "cap": "三个联邦并排（各格大小不完全等比）"
+   },
+   {
+    "f": "docs/play/draft/blender/types-us-v3-sheet.jpg",
+    "cap": "四辆车：游戏镜头和近景"
+   },
+   {
+    "f": "docs/play/draft/blender/types-us-v3-compare-v2.jpg",
+    "cap": "你否掉的那版和现在"
+   }
+  ],
+  "state": "白模小样，没上色",
+  "note": "推荐同意步兵车和火箭车；坦克和吉普精做时要改：坦克和欧洲型太像，要把炮塔和侧裙拉开；吉普的轮拱薄得像玩具，要做成和车身一体的厚板。整件点同意，我就按这个改着做。",
+  "pend": "99",
+  "model": true,
+  "reply": "收到。欧美两型坦克的炮塔装甲照亚洲型的力度重做，先出白模给你看；步兵车、火箭车、吉普按同意做，吉普轮拱改成厚板。"
+ },
+ {
+  "id": "types-eu3",
+  "title": "欧洲型四种车重做：参考德国最新装备（白模）",
+  "what": "坦克：箭头炮塔、长炮、平直的厚侧甲。\n步兵车：长斜车首、整面高侧甲。\n火箭车：平头驾驶室，一整口八管大箱。\n吉普：整壳乘员舱，车尾挂备胎。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/types-eu-v3-sheet.jpg",
+    "cap": "四辆车：游戏镜头和近景"
+   },
+   {
+    "f": "docs/play/draft/blender/types-v3-three-sides.jpg",
+    "cap": "三个联邦并排（各格大小不完全等比）"
+   },
+   {
+    "f": "docs/play/draft/blender/types-eu-v3-vs-asia.jpg",
+    "cap": "和你保留的亚洲型并排"
+   },
+   {
+    "f": "docs/play/draft/blender/types-eu-v3-vs-v2.jpg",
+    "cap": "你否掉的那版和现在"
+   }
+  ],
+  "state": "白模小样，没上色",
+  "note": "推荐同意。精做时我会改两处：坦克炮口现在是实心圆头，像根管子，要开孔收细；步兵车缩小后和亚洲型还有点像，要再拉开。",
+  "pend": "98",
+  "model": true,
+  "reply": "收到，同意。步兵车先精做；坦克炮塔按你后来说的加夸张，先出白模给你看；火箭车和吉普接着做。"
+ },
+ {
+  "id": "owl-eu3",
+  "title": "欧洲型直升机重做：参考卡-52（白模）",
+  "what": "上下两层旋翼，没有尾桨，座舱宽、腰收窄，尾部两块竖板。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/owl-types-v3-clay-3up.jpg",
+    "cap": "左：你选的亚洲型；中：美洲型；右：欧洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-types-v3-64px.jpg",
+    "cap": "缩到游戏里那么小的剪影"
+   }
+  ],
+  "state": "白模小样，没上色",
+  "note": "推荐同意：从上往下看，一眼就和另外两架分得开。",
+  "pend": "96",
+  "model": true,
+  "reply": "收到，同意。不对换，这架还是欧洲型，正在精做，用你选的夜景出图。"
+ },
+ {
+  "id": "owl-us3",
+  "title": "美洲型直升机重做：参考 AH-64（白模）",
+  "what": "前低后高两级座舱，细长尾巴，两侧挂发动机，旋翼顶上一只圆鼓。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/owl-types-v3-clay-3up.jpg",
+    "cap": "左：你选的亚洲型；中：美洲型；右：欧洲型"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-types-v3-64px.jpg",
+    "cap": "缩到游戏里那么小的剪影"
+   }
+  ],
+  "state": "白模小样，没上色",
+  "note": "大形可以，但太像 AH-64 本身，近未来的感觉不够。推荐同意大形，精做时把机头圆筒、旋翼顶的圆鼓和尾桨换成我们自己的设计。想保留得更像，就写一句。",
+  "pend": "97",
+  "model": true,
+  "reply": "收到，不对换了，这架还是美洲型。正在精做，机头、旋翼顶和尾桨换成我们自己的设计。"
+ },
+ {
+  "id": "runner2",
+  "title": "奔袭者重做：照终结者（白模，二选一）",
+  "what": "瘦硬的骨架，关节外露，脸始终对着你。\n甲「扑」：腾空扑来，两只爪在前。\n乙「追」：戴兜帽，脸是黑洞，一只手往前探。",
+  "choices": [
+   "甲",
+   "乙"
+  ],
+  "pics": [
+   {
+    "f": "docs/play/draft/horde/c248_gray_old-a-b_v1.jpg",
+    "cap": "左：你否掉的上一版；中：甲；右：乙"
+   },
+   {
+    "f": "docs/play/draft/horde/c248_sil_horde-old-a-b_v1.jpg",
+    "cap": "剪影：和普通丧尸比"
+   },
+   {
+    "f": "docs/play/draft/horde/c248_dusk_a_1920_v1.jpg",
+    "cap": "甲，黄昏"
+   },
+   {
+    "f": "docs/play/draft/horde/c248_dusk_b_1920_v1.jpg",
+    "cap": "乙，黄昏"
+   }
+  ],
+  "state": "白模小样，没有精做",
+  "note": "推荐甲：侧面一眼就是扑过来抓人。两案正面都还弱，甲的手偏大，乙的兜帽像方盒，选定后精做时改。",
+  "pend": "95",
+  "model": true,
+  "reply": "收到，用甲。正在精做：正面更凶、手改小、和坦克同框。"
+ },
+ {
+  "id": "squad3",
+  "title": "主页精细士兵：精做完成",
+  "what": "按你选的真人比例做完了。肩和装备加厚，布料、目镜、弹链、医疗箱都重做，操作员改成单膝跪地。只用在主页，游戏里的士兵不变。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/squad-v3-before-after.jpg",
+    "cap": "上是改前的小样，下是现在"
+   },
+   {
+    "f": "docs/play/draft/blender/squad-v3-with-anvil.jpg",
+    "cap": "和你喜欢的坦克站在一起：改前、黄昏、夜"
+   },
+   {
+    "f": "docs/play/draft/blender/squad-v3-close.jpg",
+    "cap": "四个人近看，下面是正面和背面"
+   }
+  ],
+  "state": "做完了，还没接进主页",
+  "note": "推荐同意。点了就接进主页。背后墙上的橙条偏大，接主页时用没有背景的那版，不受影响。",
+  "pend": "94",
+  "model": true,
+  "reply": "收到，同意。等精细坦克接进主页的路做通，就接着放士兵。"
+ },
+ {
+  "id": "owl8",
+  "title": "直升机：机身减薄，旋翼加大（白模，三选一）",
+  "what": "照你说的改。最左边是现在的，旋翼只有机身长度的三分之二。\nA 只加大旋翼，机身照旧。\nB 旋翼加大到和机身差不多长，机身收窄约四分之一。\nC 机身最瘦，旋翼最大。",
+  "choices": [
+   "A",
+   "B",
+   "C"
+  ],
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/owl-v8-clay-4up-fly.jpg",
+    "cap": "飞起来的样子：现在、A、B、C"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-v8-clay-4up-park.jpg",
+    "cap": "停着的样子：现在、A、B、C"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-v8-clay-B-vs-anvil-v5.jpg",
+    "cap": "B 和你喜欢的坦克站在一起"
+   }
+  ],
+  "state": "白模小样，没上色",
+  "note": "推荐 B：一眼能飞起来，装甲板、短翼和火箭箱没缩，站在坦克旁边仍有分量。A 侧面看还是厚，C 俯视像一根杆。选定后主页版和游戏版一起改。",
+  "pend": "93",
+  "model": true,
+  "reply": "收到，用 C。主页精细版上色和游戏版一起开做。"
+ },
+ {
+  "id": "types3",
+  "title": "三个联邦的车怎么从外形分开（白模，没上色）",
+  "what": "五种车各三型。亚洲型像楔子；美洲型是平顶方块；欧洲型是八边炮塔加车尾一只横桶。只看大形，不看细节。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/types-v2-top.jpg",
+    "cap": "游戏里的镜头（从上往下看）"
+   },
+   {
+    "f": "docs/play/draft/blender/types-v2-sheet.jpg",
+    "cap": "主页的镜头"
+   },
+   {
+    "f": "docs/play/draft/blender/types-v2-compare-v1.jpg",
+    "cap": "改了的五辆：左旧右新"
+   }
+  ],
+  "state": "美术评审说方向成立；它要求改的四处已改好",
+  "note": "左边一列是做完的精细车，右边两列只搭了大块，所以看着粗糙。欧洲型吉普的前轮挡板还有点像翅膀，精做时收。你同意方向后才精做。",
+  "pend": "86",
+  "model": true,
+  "reply": "收到。亚洲的四种地面车保留；欧洲型照德国最新装备和卡-52，美洲型照美国最新装备和 AH-64，正在推倒重做白模。"
+ },
+ {
+  "id": "jet",
+  "title": "战机往哪个方向做（第三版白模，没上色）",
+  "what": "厚重的攻击机：平头、厚直翼、翼下挂大航弹，机腹贴近地面。这一版把座舱加高，进气口挪到座舱后面。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/jet-v3-clay-sheet.jpg",
+    "cap": "第三版：主页镜头、和坦克并排、侧面、正面、俯视"
+   },
+   {
+    "f": "docs/play/draft/blender/jet-v3-clay-compare-v2.jpg",
+    "cap": "第二版和第三版并排"
+   },
+   {
+    "f": "docs/play/draft/blender/jet-v1-clay-sheet.jpg",
+    "cap": "不要的第一版：像现实里的战斗机"
+   }
+  ],
+  "state": "等你定方向，同意后才上色",
+  "note": "够厚重，看得出驾驶舱。我觉得正面还有点像船的驾驶台，整体偏科幻；不喜欢就选「先出三个小样」。",
+  "pend": "88",
+  "model": true,
+  "reply": "收到，这一版战机停掉，游戏里保持现在的样子。想重做时给我参考图或说一声。"
+ },
+ {
+  "id": "runner-pose",
+  "title": "主页精细奔袭者：姿势选哪种（小样）",
+  "what": "跑得快的那种僵尸。重做了一版，身子压低了，但还有点像速滑选手，请你定下一步往哪改。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde/c239_dusk_runner_1920_v1.jpg",
+    "cap": "现在这版"
+   },
+   {
+    "f": "docs/play/draft/horde/c239_sil_runner_old-new_v1.jpg",
+    "cap": "剪影：左旧右新"
+   },
+   {
+    "f": "docs/play/draft/horde/c239_dusk_four_1920_v1.jpg",
+    "cap": "和三只普通僵尸站在一起"
+   }
+  ],
+  "state": "小样；美术评审说长身形对了，姿势还太稳",
+  "note": "推荐 A：身形不变，精做时让它失去平衡，像下一步就要摔倒。点「同意」就是 A。想要 B（一只手够着地、半趴着扑，更不像人，游戏里的动作也要重做），写一句「选 B」。",
+  "pend": "92",
+  "model": true,
+  "reply": "收到。推倒，照终结者重做，先出白模。"
+ },
+ {
+  "id": "cover",
+  "title": "主页封面大图（已接进主页）",
+  "what": "黄昏的东京外墙：08 号闸门、车队、远处的东京塔和雪山，墙外是尸潮和方碑。第一版太黑，照你给的母版重打了光。",
+  "pics": [
+   {
+    "f": "docs/play/draft/cover/cover-hook-v1-pc-1920.png",
+    "cap": "电脑上真实的页面"
+   },
+   {
+    "f": "docs/play/draft/cover/cover-hook-v1-phone-390.png",
+    "cap": "手机竖屏"
+   },
+   {
+    "f": "docs/play/draft/cover/cover-v2-title-wide-1920.png",
+    "cap": "叠上标题的样子"
+   },
+   {
+    "f": "docs/play/draft/cover/cover-v2-vs-master06.webp",
+    "cap": "左是你给的母版，右是第二版"
+   },
+   {
+    "f": "docs/play/draft/cover/cover-v2-vs-v1.webp",
+    "cap": "左第一版，右第二版"
+   }
+  ],
+  "state": "美术评审通过，已接进主页；不同意可以单独退回",
+  "note": "墙面还很干净，没有母版上的弹孔和污渍。",
+  "pend": "66",
+  "model": true,
+  "reply": "收到，保留。桌面「末街」里的开场最后一屏就是实机效果。"
+ },
+ {
+  "id": "w76",
+  "title": "教学关瘦成什么样",
+  "what": "推荐：3 波，约 5 分钟。只有丧尸，第 3 波加跑得快的。一步教一件事：走、打、补弹、点灯、叫坦克。没有首领、升级卡、战机、舰炮，楼不塌。只在单机里玩。",
+  "pics": [],
+  "state": "等你定，只是文字上的决定",
+  "note": "你说过第八街区只是教学关，不要太复杂。",
+  "pend": "76",
+  "word": true,
+  "reply": "收到，按推荐。"
+ },
+ {
+  "id": "w69",
+  "title": "主页第一版留哪几页",
+  "what": "推荐：七页都留。「战区」只留一格，写「建设中」。六座城的编号不重排。\n正式版里上海、东京的「守城」也写「建设中」，因为旧图不进正式版；测试版照旧能进。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal/nd3_pc_globe.png",
+    "cap": "现在的主界面"
+   }
+  ],
+  "state": "等你定，只是文字上的决定",
+  "note": "",
+  "pend": "69",
+  "word": true,
+  "reply": "收到，按推荐。"
+ },
+ {
+  "id": "w70",
+  "title": "故事里没写、这次补上的文字",
+  "what": "推荐：先用，以后在页面上看到哪句不对再改。补的是这些：\n· 夜数：2026-12-29 是第 4391 夜，每过一天加一，倒推宣战日是 2038-06-01\n· 公报里把敌人叫「继任者」，LOGOS 只出现在纪事和它自己的东西上\n· 被守的东西在界面上叫「中枢」\n· 六座城的别称：巨闸、层墙、孤岛、光城、雾城、冰堡\n· 半夜零点的战报由「零号公约」发：「第 N 夜。六座城亮着 6 座。」\n· 纪事分八章，章名是新起的\n· 敌人六类的英文名，和零号公约那句话的英文\n· 莫斯科的战区：北线、冰河、南郊；东京的战区：荒川、东京湾、武藏野\n· 「它的建筑没有门，没有窗，没有字」从旧设定留下\n· 欧洲的铁砧「莫斯科总装」；美洲的游隼「雷达不联网」",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal/nd3_pc_globe.png",
+    "cap": "现在的主界面"
+   }
+  ],
+  "state": "等你定，只是文字上的决定",
+  "note": "",
+  "pend": "70",
+  "word": true,
+  "reply": "收到，先用着，以后看到哪句不对随时说。"
+ },
+ {
+  "id": "w71",
+  "title": "三套军械叫什么（照中美欧的命名习惯，加数字）",
+  "what": "亚洲用中国的「某某式」，数字是定型年份，故事里 2038 年宣战，所以是四几式。美洲用美国的 M 加数字，直升机用 AH。欧洲用德国的「代号加数字、改进型号」。\n\n　　　　　　亚洲　　　　　　美洲　　　　　　欧洲\n坦克　　　　41 式铁砧　　　M1540 铁砧　　铁砧 3A1\n火箭车　　　43 式连枷　　　M1542 连枷　　连枷 2A1\n步兵车　　　44 式牧犬　　　M1543 牧犬　　牧犬 2A2\n吉普　　　　42 式驮马　　　M1545 驮马　　驮马 1A3\n直升机　　　直-44 游隼　　　AH-82 游隼　　游隼 2A1\n\n第一种就是上面这样，数字和代号一起写。\n第二种亚洲和美洲只写数字，比如「41 式坦克」「M1540 坦克」；欧洲照旧写「铁砧 3A1」。",
+  "pics": [],
+  "state": "等你定，只是文字上的决定",
+  "note": "推荐第一种：有真装备的味道，玩家又能靠代号认出是哪种车。这些数字是我们自己编的，网上查了亚洲和美洲的几个，没查到真的装备在用；欧洲的没查。士兵小队先不加数字。",
+  "pend": "71",
+  "word": true,
+  "since": "2026-12-30T08:58:36.000Z",
+  "choices": [
+   "一：数字加代号",
+   "二：只用数字"
+  ],
+  "reply": "收到，先放着，等你告诉我名字。页面上暂时还写亚洲型、美洲型、欧洲型。"
+ },
+ {
+  "id": "w74",
+  "title": "失守那一刻，画面上出现什么",
+  "what": "推荐：先只留「灯一盏盏灭」，等你的 LOGOS 图来了再加东西。",
+  "pics": [],
+  "state": "等你定，只是文字上的决定",
+  "note": "旧的冷白光柱你已经让人关掉了。",
+  "pend": "74",
+  "word": true,
+  "reply": "收到，按推荐。"
+ },
+ {
+  "id": "w77",
+  "title": "第八街区在故事里是什么",
+  "what": "推荐：零号公约共用的训练区，六座城照同一张图纸各建一片。墙外是真的尸潮，这是新队长的第一夜。",
+  "pics": [],
+  "state": "等你定，只是文字上的决定",
+  "note": "",
+  "pend": "77",
+  "word": true,
+  "reply": "收到，按推荐。"
+ },
+ {
+  "id": "w79",
+  "title": "教学关的开场，免不免 LOGOS 在场",
+  "what": "推荐：免，因为教学关没有开场。开始页、每波开始、结算三处照做。",
+  "pics": [],
+  "state": "等你定，只是文字上的决定",
+  "note": "你定过开始页、开场、每波开始、结算四处都要有 LOGOS。",
+  "pend": "79",
+  "word": true,
+  "reply": "收到，按推荐。"
+ },
+ {
+  "id": "w80",
+  "title": "训练区的墙刷什么颜色的斜条",
+  "what": "推荐：工业橙，和你给的母版一样。东京以后靠天空树和下町来认，不靠墙的颜色。",
+  "pics": [],
+  "state": "等你定，只是文字上的决定",
+  "note": "",
+  "pend": "80",
+  "word": true,
+  "reply": "收到，按推荐。"
+ },
+ {
+  "id": "w84",
+  "title": "要不要收一批现实照片当建模参考",
+  "what": "推荐：收。军车、装甲墙、闸门的侧面和背面，现在建模时缺依据。只收允许自由使用的，只存在你这台电脑上。",
+  "pics": [],
+  "state": "等你定，只是文字上的决定",
+  "note": "原来还想收熊、牛、象的照片；你说兽由你给素材，这部分不收了。",
+  "pend": "84",
+  "word": true,
+  "reply": "收到，开始收。"
+ },
+ {
+  "id": "w85",
+  "title": "绿色归谁用",
+  "what": "推荐：在美术总规里补一句：发亮的黄绿只给喷吐者的弹，和它吐弹那一下；别处不用。",
+  "pics": [
+   {
+    "f": "docs/play/draft/beasts/spit_v1_one_steps_before-after.png",
+    "cap": "喷吐者在黑处吐弹，改前和改后"
+   }
+  ],
+  "state": "等你定，只是文字上的决定",
+  "note": "图是喷吐者吐弹时的样子。",
+  "pend": "85",
+  "word": true,
+  "reply": "收到，已写进美术总规。"
+ },
+ {
+  "id": "w87",
+  "title": "首领「噬灯者」是什么来历",
+  "what": "推荐：LOGOS 抄坏的东西，不是它自己造的。这样它就不发 LOGOS 的红光，胸口那团橙光也去掉（橙是我们的颜色）。",
+  "pics": [],
+  "state": "等你定，只是文字上的决定",
+  "note": "只定来历。样子等你给兽的素材，现在不动手。",
+  "pend": "87",
+  "word": true,
+  "reply": "收到，怪兽不做，已停。等你的参考图。"
+ },
+ {
+  "id": "squad-ratio",
+  "title": "主页精细士兵：头和身体的比例选哪种（小样）",
+  "what": "只管主页的精细版，游戏里的士兵不变。上面照你以前定的游戏比例，头盔大；下面是真人比例，头盔小、腿长。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/c240_with_anvil_compare_v1.jpg",
+    "cap": "和你喜欢的坦克站在一起：上照游戏比例，下真人比例"
+   },
+   {
+    "f": "docs/play/draft/blender/c240_clay_ratios_v1.jpg",
+    "cap": "灰模对照：上照游戏比例，下真人比例"
+   },
+   {
+    "f": "docs/play/draft/blender/c240_squad_real_v1.jpg",
+    "cap": "真人比例近看"
+   },
+   {
+    "f": "docs/play/draft/blender/c240_squad_spec_v1.jpg",
+    "cap": "游戏比例近看"
+   }
+  ],
+  "state": "小样，还没精做；美术评审也推荐真人比例",
+  "note": "推荐真人比例：头盔大的那版站在坦克旁边像玩具。点「同意」就是用真人比例；想要和游戏里一样，写一句「照游戏」。",
+  "pend": "91",
+  "model": true
+ },
+ {
+  "id": "armour3",
+  "title": "坦克、火箭车、步兵车、吉普、直升机（Blender 精细版）",
+  "what": "五件照你喜欢的那辆坦克做成一家：低矮宽大、大块厚板、军绿配白色编号。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/armour-five-v2.jpg",
+    "cap": "上排黄昏，下排夜。从左：坦克、连枷、牧犬、驮马、游隼"
+   },
+   {
+    "f": "docs/play/draft/blender/owl-v7-compare-v5.jpg",
+    "cap": "直升机「游隼」：左改前，右改后。机头那条发光带没了"
+   },
+   {
+    "f": "docs/play/draft/blender/herd-v3-compare-v2.jpg",
+    "cap": "步兵车「牧犬」改前改后，看车头那块黑板的宽度"
+   }
+  ],
+  "state": "美术评审通过",
+  "note": "步兵车车头的黑板和车一样宽，挡住了履带前端。评审和我都建议保持，因为你喜欢的坦克也是这样；想露出履带就写一句「改窄」。",
+  "pend": "90",
+  "model": true
+ },
+ {
+  "id": "ammo",
+  "title": "弹药（Blender 精细版）",
+  "what": "炮弹、霰弹、火箭、导弹、直升机火箭、小队火箭弹、航弹、弹药箱，按真实大小摆在一起，右边是坦克的一只轮子。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/ammo-v1-dusk-bg-2400.webp",
+    "cap": "黄昏"
+   },
+   {
+    "f": "docs/play/draft/blender/ammo-v1-close.jpg",
+    "cap": "每一件的特写"
+   },
+   {
+    "f": "docs/play/draft/blender/ammo-v1-vs-anvil.jpg",
+    "cap": "和你喜欢的坦克并排"
+   }
+  ],
+  "state": "美术评审通过，可以放主页",
+  "note": "只用在主页。游戏里飞行的弹药已经重做过，弹药箱的低面数版还没做。",
+  "pend": "",
+  "model": true
+ },
+ {
+  "id": "game5",
+  "title": "游戏里的五种车和弹药箱（低面数版，亚洲型）",
+  "what": "坦克、步兵车、火箭车、越野车、直升机照精细版重做成游戏用的低面数版；地上的弹药箱换成军绿钢箱，去掉蓝色。",
+  "pics": [
+   {
+    "f": "docs/play/draft/armour/v3_owl-cn_five-types.jpg",
+    "cap": "五种车在对局镜头里同框"
+   },
+   {
+    "f": "docs/play/draft/armour/v4_crate_five-types-day.jpg",
+    "cap": "白昼"
+   },
+   {
+    "f": "docs/play/draft/armour/v3_owl-cn_before-after.jpg",
+    "cap": "直升机，改前和改后"
+   },
+   {
+    "f": "docs/play/draft/armour/v4_crate_before-after.jpg",
+    "cap": "弹药箱，改前和改后"
+   }
+  ],
+  "state": "美术评审通过，已合并，还没进你桌面的测试版",
+  "note": "图里直升机两片短翼的白条左右对称，之后已改成同一个方向。",
+  "model": true
+ },
+ {
+  "id": "hurt",
+  "title": "快死时屏幕左右两条红",
+  "what": "以前夜里约四成画面发红。现在只有左右两边贴边的窄红带，跟心跳一明一暗，画面中间不变色。",
+  "pics": [
+   {
+    "f": "docs/play/draft/hud/c231_pad_night_hud_v1.jpg",
+    "cap": "iPad 夜里对局的样子"
+   },
+   {
+    "f": "docs/play/draft/hud/c231_shanghai-night_v1.jpg",
+    "cap": "每行三张：改前、四边一圈、左右两条（用的是这种）"
+   }
+  ],
+  "state": "美术评审和设计评审通过，已合并；不同意可以单独退回",
+  "note": "只有静止图，心跳要你自己玩了才知道。",
+  "model": false
+ },
+ {
+  "id": "dusk",
+  "title": "第八街区：从黑夜换成黄昏",
+  "what": "铺满全图了：四面米白斜装甲墙加双橙条，十个闸口，楼压成灰，街灯照出一片一片的暖光，墙外全黑。",
+  "pics": [
+   {
+    "f": "docs/play/draft/block8/nd2_v1_compare_night_now.jpg",
+    "cap": "左：原来的夜；右：现在。北闸、东闸、中枢"
+   },
+   {
+    "f": "docs/play/draft/block8/nd2_v1_map_nohud.png",
+    "cap": "全图：墙内亮，墙外黑"
+   },
+   {
+    "f": "docs/play/draft/block8/nd2_v1_vs_master.jpg",
+    "cap": "左：你给的母版；右：第八街区"
+   },
+   {
+    "f": "docs/play/draft/block8/nd1_v2_triptych_gate.jpg",
+    "cap": "过程：最左原来，中间发紫的第一版，最右小样"
+   }
+  ],
+  "state": "铺满全图做完，美术评审通过；你同意后才换成默认样子",
+  "note": "图里的红是还没压暗的血；补给点还是旧的货车，换成升降架是另一件。",
+  "pend": "83",
+  "model": true
+ },
+ {
+  "id": "horde",
+  "title": "尸潮：压到近黑",
+  "what": "尸潮在灯下不再是土黄色，永远比脚下的地暗；墙外那一大片红去掉。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde/v1_gate_close_old-new.jpg",
+    "cap": "闸口近看：左改前，右改后；上夜下昼"
+   },
+   {
+    "f": "docs/play/draft/horde/v1_map_night_old-new.jpg",
+    "cap": "全图夜里：上改前，下改后"
+   },
+   {
+    "f": "docs/play/draft/horde/v1_pad_night_old-new.jpg",
+    "cap": "iPad 大小：左改前，右改后"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "",
+  "pend": "",
+  "model": true
+ },
+ {
+  "id": "blood",
+  "title": "血：压到近黑的褐",
+  "what": "满街的鲜红压暗，面积设上限，让红色只留给 LOGOS。会动到你以前通过的击杀反馈。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blood/v1_pair_blood_night_near.jpg",
+    "cap": "夜里近看：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/blood/v1_pair_blood_day_near.jpg",
+    "cap": "白天近看：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/blood/v1_pair_blood_night_battle.jpg",
+    "cap": "夜里打得最凶时：左改前，右改后"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "强灯下的尸堆还是锈褐，不是全黑。没有录像，动起来够不够劲要你自己玩了才知道。",
+  "pend": "72"
+ },
+ {
+  "id": "livery",
+  "title": "载具：军绿或灰，条和编号全用白色",
+  "what": "去掉红、蓝、黄的联邦色块。",
+  "pics": [
+   {
+    "f": "docs/play/draft/livery/v1_table_near.jpg",
+    "cap": "每两列一组：左改前，右改后；依次是亚洲、美洲、欧洲"
+   },
+   {
+    "f": "docs/play/draft/livery/v1_table_day.jpg",
+    "cap": "同样的车在对局里的大小"
+   },
+   {
+    "f": "docs/play/draft/livery/v1_with_master03.jpg",
+    "cap": "和你给的母版放一起"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "牧犬、驮马的三个联邦是同一个模型，去掉颜色后分不出是哪家。",
+  "pend": "78",
+  "model": true
+ },
+ {
+  "id": "beasts",
+  "title": "街上的兽：身上只留一道红",
+  "what": "身体压到炭色，眼睛不发光，背上黑板只有一道竖直红线；喷吐者的绿囊不再发光。",
+  "pics": [
+   {
+    "f": "docs/play/draft/beasts/v2_c175_brute_near_v2-v4-v5.jpg",
+    "cap": "巨汉近看，三版并排，最右是现在"
+   },
+   {
+    "f": "docs/play/draft/beasts/v2_c175_siege_tokyo_night_v1-v2.jpg",
+    "cap": "攻城兽在对局里：上一版和现在，脚边的白框换成了暗红"
+   },
+   {
+    "f": "docs/play/draft/beasts/v1_c175_total_before-after.jpg",
+    "cap": "八件总表：每两列左改前，右改后（巨汉的红斑是旧图，现在已去掉）"
+   }
+  ],
+  "state": "返工做完，美术评审通过，等合并",
+  "note": "没有灯的地方，巨汉和喷吐者会完全看不见。攻城兽在琥珀灯下仍偏暖褐。",
+  "pend": "73",
+  "model": true
+ },
+ {
+  "id": "tank",
+  "title": "主页用的精细坦克（Blender）",
+  "what": "炮管收细到真实比例，镜头拉远，黄昏的光重打：墙是米白斜墙，地面吃到暖光，不再发紫。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-v5-dusk-bg-2400.webp",
+    "cap": "现在：黄昏大图"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-v5-compare-v3.jpg",
+    "cap": "左第三版，右第五版：黄昏、夜、单独的车"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-v5-compare-master06.jpg",
+    "cap": "上排母版，下排左第三版、右第五版"
+   }
+  ],
+  "state": "返工做完，美术评审通过",
+  "note": "夜景的墙比上一版灰一点。",
+  "pend": "",
+  "model": true
+ },
+ {
+  "id": "depot",
+  "title": "补给点：改成升降弹药架",
+  "what": "有电时弹药架从地下升起，断电沉下去。原来是一辆停着的货车。",
+  "pics": [
+   {
+    "f": "docs/play/draft/depot/nd_v2_compare_old_v1_v2.jpg",
+    "cap": "左：原来的货车；中：第一版；右：现在。上排是对局里的大小，下排放大两倍"
+   },
+   {
+    "f": "docs/play/draft/depot/nd_v2_states.jpg",
+    "cap": "四种状态：能用、断电、有人站在井口、缺弹药"
+   },
+   {
+    "f": "docs/play/draft/depot/nd_v2_day_dusk.jpg",
+    "cap": "白天和黄昏"
+   },
+   {
+    "f": "docs/play/draft/depot/nd_v1_compare_three_and_old.jpg",
+    "cap": "当初的三个方向（A 是现在这个），想换方向可以看这张"
+   }
+  ],
+  "state": "样子美术评审通过；你同意后正式放进游戏",
+  "note": "坦克冲过来时架子还不会提前沉，会穿过去一下，正式做时一起修好并录像确认。",
+  "pend": "82",
+  "model": true
+ },
+ {
+  "id": "seethrough",
+  "title": "楼挡住小队时变半透明",
+  "what": "挡住你小队的那栋楼整栋变淡，像一块玻璃，别的楼不动。推荐带边线的：点「同意」就是带边线；想要不带线的，写一句「不带线」。",
+  "pics": [
+   {
+    "f": "docs/play/draft/seethrough/v3_pad_c_line_dusk.png",
+    "cap": "黄昏，带边线（推荐）"
+   },
+   {
+    "f": "docs/play/draft/seethrough/v3_pad_c_noline_dusk.png",
+    "cap": "黄昏，不带边线"
+   },
+   {
+    "f": "docs/play/draft/seethrough/v3_pad_c_line_day.png",
+    "cap": "白天，带边线（推荐）"
+   },
+   {
+    "f": "docs/play/draft/seethrough/v3_pad_c_noline_day.png",
+    "cap": "白天，不带边线"
+   },
+   {
+    "f": "docs/play/draft/seethrough/v3_compare.png",
+    "cap": "试过的几种并排"
+   }
+  ],
+  "state": "小样，不是游戏里的最终效果",
+  "note": "每张图里丧尸的位置不一样，别比丧尸。黄昏图中间的红牌是补给提示，和这次无关。正式做时边线从 8 条减到 6 条，白天的线会更清楚。",
+  "pend": "",
+  "since": "2026-12-30T01:03:00.000Z"
+ },
+ {
+  "id": "colours",
+  "title": "整体颜色",
+  "what": "颜色表按新主美改了一遍：白天的屋顶压暗，灯和标识统一。变化不大，是别的改动的底子。",
+  "pics": [
+   {
+    "f": "docs/play/draft/colours/v1_pair_night.jpg",
+    "cap": "夜：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/colours/v1_pair_day.jpg",
+    "cap": "昼：左改前，右改后"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "",
+  "pend": ""
+ },
+ {
+  "id": "rings",
+  "title": "叫火力时地上的圈",
+  "what": "黄黑宽带换成橙黑细线，里面不铺颜色；自己叫的多一道内线。火箭的实心红盘也去掉。",
+  "pics": [
+   {
+    "f": "docs/play/draft/fx/c181_ring_night_v1.jpg",
+    "cap": "战机和舰炮：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/fx/c181_rocket-rings_patch_v1.jpg",
+    "cap": "火箭：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/fx/c181_ring_day_v1.jpg",
+    "cap": "白天"
+   }
+  ],
+  "state": "美术评审通过，等合并",
+  "note": "夜里三十人挤在一起时，自己脚下的圈会被白光盖住，改前就这样。",
+  "pend": ""
+ },
+ {
+  "id": "callin",
+  "title": "叫战机、舰炮的击杀数字",
+  "what": "只弹一个总数，停在落点上方，不再跳来跳去或被面板挡住。",
+  "pics": [
+   {
+    "f": "docs/play/draft/callin/v8_phone_before_after.png",
+    "cap": "手机：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/callin/v8_pc_before_after.png",
+    "cap": "电脑：左改前，右改后"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "",
+  "pend": ""
+ },
+ {
+  "id": "home",
+  "title": "主界面：换成第九日",
+  "what": "名字、故事、旗帜都换新；左边五组数只留一个大数「夺回的街区」；圣彼得堡换成莫斯科。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal/nd0_pc_globe.png",
+    "cap": "改前"
+   },
+   {
+    "f": "docs/play/draft/portal/nd3_pc_globe.png",
+    "cap": "改后"
+   },
+   {
+    "f": "docs/play/draft/portal/nd3_pair_side_login.jpg",
+    "cap": "登记页：上改前，下改后"
+   },
+   {
+    "f": "docs/play/draft/portal/nd3_pair_pc_introend.jpg",
+    "cap": "开场最后一屏"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "",
+  "pend": "64 65 67 68"
+ },
+ {
+  "id": "globe",
+  "title": "主页的地球：乌云压城",
+  "what": "去掉轨道环、白网和红点，乌云盖住地球，只在六座城漏出灯光，黑色方碑从云里穿出来。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal/nd4_triptych_pc.jpg",
+    "cap": "左现在，中淡云，右实云"
+   },
+   {
+    "f": "docs/play/draft/portal/nd4b_pc_globe.png",
+    "cap": "实云放大"
+   },
+   {
+    "f": "docs/play/draft/portal/nd4b_phone_globe.png",
+    "cap": "实云在手机上"
+   }
+  ],
+  "state": "小样，美术评审在看",
+  "note": "我觉得实云有点像石头球，方碑太小，会再改一版。这里先看这个方向你要不要。",
+  "pend": "75",
+  "model": true
+ },
+ {
+  "id": "overall",
+  "title": "整体方向：是你想要的第九日吗",
+  "what": "看完上面的，和你给的母版放在一起比。",
+  "pics": [
+   {
+    "f": "docs/design/ninth-day/ref/tokyo/03-street-defence.png",
+    "cap": "母版：东京街头防线"
+   },
+   {
+    "f": "docs/play/draft/block8/nd1_v2_gate_nohud.png",
+    "cap": "现在：第八街区闸口"
+   },
+   {
+    "f": "docs/design/ninth-day/ref/tokyo/05-skytree-blackout.png",
+    "cap": "母版：断电的天空树"
+   }
+  ],
+  "state": "总的一票",
+  "note": "不同意的话，写一句最不对的是哪里：颜色、光、造型，还是气氛。",
+  "pend": ""
+ }
 ]

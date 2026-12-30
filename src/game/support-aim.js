@@ -32,8 +32,8 @@ export function createSupportAim({ stage, input, say, click }) {
   let s = null, p = null, u = null, slot = 0, t = 0, clock = -9, aim = '', held = false, from = { x: 0, z: 0 }, to = { x: 0, z: 0 }, px = 0, py = 0, touched = false, told = false, sent = -9, plan = null;
   const live = () => s && p && !p.bot && !p.down && document.body.classList.contains('play'), why = k => supportReady(s, p, k), left = k => max(1, ceil((s.support[k].ready - s.tick) * DT)), short = k => fmt(price(k) - Math.floor(p.merit * CROWD_X));
   const refuse = (k, w) => { const f = T.strike.no[w]; if (f) say(f(T.strike.name[k], w === 'merit' ? short(k) : w === 'wait' ? left(k) : '')); };
-  function stop() { if (!aim) return; aim = ''; held = false; plan = null; input.grab = null; stage.renderer.domElement.style.cursor = ''; put(hint, 'display', 'none'); clock = -9; }
-  function press(k) { if (!live() || s.teach) return; click(); if (aim === k) { stop(); return; } stop(); const w = why(k); if (w) { refuse(k, w); return; } aim = k; touched = false; input.grab = grab; stage.renderer.domElement.style.cursor = 'crosshair'; clock = -9; say(T.strike.how[k](input.touch)); }
+  function stop() { if (!aim) return; aim = ''; document.body.classList.remove('picking'); held = false; plan = null; input.grab = null; stage.renderer.domElement.style.cursor = ''; put(hint, 'display', 'none'); clock = -9; }
+  function press(k) { if (!live() || s.teach) return; click(); if (aim === k) { stop(); return; } stop(); const w = why(k); if (w) { refuse(k, w); return; } aim = k; document.body.classList.add('picking'); /* no notice takes the tap that picks the ground (goto.js) */ touched = false; input.grab = grab; stage.renderer.domElement.style.cursor = 'crosshair'; clock = -9; say(T.strike.how[k](input.touch)); }
   /** Takes the pointer from input.js while a place is being picked. */
   const grab = {
     down(x, y) { held = touched = true; px = x; py = y; stage.ground(x, y, from); stage.ground(x, y, to); }, move(x, y) { px = x; py = y; stage.ground(x, y, to); if (held && aim === 'guns') Object.assign(from, to); }, stop,

@@ -5,7 +5,7 @@ import { UNITS } from '../shared/constants.js';
 import { layout as L } from '../shared/layout.js';
 
 const BACK = { anvil: 14, wick: 12, rain: UNITS.rain.main.min + 15, owl: 8, mule: 16, herd: 11 }, LOST = 30;      // metres behind the barricade; that much further in when it is down
-const CSS = '[data-go]{pointer-events:auto!important;cursor:pointer;touch-action:none}[data-go]:hover{filter:brightness(1.25)}.edge[data-go]::after,.tag[data-go]::after,#depots .ptr[data-go]::after{content:"";position:absolute;inset:-12px}#feed [data-go]{padding:.25em 0;margin:-.25em 0;text-decoration:underline;text-decoration-color:#fff4;text-underline-offset:.3em}#hud.whole #feed [data-go],body.menu [data-go],body.done [data-go]{pointer-events:none!important}';
+const CSS = '[data-go]{pointer-events:auto!important;cursor:pointer;touch-action:none}[data-go]:hover{filter:brightness(1.25)}.edge[data-go]::after,.tag[data-go]::after,#depots .ptr[data-go]::after{content:"";position:absolute;inset:-12px}#feed [data-go]{padding:.25em 0;margin:-.25em 0;text-decoration:underline;text-decoration-color:#fff4;text-underline-offset:.3em}#hud.whole #feed [data-go],body.menu [data-go],body.done [data-go],body.picking [data-go]{pointer-events:none!important}';
 
 export function createGoto({ nav, cam, say, shut }) {
   const add = t => { const e = document.createElement('style'); e.textContent = t; document.head.append(e); return e; }; add(CSS); const mark = add('');
