@@ -1,7 +1,7 @@
 {
- "commit": "b16137b",
- "title": "Baked game models and portraits of the new vehicles, so the test build shows them",
- "released": "2026-12-30 14:44:55",
+ "commit": "29254ca",
+ "title": "Works page opens on the tank, whose line can be seen (C-321); Europe's six abilities are on trial, its looks stay",
+ "released": "2026-12-30 16:44:10",
  "pages": [
   "index.html",
   "portal.html",
