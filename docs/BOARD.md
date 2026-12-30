@@ -11,7 +11,6 @@
 | C-317 | 单件靶场：命令行工具，加看得见、能录视频的场景；常备 | `tools/range-test.mjs`、`src/lab/range.js`（新） |
 | C-322 | 技能第二批九个：直升机、吉普、步兵战车；改三连急射、拦阻齐射 | `src/sim/{skills,brace,skill-log,weapons,units,bots,crates}.js`、`src/shared/skill-data.js`、`src/net/protocol.js`、`tools/skills-test.mjs` |
 | C-323 | 第一批九个技能的画面、瞄准预告、架车动画接口 | `src/game/{arms,aim,fx*,marks,unit-anim,horde,actors}.js`、`docs/play/draft/skills/` |
-| C-319 | 外观最小改动：先出坦克、火箭车加件的小样 | `src/portal/make/addons_*.py`（新）、`docs/play/draft/addons/` |
 | C-320 | 对打工具加「全用一家」、输的原因、高难度；先量一轮要多久 | `tools/balance*.mjs`、`src/shared/hard.js`（新） |
 
 ## 12-30 15:20 起（最新）：用户试玩后提的六件
