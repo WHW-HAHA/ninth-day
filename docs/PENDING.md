@@ -13,6 +13,7 @@
 
 | 编号 | 要定的事 | 推荐 | 来源 |
 |---|---|---|---|
+| 102 | 新建第十个美术 skill `nd-works`（武器装配产线：流水线、传送带、机械臂、零部件组装）。用户 12-30 要的，九个 skill 都不管厂房内部 | 同意就建，先出一张亚洲坦克线的页面小样 | 草稿 `docs/design/ninth-day/specs/works/skill-draft-v1.md` |
 | 101 | 游戏里的亚洲型直升机改成 C 案（C-251） | 同意，跑完整套检查后更新测试版 | C-251；图 `docs/play/draft/armour/v5_owl-cn_before-after.jpg` |
 
 ### 先做了，待审

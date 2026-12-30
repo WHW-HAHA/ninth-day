@@ -17,7 +17,10 @@
 - C-253 精细坦克接进主页军械页小样（Opus）：占 `src/portal/dossier/`；做通了再接其余几件
 - C-250 直升机 C 案主页精细版：用户同意（100），等 C-253 做通后接主页。C-251 游戏低面数版：已合进开发版，等用户点（101），整套检查还没跑
 - C-252 首领：用户说怪兽不做，刚开工就停了，没留下文件
-- 下一个 CHANGELOG 编号 C-261。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
+- C-261 各阶段的警报小样（用户 12-30：参考 EVA 使徒来袭的作战室警报）（Fable）：只出图和录像，占 `docs/design/ninth-day/specs/ui/alarm-v1.md`、`docs/play/draft/alarm/`
+- C-262 收总装线的现实照片（Sonnet）：占 `E:\last-street-ref\real\works\`
+- C-263 预留：武器装配产线小样，等用户同意新 skill（102）
+- 下一个 CHANGELOG 编号 C-264。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 
