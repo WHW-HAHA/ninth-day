@@ -2,9 +2,16 @@
 
 主会话维护。规矩在 `docs/design/ninth-day/PROCESS.md` 3、6.3、6.8。每小时更新一次；agent 交回，当次划掉它那一行。
 
-## 12-30 15:55 全部暂停
+## 12-30 16:15 恢复（最新）
 
-用户：「现在后台所有agent dou 暂停 我们先把技能设定 做完」。没有 agent 在跑；谁停在哪、怎么接着做看 `.tmp/m15/paused.md`。**用户说继续之前不派、不恢复。**
+用户同意技能方案，让派人做测试、数据平衡和改设计。下面那张表里的七件从停下的地方接着做；新开四件：
+
+| 编号 | 什么活 | 占着的文件 |
+|---|---|---|
+| C-317 | 单件靶场：命令行工具，加看得见、能录视频的场景；常备 | `tools/range-test.mjs`、`src/lab/range.js`（新） |
+| C-318 | 18 个技能和架车的规则：先坦克、小队、火箭车 | `src/sim/skills.js`、`src/sim/brace.js`、`tools/skills-test.mjs`（新）；接线处只加几行 |
+| C-319 | 外观最小改动：先出坦克、火箭车加件的小样 | `src/portal/make/addons_*.py`（新）、`docs/play/draft/addons/` |
+| C-320 | 对打工具加「全用一家」、输的原因、高难度；先量一轮要多久 | `tools/balance*.mjs`、`src/shared/hard.js`（新） |
 
 ## 12-30 15:20 起（最新）：用户试玩后提的六件
 
