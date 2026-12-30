@@ -1,7 +1,7 @@
 {
- "commit": "fea94bf",
- "title": "Runner, fine front page version, waiting for the owner (C-254); front page check no longer measures a hovered button",
- "released": "2026-12-30 11:19:41",
+ "commit": "b16137b",
+ "title": "Baked game models and portraits of the new vehicles, so the test build shows them",
+ "released": "2026-12-30 14:44:55",
  "pages": [
   "index.html",
   "portal.html",
