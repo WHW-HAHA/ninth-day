@@ -28,7 +28,8 @@
     "state": "等你看",
     "note": "推荐同意。面数比以前少；帧时间还没单独量。",
     "pend": "143",
-    "model": true
+    "model": true,
+    "reply": "同意，记下了。"
   },
   {
     "id": "eu-owl-294",
@@ -63,7 +64,8 @@
     "state": "等你看",
     "note": "推荐同意。帧时间还没单独量。",
     "pend": "142",
-    "model": true
+    "model": true,
+    "reply": "同意，记下了。"
   },
   {
     "id": "family-293",
