@@ -1,0 +1,40 @@
+/* C-307 小样（v1）· 方案乙「一条顶栏 + 拇指轮」：读数全并到屏幕最上面一条线，两侧中段清空；呼叫键挪到左摇杆上方，按住滑到要的那张松手（也可以点开再点）。
+   只在 <html class="c307b"> 下生效；c7open = 呼叫轮打开，c7menu = 菜单打开。配 c307_v1_keys.js；两个新键的共用样子、自动开火、警报条、小地图写在 c307_v1_a.css 的开头，两份一起注入。 */
+/* 顶栏左段：单位面板压成一行（名字、耐久、弹药）；战功并进「呼叫」键 */
+html.c307b #hud.touch #merit,html.c307b #hud.touch #ammo .row,html.c307b #hud.touch #unit .hpr::before{display:none}
+html.c307b #hud.touch #unit .bars{display:flex;align-items:center;gap:.9em;width:max-content;height:calc(2.9em + 3px);box-sizing:border-box;padding:0 .7em}
+html.c307b #hud.touch #unit .who{margin:0}html.c307b #hud.touch #unit .hpr{gap:.45em}html.c307b #hud.touch #unit .hp{width:4.4em;flex:none}
+html.c307b #hud.touch #ammo{margin:0}html.c307b #hud.touch #ammo .top{align-items:center}html.c307b #hud.touch #ammo b{font-size:1.6em;line-height:1}html.c307b #hud.touch #ammo .st{margin-left:.2em}
+html.c307b #hud.touch #calls{display:none}
+/* 呼叫键：左摇杆正上方，和技能键一样大；战功够时琥珀边，右上角写能叫几样 */
+html.c307b #hud.touch #c7call{display:grid;place-content:center;justify-items:center;gap:.3em;left:calc(var(--x) + 10px);bottom:calc(var(--b) + var(--stick) + 8px);width:var(--key);height:var(--key);background:rgb(4 6 8/.8);border:1px solid rgb(233 226 208/.32)}
+html.c307b #hud.touch #c7call.can{border:2px solid var(--amber)}
+html.c307b #hud.touch #c7call .m em{display:none}
+html.c307b #hud.touch #c7call>.n{position:absolute;right:-.4em;top:-.4em}
+/* 呼叫轮：一块扇面、两道弧。里圈三样火力（战机、舰炮、工事），外圈五样车（游隼、铁砧、连枷、驮马、牧犬）。数字是卡心离键心的像素，乘 --c7u（手机 1，平板 1.12）；任意两张卡之间不小于 4 像素 */
+html.c307b.c7open #hud.touch #calls{display:block;position:fixed;left:calc(var(--x) + 10px + var(--key)/2);top:auto;bottom:calc(var(--b) + var(--stick) + 8px + var(--key)/2);width:0;height:0}
+html.c307b.c7open #hud.touch #calls::before{content:"";position:absolute;left:calc(var(--key)/-2);bottom:calc(var(--key)/-2 - 26*var(--c7u));width:calc(var(--key)/2 + 172*var(--c7u));height:calc(var(--key)/2 + 198*var(--c7u));border-radius:0 100% 0 0/0 100% 0 0;background:rgb(4 6 8/.5);border-top:1px solid var(--rule);border-right:1px solid var(--rule);box-sizing:border-box}
+html.c307b.c7open #hud.touch #calls .c{position:absolute;margin:0;left:calc(var(--dx)*var(--c7u,1px) - var(--tile)/2);top:calc(var(--dy)*var(--c7u,1px) - var(--tile)/2)}
+html.c307b #calls .c[data-k=jets]{--dx:17.9;--dy:-84.1}html.c307b #calls .c[data-k=guns]{--dx:61.9;--dy:-59.7}html.c307b #calls #fort{--dx:84.7;--dy:-14.9}
+html.c307b #calls .c[data-k=owl]{--dx:38;--dy:-132.7}html.c307b #calls .c[data-k=anvil]{--dx:82.1;--dy:-110.9}html.c307b #calls .c[data-k=rain]{--dx:115.7;--dy:-75.2}html.c307b #calls .c[data-k=mule]{--dx:134.7;--dy:-29.9}html.c307b #calls .c[data-k=herd]{--dx:136.7;--dy:19.2}
+html.c307b.c7open #hud.touch #calls .tip{position:fixed;left:calc(var(--x) + 10px + var(--key)/2 + 168*var(--c7u));right:auto;top:auto;bottom:calc(var(--b) + var(--stick) + 8px + var(--key)/2 + 62*var(--c7u))}
+/* 右上：交流、声音、全屏、视角全收进一个「菜单」键 */
+html.c307b #hud.touch #score .ic,html.c307b #hud.touch #pings .disc{display:none}
+html.c307b #hud.touch #c7menu{display:grid;place-items:center;right:var(--y);top:calc(var(--c7mb,120px) + 6px);width:var(--c7k,44px);height:var(--c7k,44px)}
+html.c307b #hud.touch #pings{top:calc(var(--c7mb,120px) + 6px);right:calc(var(--y) + var(--c7k,44px) + 4px);gap:4px}
+html.c307b.c7menu #hud.touch #pings span{opacity:1;transform:none;pointer-events:auto}
+@media (max-height:520px){
+  html.c307b #hud.touch #night{left:calc(var(--x) + var(--c7uw,19em) + 10px);right:calc(var(--y) + 84px + 10px);margin:0 auto 0 0}
+  html.c307b #hud.touch #feed,html.c307b #hud.touch #net{left:var(--x);top:calc(var(--st) + 16px + 2.9em + 3px)}
+  html.c307b #hud.touch #score{top:calc(var(--c7mb,120px) + 6px)}
+  html.c307b.c7menu #hud.touch #score .ic{display:flex;flex-wrap:nowrap;width:auto;position:fixed;right:calc(var(--y) + var(--c7k) + 4px + 4*68px + 2px);top:calc(var(--c7mb,120px) + 6px)}   /* 一排：视角 声音 全屏 | 四个标记 | 菜单键 */
+}
+@media (max-height:520px) and (max-width:780px){html.c307b #hud.touch #ug,html.c307b #hud.touch #ammo .top b+em{display:none}html.c307b #hud.touch #unit .hp{width:3em}html.c307b #hud.touch #unit .bars{gap:.7em;padding:0 .55em}}
+@media (min-height:521px){
+  html.c307b #hud.touch #unit .bars{height:3.1em}
+  html.c307b #hud.touch #night{left:calc(var(--x) + var(--c7uw,24em) + 10px);right:calc(var(--y) + 10.5em + 10px);margin:0 auto 0 0}
+  html.c307b #hud.touch #feed{top:calc(var(--st) + 26px + var(--uh,3em))}
+  html.c307b #hud.touch #score{top:calc(var(--c7mb,200px) + 6px);right:calc(var(--y) + var(--c7k) + 10px);height:var(--c7k)}
+  html.c307b #hud.touch #pings{right:calc(var(--y) + var(--c7k) + 4px);top:calc(var(--c7mb,200px) + 6px + var(--c7k) + 6px)}
+  html.c307b.c7menu #hud.touch #score .ic{display:flex;flex-wrap:nowrap;width:auto;position:fixed;right:calc(var(--y) + var(--c7k) + 4px);top:calc(var(--c7mb,200px) + 6px + 2*var(--c7k) + 12px)}
+}
