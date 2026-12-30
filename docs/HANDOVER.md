@@ -4,7 +4,7 @@
 
 ## 1. 现在在做什么
 
-- **文件夹改名（用户 12-30 晚）**：主文件夹叫 `E:\ninth-day`；四个附属文件夹搬进 `archive\`。用户双击 `E:\rename-ninth-day.cmd` 做最后一步（要先关 VS Code），结果写在 `.tmp/m16/finish.txt`。做过之前 `E:\ninth-day` 只是指向旧文件夹的联接，两个路径都能用。**新对话先查**：`E:\last-street` 还在不在；不在了就删掉 E 盘根目录的 `rename-ninth-day.cmd` 和 `.ps1`（我们自己放的），重开值班室和答复监听。旧记录（CHANGELOG、`findings/`）里的 `E:\last-street-making|ref|review|upload` 就是现在的 `archive\` 下同名夹。
+- **文件夹改名已完成（12-30 晚）**：主文件夹是 `E:\ninth-day`，旧文件夹已不在，19 个联接、三处版本库都核对过。E 盘根目录的 `rename-ninth-day.cmd` 和 `.ps1` 已没用，删除被安全检查拦下，由用户自己删。旧记录（CHANGELOG、`findings/`）里的 `E:\last-street-making|ref|review|upload` 就是现在的 `archive\` 下同名夹。
 - **下一步是改技能**：用户正在设计坦克、火箭车的改件位置和技能，来之前不出灰模、不写升级规则（`specs/human-units/upgrades-v1.md`）。
 - **故意没提交的**：军械页和登录页的新技能文字（`src/portal/dossier/{main,numbers,text}.js`、`dossier.css`、`fonts.*`，`src/portal/{text,federation}.js`、`fonts.*`），等技能重做完再放，不许退回。
 
