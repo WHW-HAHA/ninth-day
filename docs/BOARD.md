@@ -8,7 +8,7 @@
 
 用户在审查页同意五件（91、弹药、游戏五种车、残血红、五件精细装甲），直升机要减薄或加大旋翼。
 - 改 `tools/crew/review.html` 后必跑 `node .tmp/crew/peek.mjs`，看真页面开得出来再提交
-- C-244 精细士兵精做（Opus）：占 `src/portal/make/wick.py`
+- C-244 精细士兵：已交，等用户点（94）。`kit.py` 等建模的几件交完再改（D-097）
 - C-245 欧洲型、C-246 美洲型地面车白模重做（Fable）：占 `types_eu_v3.py`、`types_us_v3.py`
 - C-247 欧洲（卡-52）、美洲（AH-64）直升机白模（Fable）：占 `owl_types_v3.py`；C-243 已交，等用户在审查页选（93）
 - C-248 奔袭者照终结者重做（Fable）：占 `horde/runner_v2.py`；C-249 收装甲墙和闸门照片（Sonnet）

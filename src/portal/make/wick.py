@@ -1,7 +1,9 @@
-# 灯芯小队 · 主页精细版（规格单 docs/design/ninth-day/specs/human-units/soldiers-v1.md 第 4.3、9 节，S6，C-237；C-240 加比例开关，上一版存在 wick_v1.py）：亚洲型四人加无人机。
-# 小样阶段：造型到位的灰模和一张上色图，没接主页。和游戏里的 src/art/make/wick-troop.js 是同一支队伍：四个大件（圆弹鼓、斜背长筒、头上一块板、比肩宽的浅色箱）位置和朝向照它。
-# 比例有两套，任务文件后面加 --ratio spec（默认，照规格单第 32 行和游戏版：盔占 1/6、肩高 72%、胯 47.5%、衣摆以下 44%、枪 ×1.15）或 --ratio real（C-237 的真人比例）。
-# 两套总高一样，只有 RATIOS 里的数不同；零件照旧写真人比例的局部坐标，躯干整个往下挪，头、盔、枪在自己的坐标里放大，所以背具、护具、手自己跟着走。选哪套由用户定。
+# 灯芯小队 · 主页精细版（规格单 docs/design/ninth-day/specs/human-units/soldiers-v1.md 第 4.3、9 节，S6，C-237；C-240 加比例开关；C-244 按真人比例精做，上一版存在 wick_v2.py）：亚洲型四人加无人机。
+# 没接主页。和游戏里的 src/art/make/wick-troop.js 是同一支队伍：四个大件（圆弹鼓、斜背长筒、头上一块板、比肩宽的浅色箱）位置和朝向照它。
+# 比例有两套，任务文件后面加 --ratio real（默认，真人比例，用户 12-30 在审查页同意）或 --ratio spec（和游戏版一样的头身比：盔占 1/6、肩高 72%、枪 ×1.15；只留作对比，C-244 的零件没按它调过）。
+# 两套总高一样，只有 RATIOS 里的数不同；零件照旧写真人比例的局部坐标，躯干整个往下挪，头、盔、枪在自己的坐标里放大，所以背具、护具、手自己跟着走。
+# 体量靠装备（C-244，ART-868）：骨架不动，护肩、袖子、裤袋、胸挂和背具加厚；带甲肩宽 0.64 到 0.68 米，头盔连布罩和目镜占总高 12% 到 13%。硬甲和坦克用同一个军绿（rigCn）。
+# 布料：Limb.skin 和 Man.drape 沿身体放样，褶子是算出来的（crease：圆的褶峰、尖的褶谷），只在肘、膝、腰、袖口、裤脚加大，不撒随机的碎三角。
 # 坐标同 kit.py（米；y 上、z 朝前）。人脸朝 +z 时 +x 是他的左手边。机枪和游戏一样在 +x 那一侧。
 # 人是「先摆骨头再长肉」：髋、膝、踝、肩、肘、腕由 ik() 算出来，衣服是一圈圈多边形沿骨头放样（limb、loft），所以改姿势只改 POSE 里的数，不用重捏。
 # 两种用法：stage.py 当普通模型用（build(k)；WICK=tank 时把铁砧也摆进来）；或直接 blender -P wick.py -- 任务.json 出灰模和剪影的格子。
@@ -12,7 +14,8 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
+from mathutils.bvhtree import BVHTree
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,28 +28,36 @@ TAU = math.tau
 # 名字: (颜色表里的名字, 取不到时的色值, 粗糙, 金属, 类别)。cloth 不磨亮棱边，plate 和 metal 磨亮一道很窄的线
 SKIN = {
     'w.cloth': ('uniformOlive', '#52543b', .95, 0, 'plain'), 'w.dark': ('uniformOliveDark', '#363829', .95, 0, 'plain'), 'w.helm': ('helmetOlive', '#7b7e60', .85, 0, 'paint'),
-    'w.plate': ('gunmetal', '#3a3f41', .7, 0, 'paint'), 'w.gun': ('gunmetal', '#2b3033', .5, .35, 'metal'), 'w.boot': ('hullDeep', '#262b28', .85, 0, 'plain'),
+    'w.armor': ('rigCn', '#5c5e42', .78, 0, 'paint'), 'w.web': (None, '#4c4d38', .95, 0, 'plain'), 'w.plate': ('gunmetal', '#3a3f41', .7, 0, 'paint'), 'w.gun': ('gunmetal', '#2b3033', .5, .35, 'metal'), 'w.boot': ('hullDeep', '#262b28', .85, 0, 'plain'),
     'w.white': ('infMedicHelm', '#a19d8f', .85, 0, 'paint'), 'w.face': (None, '#a88468', .8, 0, 'plain'), 'w.hole': ('pitch', '#0d0f10', .9, 0, 'plain'),
-    'w.brass': (None, '#4f4029', .62, .3, 'plain'), 'w.lens': ('glassDark', '#11181c', .1, 0, 'plain'),
+    'w.brass': (None, '#4f4029', .62, .3, 'plain'), 'w.lens': ('glassDark', '#11181c', .1, 0, 'plain'), 'w.skin2': (None, '#8c6a52', .85, 0, 'plain'), 'w.num': ('rigWhite', '#b9b3a4', .8, 0, 'plain'), 'w.read': (None, '#cfc8b4', .8, 0, 'plain'),
 }
 
 # down 躯干（连骨盆、背具）往下挪多少；hip 髋关节在骨盆坐标里的高度；thigh、shin 两节腿骨；hem 衣摆底边；
 # top 盔顶；helm 盔的宽、高、长放大几倍；face 脸放大几倍、eye 眼睛放到多高（贴着盔檐下面）；gun 枪放大几倍；back 头大了以后，挨着后脑的背具往后让多少
 RATIOS = {
-    'real': {'down': 0, 'hip': .93, 'thigh': .42, 'shin': .418, 'hem': .80, 'top': 1.86, 'helm': (1, 1, 1), 'face': 1, 'eye': 1.68, 'gun': 1, 'back': 0},
+    'real': {'down': 0, 'hip': .93, 'thigh': .42, 'shin': .418, 'hem': .80, 'top': 1.892, 'helm': (1.1, 1.2, 1.1), 'face': 1, 'eye': 1.68, 'gun': 1, 'back': 0},
     'spec': {'down': -.09, 'hip': .973, 'thigh': .418, 'shin': .372, 'hem': .90, 'top': 1.95, 'helm': (1.39, 1.48, 1.3), 'face': 1.35, 'eye': 1.69, 'gun': 1.15, 'back': .06},
 }
-RATIO = sys.argv[sys.argv.index('--ratio') + 1] if '--ratio' in sys.argv else 'spec'
+RATIO = sys.argv[sys.argv.index('--ratio') + 1] if '--ratio' in sys.argv else 'real'
 RT = RATIOS[RATIO]
 MISS = []                                                                                   # ik 够不着时差多少米：手脚和胳膊腿脱开就会记在这里
 
 
 def skins(k):
+    K.DUSTY = tuple(dict.fromkeys(K.DUSTY + ('w.boot', 'w.cloth', 'w.dark')))                 # 靴子和裤脚蒙一层浮土，离地 0.36 米以上就没有
     for n, (tok, hx, rough, metal, kind) in SKIN.items():
         K.MAT[n] = (hx if n == 'w.plate' or not tok else k.tokens.get(tok, hx), rough, metal, kind, 'wick.py')
         if not K.MAT[n][0].startswith('#'):
             K.MAT[n] = (hx, *K.MAT[n][1:])
-        k.mats[n] = K.make_material(n, K.MAT[n][0], k.flat, {**k.fine, 'edge': .003})
+        k.mats[n] = K.make_material(n, K.MAT[n][0], k.flat, {**k.fine, 'edge': .003, 'dust': (.03, .36), 'dust_k': .2})
+    # 琥珀灯：tokens.arsLamp（#ffa53e）。通用的 amber 发光强度是 7，曝光以后红绿两路都顶满，琥珀变成柠檬黄；这里压到刚好不顶满，画面上量出来就是这个色
+    m = k.mats['w.amber'] = bpy.data.materials.new('w.amber')
+    if not m.node_tree:
+        m.use_nodes = True
+    b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    c = K.linear(k.tokens.get('arsLamp', '#ffa53e'))
+    b.inputs['Base Color'].default_value, b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value, b.inputs['Roughness'].default_value = (.02, .01, .0, 1), c, .7, 1
 
 
 # ---------- 通用小工具（报告里列了哪些值得挪进 kit.py） ----------
@@ -72,6 +83,26 @@ def loft(k, rings, mat, name='loft', cap=(True, True), bevel=0, smooth=None):
     if cap[1]:
         bm.faces.new(vs[-1])
     return k._obj(name, bm, mat, bevel, smooth=smooth)
+
+
+def crease(x):
+    """一条褶的断面，周期 1：峰是圆的，谷是尖的，像布挤在一起。"""
+    return max(0, math.sin(math.pi * (x % 1))) ** .7 - .62
+
+
+def ramp(x, a, b):
+    t = max(0, min(1, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def table(rows, u):
+    """按第一列查表，中间平滑过渡。"""
+    for p, q in zip(rows, rows[1:]):
+        if u <= q[0]:
+            t = max(0, min(1, (u - p[0]) / max(1e-6, q[0] - p[0])))
+            t = t * .5 + ramp(t, 0, 1) * .5
+            return [a + (b - a) * t for a, b in zip(p[1:], q[1:])]
+    return list(rows[-1][1:])
 
 
 def ik(a, c, l1, l2, pole):
@@ -118,6 +149,27 @@ class Limb:
         p, T, F, X = self.at(u)
         q = lambda: 1 + (rnd.uniform(-jit, jit) if rnd else 0)
         return [p + X * x * m + F * z * m for x, z in oval(w, f, b, n, e) for m in (q(),)]
+
+    def skin(self, k, rows, folds, mat, name, seed=0, n=28, step=.0085, e=2.3):
+        """一层布：rows [(u, 半宽, 前, 后)…] 是没有褶的外形，folds(u, s, a, N, 弯) 给出每一点鼓出多少米。s 沿骨头多少米；a 绕一圈的角度，sin 大于 0 是肘、膝鼓出的那一面；N 一个慢变的噪点；弯 0 直 1 直角。"""
+        u0, u1 = rows[0][0], rows[-1][0]
+        far = lambda u: u * self.l1 if u <= 1 else self.l1 + (u - 1) * self.l2
+        m = max(6, round((far(u1) - far(u0)) / step))
+        bend = min(1, self.d1.angle(self.d2) / 1.5)
+        out = []
+        for j in range(m + 1):
+            q = far(u0) + (far(u1) - far(u0)) * j / m
+            u = q / self.l1 if q <= self.l1 else 1 + (q - self.l1) / self.l2
+            w, f, b = table(rows, u)
+            p, T, F, X = self.at(u)
+            ring = []
+            for i, (x, z) in enumerate(oval(w, f, b, n, e)):
+                a = (i + .5) / n * TAU
+                d = noise.noise(V((math.cos(a) * .9 + seed * 7.3, math.sin(a) * .9, q * 7)))
+                v = X * x + F * z
+                ring.append(p + v + v.normalized() * folds(u, q, a, d, bend))
+            out.append(ring)
+        return loft(k, out, mat, name, smooth=48)
 
     def mat4(self, u):
         """局部坐标：x 外侧轴、y 往上（逆着骨头）、z 朝前（肘、膝那一侧）。"""
@@ -175,6 +227,48 @@ class Man:
             out.append(r)
         return loft(self.k, out, mat, o.get('name', 'body'), o.get('cap', (True, True)))
 
+    def drape(self, M, rows, mat, folds, n=36, step=.01, e=2.5, wide=1, name='cloth', smooth=48):
+        """躯干上的一层布：rows [(y, 半宽, 前, 后)…]，folds(y, a, N) 鼓出多少；a 的 sin 大于 0 是身前。"""
+        y0, y1 = rows[0][0], rows[-1][0]
+        m, out, sd = max(3, round(abs(y1 - y0) / step)), [], self.rnd.uniform(0, 50)
+        for j in range(m + 1):
+            y = y0 + (y1 - y0) * j / m
+            w, f, b = table(rows, y)
+            r = []
+            for i, (x, z) in enumerate(oval(w * wide, f, b, n, e)):
+                a = (i + .5) / n * TAU
+                d = folds(y, a, noise.noise(V((math.cos(a) * 1.1 + sd, math.sin(a) * 1.1, y * 6))))
+                h = math.hypot(x, z)
+                r.append(M @ V((x * (1 + d / h), y, z * (1 + d / h))))
+            out.append(r)
+        return loft(self.k, out, mat, name, smooth=smooth)
+
+    def stencil(self, o, M, text, h, mat='w.num', lift=.0022):
+        """白漆编号贴在任何曲面上：M 的 x 向右、y 向上、z 朝外，字从外面投到零件 o 上。字形是通用的漏板数字。"""
+        k = self.k
+        base = K.P(k.parts[k.now][1])
+        tree = BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons])
+        out = M.to_3x3() @ V((0, 0, 1))
+        bm = bmesh.new()
+        x0 = -(len(text) * .71 - .15) / 2
+        for i, ch in enumerate(text):
+            for t in k.glyphs[int(ch)]:
+                bm.faces.new([bm.verts.new(((x0 + i * .71 + a) * h, (b - .5) * h, 0)) for a, b in t])
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=3, use_grid_fill=True)
+        lost = set()
+        for v in bm.verts:
+            p = M @ v.co
+            hit, nor, *_ = tree.ray_cast(K.P(p + out * .25) - base, K.P(-out), .6)
+            if hit is None:
+                lost.add(v)
+                continue
+            q = hit + base
+            v.co = V((q.x, q.z, -q.y)) + out * lift
+        if lost:
+            bmesh.ops.delete(bm, geom=list(lost), context='VERTS')
+        return k._obj('number', bm, mat, 0, smooth=80)
+
     def strap(self, M, pts, core, w, t, mat, name='strap'):
         """一条带子：pts 是走的路，core 是它绕着的那根轴上的点（决定哪一面朝外），宽 w 厚 t。"""
         p = [M @ V(q) for q in pts]
@@ -218,125 +312,181 @@ class Man:
         pole = self.T.to_3x3() @ V(pole)
         b, c = ik(a, V(wrist), .285, .262, pole)
         L = Limb(a, b, c, pole)
-        g, j = 1 + (w - 1) * .6, .035
-        R = lambda u, x, f, q=None: L.ring(u, x * g, f * g, (q or f) * g, 8, 2.5, j, self.rnd)
-        loft(k, [R(-.17, .026, .028), R(-.12, .055, .056), R(0, .073, .073), R(.18, .074, .075), R(.42, .066, .068), R(.5, .07, .071), R(.6, .062, .063), R(.8, .063, .06), R(.9, .057, .062, .056), R(1.0, .058, .064, .05), R(1.1, .061, .058, .058), R(1.28, .058, .054), R(1.42, .061, .056), R(1.62, .05, .047), R(1.78, .046, .044), R(1.86, .049, .047), R(1.95, .038, .036)], 'w.cloth', 'sleeve')
-        loft(k, [L.ring(u, r, r, r, 8, 2.4) for u, r in ((1.83, .043), (1.85, .046), (2.02, .037), (2.04, .034))], 'w.boot', 'cuff')
-        # 肩头一块护板：有厚度，盖住肩头外侧；只有这一层，不叠甲
-        M = L.mat4(.12)
+        g = 1 + (w - 1) * .6
+        rows = [(u, x * g, f * g, (q[0] if q else f) * g) for u, x, f, *q in ((-.17, .03, .03), (-.1, .062, .062), (.02, .082, .082), (.2, .084, .086), (.45, .078, .08), (.72, .072, .07), (.9, .068, .072, .068), (1.0, .068, .074, .06), (1.12, .07, .068, .07), (1.35, .068, .064), (1.6, .062, .058), (1.76, .058, .056), (1.84, .056, .054), (1.9, .042, .04))]
+
+        def folds(u, q, a, N, bend):
+            inn = max(0, -math.sin(a))
+            d = math.exp(-((u - 1) / .24) ** 2) * inn * bend * .02 * crease(q / .042 + N * .5)          # 肘窝挤出来的几道横褶
+            d += .013 * ramp(u, .1, .3) * (1 - ramp(u, 1.45, 1.6)) * (1 - .6 * inn) * crease(q / .125 + a / TAU + N * .8)      # 大臂、小臂上斜着绕的长褶
+            return d + .009 * (.65 + .6 * math.sin(a + 2)) * ramp(u, 1.45, 1.65) * (1 - ramp(u, 1.8, 1.86)) * crease(q / .056 + .5 * math.sin(a + 1) + N * 1.2)      # 袖口堆起来的褶
+        L.skin(k, rows, folds, 'w.cloth', 'sleeve', self.rnd.random())
+        loft(k, [L.ring(u, r, r, r, 16, 2.3) for u, r in ((1.8, .046), (1.815, .052), (1.9, .05), (1.99, .043), (2.02, .041), (2.03, .036))], 'w.boot', 'cuff', smooth=40)
+        self.belt(L, 1.9, .05, .05, .02, 'w.dark', 'cuff.strap')
+        # 护肩：一块扣住肩头的厚壳，下面接一块盖住大臂的护板；和坦克同一个军绿，看得见板边
         o = self.T.to_3x3() @ V((s, 0, 0))
-        M = frame(L.at(.1)[0], o - L.at(.1)[1] * o.dot(L.at(.1)[1]), -L.at(.1)[1])
-        prof = [(-.062, .058), (.062, .058), (.07, .0), (.05, -.085), (-.05, -.085), (-.07, .0)]
-        self.wedge(M, [(x * 1.02, y, .068 * g - abs(x) * .42) for x, y in prof] + [(x * 1.02, y, .088 * g - abs(x) * .36) for x, y in prof] + [(x * .8, .04, .092 * g) for x in (-.04, .04)] + [(x * .8, -.06, .09 * g) for x in (-.04, .04)] + [(x, .088, .03) for x in (-.04, .04)] + [(x, .074, .02) for x in (-.04, .04)], 'w.plate', .012, 'shoulder')
-        # 肘垫
+        T = L.at(.1)[1]
+        M = frame(L.at(.1)[0], o - T * o.dot(T), -T)
+        cap = [(-.092, .05), (-.056, .108), (.056, .108), (.092, .05), (.096, -.035), (.068, -.078), (-.068, -.078), (-.096, -.035)]
+        out = lambda x, y, d: d - abs(x) * .42 - max(0, y - .03) * .75
+        self.wedge(M, [(x, y, out(x, y, .055)) for x, y in cap] + [(x * .98, y, out(x, y, .14)) for x, y in cap] + [(x * .62, y, out(x * .62, y, .147)) for x, y in ((-.07, .045), (.07, .045), (.066, -.05), (-.066, -.05))], 'w.armor', .014, 'shoulder')
+        low = [(-.066, -.06), (.066, -.06), (.06, -.14), (.036, -.172), (-.036, -.172), (-.06, -.14)]
+        self.wedge(M, [(x, y, .05 * g - abs(x) * .4) for x, y in low] + [(x, y, .136 * g - abs(x) * .4) for x, y in low], 'w.armor', .012, 'shoulder.low')
+        self.belt(L, .52, .087 * g, .087 * g, .026, 'w.dark', 'shoulder.strap')
+        # 肘垫：外壳加一圈带子
         M = L.mat4(1.0)
-        self.wedge(M, [(x, y, z) for x, y, z in ((-.034, .036, .035), (.034, .036, .035), (-.04, 0, .045), (.04, 0, .045), (-.032, -.036, .035), (.032, -.036, .035), (-.022, .02, .072), (.022, .02, .072), (-.022, -.02, .072), (.022, -.02, .072))], 'w.plate', .008, 'elbow')
+        self.wedge(M, [(x, y, z) for x, y, z in ((-.042, .05, .046), (.042, .05, .046), (-.052, 0, .054), (.052, 0, .054), (-.04, -.052, .046), (.04, -.052, .046), (-.034, .044, .075), (.034, .044, .075), (-.042, 0, .084), (.042, 0, .084), (-.032, -.046, .075), (.032, -.046, .075), (-.018, .014, .096), (.018, .014, .096), (-.018, -.018, .096), (.018, -.018, .096))], 'w.plate', .01, 'elbow')
+        for u in (.86, 1.16):
+            self.belt(L, u, .073, .075, .022, 'w.dark', 'elbow.strap')
         return L
 
-    def leg(self, s, foot, toe, pole=(0, 0, 1), heel=0):
-        """foot：脚踝在地上的位置 (x, z)；toe：脚尖外撇多少弧度；heel：脚跟抬起。"""
+    def belt(self, L, u, x, f, h, mat, name, t=.006, q=None):
+        """肢体上的一圈带子：宽 h 米，厚 t。"""
+        d = h / 2 / (L.l1 if u < 1 else L.l2)
+        q = q or f
+        return loft(self.k, [L.ring(u + a * d, x + b, f + b, q + b, 20, 2.3) for a, b in ((-1, -.012), (-1, t), (1, t), (1, -.012))], mat, name, smooth=40)
+
+    def leg(self, s, foot, toe, pole=(0, 0, 1), heel=0, tilt=0):
+        """foot：脚踝在地上的位置 (x, z)；toe：脚尖外撇多少弧度；heel：脚踝比平站高多少；tilt：脚掌往前翻多少弧度（跪姿的后脚）。"""
         k, w = self.k, 1 + (self.wide - 1) * .5
         a = self.P @ V((s * .098 * w, RT['hip'], 0))
         an = self.G @ V((foot[0], .105 + heel, foot[1]))
         fwd = self.G.to_3x3() @ V((math.sin(toe), 0, math.cos(toe)))
         b, c = ik(a, an, RT['thigh'], RT['shin'], fwd + self.G.to_3x3() @ V((s * .12, 0, 0)))
         L = Limb(a, b, c, fwd, .12)
-        j = .03
-        R = lambda u, x, f, q: L.ring(u, x * w, f * w, q * w, 8, 2.5, j, self.rnd)
-        loft(k, [R(-.05, .098, .1, .115), R(.15, .1, .102, .112), R(.4, .092, .1, .098), R(.52, .094, .1, .1), R(.62, .086, .09, .088), R(.84, .078, .08, .076), R(.93, .08, .078, .074), R(1.02, .074, .078, .062), R(1.1, .077, .07, .078), R(1.24, .076, .066, .09), R(1.38, .075, .064, .088), R(1.5, .078, .072, .086), R(1.57, .082, .078, .088), R(1.63, .07, .066, .074), R(1.66, .055, .055, .06)], 'w.cloth', 'trouser')
-        loft(k, [L.ring(u, x, f, q, 8, 2.4) for u, x, f, q in ((1.58, .062, .062, .07), (1.6, .069, .068, .077), (1.68, .068, .066, .075), (1.8, .062, .064, .067), (1.95, .06, .068, .064), (2.08, .054, .064, .058))], 'w.boot', 'boot.shaft')
-        for u in (1.68, 1.8):
-            loft(k, [L.ring(u + d, x, x, x * 1.06, 8, 2.4) for d, x in ((-.018, .064), (-.016, .073 if u < 1.7 else .068), (.016, .073 if u < 1.7 else .068), (.018, .062))], 'w.dark', 'boot.strap')
-        # 脚：底是一块厚胶底，鞋面三段，前头一块护头
-        F = Matrix.Translation(self.G @ V((foot[0], heel, foot[1]))) @ frame((0, 0, 0), fwd, (0, 1, 0)).to_3x3().to_4x4()
-        if heel:
-            F = F @ Matrix.Rotation(min(.9, heel * 5), 4, 'X')
-        sole = [(-.038, -.085), (.038, -.085), (.045, -.03), (.043, .06), (.054, .125), (.045, .19), (.018, .212), (-.02, .212), (-.045, .19), (-.052, .125), (-.043, .06), (-.045, -.03)]
-        self.prism(F, [(x, 0, z) for x, z in sole], (0, .028, 0), 'w.hole', .01, 'sole')
-        rg = lambda z, hw, y, t: [F @ V(p) for p in ((-hw, .026, z), (hw, .026, z), (hw * 1.0, y * .55, z), (hw * t, y, z), (-hw * t, y, z), (-hw * 1.0, y * .55, z))]
-        loft(k, [rg(-.082, .032, .1, .7), rg(-.055, .042, .15, .75), rg(.03, .044, .15, .72), rg(.075, .044, .112, .66), rg(.125, .05, .086, .62), rg(.18, .044, .072, .6), rg(.205, .024, .052, .6)], 'w.boot', 'boot')
+        rows = [(u, x * w, f * w, q * w) for u, x, f, q in ((-.06, .1, .1, .115), (.1, .112, .112, .124), (.3, .11, .114, .118), (.55, .102, .106, .106), (.8, .092, .094, .09), (.95, .088, .092, .078), (1.05, .086, .09, .078), (1.2, .09, .078, .1), (1.36, .092, .08, .104), (1.5, .096, .088, .104), (1.58, .092, .086, .098), (1.64, .072, .068, .074), (1.68, .058, .056, .06))]
+
+        def folds(u, q, a, N, bend):
+            back = max(0, -math.sin(a))
+            d = math.exp(-((u - 1) / .2) ** 2) * back * (.35 + bend) * .02 * crease(q / .05 + N * .5)       # 膝窝
+            d += .02 * ramp(u, .02, .2) * (1 - ramp(u, .72, .86)) * crease(q / .17 - s * a / TAU + N * .8)                # 大腿：从裆往外斜下来的长褶
+            d += .009 * ramp(u, 1.12, 1.24) * (1 - ramp(u, 1.36, 1.46)) * crease(q / .12 + s * a / TAU + N * .7)
+            return d + .015 * (.6 + .5 * math.sin(a - 1)) * ramp(u, 1.3, 1.46) * (1 - ramp(u, 1.58, 1.64)) * crease(q / .085 + .55 * math.sin(a + 1) + N * 1.3)      # 裤脚塞进靴子，堆两道
+        L.skin(k, rows, folds, 'w.cloth', 'trouser', self.rnd.random(), 32, .0095)
+        loft(k, [L.ring(u, x, f, q, 20, 2.3) for u, x, f, q in ((1.58, .064, .064, .072), (1.59, .073, .073, .081), (1.64, .074, .073, .081), (1.72, .069, .07, .074), (1.86, .064, .07, .068), (1.97, .061, .072, .066), (2.08, .056, .068, .062))], 'w.boot', 'boot.shaft', smooth=40)
+        self.belt(L, 1.63, .073, .072, .026, 'w.dark', 'boot.strap', q=.08)
+        # 靴子：厚胶底分前掌和后跟，鞋面圆的，前头一块护头
+        F = Matrix.Translation(an) @ frame((0, 0, 0), fwd, (0, 1, 0)).to_3x3().to_4x4() @ Matrix.Rotation(tilt, 4, 'X') @ Matrix.Translation((0, -.105, 0))
+        self.prism(F, [(x, 0, z) for x, z in ((-.046, .02), (.046, .02), (.049, .07), (.059, .13), (.052, .195), (.022, .222), (-.024, .222), (-.05, .195), (-.057, .13), (-.049, .07))], (0, .034, 0), 'w.hole', .012, 'sole')
+        self.prism(F, [(x, 0, z) for x, z in ((-.036, -.094), (.036, -.094), (.046, -.07), (.045, .0), (-.045, .0), (-.046, -.07))], (0, .038, 0), 'w.hole', .012, 'sole.heel')
+        self.prism(F, [(x, .02, z) for x, z in ((-.04, -.085), (.04, -.085), (.044, .06), (.05, .13), (-.05, .13), (-.044, .06))], (0, .02, 0), 'w.hole', 0, 'sole.mid')
+
+        def sec(z, hw, y):
+            return [F @ V((hw * math.copysign(abs(math.cos(t)) ** .75, math.cos(t)), .034 + (y - .034) * max(0, math.sin(t)) ** .8, z)) for t in (i / 13 * math.pi for i in range(14))]
+        loft(k, [sec(-.092, .03, .085), sec(-.086, .04, .12), sec(-.05, .05, .15), (sec(.02, .05, .155)), sec(.06, .05, .13), sec(.1, .053, .105), sec(.14, .055, .092)], 'w.boot', 'boot', smooth=45)
+        loft(k, [sec(.128, .058, .098), sec(.134, .06, .102), sec(.175, .055, .092), sec(.205, .04, .074), sec(.22, .022, .055)], 'w.plate', 'boot.toe', smooth=45)
         # 护膝：外面一块带折面的厚板，上下两条带子
         M = L.mat4(1.0)
-        out = [(-.042, .078), (.042, .078), (.056, .02), (.048, -.06), (.026, -.095), (-.026, -.095), (-.048, -.06), (-.056, .02)]
-        self.wedge(M, [(x * w, y, .066 * w - abs(x) * .5 - (.012 if y < -.06 else 0)) for x, y in out] + [(x * w, y, .09 * w - abs(x) * .5 - (.012 if y < -.06 else 0)) for x, y in out] + [(x * w, y, .103 * w) for x in (-.022, .022) for y in (.05, -.03)], 'w.plate', .016, 'knee')
-        for u in (.88, 1.17):
-            loft(k, [L.ring(u + d, x * w, x * w, (x + .004) * w, 8, 2.5) for d, x in ((-.03, .078), (-.028, .086), (.028, .084), (.03, .076))], 'w.dark', 'knee.strap')
-        # 大腿外侧的裤袋
-        M = L.mat4(.5)
+        out = [(-.05, .088), (.05, .088), (.068, .025), (.06, -.07), (.034, -.115), (-.034, -.115), (-.06, -.07), (-.068, .025)]
+        sink = .016 * min(1, L.d1.angle(L.d2) / 1.5)                                        # 弯着的膝盖布面往里收，护膝跟着贴进去
+        dip = lambda x, y: abs(x) * .5 + (.014 if y < -.08 else 0) + sink
+        self.wedge(M, [(x * .9 * w, y * .9, .02 * w - dip(x, y)) for x, y in out] + [(x * w, y, .106 * w - dip(x, y)) for x, y in out] + [(x * w, y, .122 * w - sink) for x in (-.028, .028) for y in (.052, -.04)], 'w.plate', .016, 'knee')
+        for u in (.84, 1.22):
+            self.belt(L, u, .092 * w, .094 * w, .034, 'w.dark', 'knee.strap', q=.1 * w)
+        # 大腿外侧的裤袋：鼓的一只大袋，盖子压着
         o = self.P.to_3x3() @ V((s, 0, 0))
-        p, T, *_ = L.at(.5)
+        p, T, *_ = L.at(.46)
         M = frame(p, o - T * o.dot(T), -T)
-        self.wedge(M, [(x, y, z) for x in (-.062, .062) for y, z in ((.08, .085 * w), (.075, .112 * w), (-.075, .085 * w), (-.07, .122 * w))], 'w.cloth', .014, 'pocket')
-        self.wedge(M, [(x, y, z) for x in (-.066, .066) for y, z in ((.09, .085 * w), (.088, .116 * w), (.035, .112 * w), (.035, .126 * w))], 'w.cloth', .01, 'flap')
+        self.wedge(M, [(x * a, y, z * w) for a in S for x, y, z in ((.07, .085, .088), (.066, .07, .134), (.078, -.09, .086), (.07, -.085, .15), (.05, -.1, .1))], 'w.cloth', .02, 'pocket')
+        self.wedge(M, [(x * a, y, z * w) for a in S for x, y, z in ((.076, .1, .09), (.074, .097, .128), (.078, .03, .12), (.076, .028, .154))], 'w.dark', .014, 'flap')
         return L
 
     # ---------- 躯干和头 ----------
-    def torso(self):
+    def torso(self, hip=True):
         k, T, P, w = self.k, self.T, self.P, self.wide
         h = lambda y: .97 - (.97 - y) * (.97 - RT['hem']) / .17
-        self.rings(P, [(h(.80), .15, .1, .115), (h(.84), .18, .125, .14), (h(.9), .182, .128, .14), (.97, .17, .12, .125), (1.02, .158, .112, .11)], 'w.cloth', 12, 2.6, .018, wide=w, name='skirt')
-        self.rings(T, [(1.0, .155, .108, .105), (1.12, .165, .115, .112), (1.26, .185, .128, .125), (1.37, .192, .122, .13), (1.43, .172, .1, .115), (1.475, .105, .068, .09), (1.51, .07, .058, .07)], 'w.cloth', 12, 2.6, .015, wide=w, name='jacket')
-        # 防弹背心：深一档的布，比上衣鼓出一圈；领口斜着收
-        self.rings(T, [(1.045, .165, .12, .118), (1.05, .176, .132, .128), (1.2, .188, .146, .14), (1.33, .186, .15, .146), (1.395, .155, .14, .138), (1.4, .14, .125, .125)], 'w.dark', 12, 3.0, 0, wide=w, name='vest')
+        pleat = lambda y, a, N: .008 * crease(a / TAU * 9 + N * 1.1) * ramp(y, 1.0, .9)                 # 衣摆的竖褶，少而大
+        self.drape(P, [(h(.79), .176, .128, .14), (h(.84), .186, .138, .15), (h(.9), .185, .134, .146), (.97, .172, .122, .128), (1.02, .16, .114, .112)], 'w.cloth', pleat, wide=w, name='skirt')
+        self.drape(T, [(1.0, .158, .11, .107), (1.12, .168, .117, .114), (1.26, .188, .13, .127), (1.37, .194, .124, .132), (1.43, .174, .102, .117), (1.475, .115, .076, .096), (1.51, .078, .064, .076)], 'w.cloth', lambda y, a, N: .008 * crease(y / .06 + .4 * math.sin(a * 2) + N) * (1 - ramp(y, 1.3, 1.4)), wide=w, name='jacket')
+        # 防弹背心：深一档的布，比上衣厚出一圈；两侧各一块侧甲
+        self.rings(T, [(1.04, .168, .128, .125), (1.046, .186, .148, .142), (1.2, .2, .165, .155), (1.33, .196, .168, .16), (1.4, .16, .155, .15), (1.41, .142, .138, .135)], 'w.dark', 20, 3.0, 0, wide=w, name='vest')
         for s in S:
-            self.strap(T, [(s * .08, 1.36, .137), (s * .086, 1.425, .122), (s * .09, 1.482, .055), (s * .09, 1.492, -.01), (s * .09, 1.462, -.085), (s * .085, 1.38, -.138)], (s * .085, 1.36, 0), .044, .018, 'w.dark', 'yoke')
-        # 胸前一块厚板：看得见板边，中间一道横缝
-        z = lambda y: .158 + .02 * (1.3 - y) / .1 * .35
-        pts = [(-.105 * w, 1.205), (.105 * w, 1.205), (.128 * w, 1.24), (.124 * w, 1.335), (.082 * w, 1.398), (-.082 * w, 1.398), (-.124 * w, 1.335), (-.128 * w, 1.24)]
-        k.plate([T @ V((x, y, z(y) + .03)) for x, y in pts], T.to_3x3() @ V((0, 0, -.045)), 'w.plate', .016, [(T @ V((-.2, 1.318, z(1.318) + .03)), T @ V((.2, 1.318, z(1.318) + .03)))], .007, 'w.hole', .012, 'chest')
-        # 弹匣袋三只、腰带、两侧的包
+            self.wedge(T, [(s * x * w, y, z) for x, y, z in ((.185, 1.07, -.085), (.185, 1.07, .085), (.19, 1.25, -.08), (.19, 1.25, .08), (.216, 1.085, -.075), (.216, 1.085, .075), (.222, 1.235, -.07), (.222, 1.235, .07))], 'w.dark', .016, 'side.plate')
+            self.strap(T, [(s * .088, 1.36, .162), (s * .094, 1.43, .142), (s * .098, 1.494, .06), (s * .098, 1.504, -.01), (s * .098, 1.474, -.095), (s * .092, 1.38, -.158)], (s * .092, 1.36, 0), .058, .026, 'w.dark', 'yoke')
+        # 胸前一块厚板：和坦克同一个军绿，看得见板边，中间一道横缝
+        z = lambda y: .18 + .007 * (1.3 - y) / .1
+        pts = [(-.112 * w, 1.2), (.112 * w, 1.2), (.136 * w, 1.235), (.132 * w, 1.34), (.088 * w, 1.408), (-.088 * w, 1.408), (-.132 * w, 1.34), (-.136 * w, 1.235)]
+        self.chest = k.plate([T @ V((x, y, z(y) + .034)) for x, y in pts], T.to_3x3() @ V((0, 0, -.06)), 'w.armor', .02, [(T @ V((-.2, 1.325, z(1.325) + .034)), T @ V((.2, 1.325, z(1.325) + .034)))], .008, 'w.hole', .014, 'chest')
+        # 三只弹匣袋：露出弹匣底，盖带压着
         for i in (-1, 0, 1):
-            M = T @ Matrix.Translation((i * .088 * w, 1.12, .142 - abs(i) * .012)) @ Matrix.Rotation(i * .28, 4, 'Y') @ Matrix.Rotation(-.04, 4, 'X')
-            self.box(M, (0, 0, .024), (.074, .135, .05), 'w.dark', .014, name='pouch')
-            self.wedge(M, [(x, y, q) for x in (-.039, .039) for y, q in ((.073, -.004), (.076, .046), (.022, .0), (.018, .056), (.03, .058))], 'w.dark', .008, 'pouch.flap')
-        self.rings(P, [(.978, .172, .124, .124), (.98, .18, .131, .131), (1.026, .176, .127, .127), (1.028, .168, .12, .12)], 'w.boot', 12, 2.7, 0, wide=w, name='belt')
-        self.box(P, (0, 1.003, .134), (.06, .052, .018), 'w.plate', .01, name='buckle')
-        for s, a, h, d in ((1, .35, .13, .07), (1, -.75, .15, .085), (-1, .2, .12, .06), (-1, -.8, .13, .08)):
-            M = P @ Matrix.Rotation(s * (math.pi / 2 - a), 4, 'Y') @ Matrix.Translation((0, .955, (.172 * w if abs(a) < .5 else .158)))
-            self.box(M, (0, -.01, d / 2), (.095, h, d), 'w.dark', .016, .96, name='belt.pouch')
-            self.box(M, (0, h / 2 - .035, d / 2 + .004), (.102, .045, d + .008), 'w.dark', .012, name='belt.flap')
+            M = T @ Matrix.Translation((i * .094 * w, 1.115, .162 - abs(i) * .014)) @ Matrix.Rotation(i * .3, 4, 'Y') @ Matrix.Rotation(-.04, 4, 'X')
+            self.box(M, (0, -.005, .034), (.082, .14, .068), 'w.dark', .018, name='pouch')
+            self.box(M, (0, .074, .034), (.058, .04, .04), 'w.plate', .01, name='pouch.mag')
+            self.wedge(M, [(x, y, q) for x in (-.021, .021) for y, q in ((.098, .0), (.1, .062), (.02, .066), (.02, .076), (.095, .072))], 'w.web', .006, 'pouch.flap')
+        self.rings(P, [(.968, .178, .13, .13), (.972, .19, .141, .141), (1.026, .186, .137, .137), (1.03, .174, .125, .125)], 'w.boot', 24, 2.6, 0, wide=w, name='belt')
+        self.box(P, (0, 1.0, .144), (.066, .05, .02), 'w.plate', .012, name='buckle')
+        for s, a, hh, d, bw in ((1, .3, .15, .085, .1), (-1, .15, .13, .075, .11), (-1, -.95, .16, .09, .12)):
+            if a == .3 and not hip:
+                continue
+            M = P @ Matrix.Rotation(s * (math.pi / 2 - a), 4, 'Y') @ Matrix.Translation((0, .945, (.182 * w if abs(a) < .5 else .16)))
+            self.box(M, (0, -.01, d / 2), (bw, hh, d), 'w.dark', .02, .95, name='belt.pouch')
+            self.box(M, (0, hh / 2 - .035, d / 2 + .005), (bw + .008, .052, d + .01), 'w.dark', .014, name='belt.flap')
+            self.box(M, (0, hh / 2 - .065, d + .012), (.022, .06, .008), 'w.web', .004, name='belt.tab')
+        # 水壶：左后腰，扁圆的一只，布套托着，盖子有链
+        M = P @ Matrix.Rotation(math.pi / 2 + .85, 4, 'Y') @ Matrix.Translation((0, .93, .165))
+        loft(k, [[M @ V((x, y, zz + .05)) for x, zz in oval(a, b, b * .8, 20, 2.3)] for y, a, b in ((-.09, .045, .03), (-.08, .062, .044), (.04, .066, .046), (.062, .05, .036), (.075, .022, .02))], 'w.web', 'canteen', smooth=50)
+        self.lathe(M, (0, .07, .05), (0, 1, 0), [(.021, 0), (.024, .005), (.024, .028), (.02, .033)], 'w.boot', 14, 30, name='canteen.cap')
+        loft(k, [[M @ V((x, y, zz + .05)) for x, zz in oval(.071, .051, .042, 20, 2.3)] for y in (-.03, .0)], 'w.dark', 'canteen.strap', smooth=50)
         # 立领、脖套
-        self.rings(T, [(1.455, .1, .082, .1), (1.505, .096, .09, .096), (1.55, .086, .086, .088), (1.552, .07, .07, .07)], 'w.cloth', 10, 2.3, .02, name='collar')
+        self.drape(T, [(1.455, .112, .092, .108), (1.505, .104, .097, .102), (1.55, .092, .092, .094), (1.556, .07, .07, .07)], 'w.cloth', lambda y, a, N: .005 * crease(y / .035 + .5 * math.sin(a) + N), n=24, e=2.2, name='collar')
 
-    def head(self, helm='w.helm'):
+    def head(self, helm='w.helm', phones=False):
         k, H = self.k, self.HF
-        self.rings(H, [(1.46, .066, .062, .07, -.005), (1.53, .061, .064, .066), (1.555, .05, .092, .062), (1.578, .056, .103, .07), (1.612, .069, .102, .085), (1.638, .073, .102, .092), (1.646, .068, .094, .088)], 'w.dark', 10, 2.3, .01, name='gaiter')      # 脖套拉到鼻尖，上面露出鼻梁、眼睛和眉骨（ART-863）
-        self.rings(H, [(1.63, .068, .092, .088), (1.68, .074, .092, .096), (1.72, .076, .098, .1), (1.76, .07, .09, .09)], 'w.face', 10, 2.3, name='face')
-        self.wedge(H, [(-.012, 1.64, .1), (.012, 1.64, .1), (0, 1.642, .122), (-.008, 1.695, .092), (.008, 1.695, .092), (0, 1.69, .102)], 'w.face', 0, 'nose')
-        self.wedge(H, [(x, y, z) for x in (-.017, .017) for y, z in ((1.59, .1), (1.64, .1), (1.636, .118))] + [(0, 1.634, .128), (0, 1.6, .116)], 'w.dark', 0, 'gaiter.nose')
+        wr = lambda y, a, N: .005 * crease(y / .032 + .5 * math.sin(a + 1) + N * .8) * (1 - ramp(y, 1.57, 1.6))
+        out = []
+        for y, w, f, b, dz in ((1.46, .07, .066, .074, -.005), (1.5, .064, .064, .07, 0), (1.53, .062, .066, .068, 0), (1.55, .054, .086, .064, 0), (1.575, .057, .102, .07, 0), (1.612, .069, .101, .085, 0), (1.636, .073, .1, .092, 0), (1.645, .069, .094, .088, 0)):
+            out.append([H @ V((x, y, z + dz)) for x, z in oval(w, f, b, 24, 2.15)])
+        loft(k, out, 'w.dark', 'gaiter', smooth=50)                                          # 脖套拉到鼻尖，上面露出鼻梁、眼睛和眉骨（ART-863）
+        loft(k, [[H @ V((x, y, z)) for x, z in oval(w, f, b, 24, 2.15)] for y, w, f, b in ((1.63, .068, .093, .088), (1.655, .072, .094, .092), (1.672, .073, .088, .095), (1.69, .074, .09, .097), (1.705, .075, .097, .099), (1.76, .07, .09, .09))], 'w.face', 'face', smooth=60)
+        loft(k, [[H @ V((x * a, y, z)) for x, z in ((-1, .088), (-.45, d), (.45, d), (1, .088))] for y, a, d in ((1.622, .019, .124), (1.64, .018, .124), (1.665, .012, .112), (1.695, .011, .1))], 'w.face', 'nose', smooth=60)
+        self.wedge(H, [(x, y, z) for x in (-.02, .02) for y, z in ((1.59, .098), (1.642, .098), (1.638, .124))] + [(x, 1.636, .132) for x in (-.009, .009)] + [(0, 1.6, .118)], 'w.dark', .006, 'gaiter.nose')
         for s in S:
-            self.wedge(H, [(s * x, y, z) for x, y, z in ((.017, 1.677, .096), (.046, 1.675, .085), (.046, 1.685, .086), (.017, 1.687, .097), (.03, 1.68, .08))], 'w.hole', 0, 'eye')
-            self.wedge(H, [(s * x, y, z) for x, y, z in ((.008, 1.69, .096), (.056, 1.69, .08), (.054, 1.712, .088), (.01, 1.712, .102), (.03, 1.698, .101))], 'w.face', 0, 'brow')
-        # 圆盔带一圈窄檐：前高后低，两侧盖住耳朵
-        H = self.HH
-        def R(w, f, b, yf, ys, yb):
+            self.wedge(H, [(s * x, y, z) for x, y, z in ((.018, 1.678, .09), (.032, 1.673, .09), (.05, 1.677, .078), (.048, 1.684, .08), (.032, 1.688, .092), (.018, 1.684, .094))], 'w.read', 0, 'eye.white')
+            self.wedge(H, [(s * x, y, z) for x, y, z in ((.026, 1.674, .0915), (.039, 1.674, .088), (.026, 1.688, .0935), (.039, 1.688, .09), (.0325, 1.681, .0945))], 'w.hole', 0, 'eye')
+            self.wedge(H, [(s * x, y, z) for x, y, z in ((.012, 1.687, .092), (.056, 1.683, .076), (.056, 1.692, .082), (.012, 1.695, .104), (.034, 1.6955, .1))], 'w.skin2', 0, 'lid')      # 上眼皮压着，累的
+            self.wedge(H, [(s * x, y, z) for x, y, z in ((.012, 1.697, .098), (.056, 1.698, .082), (.054, 1.706, .086), (.012, 1.706, .104), (.034, 1.71, .102))], 'w.hole', 0, 'brow')
+        # 圆盔带一圈窄檐：前高后低，两侧盖住耳朵；外面一层布罩，罩子上一圈松紧带，目镜推在盔前
+        H, n = self.HH, 36
+
+        def R(w, f, b, yf, ys, yb, fold=0):
             out = []
-            for x, z in oval(w, f, b, 12, 2.25):
+            for i, (x, z) in enumerate(oval(w, f, b, n, 2.12)):
                 t = z / (f if z > 0 else b)
                 y = ys + ((yf - ys) * max(0, (t - .15) / .85) if t > 0 else (yb - ys) * -t)
-                out.append(H @ V((x, y, z)))
+                a = (i + .5) / n * TAU
+                d = 1 + fold * crease(a / TAU * 7 + 1.5 * noise.noise(V((math.cos(a), math.sin(a), y * 9))))
+                out.append(H @ V((x * d, y, z * d)))
             return out
-        loft(k, [R(.098, .112, .115, 1.73, 1.69, 1.668), R(.119, .148, .136, 1.719, 1.676, 1.652), R(.121, .15, .138, 1.73, 1.688, 1.663), R(.114, .13, .132, 1.742, 1.708, 1.686), R(.114, .128, .133, 1.775, 1.765, 1.75), R(.1, .11, .118, 1.822, 1.82, 1.812), R(.066, .072, .08, 1.852, 1.852, 1.848), R(.025, .028, .03, 1.86, 1.86, 1.859)], helm, 'helmet', (False, True), .007)
+        loft(k, [R(.1, .114, .117, 1.727, 1.686, 1.66), R(.119, .147, .136, 1.717, 1.672, 1.648), R(.1225, .152, .14, 1.721, 1.677, 1.652), R(.1215, .15, .138, 1.731, 1.688, 1.663)], 'w.dark', 'helmet.rim', (False, False), smooth=40)
+        shell = loft(k, [R(.121, .1495, .1375, 1.73, 1.687, 1.662), R(.1205, .143, .137, 1.739, 1.698, 1.674, .012), R(.1175, .134, .1355, 1.752, 1.718, 1.698, .022), R(.1165, .131, .135, 1.782, 1.76, 1.748, .024), R(.111, .124, .129, 1.808, 1.797, 1.788, .026), R(.097, .108, .114, 1.832, 1.828, 1.822, .02), R(.072, .08, .086, 1.85, 1.849, 1.846, .02), R(.038, .042, .045, 1.859, 1.859, 1.858, .01), R(.008, .008, .009, 1.861, 1.861, 1.861)], helm, 'helmet', (False, True), smooth=55)
         loft(k, [R(.1, .114, .117, 1.727, 1.686, 1.664), R(.095, .108, .11, 1.77, 1.75, 1.74)], 'w.hole', 'helmet.in', (False, True))
-        for s in S:                                                                         # 侧面导轨、下颌带
-            self.wedge(H, [(s * x, y, z) for x in (.108, .124) for y, z in ((1.732, .045), (1.752, .045), (1.72, -.06), (1.745, -.06))], 'w.plate', .006, 'rail')
-            self.strap(self.HF, [(s * .092, 1.70, .02), (s * .083, 1.63, .035), (s * .058, 1.575, .07), (0, 1.553, .085)], (0, 1.62, 0), .016, .006, 'w.boot', 'chin')
-        self.box(H, (0, 1.735, -.142), (.075, .05, .03), 'w.plate', .01, name='helm.box')
-        self.box(H, (.093, 1.79, .085), (.036, .034, .05), 'w.plate', .008, name='helm.lamp')
-        self.box(H, (.093, 1.79, .112), (.022, .02, .008), 'amber', 0, name='helm.light')
-
-    def lantern(self, M, c):
-        """包上的一盏小提灯：琥珀。"""
-        self.box(M, c, (.05, .066, .05), 'amber', 0, name='lantern')
-        for y in (-.04, .042):
-            self.box(M, (c[0], c[1] + y, c[2]), (.066, .018, .066), 'w.gun', .006, name='lantern.cap')
-        for a in S:
-            for b in S:
-                self.box(M, (c[0] + a * .027, c[1], c[2] + b * .027), (.007, .08, .007), 'w.gun', 0, name='lantern.bar')
+        loft(k, [R(a, b, c, 1.762 + d, 1.738 + d, 1.722 + d) for a, b, c, d in ((.11, .125, .126, -.012), (.1235, .139, .1415, -.012), (.1225, .137, .1405, .012), (.108, .123, .125, .012))], 'w.dark', 'helmet.band', (False, False), smooth=40)
+        # 目镜：一条弯的框架顺着盔前包过去，两块深色镜片，中间给鼻梁让一个口
+        def arc(a, y0, y1, d0, d1):
+            """盔前角度 a（0 是正前）的一段断面：上下 y0、y1，离盔面 d0 到 d1。"""
+            c, q = math.sin(a), math.cos(a)
+            return [H @ V((c * (.121 + d), y - abs(c) * .016, q * (.136 + d))) for d, y in ((d0, y0), (d1, y0 + .004), (d1, y1 - .004), (d0, y1))]
+        A = [i / 12 * 1.9 - .95 for i in range(13)]
+        notch = lambda a: .012 * max(0, 1 - abs(a) / .17)
+        loft(k, [arc(a, 1.738 + notch(a), 1.8, -.006, .02 if abs(a) < .9 else .012) for a in A], 'w.boot', 'goggle', smooth=30)
+        for q in S:
+            loft(k, [arc(q * a, 1.747 + notch(a) * .8, 1.791, .012, .024) for a in (.07, .2, .35, .5, .65, .78)], 'w.lens', 'goggle.lens', smooth=30)
+            self.wedge(H, [(q * x, y, z) for x, y, z in ((.105, 1.728, .078), (.105, 1.768, .078), (.124, 1.73, .07), (.124, 1.766, .07), (.128, 1.732, .03), (.128, 1.762, .03), (.112, 1.732, .03), (.112, 1.762, .03))], 'w.plate', .008, 'goggle.clip')
+            self.strap(self.HF, [(q * .096, 1.70, .02), (q * .087, 1.63, .035), (q * .063, 1.572, .066), (0, 1.546, .09)], (0, 1.62, 0), .018, .007, 'w.boot', 'chin')
+            if phones:                                                                      # 只有操作员戴耳机
+                self.wedge(self.HF, [(q * x, y, z) for x, y, z in ((.078, 1.632, -.034), (.078, 1.632, .034), (.078, 1.712, -.03), (.078, 1.712, .03), (.112, 1.645, -.024), (.112, 1.645, .024), (.112, 1.7, -.02), (.112, 1.7, .02))], 'w.gun', .02, 'phones')
+        if phones:
+            k.pipe([self.HF @ V(p) for p in ((-.1, 1.65, .02), (-.092, 1.6, .075), (-.04, 1.588, .125))], .005, 'w.gun', .02, 8, 'mic')
+        # 盔侧一盏灯：在他的左前方
+        M = H @ frame((.108, 1.8, .062), (.45, 0, 1), (0, 1, 0))
+        self.box(M, (.012, 0, 0), (.036, .038, .064), 'w.gun', .012, name='helm.lamp')
+        self.lathe(M, (.012, 0, .03), (0, 0, 1), [(.0165, 0), (.0195, .003), (.0195, .014), (.016, .014), (.016, .01)], 'w.gun', 16, 30, name='helm.lamp.ring', open_=True)
+        self.lathe(M, (.012, 0, .034), (0, 0, 1), [(.0155, 0), (.0155, .006), (0, .008)], 'w.amber', 16, 40, name='helm.light')
+        return shell
 
     def packstraps(self, z=-.15):
         for s in S:
-            self.strap(self.T, [(s * .125, 1.43, z), (s * .128, 1.495, -.06), (s * .13, 1.505, .0), (s * .135, 1.465, .085), (s * .15, 1.37, .128), (s * .172, 1.22, .105), (s * .19, 1.13, .02), (s * .17, 1.07, -.09), (s * .14, 1.05, -.15)], (s * .09, 1.32, 0), .05, .016, 'w.boot', 'pack.strap')
+            self.strap(self.T, [(s * .125, 1.43, z), (s * .128, 1.495, -.06), (s * .134, 1.516, .0), (s * .142, 1.476, .1), (s * .164, 1.37, .15), (s * .196, 1.22, .13), (s * .228, 1.13, .02), (s * .2, 1.07, -.1), (s * .14, 1.05, -.16)], (s * .09, 1.32, 0), .05, .016, 'w.web', 'pack.strap')
 
     # ---------- 枪 ----------
     def rifle(self, M, short=0):
@@ -356,13 +506,25 @@ class Man:
         self.side(M, [(-.333, -.07), (-.333, .066), (-.353, .06), (-.353, -.066)], .022, 'rubber', .008, 'butt')
         self.side(M, [(-.052, -.012), (.0, -.018), (-.022, -.12), (-.072, -.112)], .0165, 'w.boot', .012, 'pistol')
         self.side(M, [(-.002, -.02), (.06, -.02), (.062, -.052), (.012, -.058), (.018, -.05), (.052, -.045), (.052, -.024), (-.002, -.026)], .006, G, 0, 'guard')
-        self.side(M, [(.085, -.015), (.15, -.015), (.185, -.19), (.125, -.2)], .0145, D, .01, 'mag')
-        self.side(M, [(.122, -.205), (.188, -.194), (.186, -.182), (.124, -.193)], .017, 'w.gun', .004, 'mag.foot')
+        self.side(M, [(.076, -.012), (.158, -.012), (.16, -.04), (.08, -.044)], .0195, G, .006, 'magwell')
+        self.side(M, [(.085, -.03), (.15, -.03), (.166, -.12), (.196, -.205), (.134, -.222), (.102, -.13)], .0148, D, .008, 'mag')
+        for a in (0, 1):
+            self.side(M, [(.104 + a * .014, -.09 - a * .05), (.154 + a * .016, -.08 - a * .05), (.157 + a * .016, -.09 - a * .05), (.107 + a * .014, -.1 - a * .05)], .0162, G, 0, 'mag.rib')
+        self.side(M, [(.13, -.228), (.202, -.208), (.2, -.194), (.128, -.214)], .0175, G, .004, 'mag.foot')
+        self.side(M, [(e - .2, -.004), (e - .15, -.002), (e - .155, -.028), (e - .205, -.03)], .014, G, .006, 'foregrip')
+        for s in S:
+            self.side(M, [(-.085, .0), (.02, -.014), (.02, -.006), (-.085, .01)], (s * .0245, s * .0275), D, 0, 'seam')
+            self.lathe(M, (s * .024, .012, -.012), (s, 0, 0), [(.007, 0), (.007, .006), (.004, .007)], D, 10, 30, name='selector')
+        self.side(M, [(.12, .064), (.15, .064), (.15, .074), (.12, .074)], (.024, .046), D, .004, 'bolt')
+        self.side(M, [(-.205, .03), (-.3, .036), (-.3, -.03), (-.268, -.034), (-.215, .002)], .0215, 'w.hole', 0, 'stock.gap')
         self.lathe(M, (0, .04, e - .005), (0, 0, 1), [(.0135, 0), (.0135, .07)], G, 10, 40, name='barrel')
         self.lathe(M, (0, .04, e + .035), (0, 0, 1), [(.02, 0), (.024, .01), (.024, .085), (.019, .095), (.01, .095), (.01, .05)], G, 8, name='muzzle', open_=True)
         self.side(M, [(-.05, .082), (e - .06, .076), (e - .06, .088), (-.05, .094)], .012, G, .004, 'rail')
+        self.side(M, [(e - .09, .084), (e - .06, .084), (e - .066, .126), (e - .078, .126)], .008, G, .004, 'front.sight')
+        self.side(M, [(.01, .084), (.1, .084), (.1, .1), (.01, .1)], .017, G, .004, 'optic.foot')
         self.side(M, [(.0, .092), (.11, .092), (.125, .108), (.125, .146), (.105, .152), (.02, .152), (.0, .138)], .023, D, .012, 'optic')
-        self.lathe(M, (0, .126, .12), (0, 0, 1), [(.018, 0), (.018, .012), (.014, .012), (.014, .006), (0, .006)], 'w.lens', 10, name='lens')
+        self.lathe(M, (0, .124, .1), (0, 0, 1), [(.021, 0), (.024, .006), (.024, .05), (.02, .05), (.02, .044), (0, .044)], G, 16, 30, name='optic.tube')
+        self.lathe(M, (0, .124, .145), (0, 0, 1), [(.019, 0), (.019, .001), (0, .002)], 'w.lens', 16, name='lens')
         return e
 
 
@@ -380,15 +542,17 @@ def hang(m, g, up, down):
     """挂枪的背带（ART-863）：枪托环 → up 这几个点翻过肩；护木环 → down 这几个点绕到腋下。浅一档的织带，压在深色背心上看得见；两头各一只扣环。"""
     T, back = m.T, m.T.inverted()
     for at, pts, core in (((0, -.045, -.3), up, (0, 1.3, 0)), ((0, .0, .47), down, (0, 1.0, 0))):
+        if not pts:
+            continue
         a = g @ V(at)
-        m.strap(T, [back @ a, *pts], core, .038, .009, 'w.helm', 'sling')
+        m.strap(T, [back @ a, *pts], core, .038, .009, 'w.web', 'sling')
         m.box(g, at, (.066, .03, .034), 'w.plate', .006, name='sling.ring')
 
 
 def gunner(k, pos, yaw):
     """机枪手：背架上一只圆弹鼓，转管机枪挂在腰侧、枪口朝前下方，一条供弹槽从鼓接到枪。"""
-    m = Man(k, 'm0', pos, yaw, {'pelvis': (-.02, -.028, 0), 'hipyaw': .1, 'torso': (.06, .3, -.03), 'head': (.1, -.36, .02), 'wide': 1.09}, 3)
-    m.torso(); m.head(); m.packstraps(-.16)
+    m = Man(k, 'm0', pos, yaw, {'pelvis': (-.02, -.028, 0), 'hipyaw': .1, 'torso': (.06, .3, -.03), 'head': (.1, -.16, .02), 'wide': 1.09}, 3)
+    m.torso(hip=False); m.head(); m.packstraps(-.16)
     m.leg(1, (.2, .13), .28); m.leg(-1, (-.2, -.1), -.42)
     G, D = 'w.gun', 'w.plate'
     # 枪：原点在后握把
@@ -397,13 +561,13 @@ def gunner(k, pos, yaw):
     m.side(g, [(.05, -.1), (.36, -.1), (.42, -.065), (.42, .07), (.37, .1), (.1, .1), (.05, .065)], .075, D, .03, 'gat.body')
     m.side(g, [(.1, -.075), (.33, -.075), (.36, -.05), (.36, .045), (.1, .045)], (.07, .092), G, .02, 'gat.side')
     m.side(g, [(.12, .095), (.32, .095), (.29, .15), (.14, .15)], .045, G, .02, 'gat.motor')
-    m.lathe(g, (0, -.005, .41), (0, 0, 1), [(.085, 0), (.092, .01), (.092, .07), (.078, .085)], G, 12, name='gat.collar')
+    m.lathe(g, (0, -.005, .41), (0, 0, 1), [(.085, 0), (.092, .01), (.092, .07), (.078, .085)], G, 28, 30, name='gat.collar')
     for i in range(3):
         a = i / 3 * TAU + .52
         m.lathe(g, (math.cos(a) * .043, math.sin(a) * .043 - .005, .48), (0, 0, 1), [(.026, 0), (.026, .5), (.0165, .5), (.0165, .4)], G, 10, 40, name='gat.barrel', open_=True)
     m.lathe(g, (0, -.005, .48), (0, 0, 1), [(.013, 0), (.013, .47)], G, 8, name='gat.core')
     for z, r, h in ((.68, .079, .034), (.89, .082, .055)):
-        m.lathe(g, (0, -.005, z), (0, 0, 1), [(r - .008, 0), (r, .006), (r, h - .006), (r - .008, h)], D, 12, name='gat.clamp')
+        m.lathe(g, (0, -.005, z), (0, 0, 1), [(r - .008, 0), (r, .006), (r, h - .006), (r - .008, h)], D, 28, 30, name='gat.clamp')
     # 后握把（左手）、上提把（右手）
     m.side(g, [(.06, .03), (.06, -.0), (-.045, -.005), (-.06, .02), (-.06, .05), (.06, .07)], .016, G, .01, 'gat.arm')
     m.side(g, [(-.062, .03), (-.022, .02), (-.03, -.11), (-.068, -.11)], .017, 'w.boot', .01, 'gat.grip')
@@ -427,30 +591,42 @@ def gunner(k, pos, yaw):
     for s in S:
         m.side(T, [(-.18, 1.06), (-.22, 1.06), (-.44 - bk, 1.33), (-.44 - bk, 1.4), (-.4 - bk, 1.4), (-.2, 1.2)], (s * .11 - .014, s * .11 + .014), G, .01, 'rack')
     ax = V((0, .88, -.475)).normalized()
-    c0 = V((0, 1.525, -.415 - bk))
-    R = .29
-    m.lathe(T, c0 - ax * .12, ax, [(R - .025, 0), (R, .02), (R, .055), (R - .012, .06), (R - .012, .12), (R, .125), (R, .165), (R - .02, .185)], G, 20, name='drum')
-    m.lathe(T, c0 + ax * .06, ax, [(R - .022, 0), (R - .03, .014), (.09, .022), (.082, .04), (.05, .046), (0, .046)], 'w.helm', 20, name='drum.lid')
+    c0 = V((0, 1.575, -.505 - bk))
+    R = .325
+    m.lathe(T, c0 - ax * .12, ax, [(R - .025, 0), (R, .02), (R, .055), (R - .012, .06), (R - .012, .12), (R, .125), (R, .165), (R - .02, .185)], 'w.gun', 48, 30, name='drum')
+    m.lathe(T, c0 + ax * .06, ax, [(R - .022, 0), (R - .03, .014), (.09, .022), (.082, .04), (.05, .046), (0, .046)], 'w.armor', 48, 30, name='drum.lid')
     Q = T @ frame(c0 + ax * .079, ax, (0, 0, 1))
     for i in range(5):
         M = Q @ Matrix.Rotation(i / 5 * TAU + .3, 4, 'Z')
-        m.wedge(M, [(x, y, z) for x in (-.014, .014) for y, z in ((.1, -.01), (.24, -.012), (.105, .014), (.23, .008))], 'w.helm', .008, 'drum.rib')
-    m.lantern(T, (-.2, 1.3, -.2))
-    # 供弹槽：一节一节的链板，从鼓的侧面垂到枪
-    P = [T @ V((.235, 1.45, -.34 - bk)), T @ V((.4, 1.4, -.36 - bk)), m.B @ V((.5, .98, -.14)), g @ V((.14, .035, .2))]
+        m.wedge(M, [(x, y, z) for x in (-.014, .014) for y, z in ((.1, -.01), (.275, -.012), (.105, .014), (.265, .008))], 'w.plate', .008, 'drum.rib')
+    # 弹链：一发一节，横着排，每发两只链扣；两头各有一只导口。大件在鼓、链、枪三处，别处不加
+    for s in S:                                                                             # 鼓沿两只提环
+        m.box(Q, (s * .225, .18, -.06), (.05, .05, .03), D, .01, name='drum.lug')
+    k.number(m.chest, '31', T @ V((-.05, 1.365, .21)), T.to_3x3() @ V((1, 0, 0)), T.to_3x3() @ V((0, 1, 0)), .052, 'w.num')      # 鼓壁有台阶，字贴上去会碎；写在胸甲上
+    P = [T @ V((.235, 1.47, -.36 - bk)), T @ V((.5, 1.46, -.42 - bk)), m.B @ V((.66, .93, -.24)), g @ V((.13, .05, .2))]
     B = lambda t: P[0] * (1 - t) ** 3 + P[1] * 3 * t * (1 - t) ** 2 + P[2] * 3 * t * t * (1 - t) + P[3] * t ** 3
-    n = 19
-    for i in range(n):
-        a, b = B(i / n), B((i + 1) / n)
-        M = frame((a + b) / 2, b - a, (1, .3, 0))
-        L = (b - a).length
-        m.box(M, (0, 0, 0), (.088, .036, L * .78), G if i % 2 else D, .006, name='chute')
-        m.box(M, (0, 0, 0), (.074, .026, L * 1.05), 'w.brass', 0, name='chute.belt')
-    sling(m, [(.17, 1.06, .16), (.09, 1.2, .2), (-.03, 1.34, .195), (-.115, 1.45, .13), (-.12, 1.51, .0), (-.1, 1.45, -.12)])
+    line = [B(i / 200) for i in range(201)]
+    far = [0]
+    for p, q in zip(line, line[1:]):
+        far.append(far[-1] + (q - p).length)
+    n, j = round(far[-1] / .031), 0
+    side = lambda t: V((1, .3, 0)).lerp(g.to_3x3() @ V((0, 0, 1)), ramp(t, .45, 1))
+    for i in range(n + 1):
+        want = far[-1] * i / n
+        while j < 199 and far[j + 1] < want:
+            j += 1
+        p, d = line[j], line[j + 1] - line[j]
+        M = frame(p, d, side(i / n).cross(d))                                              # x 是子弹的方向
+        m.lathe(M, (-.052, 0, 0), (1, 0, 0), [(.011, 0), (.0125, .003), (.0125, .074), (.008, .084), (.0075, .094), (.002, .118)], 'w.brass', 10, 40, name='round')
+        for x in (-.03, .004):
+            m.box(M, (x, 0, .006), (.016, .03, .034), D if i % 2 else G, .003, name='link')
+    for t, L in ((0, .07), (.985, .06)):
+        p, d = B(t), B(t + .012) - B(t)
+        m.box(frame(p, d, side(t).cross(d)), (0, 0, 0), (.125, .05, L), D, .012, name='feed.mouth')
     return m
 
 
-def patrol(m, at, d, up, reach=.38, pole=((-1, -.6, -.55), (1, -.75, -.35)), left=True, short=0):
+def patrol(m, at, d, up, reach=.31, pole=((-1, -.6, -.55), (1, -.75, -.35)), left=True, short=0):
     """步枪横在身前、枪口朝下。at、d、up 写在躯干坐标里。"""
     g, u = big(m.T @ frame(at, d, up)), RT['gun']
     m.rifle(g, short)
@@ -465,11 +641,11 @@ def patrol(m, at, d, up, reach=.38, pole=((-1, -.6, -.55), (1, -.75, -.35)), lef
 
 def rocket(k, pos, yaw):
     """火箭筒手：一根和人差不多长的筒斜挎在背上，两头都伸出身体；步枪横在身前。"""
-    m = Man(k, 'm1', pos, yaw, {'pelvis': (.035, -.012, 0), 'hiproll': -.05, 'torso': (.07, -.08, .045), 'head': (.16, .3, -.02), 'wide': .97}, 5)
+    m = Man(k, 'm1', pos, yaw, {'pelvis': (.035, -.012, 0), 'hiproll': -.05, 'torso': (.07, -.08, .045), 'head': (.16, .3, -.02), 'wide': 1.0}, 5)
     m.torso(); m.head(); m.packstraps()
     m.leg(1, (.12, .0), .2); m.leg(-1, (-.17, .15), -.38)
-    g = patrol(m, (-.115, 1.13, .275), (.8, -.56, .1), (.5, .8, .12))
-    sling(m, [(-.2, 1.17, .18), (-.16, 1.33, .165), (-.05, 1.46, .1), (.09, 1.51, .0), (.13, 1.42, -.13), (.2, 1.25, -.1), (.215, 1.1, .05), (.2, 1.03, .2)])
+    g = patrol(m, (-.12, 1.15, .285), (.64, -.76, .1), (.7, .62, .12))
+    hang(m, g, [(-.19, 1.4, .21), (-.176, 1.5, .1), (-.172, 1.522, .0), (-.165, 1.43, -.15)], None)
     T = m.T
     m.side(T, [(-.14, 1.02), (-.14, 1.43), (-.215, 1.43), (-.25, 1.38), (-.25, 1.02)], .17, 'w.dark', .03, 'pack')
     m.side(T, [(-.14, 1.36), (-.135, 1.45), (-.23, 1.45), (-.262, 1.39), (-.262, 1.3), (-.25, 1.3)], .176, 'w.dark', .02, 'pack.lid')
@@ -477,67 +653,80 @@ def rocket(k, pos, yaw):
     d = V((-.74, .67, 0)).normalized()
     c = V((.0, 1.27, -.345))
     O, D, G = 'w.dark', 'w.plate', 'w.gun'
-    r = .083
-    m.lathe(T, c - d * .8, d, [(r, 0), (r, 1.5)], O, 14, 30, name='tube')
-    m.lathe(T, c + d * .68, d, [(r, 0), (r + .012, .01), (r + .02, .1), (r + .02, .14), (r - .006, .14), (r - .01, .03), (0, .03)], G, 14, 30, name='tube.mouth')
-    m.lathe(T, c + d * .60, d, [(r, 0), (r + .004, .002), (r + .004, .05), (r, .052)], 'w.white', 14, 30, name='tube.ring')
-    m.lathe(T, c - d * .8, -d, [(r, -.02), (r + .008, 0), (r + .034, .13), (r + .034, .16), (r + .012, .16), (r - .01, .04), (0, .04)], G, 14, 30, name='tube.vent')
+    r = .094
+    tube = m.lathe(T, c - d * .8, d, [(r, 0), (r, 1.5)], 'w.armor', 32, 30, name='tube')
+    m.lathe(T, c + d * .68, d, [(r, 0), (r + .012, .01), (r + .02, .1), (r + .02, .14), (r - .006, .14), (r - .01, .03), (0, .03)], G, 32, 30, name='tube.mouth')
+    m.lathe(T, c + d * .60, d, [(r, 0), (r + .004, .002), (r + .004, .05), (r, .052)], 'w.white', 32, 30, name='tube.ring')
+    m.lathe(T, c - d * .8, -d, [(r, -.02), (r + .008, 0), (r + .034, .13), (r + .034, .16), (r + .012, .16), (r - .01, .04), (0, .04)], G, 32, 30, name='tube.vent')
     for q, h in ((-.52, .05), (-.1, .04), (.36, .05)):
-        m.lathe(T, c + d * q, d, [(r, 0), (r + .012, .004), (r + .012, h - .004), (r, h)], D, 14, 30, name='tube.band')
+        m.lathe(T, c + d * q, d, [(r, 0), (r + .012, .004), (r + .012, h - .004), (r, h)], D, 32, 30, name='tube.band')
     M = T @ frame(c, d, (0, 0, -1))
     m.side(M, [(.05, r - .01), (.3, r - .01), (.28, r + .06), (.2, r + .075), (.08, r + .055)], (-.03, .03), G, .016, 'tube.sight')
     m.side(M, [(-.4, r - .01), (-.16, r - .01), (-.18, r + .035), (-.38, r + .035)], (-.035, .035), D, .014, 'tube.box')
+    m.stencil(tube, T @ frame(c + d * .49, (0, .0, 1), (.67, .74, 0)), '32', .11)
+    k.pipe([T @ frame(c, d, (0, 0, -1)) @ V(p) for p in ((0, r, -.02), (0, r + .06, -.01), (0, r + .06, .03), (0, r, .04))], .009, G, .02, 8, 'tube.handle')
     for q in (-.12, .14):                                                                    # 包和筒之间两只托架
         M = T @ frame(c + d * q, d, (0, 0, 1))
-        m.wedge(M, [(x * a, y, z) for a in S for z in (-.03, .03) for x, y in ((.05, .13), (.075, .03), (.092, -.02), (.08, .03))], D, .01, 'cradle')
-    m.lantern(T, (.2, 1.37, -.2))
+        m.wedge(M, [(x * a, y, z) for a in S for z in (-.03, .03) for x, y in ((.05, .15), (.08, .04), (.104, -.02), (.09, .03))], D, .01, 'cradle')
     return m
 
 
-def lead(k, pos, yaw):
+def lead(k, pos, yaw, kneel=None):
     """操作员：窄而高的电台包，顶上一块板高过头盔；左前臂一块平板，低头看；步枪挂在胸前。"""
-    m = Man(k, 'm2', pos, yaw, {'pelvis': (-.03, -.012, 0), 'hiproll': .045, 'torso': (.05, .05, -.03), 'head': (.3, .16, 0)}, 9)
-    m.torso(); m.head(); m.packstraps()
-    m.leg(-1, (-.125, .0), -.2); m.leg(1, (.16, .15), .36)
+    kneel = os.environ.get('WICKPOSE') == 'kneel' if kneel is None else kneel               # 合影里单膝跪地放无人机；灰模、剪影站着
+    m = Man(k, 'm2', pos, yaw, {'pelvis': (0, -.4, 0), 'hiproll': 0, 'torso': (.12, .0, -.02), 'head': (.16, -.4, 0)} if kneel else {'pelvis': (-.03, -.012, 0), 'hiproll': .045, 'torso': (.05, .05, -.03), 'head': (.3, .16, 0)}, 9)
+    m.torso(); m.head(phones=True); m.packstraps()
+    if kneel:
+        m.leg(1, (.2, .37), .3); m.leg(-1, (-.16, -.36), -.12, heel=.135, tilt=1.2)
+    else:
+        m.leg(-1, (-.125, .0), -.2); m.leg(1, (.16, .15), .36)
     T, O, D, G = m.T, 'w.dark', 'w.plate', 'w.gun'
     up = -RT['down']                                                                        # 躯干往下挪了多少，天线座就加高多少：顶上那块板始终高过头盔
-    m.side(T, [(-.14, 1.0), (-.14, 1.5), (-.17, 1.62), (-.34, 1.62), (-.37, 1.56), (-.37, 1.0)], .165, O, .025, 'radio')
-    m.side(T, [(-.36, 1.06), (-.36, 1.5), (-.395, 1.47), (-.395, 1.09)], .125, D, .016, 'radio.back')
+    m.side(T, [(-.14, 1.0), (-.14, 1.5), (-.17, 1.62), (-.35, 1.62), (-.385, 1.56), (-.385, 1.0)], .185, 'w.armor', .025, 'radio')
+    for q, tx in ((1, '33'), (-1, '33')):
+        o = k.objs[-1] if q == 1 else o
+        m.stencil(o, T @ frame((q * .19, 1.34, -.265), (q, 0, 0), (0, 1, 0)), tx, .13)
+    for y in (1.14, 1.5):                                                                   # 两道捆带
+        m.side(T, [(-.15, y), (-.15, y + .03), (-.392, y + .03), (-.392, y)], .19, 'w.boot', .004, 'radio.strap')
+    m.side(T, [(-.36, 1.06), (-.36, 1.5), (-.395, 1.47), (-.395, 1.09)], .14, D, .016, 'radio.back')
     for i in range(4):
         m.box(T, (0, 1.38 - i * .035, -.396), (.17, .014, .008), 'w.hole', 0, name='vent')
     m.side(T, [(-.175, 1.6), (-.335, 1.6), (-.32, 1.9 + up), (-.2, 1.9 + up)], .085, G, .02, 'mast')
     m.side(T, [(-.2, 1.64), (-.31, 1.64), (-.305, 1.8 + up), (-.205, 1.8 + up)], .098, D, .014, 'mast.plate')
     M = T @ Matrix.Translation((0, 1.945 + up, -.262)) @ Matrix.Rotation(-.3, 4, 'X')
-    m.wedge(M, [(x * i, y, z) for i in S for x, y, z in ((.215, -.022, -.105), (.215, -.022, .105), (.235, .004, -.12), (.235, .004, .12), (.225, .024, -.112), (.225, .024, .112))], 'w.helm', .01, 'board')
+    m.wedge(M, [(x * i, y, z) for i in S for x, y, z in ((.255, -.022, -.115), (.255, -.022, .115), (.275, .004, -.13), (.275, .004, .13), (.265, .026, -.122), (.265, .026, .122))], 'w.armor', .01, 'board')
     for x in (-.115, 0, .115):
         m.box(M, (x, .026, 0), (.012, .008, .19), D, .004, name='board.rib')
     m.box(M, (0, -.035, 0), (.13, .04, .12), G, .01, name='board.foot')
     k.pipe([T @ V(p) for p in ((-.13, 1.6, -.3), (-.14, 1.75, -.31), (-.17, 2.42 + up, -.36))], .0055, G, .05, 6, 'whip')
     m.lathe(T, (-.13, 1.6, -.3), (0, 1, 0), [(.017, 0), (.017, .09), (.009, .11)], D, 8, name='whip.base')
     k.pipe([T @ V(p) for p in ((.12, 1.5, -.37), (.185, 1.42, -.3), (.2, 1.3, -.1), (.18, 1.2, .08))], .009, 'rubber', .06, 7, 'cord')
-    m.lantern(T, (-.2, 1.42, -.26))
     # 步枪斜挂在身前，枪口朝下；往右让出 14 厘米、斜 17 度，枪托不再从右手里穿过去
-    g = big(T @ frame((-.305, .99, .265), (.391, -.926, .02), (.687, .317, .66)))
+    g = big(T @ (frame((-.35, .98, .2), (-.36, -.3, .89), (.1, .94, .33)) if kneel else frame((-.33, .99, .285), (.391, -.926, .02), (.687, .317, .66))))
     m.rifle(g, .06)
-    hang(m, g, [(-.15, 1.4, .2), (-.04, 1.46, .15), (.07, 1.505, .05), (.1, 1.5, -.03), (.1, 1.42, -.13)], [(-.235, .86, .2), (-.245, 1.0, .08), (-.21, 1.1, -.06), (-.16, 1.16, -.15)])
-    # 左前臂抬在胸前，平板绑在小臂上；右手扶着板边
-    wl = T @ V((-.02, 1.235, .385))
-    L = m.arm(1, wl, (.9, -.7, -.2))
-    e, w = L.p[1], L.p[2]
-    ax = (w - e).normalized()
-    A = T.to_3x3() @ V((-.25, .75, -.6))
-    A = (A - ax * A.dot(ax)).normalized()
-    M = frame(e.lerp(w, .62) + A * .066, A, T.to_3x3() @ V((.1, .6, .8)))
-    m.box(M, (0, 0, 0), (.26, .18, .024), D, .012, name='tablet')
-    m.box(M, (0, 0, .012), (.23, .15, .004), 'w.lens', 0, name='tablet.glass')
-    for i, (x, y, a) in enumerate(((-.05, .03, .07), (-.05, .008, .045), (.055, -.03, .05))):
-        m.box(M, (x, y, .0145), (a, .006, .002), 'amber', 0, name='tablet.line')
-    h = m.hand(w + ax * .075 + V((0, .0, 0)), T.to_3x3() @ V((0, 1, .2)), T.to_3x3() @ V((0, .1, 1)), -ax, .014)
-    N = M.to_3x3()
-    p = M @ V((-.13 if (M @ V((-.13, 0, 0)) - T @ V((-.3, 1.2, .3))).length < (M @ V((.13, 0, 0)) - T @ V((-.3, 1.2, .3))).length else .13, -.03, 0))
-    out = (p - M @ V((0, -.03, 0))).normalized()
-    wr = m.hand(p, N @ V((0, 1, 0)), -(N @ V((0, 0, 1))) * .6 + out * .8, (T.to_3x3() @ V((-.7, -.6, -.4))), .013)
-    m.arm(-1, wr, (-1, -.7, -.3))
+    if kneel:
+        hang(m, g, [(-.27, 1.25, -.15), (-.2, 1.46, -.09), (-.17, 1.52, .0)], [(-.3, 1.1, .3), (-.24, 1.3, .2), (-.18, 1.47, .11), (-.17, 1.52, .0)])
+    else:
+        hang(m, g, [(-.15, 1.4, .225), (-.04, 1.46, .18), (.07, 1.515, .06), (.1, 1.515, -.03), (.1, 1.43, -.16)], [(-.25, .86, .22), (-.262, 1.0, .08), (-.235, 1.1, -.06), (-.16, 1.16, -.17)])
+    # 平板：两边各一根竖把，两只手像扶车把一样握着，屏幕朝脸；跪姿左手单手拿着，亮面往镜头这一侧斜
+    N = T.to_3x3()
+    n = (N @ (V((-.74, .42, -.52)) if kneel else V((0, .62, -.78)))).normalized()
+    M = frame(T @ (V((.0, 1.26, .445)) if kneel else V((0, 1.225, .43))), n, N @ V((0, 1, .2)))
+    X, Y, _ = (V(q) for q in M.to_3x3().transposed())
+    m.box(M, (0, 0, 0), (.27, .2, .032), D, .014, name='tablet')
+    m.box(M, (0, .006, .016), (.236, .16, .005), 'w.lens', 0, name='tablet.glass')
+    m.box(M, (0, .11, -.004), (.12, .03, .03), G, .01, name='tablet.hood')
+    for a, b, c, d in ((-.068, .055, .08, .008), (-.078, .035, .06, .008), (-.085, .015, .046, .008), (.05, .01, .075, .004), (.05, .01, .004, .075), (-.01, -.05, .19, .007)):      # 屏上几条骨白的字行和一个十字，不发光
+        m.box(M, (a, b, .0192), (c, d, .0015), 'w.read', 0, name='tablet.line')
+    for q in S:                                                                             # X 是他的右手边
+        k.pipe([M @ V(p) for p in ((q * .13, .07, -.004), (q * .172, .07, -.004), (q * .172, -.07, -.004), (q * .13, -.07, -.004))], .013, G, .02, 10, 'tablet.grip')
+        if kneel and q > 0:                                                                 # 跪姿：右手按在步枪握把上，屏幕让给镜头
+            R = g.to_3x3()
+            w = m.hand(g @ V((0, -.062, -.03)), R @ V((0, 1, .2)), R @ V((-.75, 0, .65)), R @ V((-.65, .25, -.75)), .018)
+            m.arm(-1, w, (-1, -.15, -.35))
+            continue
+        w = m.hand(M @ V((q * .172, -.002, -.004)), Y, X * q - n * .15, n - Y * .3 + X * q * .2, .014)
+        m.arm(-q if (X @ (N @ V((1, 0, 0)))) < 0 else q, w, ((.6 if q < 0 else -.6), -1, -.2))
     return m
 
 
@@ -546,31 +735,43 @@ def medic(k, pos, yaw):
     m = Man(k, 'm3', pos, yaw, {'pelvis': (.035, -.014, 0), 'hiproll': -.045, 'torso': (.1, -.04, .03), 'head': (.06, .72, 0)}, 14)
     m.torso(); m.head('w.white'); m.packstraps()
     m.leg(1, (.125, -.02), .22); m.leg(-1, (-.16, .13), -.36)
-    g = patrol(m, (-.15, 1.09, .235), (.55, -.83, .08), (.8, .55, .15), left=False)
+    g = patrol(m, (-.15, 1.09, .275), (.55, -.83, .08), (.8, .55, .15), left=False)
     hang(m, g, [(-.18, 1.42, .19), (-.06, 1.46, .15), (.06, 1.505, .06), (.1, 1.5, -.03), (.1, 1.42, -.13)], [(.215, .86, .19), (.24, 1.0, .06), (.21, 1.1, -.06), (.16, 1.16, -.15)])
     T, W, D = m.T, 'w.white', 'w.plate'
     # 左手攥着左肩背带
     N = T.to_3x3()
-    w = m.hand(T @ V((.15, 1.325, .165)), N @ V((-.1, 1, -.25)), N @ V((-.15, 0, 1)), N @ V((1, -.25, .1)), .017)
+    w = m.hand(T @ V((.176, 1.32, .19)), N @ V((-.1, 1, -.25)), N @ V((-.15, 0, 1)), N @ V((1, -.25, .1)), .017)
     m.arm(1, w, (.7, -1, -.25))
     # 箱子
     bk = RT['back']
-    x, z0, z1 = .31, -.16 - bk, -.43 - bk
+    x, z0, z1 = .45, -.175 - bk, -.45 - bk
     m.side(T, [(z0, 1.0), (z0, 1.36), (z1 - .012, 1.36), (z1, 1.0)], x, W, .03, 'case')
     m.side(T, [(z0, 1.372), (z0, 1.62), (z0 - .1, 1.62), (z1 - .012, 1.45), (z1 - .012, 1.372)], x, W, .03, 'case.lid')
     m.side(T, [(z0 + .01, 1.34), (z0 + .01, 1.4), (z1 + .01, 1.4), (z1 + .01, 1.34)], x - .012, 'w.hole', 0, 'case.gap')
+    for y in (1.03, 1.3):                                                                   # 箱体两道压筋；背面正中留空，标记等用户
+        for s in S:
+            m.box(T, (s * .36, y + .035, z1 - .004 - (y - 1.0) * .033), (.13, .03, .014), W, .008, name='case.rib')
     for s in S:
-        m.box(T, (s * .19, 1.366, z1 - .016), (.05, .07, .022), D, .01, name='latch')
+        for yy, zz in ((1.6, z0 - .1), (1.46, z1 - .008)):                                    # 上盖的护角
+            m.wedge(T, [(s * (x + a), yy + b, zz + c) for a in (.009, -.05) for b, c in ((.03, .012), (-.035, -.016), (-.035, .05), (.03, .06))], D, .01, 'case.corner')
+        m.strap(T, [(s * .27, 1.0, z0 + .02), (s * .27, .988, z1 + .03), (s * .27, 1.03, z1 - .012), (s * .27, 1.36, z1 - .024), (s * .27, 1.455, z1 - .02), (s * .27, 1.632, z0 - .1), (s * .27, 1.628, z0 - .02)], (s * .27, 1.3, -.3), .045, .009, 'w.boot', 'case.strap')
+        m.box(T, (s * .27, 1.25, z1 - .032), (.062, .05, .014), D, .008, name='case.buckle')
+        m.box(T, (s * .16, 1.366, z1 - .016), (.05, .07, .022), D, .01, name='latch')
         m.box(T, (s * (x + .004), 1.366, -.29 - bk), (.02, .07, .055), D, .01, name='latch')
         m.wedge(T, [(s * (x + a), y, z1 + b) for a, b in ((.009, -.012), (.009, .05), (-.06, -.012)) for y in (.99, 1.055)] + [(s * (x - .03), .99, z1 + .05)], D, .01, 'case.foot')
     m.side(T, [(-.135, 1.03), (-.135, 1.45), (-.17 - bk, 1.45), (-.17 - bk, 1.03)], .16, 'w.dark', .014, 'case.pad')
-    m.lathe(T, (-.4, 1.69, -.235 - bk), (1, 0, 0), [(.05, 0), (.068, .008), (.068, .792), (.05, .8)], 'w.dark', 9, name='stretcher')
-    for a in (-.4, .4):
-        for y, z in ((.022, .0), (-.022, .015)):
-            m.lathe(T, (a - math.copysign(.02, a), 1.69 + y, -.235 - bk + z), (math.copysign(1, a), 0, 0), [(.015, 0), (.015, .07)], 'w.gun', 8, name='pole')
+    roll = m.lathe(T, (-.42, 1.71, -.245 - bk), (1, 0, 0), [(.052, 0), (.078, .01), (.08, .1), (.075, .2), (.08, .3), (.08, .54), (.075, .64), (.08, .74), (.078, .83), (.052, .84)], 'w.cloth', 28, 40, name='stretcher')
+    m.stencil(roll, T @ frame((0, 1.72, -.3 - bk), (0, .35, -1), (0, 1, 0)), '34', .085)
+    for s in S:                                                                             # 卷口一圈一圈的布边
+        for q in (.022, .042, .06):
+            m.lathe(T, (s * .42, 1.71, -.245 - bk), (s, 0, 0), [(q - .004, 0), (q - .004, .005), (q + .004, .005), (q + .004, 0)], 'w.dark', 20, 30, name='roll.edge')
+    for a in (-.42, .42):
+        for y, z in ((.03, .0), (-.03, .015)):
+            m.lathe(T, (a - math.copysign(.02, a), 1.71 + y, -.245 - bk + z), (math.copysign(1, a), 0, 0), [(.016, 0), (.016, .085), (.011, .09)], 'w.gun', 14, 30, name='pole')
     for a in (-.2, .2):
-        m.lathe(T, (a - .022, 1.69, -.235 - bk), (1, 0, 0), [(.069, 0), (.077, .003), (.077, .041), (.069, .044)], 'w.boot', 9, name='roll.strap')
-        m.box(T, (a, 1.63, -.235 - bk), (.05, .05, .15), 'w.boot', .008, name='roll.seat')
+        m.lathe(T, (a - .024, 1.71, -.245 - bk), (1, 0, 0), [(.07, 0), (.085, .003), (.085, .045), (.07, .048)], 'w.boot', 28, 30, name='roll.strap')
+        m.box(T, (a, 1.638, -.245 - bk), (.056, .05, .16), 'w.boot', .008, name='roll.seat')
+        m.box(T, (a, 1.74, -.328 - bk), (.06, .044, .014), D, .008, name='roll.buckle')
     return m
 
 
@@ -582,20 +783,24 @@ def drone(k, pos, yaw, pitch=.08):
     M = Matrix.Translation(pos) @ Matrix.Rotation(yaw, 4, 'Y') @ Matrix.Rotation(pitch, 4, 'X')
     G, D = 'w.gun', 'w.plate'
     m.wedge(M, [(i * x, y, z) for i in S for x, y, z in ((.05, .045, .1), (.075, .045, -.1), (.1, .0, .09), (.105, .0, -.13), (.06, -.04, .13), (.07, -.04, -.12), (.04, .012, .185), (.05, .02, -.18))], D, .014, 'hull')
-    m.wedge(M, [(i * x, y, z) for i in S for x, y, z in ((.04, .044, .05), (.055, .044, -.1), (.03, .068, .02), (.042, .068, -.08))], G, .01, 'hump')
+    hull = m.wedge(M, [(i * x, y, z) for i in S for x, y, z in ((.06, .044, .07), (.066, .044, -.1), (.05, .066, .05), (.056, .066, -.085))], 'w.armor', .01, 'hump')
     for a in S:
         for b in S:
             c = V((a * .265, .035, b * .235))
             F = frame((0, 0, 0), c, (0, 1, 0))
             m.wedge(M, [tuple(F @ V((x, y, z))) for x, y, z in ((-.022, -.016, .08), (.022, -.016, .08), (-.016, .012, .08), (.016, .012, .08), (-.014, -.012, c.length), (.014, -.012, c.length), (-.01, .01, c.length), (.01, .01, c.length))], G, .008, 'arm')
-            m.lathe(M, c + V((0, -.022, 0)), (0, 1, 0), [(.146, 0), (.158, .006), (.158, .04), (.15, .046), (.142, .04), (.142, .006), (.146, 0)], D, 20, 25, name='duct')
-            m.lathe(M, c + V((0, -.03, 0)), (0, 1, 0), [(.022, 0), (.026, .01), (.026, .05), (.012, .066), (0, .066)], G, 10, name='hub')
-            for q in range(3):
+            m.lathe(M, c + V((0, -.022, 0)), (0, 1, 0), [(.146, 0), (.158, .006), (.158, .04), (.15, .046), (.142, .04), (.142, .006), (.146, 0)], D, 40, 30, name='duct')
+            m.lathe(M, c + V((0, -.03, 0)), (0, 1, 0), [(.022, 0), (.026, .01), (.026, .05), (.012, .066), (0, .066)], G, 20, 40, name='hub')
+            for q in range(3):                                                              # 桨罩里三根撑条，罩子不是悬着的
+                u = V((math.cos(q / 3 * TAU + .4), 0, math.sin(q / 3 * TAU + .4)))
+                k.pipe([M @ (c + u * .02 + V((0, -.012, 0))), M @ (c + u * .15 + V((0, -.012, 0)))], .0045, G, .01, 6, 'duct.spoke')
                 R = Matrix.Translation(c) @ Matrix.Rotation(q / 3 * TAU + a * .5 + b, 4, 'Y')
                 m.wedge(M, [tuple(R @ V(p)) for p in ((-.01, .02, .02), (.012, .026, .02), (-.016, .018, .138), (.014, .026, .138), (.012, .023, .02), (.014, .023, .138))], 'w.boot', 0, 'blade')
-    m.lathe(M, (0, -.04, .06), (0, -1, 0), [(.036, 0), (.036, .012), (.03, .04), (0, .05)], G, 10, name='eye')
-    m.box(M, (0, -.066, .092), (.03, .022, .012), 'w.lens', 0, name='lens')
-    m.box(M, (0, -.046, -.05), (.04, .016, .03), 'amber', 0, name='belly')
+    m.lathe(M, (0, -.04, .06), (0, -1, 0), [(.04, 0), (.04, .012), (.034, .044), (.018, .056), (0, .06)], G, 24, 40, name='eye')
+    m.lathe(M, (0, -.066, .08), (0, -.2, 1), [(.02, 0), (.02, .02), (.016, .02), (.016, .016), (0, .016)], 'w.lens', 20, 30, name='lens')
+    m.box(M, (0, -.05, .13), (.06, .03, .03), G, .01, name='belly.case')
+    m.box(M, (0, -.05, .147), (.042, .017, .008), 'w.amber', 0, name='belly')
+    m.stencil(hull, M @ frame((0, .06, -.02), (0, 1, 0), (0, 0, -1)), '33', .075)
     for s in S:
         k.pipe([M @ V(p) for p in ((s * .06, -.03, .08), (s * .1, -.1, .09), (s * .1, -.1, -.1), (s * .06, -.03, -.09))], .007, G, .03, 7, 'skid')
     return m
@@ -610,21 +815,9 @@ def build(k, spots=None, air=((.0, 0, 0), 0)):
     skins(k)
     mode = os.environ.get('WICK', 'squad')
     tank = mode == 'tank'
+    posed = spots is None                                                                   # 合影：操作员跪着
     if spots is None:
         spots, air = BESIDE if tank else SQUAD
-        import __main__ as st
-        if hasattr(st, 'WALL'):                                                             # 布景的墙离人近一点（人比车小得多），塔影的硬边落在队伍中间偏左
-            st.WALL.update(WALLS['tank' if tank else 'squad'])
-            if not tank:
-                st.LIGHT['dusk']['fill'] = ('#9194a8', 90, 9)                               # 人的正面全在背光里，补光从 50 提到 90；颜色和方向不变
-            if not tank:                                                                    # 人的合影里不要隔离墩：和人一样高的亮块会抢主角
-                lay = st.floor
-                def floor(*a, **o):
-                    lay(*a, **o)
-                    for q in bpy.data.objects:
-                        if q.get('floor') and q.name.split('.')[0] in ('box', 'wedge'):
-                            q.hide_render = True
-                st.floor = floor
     if tank:
         import anvil
         old = set(k.parts)
@@ -650,7 +843,7 @@ def build(k, spots=None, air=((.0, 0, 0), 0)):
     out = []
     for f, (p, yaw) in zip(MEN, spots):
         a = len(k.objs)
-        f(k, p, yaw)
+        f(k, p, yaw, **({'kneel': True} if f is lead and posed else {}))
         out.append(k.objs[a:])
     a = len(k.objs)
     drone(k, *air)
@@ -660,9 +853,6 @@ def build(k, spots=None, air=((.0, 0, 0), 0)):
     return out
 
 
-# 合影：从左到右是机枪手、火箭筒手、操作员、医疗兵。深色的三个人衬着受光的墙；医疗兵站在塔影那一边，白箱朝着太阳，衬着暗墙才认得出（放在亮墙前，箱子缩小以后和墙混成一片）
-SQUAD = ([((-1.78, 0, .1), -.4), ((-.6, 0, .55), .5), ((.56, 0, -.3), -.62), ((1.72, 0, .3), -1.85)], ((-.42, 2.3, .1), .75))
-WALLS = {'squad': {'far': 9, 'shade': 1.7}, 'tank': {}}
 TANK = (.866, (0, 0, 0), 0)
 
 
@@ -671,7 +861,10 @@ def beside(sx, near, yaw, az=.768):
     return ((sx * math.cos(az) + near * math.sin(az), 0, -sx * math.sin(az) + near * math.cos(az)), yaw + az)
 
 
-BESIDE = ([beside(4.0, 3.0, .1), beside(5.1, 2.3, .35), beside(6.1, 1.9, -.1), beside(7.15, 2.3, 1.5)], ((beside(5.45, 1.7, 0)[0][0], 2.75, beside(5.45, 1.7, 0)[0][2]), 1.2))
+BESIDE = ([beside(4.0, 3.0, -.1), beside(5.0, 2.3, .3), beside(6.2, 2.2, 1.25), beside(7.4, 2.0, -2.05)], ((beside(6.3, 1.7, 0)[0][0], 2.75, beside(6.3, 1.7, 0)[0][2]), 1.2))
+# 合影：从左到右是机枪手、火箭筒手、操作员（单膝跪着放无人机）、医疗兵。前后错开；医疗兵侧背着站在塔影那一边，白箱朝着太阳，衬着暗墙才认得出
+SX = -4.0                                                                                   # 整队在展示台上往左挪多少：背景正好是橙条、受光的墙、塔影的硬边，隔离墩让出画面
+SQUAD = ([beside(SX - 1.8, .35, -.25), beside(SX - .72, -.35, .3), beside(SX + .5, .5, 1.25), beside(SX + 1.7, -.1, -2.05)], ((beside(SX + .75, .1, 0)[0][0], 2.1, beside(SX + .75, .1, 0)[0][2]), 1.1))
 
 
 # ---------- 直接运行：灰模、剪影的格子 ----------
