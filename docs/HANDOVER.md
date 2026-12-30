@@ -39,7 +39,7 @@
 - 值班室的 token 数每件活结束时更新一次，不实时算（用户 12-30）；页面要显示有几件等用户审。
 
 - 一切测试、打包、浏览器、Blender 都排队：`node tools/heavy.mjs <命令>`；派 agent 前看 `--status`。
-- **整套检查**：`node tools/suite.mjs`（后台跑），清单 `tools/suite.txt`（48 段），结果在 `.tmp/suite/<名字>.txt`；一次 4 项，开 8 项会占满处理器、假失败。只跑几项就写名字。
+- **整套检查**：`node tools/suite.mjs`（后台跑），清单 `tools/suite.txt`（49 段），结果在 `.tmp/checks/<名字>.txt`；一次 4 项，开 8 项会占满处理器、假失败。只跑几项就写名字。
 - **任务书**都写上 `docs/design/ninth-day/task-common.md`（通用规矩），不再每次重抄。
 - 每攒 3 件通过的：合并、跑整套、更新测试版 `node tools/heavy.mjs node tools/release.mjs <提交> --lab`。用户用的链接固定：`docs/test/portal.html`。**请用户看车、直升机、轰炸时给完整战斗的链接** `docs/test/index.html?teach=0`：从主页进第八街区是教学，没有呼叫卡。
 - **更新测试版前先提交打包好的单位模型和头像**：`git add -f docs/play/assets/models.js docs/play/assets/face-*`。更新只认提交里的那份，漏了的话测试版里还是旧车（12-30 差点漏掉）。

@@ -1,9 +1,9 @@
 // The whole set of checks (tools/suite.txt), several at once, each through the queue of heavy.mjs. Main session only, after merging.
 //   node tools/suite.mjs                 everything, 4 at a time (JOBS=3 changes it; 8 overloads the machine and fails falsely)
 //   node tools/suite.mjs hud portalA     only these;  --list prints the names
-// Output of each: .tmp/suite/<name>.txt. Ends with what failed; exit code 1 if anything failed or never got a place. Run it in the background: it takes longer than one tool call.
+// Output of each: .tmp/checks/<name>.txt. Ends with what failed; exit code 1 if anything failed or never got a place. Run it in the background: it takes longer than one tool call.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.join(ROOT, '.tmp', 'suite'), want = process.argv.slice(2);
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.join(ROOT, '.tmp', 'checks'), want = process.argv.slice(2);
 const all = fs.readFileSync(path.join(ROOT, 'tools', 'suite.txt'), 'utf8').split(/\r?\n/).filter(l => l.trim() && !l.startsWith('#')).map(l => { const [name, ...w] = l.trim().split(/\s+/), env = {}; while (/^[A-Z_]+=/.test(w[0])) { const [k, ...v] = w.shift().split('='); env[k] = v.join('='); } return { name, env, cmd: w }; });
 if (want.includes('--list')) { console.log(all.map(j => j.name).join(' ')); process.exit(0); }
 const odd = want.filter(w => !all.some(j => j.name === w)); if (odd.length) { console.error('no such check: ' + odd.join(' ')); process.exit(2); }

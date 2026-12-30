@@ -87,7 +87,7 @@
 
 ### C-332 配置和文档整理：脚本搬家、状态表、进度板、素材 skill、提醒钩子（2026-12-30）
 - 用户：「6到12 你都做了」。谁做的：主会话。
-- 只在 `.tmp` 里的脚本进了版本库：`tools/crew/{add,heard}.py`、`tools/crew/{peek,votes}.mjs`；整套检查变成 `tools/suite.mjs` 加清单 `tools/suite.txt`（两份旧清单的并集，48 段，一项没少）；任务书通用规矩在 `docs/design/ninth-day/task-common.md`。
+- 只在 `.tmp` 里的脚本进了版本库：`tools/crew/{add,heard}.py`、`tools/crew/{peek,votes}.mjs`；整套检查变成 `tools/suite.mjs` 加清单 `tools/suite.txt`（两份旧清单的并集，49 段，一项没少）；任务书通用规矩在 `docs/design/ninth-day/task-common.md`。
 - 给 reviewer 的状态表重写，三份指南的「已经知道的问题」更新，图库补上用户在审查页同意过的图。
 - 进度板 194 行压成一页，全文存 `docs/design/ninth-day/archive/BOARD-2026-12-30.md`。
 - `ls-assets` 158 行压到 47 行，原文在 `reference.md`；`nd-art` 里「模型不许漏」的细节挪到 `solid-models.md`。

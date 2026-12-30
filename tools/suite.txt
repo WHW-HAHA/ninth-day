@@ -3,7 +3,8 @@ sim1 PART=1/4 node tools/sim-test.mjs
 sim2 PART=2/4 node tools/sim-test.mjs
 sim3 PART=3/4 node tools/sim-test.mjs
 net node tools/net-test.mjs
-worker node tools/worker-test.mjs
+worker-node node tools/worker-test.mjs node
+worker-cf node tools/worker-test.mjs worker
 city-tk node tools/city-check.mjs tokyo
 city-sh node tools/city-check.mjs shanghai
 city-b8 node tools/city-check.mjs block8
