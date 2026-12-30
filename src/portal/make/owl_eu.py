@@ -18,7 +18,7 @@ import livery
 import owl_types_v3 as T
 
 META = {'scale': 1.0, 'fine': {'dust': (.12, .5)}}
-NO = '731'                                                                       # 机号
+NO = '692'                                                                       # 机号
 S = (-1, 1)
 E = T.EU
 FLY, PAIR = bool(os.environ.get('OWL_FLY')), float(os.environ.get('OWL_PAIR', '0'))

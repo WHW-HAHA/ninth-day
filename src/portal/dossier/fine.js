@@ -5,7 +5,7 @@ import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { NOISE_LITE } from '../../lite.js';
 import { N3 } from './stand-ins.js';
 
-/** The exhibits that have one. To add a car: export it, add its id here. The value goes over what models.js says of the same exhibit (r, h, y, marks), where the fine one differs from the game's. A mark with no part ('') is measured from the middle of the machine on the ground, as it stands there: a part that rests at an angle (the raised box of 连枷) does not turn its marks along. fill: how much stronger the weak blue light from the front is (night.js). */
+/** The exhibits that have one. To add a car: export it, add its id here. The value goes over what models.js says of the same exhibit (r, h, y, marks), where the fine one differs from the game's. A mark with no part ('') is measured from the middle of the machine on the ground, as it stands there: a part that rests at an angle (the raised box of 连枷) does not turn its marks along. fill: how much stronger the weak blue light from the front is (night.js). was: where the same words belong on the game's own model, which stands there until this one has come, when they are not the places models.js gives. */
 export const FINE = {
   'anvil.cn': { marks: [['turret', -0.1, 0.92, -1.2, 1, 0.06, 1], ['turret', 1.2, 0.5, 1.5, -1, 0.2], ['hull', 1.0, 0.45, 4.05, -1, 0.84]] },
   'rain.cn': { marks: [['', 1.1, 4.32, -.55, 1, .02, 1], ['', .5, 2.36, 2.8, -1, .3], ['', 1.33, .75, .45, 1, .78]] },
@@ -14,6 +14,13 @@ export const FINE = {
   'owl.cn': { fly: 0, r: 6, h: 4.6, y: 1.9, fill: 2.4, marks: [['', 2.4, 1.64, 0, 1, .7], ['', .9, 1.75, -6.1, 1, .04, 1], ['', 0, .62, 5.4, -1, .8]] },      // it stands on its wheels, as in its picture: on the ground the blades and their shadow are whole
   'owl.ru': { fly: 0, r: 6.6, h: 5.4, y: 2.2, fill: 2.4, marks: [['rotorR', .2, .2, .2, -1, .04, 1], ['', 3.48, 1.42, -.6, 1, .66], ['', 1.1, 1, 3.6, -1, .8]] },
   'herd.ru': { marks: [['turret', -1.5, .82, -.9, -1, .06, 1], ['gun', 0, .02, 3.4, -1, .3], ['', 2.05, 1, .4, 1, .84]] },
+  'anvil.ru': { was: [['turret', 2.1, 1, -.3, 1, .06, 1], ['barrelL', .21, .17, 3.35, -1, .24], ['hull', 1, .1, 3.9, -1, .84]], marks: [['', 2.5, 2.26, -.2, 1, .06, 1], ['', 0, 2.2, 5, -1, .22], ['', 1, .75, 4.44, -1, .84]] },
+  'rain.ru': { marks: [['', 1.1, 4.52, -0.53, 1, .02, 1], ['', .7, 2.2, 5.2, -1, .3], ['', 1.93, 1, .24, 1, .78]] },
+  'mule.ru': { was: [['gun', 0, .06, 1.2, -1, .12, 1], ['crate1', .2, .5, 0, 1, .06, 1], ['hull', 1.2, 0, .4, 1, .8]], marks: [['gun', 0, 0, 1, -1, .12, 1], ['', .7, 2.06, -1.8, 1, .06, 1], ['', 1.45, 1.2, .5, 1, .8]] },
+  'herd.us': { marks: [['', -1.75, 2.4, .42, -1, .06, 1], ['gun', 0, .06, 2.4, -1, .3], ['', 2.05, 1.45, .6, 1, .84]] },
+  'rain.us': { marks: [['', 1.3, 3.73, -0.32, 1, .2, 1], ['', 0.53, 4.96, 0.37, -1, 0, 1], ['', .9, 2.38, 5.12, -1, .3]] },
+  'mule.us': { was: [['gun', 0, .06, 1.2, -1, .12, 1], ['crate1', .2, .5, 0, 1, .06, 1], ['hull', 1.2, 0, .4, 1, .8]], marks: [['gun', 0, 0, 1.1, -1, .12, 1], ['', .7, 1.92, -2.2, 1, .06, 1], ['', 1.35, 1.2, .3, 1, .8]] },
+  'owl.us': { fly: 0, r: 6.6, h: 5, y: 2, fill: 2.4, was: [['body', .5, .4, -6.6, 1, .04, 1], ['body', 2.6, -.78, 2.2, 1, .72], ['gun', .09, -.35, 1.7, -1, .8]], marks: [['', -.55, 2.58, -7.49, 1, .04, 1], ['', 1.45, .75, .98, 1, .72], ['', 0, .66, 4.4, -1, .8]] },
   'wick.cn': { r: 2.5, h: 3, y: 1.2, yaw: -44, marks: [['', -3.25, .84, 4.85, -1, .72], ['drone', 0, .06, 0, 1, 0, 1], ['', -4.07, 1.76, 3.32, -1, .08, 1]] },      // the four stand off the middle of their file: these places are measured from its own zero
 };
 const FORMAT = 1, asked = new Map(), kept = new Map(), vec = a => new THREE.Vector3(...a);
