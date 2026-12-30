@@ -67,7 +67,7 @@
 | **开发流程**：阶段目标、六步、任务书、交付报告、「改造」的轻流程 | `docs/design/ninth-day/PROCESS.md` |
 | 进度板、谁占着哪些文件、效率表 | `docs/BOARD.md` |
 | 等用户定的事；攒着给用户审的细节 | `docs/PENDING.md`；`docs/DETAILS.md` |
-| **第九日的九个美术 skill**：总规和规格单、城市总体设计、建筑和工事、环境和光、人类单位、LOGOS、生物、特效和声音、界面 | `.claude/skills/nd-art`、`nd-city-plan`、`nd-city`、`nd-env-light`、`nd-human-units`、`nd-logos`、`nd-creatures`、`nd-fx-audio`、`nd-ui`（先读 `nd-art`） |
+| **第九日的十个美术 skill**：总规和规格单、城市总体设计、建筑和工事、环境和光、人类单位、LOGOS、生物、特效和声音、界面、武器装配产线 | `.claude/skills/nd-art`、`nd-city-plan`、`nd-city`、`nd-env-light`、`nd-human-units`、`nd-logos`、`nd-creatures`、`nd-fx-audio`、`nd-ui`、`nd-works`（先读 `nd-art`） |
 | 每座城的总体设计（东京是样板） | `docs/design/ninth-day/cities/<城>.md`，模板在 `.claude/skills/nd-city-plan/city-template.md` |
 | 一样东西的专业细节（规格单） | `docs/design/ninth-day/specs/<部门>/`，模板在 `.claude/skills/nd-art/spec-template.md` |
 | 世界观（2050 六城）、名词、文风、背景故事的文案、能取和不能取 EVA / 战锤 40k 的什么 | `docs/design/WORLD.md` |

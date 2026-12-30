@@ -1,6 +1,6 @@
 # 第十个美术 skill 草稿：`nd-works` 武器装配产线
 
-状态：草稿，等用户点头（`docs/PENDING.md` 102）。点头后搬到 `.claude/skills/nd-works/SKILL.md`，并加进 `nd-art` 和 `CLAUDE.md` 的表。
+状态：用户 12-30 同意，已建成 `.claude/skills/nd-works/SKILL.md`，以那份为准；本文件只留作记录。
 
 来由：用户 2026-12-30：「生产页面 设计武器装配产线 包含流水线 传送带 机械臂 零部件组装 等等」。现在的工厂页只有字和进度条，看不见东西被造出来。
 

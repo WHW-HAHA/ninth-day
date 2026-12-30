@@ -1,6 +1,6 @@
 ---
 name: nd-art
-description: 第九日（THE NINTH DAY）的美术总规：主美术设计在哪、九个美术 skill 各管什么、规格单怎么写、范围外的新东西怎么办。做任何看得见或听得见的东西之前先读它，再读对应部门的 skill。
+description: 第九日（THE NINTH DAY）的美术总规：主美术设计在哪、十个美术 skill 各管什么、规格单怎么写、范围外的新东西怎么办。做任何看得见或听得见的东西之前先读它，再读对应部门的 skill。
 ---
 
 # 第九日 · 美术总规
@@ -11,7 +11,7 @@ description: 第九日（THE NINTH DAY）的美术总规：主美术设计在哪
 
 **不是美术的照旧用之前的**（用户 2026-12-29）：玩法和操作看 `ls-combat`，声音和特效的现有做法看 `ls-fx-audio`，素材登记和烘焙看 `ls-assets`，程序和联网看 `docs/design/TECH.md`，文案看 `docs/design/ninth-day/STORY.md` 第 10 节。
 
-## 九个 skill
+## 十个 skill
 
 | skill | 管什么 |
 |---|---|
@@ -24,6 +24,7 @@ description: 第九日（THE NINTH DAY）的美术总规：主美术设计在哪
 | `nd-creatures` | 尸潮、感染者、兽、巨兽 |
 | `nd-fx-audio` | 开火、弹道、爆炸、烟火、镜头震动、声音 |
 | `nd-ui` | 对局界面、门户、地图、图标、字体 |
+| `nd-works` | 武器装配产线：车间内部、流水线、传送带、机械臂、零部件 |
 
 旗帜和徽章不归任何 skill：用户自己设计，只许原样用（`docs/design/ninth-day/flags/`）。
 
