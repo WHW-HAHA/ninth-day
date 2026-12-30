@@ -85,6 +85,15 @@
 
 ## 记录
 
+### C-322 技能第二批九个的规则，火箭车半箱，蜂群返修
+- 时间：2026-12-30 18:20　谁做的：Opus agent　状态：规则做完，总开关 `SKILL.live` 仍关着；画面没做
+- 加了：直升机、吉普、步兵战车各三个技能；电脑队友会用；统计能看每次帮到多少
+- 改了：三连急射对大家伙每发减半；拦阻齐射补一枚正中；火箭车技能花半箱，满箱放两次；蜂群射程 45 改 60 米
+- 文件：src/sim/{skills,skill-log,weapons,bots,crates,sight,strike,foes,supply,sim}.js、src/shared/{skill-data,skill-words}.js、src/net/{protocol,client}.js、tools/skills-test.mjs、docs/design/TECH.md 8.20
+- 怎么确认的：skills-test 35 项、net-test 49 项、federation-check、trial-test 全过；sim-test 114 项过 113，剩一项是机器忙时超时，单独重跑通过
+- 没确认的：浏览器、帧时间、上海和东京、欧洲新旧技能同种子对照；统计最后一次小改之后没重跑 sim-test 和 net-test
+- 提交：
+
 ### C-314 主页 18 件精细模型补漏
 - 时间：2026-12-30 18:10　谁做的：Opus agent　状态：待验收（等用户看）
 - 改了：面朝反的零件改正；板缝后的衬底不再被误删；履带后加深色衬底；18 件全部重导，坦克产线跟着更新；新增查漏工具
