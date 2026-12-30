@@ -34,3 +34,5 @@ description: 第九日（THE NINTH DAY）的建筑和工事：地标装甲化、
 - 补给点的样子：用户 12-30 要求重新设计，旧的（白货车、白光柱、蓝白气球）作废，新的看 `docs/design/ninth-day/specs/city/depot-brief-v1.md`。
 - 东京以外的城最后守什么；黄浦巨闸怎么影响玩法。
 - 巴黎没有图；纽约、莫斯科、伦敦没有街道近景。
+
+**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「装甲墙和工事」「升降机构和闸门」，废墟看「废墟和日常」；图在 `E:\last-street-ref\`。用户的母版排在它们前面。
