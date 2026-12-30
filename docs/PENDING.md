@@ -32,7 +32,7 @@
 
 | 编号 | 做成了什么样 | 哪个提交能单独退回 | 图 |
 |---|---|---|---|
-| 66 | 主页开场最后一屏换成封面大图：东京外墙、08 号闸门、墙外的尸潮和方碑，标题在左下（C-198、C-214） | 提交说明带 C-214 的那一个 | `docs/play/draft/cover/cover-hook-v1-pc-1920.png`；没有图时的样子 `cover-hook-v1-pc-1920-nopicture.png` |
+| 66 | 主页开场最后一屏换成封面大图：东京外墙、08 号闸门、墙外的尸潮和方碑，标题在左下（C-198、C-214） | `3c3d19f` | `docs/play/draft/cover/cover-hook-v1-pc-1920.png`；没有图时的样子 `cover-hook-v1-pc-1920-nopicture.png` |
 | 无 | 喷吐者在黑处吐弹时，绿光照亮它自己和脚下约 0.45 秒；平时身上不亮（C-190） | 未提交，随第二批 | `docs/play/draft/beasts/spit_v1_one_steps_before-after.png` |
 | 67、68 | 首页只留一个大数「夺回的街区」，下面小字「六座城都还亮着」；日期改成夜数，2026-12-29 是第 4391 夜。同一件里圣彼得堡换成莫斯科，占位标记换成你的三面旗，旗外面有一圈骨白细边（旗本身没动；这圈边不要就说一声） | `2ea9645` | `docs/play/draft/portal/nd2_pc_globe.png`、`nd2_pc_login.png` |
 
