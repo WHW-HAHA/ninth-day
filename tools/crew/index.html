@@ -78,7 +78,7 @@ header { position:relative; z-index:1; display:flex; align-items:flex-end; gap:2
 <body>
 <div class="lost" role="status">和值班室断开了，下面是最后一次看到的样子。重新双击 tools\crew.cmd 就能接上。</div>
 <div class="sky" aria-hidden="true"><i></i><i></i></div>
-<header><h1>值班室</h1><div class="night num" id="night"></div>
+<header><h1>值班室</h1><div class="night num" id="night"></div><a href="/review" style="align-self:center;background:var(--orange);color:#14100a;font-weight:700;padding:7px 14px;text-decoration:none">美术审查</a>
 <div class="tally"><div><b id="n-work">–</b><span>在干活</span></div><div><b id="n-wait">–</b><span>等机器</span></div><div id="box-stuck"><b id="n-stuck">–</b><span>要去看看</span></div><div><b id="n-done">–</b><span>今天交了</span></div><div class="load"><b id="load">–</b><span>处理器</span><i id="bar"></i></div></div></header>
 <div class="lay"><main class="fort"><svg class="top" viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path fill="#c9c4b4" d="M0 46 12 14H300L309 26H569L578 8H760L769 26H1019L1028 14H1188L1200 46Z"/><path fill="#a39f92" d="M0 46 12 14H30L18 46ZM578 8H590L582 46H566ZM1028 14H1040L1032 46H1016Z"/><path fill="#77756c" d="M0 46V38H1200V46Z"/></svg><div id="floors"></div></main>
 <main id="ledger" hidden><div class="head"><h2>token 明细</h2><p id="led-note"></p><button class="back" type="button" id="led-back">收起</button></div><div class="by"><table id="led-by"></table></div><div class="each"><table id="led-each"></table></div></main>

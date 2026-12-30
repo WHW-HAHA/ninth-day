@@ -1,0 +1,305 @@
+[
+ {
+  "id": "dusk",
+  "title": "第八街区：从黑夜换成黄昏",
+  "what": "楼压成灰，民居屋顶的编号和斜纹去掉，四周换成米白斜装甲墙加双橙条，街灯照出一片一片的暖光。墙外仍是黑的。",
+  "pics": [
+   {
+    "f": "docs/play/draft/block8/nd1_v2_triptych_gate.jpg",
+    "cap": "闸口：最左是原来，中间是发紫的第一版，最右是现在这版"
+   },
+   {
+    "f": "docs/play/draft/block8/nd1_v2_triptych_on.jpg",
+    "cap": "街里：同样的顺序"
+   },
+   {
+    "f": "docs/play/draft/block8/nd1_v2_wall_near.png",
+    "cap": "现在：贴近北墙看"
+   }
+  ],
+  "state": "小样，正在铺满全图；默认还是旧的夜",
+  "note": "图里的红是还没压暗的血，见「血」那一件。",
+  "pend": "83",
+  "model": true
+ },
+ {
+  "id": "horde",
+  "title": "尸潮：压到近黑",
+  "what": "尸潮在灯下不再是土黄色，永远比脚下的地暗；墙外那一大片红去掉。",
+  "pics": [
+   {
+    "f": "docs/play/draft/horde/v1_gate_close_old-new.jpg",
+    "cap": "闸口近看：左改前，右改后；上夜下昼"
+   },
+   {
+    "f": "docs/play/draft/horde/v1_map_night_old-new.jpg",
+    "cap": "全图夜里：上改前，下改后"
+   },
+   {
+    "f": "docs/play/draft/horde/v1_pad_night_old-new.jpg",
+    "cap": "iPad 大小：左改前，右改后"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "",
+  "pend": "",
+  "model": true
+ },
+ {
+  "id": "blood",
+  "title": "血：压到近黑的褐",
+  "what": "满街的鲜红压暗，面积设上限，让红色只留给 LOGOS。会动到你以前通过的击杀反馈。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blood/v1_pair_blood_night_near.jpg",
+    "cap": "夜里近看：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/blood/v1_pair_blood_day_near.jpg",
+    "cap": "白天近看：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/blood/v1_pair_blood_night_battle.jpg",
+    "cap": "夜里打得最凶时：左改前，右改后"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "强灯下的尸堆还是锈褐，不是全黑。没有录像，动起来够不够劲要你自己玩了才知道。",
+  "pend": "72"
+ },
+ {
+  "id": "livery",
+  "title": "载具：军绿或灰，条和编号全用白色",
+  "what": "去掉红、蓝、黄的联邦色块。",
+  "pics": [
+   {
+    "f": "docs/play/draft/livery/v1_table_near.jpg",
+    "cap": "每两列一组：左改前，右改后；依次是亚洲、美洲、欧洲"
+   },
+   {
+    "f": "docs/play/draft/livery/v1_table_day.jpg",
+    "cap": "同样的车在对局里的大小"
+   },
+   {
+    "f": "docs/play/draft/livery/v1_with_master03.jpg",
+    "cap": "和你给的母版放一起"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "牧犬、驮马的三个联邦是同一个模型，去掉颜色后分不出是哪家。",
+  "pend": "78",
+  "model": true
+ },
+ {
+  "id": "beasts",
+  "title": "街上的兽：身上只留一道红",
+  "what": "身体压到炭色，眼睛不发光，背上黑板只有一道竖直红线；喷吐者的绿囊不再发光。",
+  "pics": [
+   {
+    "f": "docs/play/draft/beasts/v2_c175_brute_near_v2-v4-v5.jpg",
+    "cap": "巨汉近看，三版并排，最右是现在"
+   },
+   {
+    "f": "docs/play/draft/beasts/v2_c175_siege_tokyo_night_v1-v2.jpg",
+    "cap": "攻城兽在对局里：上一版和现在，脚边的白框换成了暗红"
+   },
+   {
+    "f": "docs/play/draft/beasts/v1_c175_total_before-after.jpg",
+    "cap": "八件总表：每两列左改前，右改后（巨汉的红斑是旧图，现在已去掉）"
+   }
+  ],
+  "state": "返工做完，等合并",
+  "note": "没有灯的地方，巨汉和喷吐者会完全看不见。攻城兽在琥珀灯下仍偏暖褐。",
+  "pend": "73",
+  "model": true
+ },
+ {
+  "id": "tank",
+  "title": "主页用的精细坦克（Blender）",
+  "what": "炮管收细到真实比例，镜头拉远，黄昏的光重打：墙是米白斜墙，地面吃到暖光，不再发紫。",
+  "pics": [
+   {
+    "f": "docs/play/draft/blender/anvil-v5-dusk-bg-2400.webp",
+    "cap": "现在：黄昏大图"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-v5-compare-v3.jpg",
+    "cap": "左第三版，右第五版：黄昏、夜、单独的车"
+   },
+   {
+    "f": "docs/play/draft/blender/anvil-v5-compare-master06.jpg",
+    "cap": "上排母版，下排左第三版、右第五版"
+   }
+  ],
+  "state": "返工交了，美术评审在看",
+  "note": "夜景的墙比上一版灰一点。",
+  "pend": "",
+  "model": true
+ },
+ {
+  "id": "depot",
+  "title": "补给点：改成升降弹药架",
+  "what": "有电时弹药架从地下升起，断电沉下去。原来是一辆停着的货车。",
+  "pics": [
+   {
+    "f": "docs/play/draft/depot/nd_v1_compare_three_and_old.jpg",
+    "cap": "左上是原来；A、B、C 是三个方向，选了 A"
+   },
+   {
+    "f": "docs/play/draft/depot/nd_v1_a_states.jpg",
+    "cap": "升降弹药架的九种状态"
+   }
+  ],
+  "state": "方向定了，正在返工",
+  "note": "地上的黄黑斜条、发黄的颜色、沉下去的黑洞都已经在改，这里先看方向对不对。",
+  "pend": "82",
+  "model": true
+ },
+ {
+  "id": "seethrough",
+  "title": "楼挡住小队时变半透明",
+  "what": "楼不再自己矮下去，挡住人的那一块平滑变透明。",
+  "pics": [
+   {
+    "f": "docs/play/draft/seethrough/v1_compare_night.jpg",
+    "cap": "夜：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/seethrough/v1_compare_day.jpg",
+    "cap": "昼：左改前，右改后"
+   }
+  ],
+  "state": "已进开发版，还没给你玩的版本",
+  "note": "",
+  "pend": ""
+ },
+ {
+  "id": "colours",
+  "title": "整体颜色",
+  "what": "颜色表按新主美改了一遍：白天的屋顶压暗，灯和标识统一。变化不大，是别的改动的底子。",
+  "pics": [
+   {
+    "f": "docs/play/draft/colours/v1_pair_night.jpg",
+    "cap": "夜：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/colours/v1_pair_day.jpg",
+    "cap": "昼：左改前，右改后"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "",
+  "pend": ""
+ },
+ {
+  "id": "rings",
+  "title": "叫火力时地上的圈",
+  "what": "黄黑宽带换成橙黑细线，里面不铺颜色；自己叫的多一道内线。火箭的实心红盘也去掉。",
+  "pics": [
+   {
+    "f": "docs/play/draft/fx/c181_ring_night_v1.jpg",
+    "cap": "战机和舰炮：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/fx/c181_rocket-rings_patch_v1.jpg",
+    "cap": "火箭：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/fx/c181_ring_day_v1.jpg",
+    "cap": "白天"
+   }
+  ],
+  "state": "做好了，还没过美术评审",
+  "note": "夜里三十人挤在一起时，自己脚下的圈会被白光盖住，改前就这样。",
+  "pend": ""
+ },
+ {
+  "id": "callin",
+  "title": "叫战机、舰炮的击杀数字",
+  "what": "只弹一个总数，停在落点上方，不再跳来跳去或被面板挡住。",
+  "pics": [
+   {
+    "f": "docs/play/draft/callin/v8_phone_before_after.png",
+    "cap": "手机：左改前，右改后"
+   },
+   {
+    "f": "docs/play/draft/callin/v8_pc_before_after.png",
+    "cap": "电脑：左改前，右改后"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "",
+  "pend": ""
+ },
+ {
+  "id": "home",
+  "title": "主界面：换成第九日",
+  "what": "名字、故事、旗帜都换新；左边五组数只留一个大数「夺回的街区」；圣彼得堡换成莫斯科。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal/nd0_pc_globe.png",
+    "cap": "改前"
+   },
+   {
+    "f": "docs/play/draft/portal/nd3_pc_globe.png",
+    "cap": "改后"
+   },
+   {
+    "f": "docs/play/draft/portal/nd3_pair_side_login.jpg",
+    "cap": "登记页：上改前，下改后"
+   },
+   {
+    "f": "docs/play/draft/portal/nd3_pair_pc_introend.jpg",
+    "cap": "开场最后一屏"
+   }
+  ],
+  "state": "做好了，等合并",
+  "note": "",
+  "pend": "64 65 67 68"
+ },
+ {
+  "id": "globe",
+  "title": "主页的地球：乌云压城",
+  "what": "去掉轨道环、白网和红点，乌云盖住地球，只在六座城漏出灯光，黑色方碑从云里穿出来。",
+  "pics": [
+   {
+    "f": "docs/play/draft/portal/nd4_triptych_pc.jpg",
+    "cap": "左现在，中淡云，右实云"
+   },
+   {
+    "f": "docs/play/draft/portal/nd4b_pc_globe.png",
+    "cap": "实云放大"
+   },
+   {
+    "f": "docs/play/draft/portal/nd4b_phone_globe.png",
+    "cap": "实云在手机上"
+   }
+  ],
+  "state": "小样，美术评审在看",
+  "note": "我觉得实云有点像石头球，方碑太小，会再改一版。这里先看这个方向你要不要。",
+  "pend": "75",
+  "model": true
+ },
+ {
+  "id": "overall",
+  "title": "整体方向：是你想要的第九日吗",
+  "what": "看完上面的，和你给的母版放在一起比。",
+  "pics": [
+   {
+    "f": "docs/design/ninth-day/ref/tokyo/03-street-defence.png",
+    "cap": "母版：东京街头防线"
+   },
+   {
+    "f": "docs/play/draft/block8/nd1_v2_gate_nohud.png",
+    "cap": "现在：第八街区闸口"
+   },
+   {
+    "f": "docs/design/ninth-day/ref/tokyo/05-skytree-blackout.png",
+    "cap": "母版：断电的天空树"
+   }
+  ],
+  "state": "总的一票",
+  "note": "不同意的话，写一句最不对的是哪里：颜色、光、造型，还是气氛。",
+  "pend": ""
+ }
+]

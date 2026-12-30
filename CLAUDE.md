@@ -142,7 +142,7 @@ node tools/pad-bench.mjs            # 模拟 iPad mini 测帧（处理器降速 
 node tools/webkit-test.mjs          # Safari 内核里有没有脚本和着色器错误
 node tools/serve.mjs                # 局域网里给真 iPad 打开单机版，Ctrl+C 停
 node server/node.mjs                # 本机联网服务器
-node tools/crew.mjs                 # 值班室 http://127.0.0.1:4390：谁在干活、哪个组、干到哪（用户 12-29 要的；双击 tools\crew.cmd 也行）。组是从 agent 的标题认的：派活时标题写清「美术评审：…」「补拍…」「…方案」
+node tools/crew.mjs                 # 值班室 http://127.0.0.1:4390：谁在干活、哪个组、干到哪（用户 12-29 要的；双击 tools\crew.cmd 也行）。/review 是美术审查页：清单 docs/crew/review.json，用户的答复 docs/crew/verdicts.jsonl 等于用户亲口说的，不许删改。组是从 agent 的标题认的：派活时标题写清「美术评审：…」「补拍…」「…方案」
 node tools/clip-check.mjs --city block8 --max 0.001 --who cars   # 量单位插进楼里多少
 ```
 

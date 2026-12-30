@@ -8,6 +8,20 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), HEAV
 const LOGS = path.join(os.homedir(), '.claude', 'projects', ROOT.replace(/[\\/]+$/, '').replace(/[^A-Za-z0-9]/g, '-')), DAY = 864e5;
 const LATE = 60, STILL = 12;                 // minutes: a job is cut to fit in an hour; no command may run longer than ten minutes, so twelve without a sign is worth a look
 
+// The owner's review page (/review): docs/crew/review.json says what to look at, every answer is added to docs/crew/verdicts.jsonl and the last one per item counts.
+const REVIEW = path.join(ROOT, 'docs', 'crew', 'review.json'), VERDICTS = process.env.VERDICTS ?? path.join(ROOT, 'docs', 'crew', 'verdicts.jsonl'), ITEMS = () => JSON.parse(fs.readFileSync(REVIEW, 'utf8'));
+const votes = () => { const o = {}; try { for (const l of fs.readFileSync(VERDICTS, 'utf8').split('\n')) if (l) { const v = JSON.parse(l); o[v.id] = v; } } catch {} return o; };
+function vote(q, r) {
+  const say = (c, o) => { r.writeHead(c, { 'content-type': 'application/json; charset=utf-8' }); r.end(JSON.stringify(o)); };
+  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin ?? '')) return say(403, { error: 'origin' });       // only this page may answer for the owner
+  const list = a => (Array.isArray(a) ? a : []).slice(0, 20).map(x => String(x).slice(0, 40));
+  let b = ''; q.setEncoding('utf8'); q.on('data', d => { b += d; if (b.length > 20000) q.destroy(); }).on('end', () => {
+    try { const v = JSON.parse(b), i = ITEMS().find(x => x.id === v.id); if (!i || !['yes', 'fix', 'rebuild', 'three', 'drop'].includes(v.say)) return say(400, { error: 'bad' });
+      const o = { id: i.id, title: i.title, say: v.say, text: String(v.text ?? '').slice(0, 4000), wrong: list(v.wrong), like: list(v.like), pics: i.pics.map(p => p.f), at: new Date().toISOString() }; fs.appendFileSync(VERDICTS, JSON.stringify(o) + '\n'); say(200, o);
+    } catch (e) { say(400, { error: String(e.message) }); }
+  });
+}
+
 // Which group a job belongs to, read from its title; the first line that fits wins. A title can also say it itself: "开发组：…" or "开发：…"
 const GROUPS = [['chief', '指挥'], ['plan', '方案组'], ['film', '拍摄组'], ['dev', '开发组'], ['art', '美术组'], ['review', '评审组']];
 const RULES = [['review', /评审/], ['film', /补拍|录像|拍摄|截图/], ['plan', /查资料|收参考图|审视|改造单|方案|查[^修]*耗时|文案|调研|核对/], ['art', /颜色|特效|涂装|模型|小样|Blender|尸潮|灯光|封面|声音/i]];
@@ -127,6 +141,10 @@ else {
     try {
       if (u === '/state') { const b = JSON.stringify(state()); r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return r.end(b); }
       if (u === '/spent') { state(); r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return r.end(JSON.stringify(Object.values(book))); }       // every job by itself, for the ledger
+      if (u === '/review') { const b = fs.readFileSync(path.join(page, 'review.html')); r.writeHead(200, { 'content-type': TYPE['.html'], 'cache-control': 'no-store' }); return r.end(b); }
+      if (u === '/review.json') { r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return r.end(JSON.stringify({ items: ITEMS(), votes: votes() })); }
+      if (u === '/pic') { const f = new URL(q.url, 'http://x').searchParams.get('f'); if (!ITEMS().some(i => i.pics.some(p => p.f === f))) throw 0; const b = fs.readFileSync(path.join(ROOT, f)); r.writeHead(200, { 'content-type': { '.png': 'image/png', '.jpg': 'image/jpeg' }[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'max-age=60' }); return r.end(b); }
+      if (u === '/vote' && q.method === 'POST') return vote(q, r);
       const f = path.join(page, u === '/' ? 'index.html' : path.basename(u)); const b = fs.readFileSync(f); r.writeHead(200, { 'content-type': TYPE[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); r.end(b);
     } catch (e) { r.writeHead(u === '/state' ? 500 : 404); r.end(String(u === '/state' ? e.message : 'not here')); }
   }).on('error', e => { console.error(e.code === 'EADDRINUSE' ? `已经开着了：http://127.0.0.1:${PORT}` : e.message); process.exit(1); }).listen(PORT, '127.0.0.1', () => console.log(`值班室：http://127.0.0.1:${PORT}`));
