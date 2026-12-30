@@ -43,7 +43,8 @@
 - 每攒 3 件通过的：合并、跑整套、更新测试版 `node tools/heavy.mjs node tools/release.mjs <提交> --lab`。用户用的链接固定：`docs/test/portal.html`。**请用户看车、直升机、轰炸时给完整战斗的链接** `docs/test/index.html?teach=0`：从主页进第八街区是教学，没有呼叫卡。
 - **更新测试版前先提交打包好的单位模型和头像**：`git add -f docs/play/assets/models.js docs/play/assets/face-*`。更新只认提交里的那份，漏了的话测试版里还是旧车（12-30 差点漏掉）。
 - 只有主会话提交；按文件名 `git add -f`（`docs/play/` 被 .gitignore 挡着），不 `-A`。不要 `reset`、`checkout --`、`stash`、`clean`。
-- 上传每次都要用户重新点头，只用 `last-street-test` 预览分支，绝不碰 `main`。正式版只放用户通过的。
+- GitHub 私有仓库 `WHW-HAHA/ninth-day` 只存 `main`，以后每次推之前先问用户。它和网站预览是两回事。
+- 上传网站预览每次都要用户重新点头，只用 `last-street-test` 预览分支，绝不碰 `main`。正式版只放用户通过的。
 - 不要递归删除 `.tmp/m2`、`.tmp/merge1`、`.tmp/blood/tree`、`.tmp/f7/tree`、`.tmp/teach/tree`、`.tmp/dusk/tree`（里面有指向真目录的联接）。清 `.tmp` 前先跑 `node tools/keep-making.mjs`。
 - **模型最高用 Opus 5.6，Fable 暂时停用**（用户 12-30）：不再提醒换回；哪件活能用 Fable 由用户说。
 
