@@ -142,16 +142,24 @@
   "what": "有电时弹药架从地下升起，断电沉下去。原来是一辆停着的货车。",
   "pics": [
    {
-    "f": "docs/play/draft/depot/nd_v1_compare_three_and_old.jpg",
-    "cap": "左上是原来；A、B、C 是三个方向，选了 A"
+    "f": "docs/play/draft/depot/nd_v2_compare_old_v1_v2.jpg",
+    "cap": "左：原来的货车；中：第一版；右：现在。上排是对局里的大小，下排放大两倍"
    },
    {
-    "f": "docs/play/draft/depot/nd_v1_a_states.jpg",
-    "cap": "升降弹药架的九种状态"
+    "f": "docs/play/draft/depot/nd_v2_states.jpg",
+    "cap": "四种状态：能用、断电、有人站在井口、缺弹药"
+   },
+   {
+    "f": "docs/play/draft/depot/nd_v2_day_dusk.jpg",
+    "cap": "白天和黄昏"
+   },
+   {
+    "f": "docs/play/draft/depot/nd_v1_compare_three_and_old.jpg",
+    "cap": "当初的三个方向（A 是现在这个），想换方向可以看这张"
    }
   ],
-  "state": "方向定了，正在返工",
-  "note": "地上的黄黑斜条、发黄的颜色、沉下去的黑洞都已经在改，这里先看方向对不对。",
+  "state": "返工做完，美术评审在核对；你同意后才正式放进游戏",
+  "note": "坦克冲过来时架子提前沉下去，这个还没录像确认。",
   "pend": "82",
   "model": true
  },
