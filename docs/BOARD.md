@@ -10,7 +10,7 @@
 - 改 `tools/crew/review.html` 后必跑 `node .tmp/crew/peek.mjs`，看真页面开得出来再提交
 - C-244 精细士兵：已交，等用户点（94）。`kit.py` 等建模的几件交完再改（D-097）
 - 欧、美地面车：坦克炮塔要更夸张，C-259 出两型炮塔白模（Fable）：占 `anvil_types_v4.py`；C-257 欧洲步兵车精做（Opus）：占 `herd_eu.py`（`anvil_eu.py` 停着）；排队：欧洲火箭车和吉普 C-258，美洲步兵车、火箭车、吉普
-- C-247 直升机白模：用户都同意，欧美对换。C-255 美洲型精做（Opus）：占 `owl_us.py`；C-256 欧洲型精做（Fable）：占 `owl_eu_v1.py`
+- C-247 直升机白模：用户都同意，不对换。C-255 欧洲型精做（Opus）：占 `owl_eu.py`；C-256 美洲型精做（Fable）：占 `owl_us_v1.py`
 - C-249 墙和闸门照片：已收 40 张
 - C-248 奔袭者：用户选甲；C-254 主页精做（Fable）：占 `horde/runner_v3.py`
 - C-244 精细士兵：用户同意，等 C-253 做通后接进主页
