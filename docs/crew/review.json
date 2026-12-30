@@ -1,5 +1,36 @@
 [
   {
+    "id": "runner2",
+    "title": "奔袭者重做：照终结者（白模，二选一）",
+    "what": "瘦硬的骨架，关节外露，脸始终对着你。\n甲「扑」：腾空扑来，两只爪在前。\n乙「追」：戴兜帽，脸是黑洞，一只手往前探。",
+    "choices": [
+      "甲",
+      "乙"
+    ],
+    "pics": [
+      {
+        "f": "docs/play/draft/horde/c248_gray_old-a-b_v1.jpg",
+        "cap": "左：你否掉的上一版；中：甲；右：乙"
+      },
+      {
+        "f": "docs/play/draft/horde/c248_sil_horde-old-a-b_v1.jpg",
+        "cap": "剪影：和普通丧尸比"
+      },
+      {
+        "f": "docs/play/draft/horde/c248_dusk_a_1920_v1.jpg",
+        "cap": "甲，黄昏"
+      },
+      {
+        "f": "docs/play/draft/horde/c248_dusk_b_1920_v1.jpg",
+        "cap": "乙，黄昏"
+      }
+    ],
+    "state": "白模小样，没有精做",
+    "note": "推荐甲：侧面一眼就是扑过来抓人。两案正面都还弱，甲的手偏大，乙的兜帽像方盒，选定后精做时改。",
+    "pend": "95",
+    "model": true
+  },
+  {
     "id": "squad3",
     "title": "主页精细士兵：精做完成",
     "what": "按你选的真人比例做完了。肩和装备加厚，布料、目镜、弹链、医疗箱都重做，操作员改成单膝跪地。只用在主页，游戏里的士兵不变。",
