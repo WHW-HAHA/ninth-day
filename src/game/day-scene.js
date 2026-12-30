@@ -7,7 +7,7 @@ import { SKY, SUN, DU, DAYPAL, BOX, PALL, across } from './day.js';
 import { shadowArea } from './shadow-area.js';
 import { dark } from './strips.js';
 import { PYRES } from './day-town.js';
-import { M, look, onlyNear } from './look.js';
+import { M, G, SEEN, look, onlyNear } from './look.js';
 import { FX } from './kit.js';
 import { puffs, DUST } from './fx.js';
 
@@ -44,16 +44,16 @@ export function createDay({ scene, stage, fx, world, sun, hemi }) {
   function bakeDust() {
     dirty = false; for (let i = 0, o = 0; i < N * N; i++) { let v = 0; for (let k = 0; k < 5; k++, o++) { const z = near[o]; if (z === 255) continue; const l = lvl[z]; v += full[z] ? l : clamp((reach[o] - (1 - l) * 1.35) / 0.35 + 1, 0, 1); } dustA[i] = v * 51; } dustT.needsUpdate = true;
   }
-  /* ---------- drifting dust over lost ground and smoke columns behind the line: one draw call ---------- */
+  /* ---------- drifting dust over lost ground and smoke columns behind the line: one draw call. Where the ground a puff hides is seen, it keeps a quarter of itself (C-232); read once a corner, four spots, so that it does not blink when a torch turns. A puff that reaches over ground of ours keeps all of itself: nothing changes there ---------- */
   const list = [], dens = Math.round(5 + 9 * stage.tier.dust); // x, y, z, size, kind, phase, height, seed
   for (const z of L.zones) { const [x0, z0, x1, z1] = z.rect, n = Math.round(dens * (x1 - x0) * (z1 - z0) / 3400); for (let i = 0; i < n; i++) list.push([R.range(x0 - 3, x1 + 3), R.range(4, 12), R.range(z0 - 3, z1 + 3), R.range(13, 23), 0, R(), 0, R()]); }
   for (const [x, z, s] of L.free ? [] : PYRES) for (let i = 0, n = Math.round(12 + 16 * stage.tier.dust); i < n; i++) list.push([x + R.range(-1, 1), 1, z + R.range(-1, 1), s, 1, (i + R() * 0.5) / n, 46 * s, R()]);
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('a0', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(o => o.slice(0, 4))), 4)); g.setAttribute('a1', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(o => o.slice(4))), 4)); g.instanceCount = list.length;
-  const airU = { uT, map: { value: puffs() }, tDust: DU.tDust, uDBox: DU.uDBox, uK: { value: 1 } }, air = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: airU,
-    vertexShader: `attribute vec4 a0,a1;uniform float uT,uK;uniform sampler2D tDust;uniform vec4 uDBox;varying vec2 q,uv2;varying vec4 c;
+  const airU = { uT, map: { value: puffs() }, tDust: DU.tDust, uDBox: DU.uDBox, tSeen: G.tSeen, uXr: G.uXr, uK: { value: 1 } }, air = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: airU,
+    vertexShader: `attribute vec4 a0,a1;uniform float uT,uK;uniform sampler2D tDust;uniform vec4 uDBox;varying vec2 q,uv2;varying vec4 c;uniform vec4 uXr;${SEEN}#define LOST(p) texture2D(tDust,((p)-uDBox.xy)*uDBox.zw).r
       void main(){vec3 p=a0.xyz;float s,a;vec3 k;
       if(a1.x<.5){float d=texture2D(tDust,(p.xz-uDBox.xy)*uDBox.zw).r;if(d<.03){gl_Position=vec4(2.,2.,2.,1.);return;}
-        float t=fract(uT*(.030+.02*a1.w)+a1.y);p.xz+=vec2(.86,-.5)*(t-.5)*26.;s=a0.w*(.8+.4*t);a=d*sin(t*3.1416)*.30*uK;k=mix(vec3(.060,.057,.057),vec3(.125,.119,.117),a1.w);}
+        float t=fract(uT*(.030+.02*a1.w)+a1.y);p.xz+=vec2(.86,-.5)*(t-.5)*26.;s=a0.w*(.8+.4*t);a=d*sin(t*3.1416)*.30*uK;vec3 e=p-cameraPosition;vec2 g=p.xz-e.xz*(p.y/e.y);vec2 h=vec2(6.,0.),w=vec2(s*.9,0.);a*=1.-.75*uXr.w*smoothstep(0.,.75,.25*(SEEN_AT(g+h)+SEEN_AT(g-h)+SEEN_AT(g+h.yx)+SEEN_AT(g-h.yx)))*smoothstep(.5,.9,min(min(LOST(g+w),LOST(g-w)),min(LOST(g+w.yx),LOST(g-w.yx))));k=mix(vec3(.060,.057,.057),vec3(.125,.119,.117),a1.w);}
       else{float t=fract(uT*.034+a1.y);p.y+=a1.z*pow(t,.8);p.xz+=vec2(17.,-9.)*t*t*a0.w+vec2(sin(t*9.+a1.w*6.),cos(t*8.+a1.w*4.))*1.3*t;s=mix(1.6,10.5,pow(t,.75))*a0.w;a=smoothstep(0.,.05,t)*pow(1.-t,1.2)*.86;k=mix(vec3(.022,.018,.016),vec3(.100,.094,.092),smoothstep(.0,.8,t));}
       float r=a1.w*6.283+uT*(a1.w-.5)*.1,n=sin(r),o=cos(r);vec4 m=viewMatrix*vec4(p,1.);m.xy+=mat2(o,n,-n,o)*position.xy*s;q=mat2(o,n,-n,o)*position.xy;c=vec4(k,a);uv2=(position.xy*.5+.5)*.5+vec2(floor(a1.w*2.),floor(fract(a1.w*7.3)*2.))*.5;gl_Position=projectionMatrix*m;}`,
     fragmentShader: 'varying vec2 q,uv2;varying vec4 c;uniform sampler2D map;void main(){float a=texture2D(map,uv2).a*c.a;gl_FragColor=vec4(c.rgb*(.70+.62*smoothstep(-.8,.8,q.y*.6-q.x*.8))*a,a);}' }));

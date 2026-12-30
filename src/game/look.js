@@ -8,7 +8,7 @@ import { FORT } from '../art/make/style-fort.js';
 import { SURVEY, ashU, ASH_LEAF, ASH_PARS, ASH_GROUND, ASH_WALL, ASH_EMIT } from './ash-map.js';
 import { omenU, OMEN_PARS, OMEN_LIGHT } from './omen-light.js';
 import { ND1, ND1_OUT } from './b8-dusk.js';
-import { DAY, DU, DAY_PARS, DAY_FIRST, DAY_LOST, DAY_FADE, DAY_LIGHT, DAY_AIR, DAY_BODY, DAY_FUNCS, BEAM, OUTSIDE, CITY_STAIN, BLOOD_FAR, BLOOD_ROOM } from './day.js';
+import { DAY, DU, DAY_PARS, DAY_FIRST, DAY_LOST, DAY_OURS, DAY_FADE, DAY_LIGHT, DAY_AIR, DAY_BODY, DAY_FUNCS, BEAM, OUTSIDE, CITY_STAIN, BLOOD_FAR, BLOOD_ROOM } from './day.js';
 
 export { N3, vol, VOL };
 /** Which look is on, and colours that effects should take from it (linear-ish 0..1, the scale fx.put uses). */
@@ -117,22 +117,24 @@ export function surface(mat, { color = '', rough = '', emit = '' }, { xray = fal
 const DAY_GROUND = /tl\(/;
 /** Names, numbers, frames and stripes on the roofs are for the view of the city: over the street they step back, all to the same small distance from the roof they stand on, and come up as the camera rises (ART-052, ART-123). Names on the ground step back a little too while one looks at a street. Letters step back, fields do not: the black field under a number is part of the house, without it a white city has only one colour left. mL 1: roofs. */
 export const QUIET = `{float ink=max(vColor.r,max(vColor.g,vColor.b));bool field=vMk.x>.985&&vMk.y>.985&&ink<.06;float up=smoothstep(175.,360.,cameraPosition.y);if(mL>.5&&mL<1.5&&!field)diffuseColor.a*=mix(ink>.3?.20:.58,1.,up);if(mL<.5&&vMk.x<.985)diffuseColor.a*=mix(mix(.35,.5,smoothstep(40.,105.,cameraPosition.y)),1.,smoothstep(135.,175.,cameraPosition.y));}`;
+/** thin 2 is every model of kit.js, the brute, the spitter and the boss too. These two keys are the squads, the vehicles and our supplies; three hands the key of the material over with the shader. Whoever is not in here stays as dark as before. */
+const OURS = /^kit-(hard|clean)$/;
 function daySurface(mat, { color, rough, emit }, { xray, cut, house, thin, survey, pane }) {
   mat.onBeforeCompile = sh => {
-    sh.uniforms.tN3 = { value: N3 }; Object.assign(sh.uniforms, G, DU);
+    const ours = thin === 2 && OURS.test(sh.customProgramCacheKey), sees = !thin || ours; sh.uniforms.tN3 = { value: N3 }; Object.assign(sh.uniforms, G, DU);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wq=vec4(position,1.);vec3 wn=normal;
       #ifdef USE_INSTANCING
       wq=instanceMatrix*wq;wn=mat3(instanceMatrix)*wn;
       #endif
       vWP=(modelMatrix*wq).xyz;vWN=wn;`); if (house) houseV(sh, mat); if (pane) paneV(sh);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + SEEN_ANY + DAY_PARS + CITY_PARS + NOISE_LITE + (DAY_GROUND.test(color) ? DAY_FUNCS : '') + (house ? 'varying float vHs;' : pane ? PANE_F : '') + (cut ? XR_PARS : thin ? '' : '\nuniform vec4 uXr;') + (thin ? '' : SEEN))
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + cut + DAY_FIRST + (thin ? '' : DAY_LOST(survey)))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + SEEN_ANY + DAY_PARS + CITY_PARS + NOISE_LITE + (DAY_GROUND.test(color) ? DAY_FUNCS : '') + (house ? 'varying float vHs;' : pane ? PANE_F : '') + (cut ? XR_PARS : sees ? '\nuniform vec4 uXr;' : '') + (sees ? SEEN : ''))
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + cut + DAY_FIRST + (ours ? DAY_OURS : thin ? '' : DAY_LOST(survey)))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DAY_FADE + emit)
       .replace('#include <opaque_fragment>', DAY_AIR(thin, survey) + '\n' + ending(mat, cut, house, pane) + '#include <opaque_fragment>')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DAY_LIGHT(thin === 2 ? '1.45' : '1.') + CITY_LIGHT); sh.fragmentShader = lean(sh.fragmentShader);
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DAY_LIGHT(ours ? '(1.45+lift)' : thin === 2 ? '1.45' : '1.') + CITY_LIGHT); sh.fragmentShader = lean(sh.fragmentShader);
   };
   mat.customProgramCacheKey = () => 'day' + color + rough + emit + xray + thin + survey + mat.transparent + pane; return mat;
 }

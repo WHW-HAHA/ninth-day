@@ -57,8 +57,11 @@ export const DAY_FIRST = `
   vec2 dzW=texture(tN3,vec3(vWP.xz*.0047+uClk*vec2(.0016,-.001),uClk*.003)).rg-.5;
   float dz=texture(tDust,(vWP.xz+dzW*vec2(6.,4.)-uDBox.xy)*uDBox.zw).r,dh=dz*exp(-max(vWP.y-16.,0.)*.045); // dh: tall things (the lighthouse) rise out of it into the sun
 `;
-/** For what stands still (C-114, ART-048). In a lost neighbourhood the ground somebody can see is clearer than the ground nobody sees: half of the sun and most of the air come back, with a soft edge. What is lost carries Tiansuan's survey grid (ash-map.js: SURVEY), on the ground only; what is only out of sight does not. The view of the whole city knows no line of sight, so uXr.w switches the clearer part off there. */
-export const DAY_LOST = ground => (ground ? SURVEY : '') + `if(dz>.02){float sv=uXr.w>0.?smoothstep(.15,.85,SEEN_AT(vWP.xz))*(1.-smoothstep(3.,8.,vWP.y))*uXr.w:0.;dz*=1.-.62*sv;dh*=1.-.52*sv;}
+/** For what stands still (C-114, ART-048). In a lost neighbourhood the ground somebody can see is clearer than the ground nobody sees: most of the sun and of the air come back (C-232: .74, it was .62 and .52), with a soft edge. What is lost carries Tiansuan's survey grid (ash-map.js: SURVEY), on the ground only; what is only out of sight does not. The view of the whole city knows no line of sight, so uXr.w switches the clearer part off there. */
+export const DAY_LOST = ground => (ground ? SURVEY : '') + `if(dz>.02){float sv=uXr.w>0.?smoothstep(.15,.85,SEEN_AT(vWP.xz))*(1.-smoothstep(3.,8.,vWP.y))*uXr.w:0.;dz*=1.-.74*sv;dh*=1.-.74*sv;}
+`;
+/** The same for our own units (C-232, GD-270): without it they had less sun than the seen ground under their boots. Not for the horde, the brutes and whatever else fights us (look.js: OURS): those stay dark on ground that is now lighter. lift: more light from the sky while there is dust around them, or a squad in the shadow of a house is as dark as the street; none of it on ground that is ours. */
+export const DAY_OURS = `float lift=0.;if(dz>.02&&uXr.w>0.){float sv=smoothstep(.15,.85,SEEN_AT(vWP.xz))*uXr.w;lift=1.8*dz*sv;dz*=1.-.81*sv;dh*=1.-.82*sv;}
 `;
 /** Which way a gate runs across its street; the streets of a city are not square to the map. */
 export const across = q => L.free ? [-q.d[1], q.d[0]] : [Math.abs(q.d[1]), Math.abs(q.d[0])];
