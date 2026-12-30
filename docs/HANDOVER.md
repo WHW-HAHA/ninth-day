@@ -38,7 +38,7 @@
 - 只有主会话提交；按文件名 `git add -f`（`docs/play/` 被 .gitignore 挡着），不 `-A`。不要 `reset`、`checkout --`、`stash`、`clean`。
 - 上传每次都要用户重新点头，只用 `last-street-test` 预览分支，绝不碰 `main`。正式版只放用户通过的。
 - 不要递归删除 `.tmp/m2`、`.tmp/merge1`、`.tmp/blood/tree`、`.tmp/f7/tree`、`.tmp/teach/tree`、`.tmp/dusk/tree`（里面有指向真目录的联接）。清 `.tmp` 前先跑 `node tools/keep-making.mjs`。
-- 审美把关、定造型前提醒用户用 `/model` 换回 Fable。
+- **模型最高用 Opus 5.6，Fable 暂时停用**（用户 12-30）：不再提醒换回；哪件活能用 Fable 由用户说。
 
 ## 5. 还没验证的
 

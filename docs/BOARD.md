@@ -2,7 +2,20 @@
 
 主会话维护。规矩在 `docs/design/ninth-day/PROCESS.md` 3、6.3、6.8。每小时更新一次；agent 交回，当次划掉它那一行。
 
-## 12-30 09:45 现状（最新）
+## 12-30 15:20 起（最新）：用户试玩后提的六件
+
+模型最高 Opus 5.6（Fable 停用中）。通用规矩：`.tmp/m15/common.md`。每件限 1 小时。
+
+| 编号 | 什么活 | 占着的文件 |
+|---|---|---|
+| C-308 | 高楼、空中连廊盖住小队周围街面时变透明 | `src/game/glass-pass.js`、`look.js`、`city-world.js`、`block-world.js`、`tools/glass-check.mjs`、`house-check.mjs` |
+| C-309 | 呼叫卡和技能图标去卡通，先出三个方向的小样 | 只写 `docs/play/draft/icons/`、`.tmp/c309/` |
+| C-310 | 三只精细行尸，照奔袭者的精细程度 | `src/portal/make/horde/husk_v2.py`（新）、`docs/play/draft/horde/` |
+| C-311 | 第八街区加「测试关卡」：所有载具都能叫 | `src/portal/main.js` 和它的文案、`src/game/{session,callin,support-aim,works,start,text}.js`、`src/sim/{sim,teach}.js` |
+| C-312 | 地面补给点平时闭合，进圈升起，升好才补给 | `src/game/{depots,rack,ammo}.js`、`src/sim/{supply,bots}.js`、`src/shared/constants.js`、`tools/depot-check.mjs` |
+| C-313 | 去掉背景嗡嗡声；载具换真实录音 | `src/audio/`、`src/game/{audio,cues}.js`、`assets/samples/`、`assets/params/sound.*`、`tools/make-samples.py`、`audio-check.mjs` |
+
+## 12-30 09:45 现状
 
 **只管 12-30 这一天**（用户：「今天我来审核 agent 只工作」）：不派评审 agent。交付由主会话按验收单看图、跑检查，明显坏的先修，然后直接放进审查页请用户审；用户在场，小样等用户点头再精做。12-31 起：样子仍由用户在审查页审，只恢复技术评审和设计评审，攒够 3 件看一次；用户说不在、让 agent 审时，才派美术评审（用户 12-30 同意）。
 
