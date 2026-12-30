@@ -37,8 +37,12 @@ REACH = 1.6                     # 多远以内的东西算遮挡（米）
 RAYS = 72
 TINY = {'skirt.lip', 'shoe', 'pad', 'clip', 'lamp.bar', 'eye', 'rail', 'port', 'bolt', 'bolts'}      # 这些件不倒角：倒角不到 3 毫米，屏幕上不到一个像素；裙板的上唇和裙板齐平，倒角会变成一条虚线
 
-# 个别模型要的不一样，写在这里（C-275）。reach：代替 REACH；cells：{件名: 代替 CELL}，又长又匀的件（桨叶、筒）不用切那么密；less：{件名: 留下几成三角形}，布的褶子这类放样出来的密网用；tiny：另外哪些件不倒角；bolts：螺栓头不做第二道棱（2 到 3 个像素大，看不出）；fine：模型自己给材质的浮土参数（模型文件的 META 里没写的）
+# 个别模型要的不一样，写在这里（C-275）。reach：代替 REACH；cells：{件名: 代替 CELL}，又长又匀的件（桨叶、筒）不用切那么密；less：{件名: 留下几成三角形}，布的褶子这类放样出来的密网用；tiny：另外哪些件不倒角；bolts：螺栓头不做第二道棱（2 到 3 个像素大，看不出）；fine：模型自己给材质的浮土参数（模型文件的 META 里没写的）；look：判断看不看得见时，每隔多少米看一个点（C-295，不写就只看四个点：大板子只从一条缝里露出来时会被当成看不见，那里就漏了）
 OWN = {
+    'anvil_cn_v6': {'look': .1, 'cells': {'ram.face': .2}},      # 铲面、侧墙、尾门上加了小件，遮挡算密一点，不然小件周围是一团黑
+    'rain_cn_v6': {'look': .1},
+    'herd_cn_v4': {'look': .1, 'cells': {'wall': .25, 'ramp': .2}},
+    'mule_cn_v5': {'look': .1},
     'owl_eu': {'bolts': True, 'cells': {'blade': 1.2, 'blade.edge': 1.2, 'tube': 1, 'nacelle': .8, 'nacelle.core': 1.2, 'pod': .8}},
     'wick': {'reach': .7, 'cells': {'case': .2, 'case.lid': .2}, 'tiny': {'link', 'finger', 'palm', 'knuckle', 'pouch.flap', 'belt.tab', 'latch', 'case.buckle', 'roll.buckle', 'board.rib', 'mag.foot', 'slot', 'sole', 'sole.heel', 'elbow', 'belt.flap', 'yoke', 'mag.rib'},
              'less': {'trouser': .17, 'sleeve': .17, 'jacket': .2, 'skirt': .25, 'collar': .35, 'gaiter': .4, 'number': .35, 'helmet': .6, 'helmet.rim': .5, 'helmet.band': .5, 'round': .5, 'duct': .5, 'knee.strap': .4, 'elbow.strap': .4, 'shoulder.strap': .4, 'boot.strap': .4, 'cuff.strap': .4,
@@ -47,7 +51,7 @@ OWN = {
 }
 name, ident = sys.argv[sys.argv.index('--') + 1:][:2]
 own = OWN.get(name, {})
-REACH, LESS, CELLS = own.get('reach', REACH), own.get('less', {}), own.get('cells', {})
+REACH, LESS, CELLS, LOOK = own.get('reach', REACH), own.get('less', {}), own.get('cells', {}), own.get('look')
 TINY |= own.get('tiny', set())
 T0 = time.time()
 
@@ -182,7 +186,11 @@ def seen(P, N):
     if fn.dot(Vector(N.mean(0))) < 0:
         fn = -fn
     dirs = [d for d in EYES if fn.dot(d) > .02]
-    for q in (c, c * .25 + P[0] * .75, c * .25 + P[1] * .75, c * .25 + P[2] * .75):
+    at = [c, c * .25 + P[0] * .75, c * .25 + P[1] * .75, c * .25 + P[2] * .75]
+    if LOOK:
+        k = min(3 + int(max(np.linalg.norm(P[i] - P[i - 1]) for i in range(3)) / LOOK), 14)
+        at += [(P[0] * i + P[1] * j + P[2] * (k - i - j)) / k for i in range(1, k - 1) for j in range(1, k - i)]
+    for q in at:
         s = Vector(q) + fn * .002
         for d in dirs:
             if solid.ray_cast(s, d)[0] is None:

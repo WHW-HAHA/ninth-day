@@ -1,5 +1,91 @@
 [
   {
+    "id": "anvil-us-297",
+    "title": "美洲坦克精细版：炮塔用你选的乙「斜面」",
+    "what": "炮塔的高度、宽度、前脸都和你选的白模一样，只补了细节：板缝和板厚、舱盖、瞄准镜、发烟弹筒、尾部储物篮。车体没变。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/anvil-us-v8-night-1920.jpg",
+        "cap": "夜景主图"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v8-front-low.jpg",
+        "cap": "正面近看"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v8-four-way.jpg",
+        "cap": "原版 / 你选的白模 / 精细版 / 亚洲坦克"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v8-with-anvil-eu.jpg",
+        "cap": "和欧洲坦克并排"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v8-rear.jpg",
+        "cap": "侧后方"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v8-top55.jpg",
+        "cap": "俯视"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v8-turret-turn.jpg",
+        "cap": "炮塔转一圈"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v8-64px-three.jpg",
+        "cap": "三家缩到很小时"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。同意后接进主页（会标注「外挂装甲」）、做游戏里的低面数版、渲美洲全家福。缩到很小时车顶的 746 读不清。",
+    "pend": "145",
+    "model": true
+  },
+  {
+    "id": "page-cn-295",
+    "title": "主页军械页：亚洲四辆换成加细节的新版",
+    "what": "坦克、火箭车、步兵车、吉普换成你同意过的加细节版本。轮廓、颜色不变。选到哪辆才下载哪辆，主页打开速度不变。",
+    "pics": [
+      {
+        "f": "docs/play/draft/portal-fine/c295_before_after.jpg",
+        "cap": "左：换前　右：换后"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c295_close.jpg",
+        "cap": "近看"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c295_anvil_cn_1920.jpg",
+        "cap": "坦克"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c295_rain_cn_1920.jpg",
+        "cap": "火箭车"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c295_herd_cn_1920.jpg",
+        "cap": "步兵车"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c295_mule_cn_1920.jpg",
+        "cap": "吉普"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c295_pad.jpg",
+        "cap": "iPad 尺寸"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c295_phone.jpg",
+        "cap": "手机尺寸"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。火箭车最后一根轴的轮子里、左前灯旁边有两处透光，旧版就有，还没修。真 iPad 上转动卡不卡没量。",
+    "pend": "144",
+    "model": true
+  },
+  {
     "id": "us-game-292",
     "title": "游戏里的美洲火箭车和吉普",
     "what": "换成和主页同一辆，用你刚选的沙黄。火箭车从 6 管改成 8 管，和规则里一箱 8 枚对上了。右列精细版有两张是没上色或换色前的旧图，只看形状。",
