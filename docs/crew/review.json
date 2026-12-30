@@ -1,5 +1,36 @@
 [
   {
+    "id": "owl-eu-fine",
+    "title": "欧洲型直升机精细版（主页用）",
+    "what": "照你同意的白模上色做细，大形没动：上下两层旋翼，没有尾桨，尾部两块竖板。\n两层旋翼中间的机构看得出怎么转；机炮挂在右侧，短翼下是火箭筒和导弹。\n机号 731，两片短翼各一道白斜条，桨尖一圈窄白环，和亚洲型一样。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/owl-eu-fine-night-1920.jpg",
+        "cap": "停机，主页夜景"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-eu-fine-night-fly-1920.jpg",
+        "cap": "飞起来"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-eu-fine-with-anvil-1920.jpg",
+        "cap": "和你喜欢的坦克站在一起"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-eu-fine-clay-vs-fine.jpg",
+        "cap": "左：你同意的白模；右：精细版"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-eu-fine-night-close.jpg",
+        "cap": "近看"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。夜里前轮和机头正面偏暗，接进主页时一起调灯。",
+    "pend": "103",
+    "model": true
+  },
+  {
     "id": "w102",
     "word": true,
     "title": "武器装配产线：要不要新建一个 skill",

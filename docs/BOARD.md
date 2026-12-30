@@ -9,8 +9,8 @@
 用户在审查页同意五件（91、弹药、游戏五种车、残血红、五件精细装甲），直升机要减薄或加大旋翼。
 - 改 `tools/crew/review.html` 后必跑 `node .tmp/crew/peek.mjs`，看真页面开得出来再提交
 - C-244 精细士兵：已交，等用户点（94）。`kit.py` 等建模的几件交完再改（D-097）
-- 欧、美地面车：坦克炮塔要更夸张，C-259 出两型炮塔白模（Fable）：占 `anvil_types_v4.py`；C-257 欧洲步兵车精做（Opus）：占 `herd_eu.py`（`anvil_eu.py` 停着）；C-258 欧洲火箭车和吉普精做（Opus）：占 `rain_eu.py`、`mule_eu.py`；C-260 美洲步兵车和火箭车精做（Opus）：占 `herd_us.py`、`rain_us.py`；排队：美洲吉普
-- C-247 直升机白模：用户都同意，不对换。C-255 欧洲型精做（Opus）：占 `owl_eu.py`；C-256 美洲型精做（Fable）：占 `owl_us_v1.py`
+- 欧、美地面车：坦克炮塔要更夸张，C-259 出两型炮塔白模（Fable）：占 `anvil_types_v4.py`；C-257 欧洲步兵车精做（Opus）：占 `herd_eu.py`（`anvil_eu.py` 停着）；C-258 欧洲火箭车和吉普精做（Opus）：占 `rain_eu.py`、`mule_eu.py`；C-260 美洲步兵车和火箭车精做（Opus）：占 `herd_us.py`、`rain_us.py`；C-264 美洲吉普精做（Opus）：占 `mule_us.py`
+- C-247 直升机白模：用户都同意，不对换。C-255 欧洲型精细版：已交，等用户点（103），接主页前 glb 要从 469 KB 减；C-256 美洲型精做（Fable）：占 `owl_us_v1.py`
 - C-249 墙和闸门照片：已收 40 张
 - C-248 奔袭者：用户选甲；C-254 主页精做（Fable）：占 `horde/runner_v3.py`
 - C-244 精细士兵：用户同意，等 C-253 做通后接进主页
@@ -20,7 +20,7 @@
 - C-261 各阶段的警报小样（用户 12-30：参考 EVA 使徒来袭的作战室警报）（Fable）：只出图和录像，占 `docs/design/ninth-day/specs/ui/alarm-v1.md`、`docs/play/draft/alarm/`
 - C-262 收总装线的现实照片（Sonnet）：占 `E:\last-street-ref\real\works\`
 - C-263 武器装配产线第一张图（Fable，Blender 建模）：占 `src/portal/make/works/`、`docs/play/draft/works/`
-- 下一个 CHANGELOG 编号 C-264。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
+- 下一个 CHANGELOG 编号 C-265。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 
