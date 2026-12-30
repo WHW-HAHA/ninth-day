@@ -14,7 +14,7 @@ const PAR = 'vec4 par=vec4(0.,0.,1.,0.);if(skinIndex.w>.5){int pj=int(skinIndex.
 /* ---------- materials ---------- */
 // The approved materials assume world-space vertices and paint noise by world position. On something that moves that would make
 // the rust swim and light the wrong side, so these variants run the approved patch first and then redo those two lines.
-function derive(base, body, glowCol, key, pars = '', bend = '', ours = false) {      // ours: squads, vehicles, supplies; look.js gives them more light in the dust of a lost zone by day (C-232)
+function derive(base, body, glowCol, key, pars = '', bend, ours) {      // ours, always said (look.js throws without it): squads, vehicles, supplies; look.js gives them more light in the dust of a lost zone by day (C-232)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), g = { value: new THREE.Color(glowCol) };
   m.onBeforeCompile = (sh, r) => {
     sh.ours = ours; base.onBeforeCompile(sh, r); sh.uniforms.uT = clock; sh.uniforms.uGlow = g;
@@ -29,7 +29,7 @@ function derive(base, body, glowCol, key, pars = '', bend = '', ours = false) { 
 }
 const RIM = 'float rimF=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);';
 /** The dead (lamps below 0, down to -1): the paint goes to 58 %, every colour stays what it was. */
-const DEAD = 'diffuseColor.rgb*=1.+.42*clamp(vPar.z,-1.,0.);';
+const DEAD = 'diffuseColor.rgb*=1.+.42*clamp(vPar.z,-1.,0.);if(vPar.y<-.5&&vPar.z<.5)diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.25,.6,.15))),diffuseColor.rgb,.5)*.6;';      // the second: a thing() without power, in the sun as in the shade (ART-869)
 /** A burnt-out vehicle (dead and charred; soldiers do not char): charcoal, whatever shines on it, so its own fire lights the road and not the wreck (ART-285). Its plates and its paint stay readable under the soot. On its way into the road (lamps below -1) it takes the colour of the scorched ground there. */
 const WRECK = 'if(vPar.z<0.&&chA>0.){vec3 wN=normalize(vWN);float wT=clamp(1.1*sqrt(dot(vColor.rgb,vec3(.25,.6,.15)))+.4*wN.y+.12*wN.x-.25,0.,1.);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(mix(vec3(.0095,.0085,.0085),vec3(.027,.0225,.0205),wT)*' + (look.time === 'day' ? '2.1' : '1.5') + ',gl_FragColor.rgb*2.2,smoothstep(1.25,1.9,-vPar.z)),chA*min(-vPar.z,1.));}';
 const HARD = {
@@ -58,9 +58,9 @@ const UNSEEN = o => ({ ...o, color_fragment: o.color_fragment + 'if(vS.z<1.)diff
 const EYES = 'if(aS.z>1.){float e=(1.-SEEN_AT(modelMatrix[3].xz))*smoothstep(14.,60.,distance(cameraPosition,modelMatrix[3].xyz)),sx=position.x<0.?-1.:1.;vec3 c=vec3(sx*.085,1.93,1.1);transformed=c+vec3(sx*.13,.04,.06)*e+(transformed-c)*(1.+3.2*e);}\n';
 export const MAT = {
   hard: derive(M.uMetal, HARD, '#ffffff', 'kit-hard', '', '', true), clean: derive(M.uMetal, CLEAN, '#ffffff', 'kit-clean', '', '', true),
-  brute: derive(M.uMetal, UNSEEN(flesh('0.', '3.', '3.', '0.', '1.3', '0.')), '#000000', 'kit-flesh0', SEEN + '#define SEEN SEEN_AT(vWP.xz)\n', EYES),
-  spitter: derive(M.uMetal, flesh('.8', '5.', '2.', '1.', '4.'), C.acidCore, 'kit-flesh1'),
-  boss: derive(M.uMetal, flesh('1.75', '1.1', '4.', '0.', '.8', '0.', '1.5'), C.furnace, 'kit-flesh2'),
+  brute: derive(M.uMetal, UNSEEN(flesh('0.', '3.', '3.', '0.', '1.3', '0.')), '#000000', 'kit-flesh0', SEEN + '#define SEEN SEEN_AT(vWP.xz)\n', EYES, false),
+  spitter: derive(M.uMetal, flesh('.8', '5.', '2.', '1.', '4.'), C.acidCore, 'kit-flesh1', '', '', false),
+  boss: derive(M.uMetal, flesh('1.75', '1.1', '4.', '0.', '.8', '0.', '1.5'), C.furnace, 'kit-flesh2', '', '', false),
 };
 // Ground light, contact shadow and light shafts in one premultiplied pass: light adds, shadow covers.
 export const FX = new THREE.ShaderMaterial({
@@ -99,5 +99,5 @@ export function stamp(t) {                                     // proto -> Group
   bones.forEach(b => { b.userData.p0 = b.position.clone(); b.userData.r0 = b.rotation.clone(); });
   Object.assign(G.userData, { parts, body, at: t.at, tris: t.tris, fxTris: t.fxTris }); return G;
 }
-/** Relay boxes, barricades, the racks of the supply points: whatever is ours but neither fights nor drives. Not the crates of a jeep: those do work there. In a lost zone by day it gets half of the light the squads get, or it looks as if it still worked (ART-854, GD-271). */
+/** The rack of a supply point: in a lost zone by day it gets half of the light the squads get, or it looks as if it still worked (ART-854, GD-271). Not relay boxes and barricades, which players have to find there (GD-278), nor the crates of a jeep, which do work there. */
 export function thing(t) { const G = stamp(t), p = G.userData.par; if (p) p[1] = -1; return G; }
