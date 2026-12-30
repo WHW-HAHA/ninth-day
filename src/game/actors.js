@@ -19,6 +19,7 @@ import { RING as CIRCLE, DISC } from './guides.js';
 import { DAY } from './day.js';
 import { createFxBatch } from './fx-batch.js';
 
+const SWEEP = 7.6;      // the widest rotor (7.0, unit.owl.cn) and a little: a house nearer than this keeps a landing helicopter at roof height, or the blades cut into it
 const { abs, min } = Math, TAU = Math.PI * 2, wrap = a => a - TAU * Math.floor(a / TAU + 0.5), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k));
 const MAKE = { anvil: X.anvil, rain: X.rain, wick: X.wick, owl: X.owl, mule: X.mule, herd: X.herd }, FOE = { brute: X.brute, spitter: X.spitter, boss: X.boss };
 
@@ -131,7 +132,7 @@ export function createActors(scene, fx, tier = () => 'high') {
         const o = i * 4, on = !p.down; ringA[o] = u.x; ringA[o + 1] = groundY(u.x, u.z) + 0.1; ringA[o + 2] = u.z; ringA[o + 3] = on ? (own ? 5.4 : (u.kind === 'wick' ? 3.6 : 4.5) * (u.team === 'mate' ? 1 : 0.84)) : 0;
         const life = on ? clamp(p.hp / p.maxHp, 0, 1) : 1; u.low = u.low ? life < SAFE : life < LOW; u.life = on && dt > 0 && abs(life - u.life) < 0.6 ? ease(u.life, life, dt, 9) : life;
         ringC[o] = WHO[u.team]; ringC[o + 1] = life === 1 && u.life > 0.985 ? 1 : min(u.life, 0.994); ringC[o + 2] = (t - u.healT < 0.6 ? 1 : 0) + (u.low ? 2 : 0); ringC[o + 3] = u.aim;
-        const vis = Math.abs(u.x - focus.x) < radius * 1.9 && Math.abs(u.z - focus.z) < radius * 1.5; if (u.kind === 'owl') { const roof = roofAt(u.x, u.z, 5), top = roofAt(u.x, u.z, 9), here = roofAt(u.x, u.z); u.floor = here ? topAt(u.x, u.z) : groundY(u.x, u.z); u.flat = roof === here; u.over = ease(u.over ?? 0, here ? 1 : 0, dt, 3); ringA[o + 1] = u.floor + 0.1;
+        const vis = Math.abs(u.x - focus.x) < radius * 1.9 && Math.abs(u.z - focus.z) < radius * 1.5; if (u.kind === 'owl') { const roof = roofAt(u.x, u.z, SWEEP), top = roofAt(u.x, u.z, 9), here = roofAt(u.x, u.z); u.floor = here ? topAt(u.x, u.z) : groundY(u.x, u.z); u.flat = roof === here; u.over = ease(u.over ?? 0, here ? 1 : 0, dt, 3); ringA[o + 1] = u.floor + 0.1;
           if (on) { const low = p.supply === 1 && u.flat && u.speed < 1.5 && t - u.shotT > 1.5; const out = p.call === 'wick'; u.y = ease(u.y, out ? (roof || u.floor) + 2.4 : low ? u.floor + 2.4 : Math.max(UNITS.owl.y, top + 3.5), dt, low && !out ? 1.1 : 2.2);      // always at the same height, but for the lift housing on the tallest houses: that stands higher than it flies
             if (!fx.whole()) under(u, own); } } else u.y = groundY(u.x, u.z);
         anim.notice(u, p, vis); show(u, vis); if (vis) { u.model.userData.lite?.(!own && (u.kind === 'wick' && tier() === 'low' || abs(u.x - focus.x) + abs(u.z - focus.z) > 90)); anim.pose(u, p, dt, armed, state.zones[zoneCirc(u.x, u.z)]?.dark, own); }

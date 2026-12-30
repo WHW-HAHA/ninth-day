@@ -1,5 +1,36 @@
 [
   {
+    "id": "owl-cn8-game",
+    "title": "游戏里的亚洲型直升机（C 案）",
+    "what": "对局里用的低面数版，也改成了 C 案：机身变窄，旋翼从 9.4 米加大到 14 米，五片桨叶改成四片。\n旋翼大了，但桨叶之间很空，下面的小队和尸潮照样看得清。\n窄街里下车时，它会停在屋顶高度，不落到街面，免得桨尖扫进楼里。",
+    "pics": [
+      {
+        "f": "docs/play/draft/armour/v5_owl-cn_before-after.jpg",
+        "cap": "改前（左）和改后（右）"
+      },
+      {
+        "f": "docs/play/draft/armour/v5_owl-cn_game-dusk-1080p.png",
+        "cap": "对局里，黄昏"
+      },
+      {
+        "f": "docs/play/draft/armour/v5_owl-cn_game-day-1080p.png",
+        "cap": "对局里，白昼"
+      },
+      {
+        "f": "docs/play/draft/armour/v5_owl-cn_pad-dusk-1133x744.png",
+        "cap": "iPad 尺寸"
+      },
+      {
+        "f": "docs/play/draft/armour/v5_owl-cn_walls.jpg",
+        "cap": "中：原来桨尖扫进楼；右：改好以后"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。跑完整套检查后更新桌面「末街」测试版。",
+    "pend": "101",
+    "model": true
+  },
+  {
     "id": "owl-cn8-fine",
     "title": "亚洲型直升机精细版（主页用）",
     "what": "照你选的 C 案做完了：机身最瘦，旋翼最大。\n桨叶有了厚薄，桨尖往后掠；机身、背部和短翼连成一整块。\n站在你选的夜景里。桨尖那圈窄白环是新加的，夜里看得出旋翼有多大。",
@@ -28,7 +59,8 @@
     "state": "等你看",
     "note": "推荐同意。同意后接进主页军械页。",
     "pend": "100",
-    "model": true
+    "model": true,
+    "reply": "收到，同意。等坦克在主页上做通，就照同样的做法把它接进军械页。"
   },
   {
     "id": "types-us3",
