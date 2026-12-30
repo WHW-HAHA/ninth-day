@@ -65,11 +65,12 @@ export function createActors(scene, fx, tier = () => 'high') {
 
   /* The small rings under the soldiers are paint in the baked model, and a baked team colour can only be the colour of the side made darker: too dark, orange turns red and cyan stays cyan. So they are painted here, once for each model. */
   /* What the lamp on his back throws on the ground stays with our own men; under the others the pad is ink at night too, so that the feet alone say which squad is ours (ART-165). */
+  /* The shadow under a man is a round one (0.3: kit.js, FX): the square one of the vehicles stood out as four black tiles as soon as his lamp was off (ART-284). */
   /* The strip of team colour round a vehicle stays with our own, in orange; on everybody else's it takes the colour of the side of the hull, so that the brightest white on it is the slanted stripe and the number (ART-311). Whose it is the ring and the name tell. */
   const COAT = { cn: C.rigCnDark, us: C.rigUsDark, ru: C.rigRuDark };
   const SMALL = { me: new THREE.Color(C.meRing), mate: new THREE.Color(C.mateRing) }, painted = new Set();
   function make(kind, team, sys) {
-    const m = MAKE[kind](team !== 'me' && kind !== 'wick' ? COAT[sys ?? ARSENALS[0]] : X.TEAM[team], sys), g = m.userData.fx?.geometry; if (!g || painted.has(g)) return m; painted.add(g); const f = g.attributes.aF, c = g.attributes.color, k = SMALL[team]; let hit = false; for (let i = 0; i < f.count; i++) { const z = f.getZ(i); if (k && z > 6.5) { c.setXYZ(i, k.r, k.g, k.b); hit = true; } else if (kind === 'wick' && team !== 'me' && z > 0.5 && z < 1.5) { c.setXYZ(i, 0, 0, 0); hit = true; } } if (hit) c.needsUpdate = true; return m;
+    const m = MAKE[kind](team !== 'me' && kind !== 'wick' ? COAT[sys ?? ARSENALS[0]] : X.TEAM[team], sys), g = m.userData.fx?.geometry; if (!g || painted.has(g)) return m; painted.add(g); const f = g.attributes.aF, c = g.attributes.color, k = SMALL[team]; let hit = false; for (let i = 0; i < f.count; i++) { const z = f.getZ(i); if (kind === 'wick' && z < 0.5) { f.setZ(i, 0.3); hit = f.needsUpdate = true; } else if (k && z > 6.5) { c.setXYZ(i, k.r, k.g, k.b); hit = true; } else if (kind === 'wick' && team !== 'me' && z > 0.5 && z < 1.5) { c.setXYZ(i, 0, 0, 0); hit = true; } } if (hit) c.needsUpdate = true; return m;
   }
   function dress(u, kind, team, sys) {
     const key = kind + team + sys; if (u.key === key) return; if (u.model) u.model.removeFromParent(); u.shown = false; u.key = key;

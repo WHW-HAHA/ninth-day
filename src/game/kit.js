@@ -28,15 +28,17 @@ function derive(base, body, glowCol, key, pars = '', bend = '') {
   m.customProgramCacheKey = () => key; m.userData.glow = g.value; return m;
 }
 const RIM = 'float rimF=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);';
+/** The dead (lamps below 0, down to -1): the paint goes to 58 %, every colour stays what it was. */
+const DEAD = 'diffuseColor.rgb*=1.+.42*clamp(vPar.z,-1.,0.);';
 const HARD = {
-  color_fragment: 'float gA=vS.w*vPar.z;float nA=fbm(vOP*2.2+3.),nB=fbm(vOP*.7+7.);diffuseColor.rgb*=mix(1.,mix(.62,1.22,nA)*mix(.8,1.15,nB),step(gA,.01));float rainS=smoothstep(.45,.62,fbm(vec3(vOP.x*3.4,vOP.y*.35,vOP.z*3.4)))*(1.-abs(normalize(vWN).y));diffuseColor.rgb*=1.-.35*rainS;float chA=smoothstep(.1,.5,vPar.x*1.3-nA*.9+.12);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.012,.011)*(.4+1.4*nA),chA);',
+  color_fragment: 'float gA=vS.w*vPar.z;float nA=fbm(vOP*2.2+3.),nB=fbm(vOP*.7+7.);diffuseColor.rgb*=mix(1.,mix(.62,1.22,nA)*mix(.8,1.15,nB),step(gA,.01));float rainS=smoothstep(.45,.62,fbm(vec3(vOP.x*3.4,vOP.y*.35,vOP.z*3.4)))*(1.-abs(normalize(vWN).y));diffuseColor.rgb*=1.-.35*rainS;float chA=smoothstep(.1,.5,vPar.x*1.3-nA*.9+.12);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.012,.011)*(.4+1.4*nA),chA);' + DEAD,
   roughnessmap_fragment: 'roughnessFactor=clamp(vS.x*(.6+.75*fbm(vOP*1.3)),.05,1.);',
   metalnessmap_fragment: 'metalnessFactor=vS.y;',
   emissivemap_fragment: RIM + 'if(gA>.01){totalEmissiveRadiance+=diffuseColor.rgb*gA;diffuseColor.rgb*=.1;}else totalEmissiveRadiance+=diffuseColor.rgb*vS.z+vec3(.35,.5,.7)*rimF*vS.z*.8*(1.-.7*chA);if(vPar.y>.01)totalEmissiveRadiance+=vec3(1.1,.23,.03)*vPar.y*vPar.y*chA*(1.-smoothstep(0.,.013,abs(fbm(vOP*1.9+5.)-.5)))*smoothstep(.42,.62,fbm(vOP*1.1+vec3(0.,uT*.3,uT*.2)));if(vPar.w>.01)totalEmissiveRadiance+=vPar.w*(diffuseColor.rgb*2.2+vec3(1.,.82,.55)*(.12+.8*rimF));',
 };
 /** The arsenals (STYLE.md 7): clean paint. No blotches, no streaks of rain; the soot along the bottom is in the vertex colours (art/make/arsenal-kit.js). Only damage chars it. */
 const CLEAN = { ...HARD,
-  color_fragment: 'float gA=vS.w*vPar.z,nA=.5,chA=0.;if(vPar.x>.001){nA=fbm(vOP*2.2+3.);chA=smoothstep(.1,.5,vPar.x*1.3-nA*.9+.12);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.012,.011)*(.4+1.4*nA),chA);}',
+  color_fragment: 'float gA=vS.w*vPar.z,nA=.5,chA=0.;if(vPar.x>.001){nA=fbm(vOP*2.2+3.);chA=smoothstep(.1,.5,vPar.x*1.3-nA*.9+.12);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.012,.011)*(.4+1.4*nA),chA);}' + DEAD,
   roughnessmap_fragment: 'roughnessFactor=clamp(vS.x,.05,1.);' };
 // vS.w is "how deep into the glowing wound", so noise can cut a ragged edge far finer than the triangles.
 const FLESH = {
@@ -69,11 +71,12 @@ export const FX = new THREE.ShaderMaterial({
     #include <skinnormal_vertex>
     #include <skinning_vertex>
     vWP=(modelMatrix*vec4(transformed,1.)).xyz;vec4 q=viewMatrix*vec4(vWP,1.);vF=aF;${PAR}if(aF.z<1.5||(aF.z>2.5&&aF.z<3.5)||aF.z>5.6)q.xyz*=1.-.4/max(length(q.xyz),1.);
-    if(aF.z>4.99&&aF.z<5.5){float sz=length(objectNormal);if(sz>.001)sz=max(sz,-q.z*(aF.z-5.)*.1/projectionMatrix[1][1]);q.xyz*=1.-.6/max(length(q.xyz),1.);q.xy+=aF.xy*sz;}vC=color;if(aF.z>.5)vC*=par.z;vN=normalMatrix*objectNormal;vV=-q.xyz;gl_Position=par.z<.04&&aF.z>.5?vec4(2.,2.,2.,1.):projectionMatrix*q;}`,
+    if(aF.z>4.99&&aF.z<5.5){float sz=length(objectNormal);if(sz>.001)sz=max(sz,-q.z*(aF.z-5.)*.1/projectionMatrix[1][1]);q.xyz*=1.-.6/max(length(q.xyz),1.);q.xy+=aF.xy*sz;}vC=color;if(aF.z>.5)vC*=par.z;else if(aF.z>.2)vC*=mix(.55,1.,clamp(par.z,0.,1.))*clamp(2.+par.z,0.,1.);vN=normalMatrix*objectNormal;vV=-q.xyz;gl_Position=par.z<.04&&aF.z>.5?vec4(2.,2.,2.,1.):projectionMatrix*q;}`,
   vertexColors: true,
   fragmentShader: `varying vec3 vF,vC,vN,vV,vWP;uniform float uT;${NOISE_LITE}
     void main(){vec2 q=vF.xy;float k=vF.z;
       if(k>6.5){float a=q.x*(k>7.5?smoothstep(22.,45.,distance(cameraPosition,vWP)):1.);gl_FragColor=vec4(vC*a,a);return;}                     // paint: covers instead of adding light (q.x = opacity), so it keeps its colour in daylight; 8 = only from playing distance, not in portraits
+      if(k>.2&&k<.5){float r=max(1.-dot(q,q),0.);gl_FragColor=vec4(0.,0.,0.,min(r*1.6,1.)*vC.r);return;}                     // under a man (actors.js: make): round, never over .4 while his lamps are out, gone at -2
       if(k<.5){vec2 a=max(abs(q)-.45,0.)/.55;float s=max(1.-dot(a,a),0.);gl_FragColor=vec4(0.,0.,0.,s*s*vC.r);return;}
       float wetN=mix(.55,1.25,1.-smoothstep(.36,.6,fbm(vWP*vec3(.33,1.,.33)+20.)))*(.75+.5*vn(vWP*5.));
       if(k<1.5){float r=max(1.-dot(q,q),0.);gl_FragColor=vec4(vC*r*r*r*wetN,0.);return;}

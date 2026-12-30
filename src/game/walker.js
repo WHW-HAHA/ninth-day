@@ -103,6 +103,12 @@ export function walkerGeometry(level) {
 // lean: forward from the hips, the way it walks. hunch: bend of the back above the chest. neck: metres the head is pushed forward. tilt: one shoulder higher. fore: the arm that hangs in front (-1 left, 1 right).
 // gone: left and right arm, 0 whole, 1 no forearm, 2 no arm (one body in ten). h1..h5: the plain numbers of this seed, for everything that is not shape.
 // Five builds: one in five tall and thin, one in five broad with a thick bent back, 15 in a hundred fat and sitting back on their heels, one in ten short (the head shrinks with it, to .93 at most), the rest plain. One in ten is bent double.
+// How a body comes down and how it lies (C-233), again from its seed alone. The rules give the place, the clock and the direction F it falls in, and gore.js prints the stain 1.05 m along F at .36 s: so whatever the pose, the feet end near 0 and the head near 1.9 m along F.
+// an: how far the body is tipped towards F, about the hips. go, h: where the hips are, along F and above the ground. yaw: the turn on the way down (whoever is shot from the front and ends on his face is spun round). fold: bend at the hips. back: bend of the back.
+// whip: the head and chest thrown along the shot. kind: 0 to the knees and then on the face, 1 over backwards, 2 the legs give way and it drops on its side. k, g: how far it is over, how far the knees have given. wide: arms and legs away from the body. nod: the head.
+// Hit from the front most go over backwards, from behind most go down on the face. In a heap (gHeap) half lie curled up on their side, limbs drawn in, head tucked: round edges, a dark mound.
+// legOf: thigh and knee, armOf: shoulder and elbow of a body that falls or lies; dk: a number of this limb.
+// gAir: 1 in the middle of a flight. A thrown body makes one whole turn between leaving the ground and coming back to it, whatever its height, so it lands as it will lie; meanwhile the trunk folds shut or bends open and the limbs trail.
 /* One draw holds the living, the freshly dead (instances below uLive, read from the simulation) and the heaps left lying (the rest, read from tHeap). uFrom: the number of its first body, where a second draw takes over the rest of them in a simpler figure (C-230). */
 const VERT_PARS = `
 attribute vec4 aL;uniform highp usampler2D s0,s1;uniform highp sampler2D tHeap;uniform sampler2D f0,f2;uniform int uLive,uFrom;uniform float uT,uGrow;uniform vec3 uSkin[4],uTop[8],uLeg[4];vec3 hP,hN,hC;float hDead;
@@ -125,41 +131,70 @@ Build build(float sd){
   if(m>.9)b.gone=m<.93?vec2(2.,0.):m<.96?vec2(0.,2.):m<.98?vec2(1.,0.):vec2(0.,1.);
   return b;
 }
+struct Fall{float an,go,h,yaw,fold,back;vec2 whip;float kind,k,g;vec3 nod;float wide;};
+float gAir,gSpin,gRoll,gSkew,gHeap,gT;
+float wrap(float a){return a-PI2*floor(a/PI2+.5);}
+Fall falling(float sd,float t,float q,vec2 shot,float head,vec2 fly,bool heap){
+  Fall D;float a=hh(sd+11.),b=hh(sd+12.),c=hh(sd+13.),e=hh(sd+14.),u=min(t/.42,1.),away_=.5-.5*cos(q);gT=t;gHeap=heap?1.:0.;
+  D.kind=heap?(a<.55?2.:a<.8?0.:1.):a<mix(.55,.25,away_)?0.:a<mix(.7,.68,away_)?1.:2.;
+  D.g=smoothstep(0.,.17,t);float to=D.kind<.5?0.:D.kind<1.5?PI:(q<0.?-.5:.5)*PI;to+=(b-.5)*.9;float turn=wrap(q-to);D.yaw=(heap?turn:clamp(turn,-2.3,2.3))*smoothstep(0.,.3,t);float s=abs(sin(q-D.yaw)),low=mix(.2,.27,s);
+  if(D.kind<.5){D.k=pow(clamp((t-.11)/.3,0.,1.),1.7);D.an=D.k*1.57;D.go=.42*D.g+.42*sin(D.an);D.h=mix(.84,.08+.42*cos(D.an),D.g);D.fold=.08*D.g+.1*sin(PI*D.k);D.back=.25*D.g*(1.-.8*D.k);D.wide=.4;D.nod=vec3(.3*D.g*(1.-D.k)-.2*D.k,0.,(c<.5?-1.:1.)*.9*D.k);}
+  else if(D.kind<1.5){D.k=u*u;D.an=D.k*1.57;D.go=.84*sin(D.an);D.h=.84*cos(D.an)*(1.-.3*sin(PI*min(t/.34,1.)));D.fold=-.38*sin(PI*min(t/.36,1.))+.1*D.k;D.back=-.25*sin(PI*u)+.12*D.k;D.wide=.62;D.nod=vec3(-.35*D.g,0.,(c-.5)*1.6*D.k);}
+  else{D.k=pow(u,1.7);D.an=D.k*1.57;D.go=.8*sin(D.an);D.h=mix(.84,low,smoothstep(0.,.36,t));D.fold=(.35+.5*c)*D.g;D.back=.35*D.g;D.wide=.25;D.nod=vec3(.3*D.g,0.,0.);}
+  D.h=max(D.h,low);
+  if(heap){D.wide=.12;D.go=.85;D.an+=(e-.4)*.2;D.nod.z*=.4;D.h=low+.03;if(D.kind>1.5){D.fold=.9+.4*c;D.back=.45;D.nod.x=.7;}else if(D.kind<.5){D.fold=-.05;D.back=.05;D.nod.x=.1;}else{D.fold=.12+.2*c;D.back=.25;D.nod.x=.5;}}
+  {float w=smoothstep(0.,.07,t)*(1.-smoothstep(.1,.24,t)),x=cos(head),y=sin(head);D.whip=vec2(shot.x*x-shot.y*y,shot.x*y+shot.y*x)*w;if(heap)D.whip=vec2(0.);{float a=D.kind>1.5?.35:.75;D.nod.x+=D.whip.y*a;D.nod.y-=D.whip.x*a;}}
+  float f=fly.x,far=step(4.4,fly.y),way=b<.5?-1.:1.;gAir=smoothstep(0.,.22,f)*(1.-smoothstep(.72,1.,f))*min(fly.y/5.,1.);gSpin=way*PI2*f*far+(1.-far)*.6*gAir;gSkew=(c-.5)*2.6*gAir;gRoll=(e<.2?-1.:e<.4?1.:0.)*PI2*f*far+(e-.5)*gAir;
+  D.fold=mix(D.fold,a<.6?1.15+.4*c:-.65,gAir);D.back=mix(D.back,a<.6?.5:-.25,gAir);D.wide=mix(D.wide,.8,gAir);return D;}
+vec2 legOf(Fall D,float dk,float side){vec2 r;
+  if(D.kind<.5)r=vec2(-.55*sin(PI*D.g)-.25*dk*D.k,mix(1.5*D.g,.1+.9*dk*dk,D.k));
+  else if(D.kind<1.5)r=mix(vec2(-.45,.95)*D.g,vec2(-.1-.95*dk*dk,.25+1.5*dk*dk),D.k);
+  else r=vec2(-.45-.75*dk,.75+.8*dk)*D.g;
+  if(gHeap>.5)r=D.kind>1.5?vec2(-1.5-.5*dk,2.+.4*dk):vec2(-.2-.6*dk,.5+1.2*dk);
+  float x=sin(gT*9.+dk*6.+side*1.6);return mix(r,(D.fold>0.?vec2(-.55,.7):vec2(.45,1.))+vec2(.5,.45)*x,gAir);}
+vec2 armOf(Fall D,float dk,float side){vec2 r;
+  if(D.kind<.5)r=mix(vec2(-.15*D.g,-.2),dk<.5?vec2(-2.5-.5*dk,-.5):vec2(.25,-.35),D.k);
+  else if(D.kind<1.5)r=mix(vec2(-.85*D.g,-.7),dk<.4?vec2(-2.7,-.6):vec2(-.35*dk,-.3-.7*dk),D.k);
+  else r=vec2(-.35-.95*dk,-.5-.8*dk)*D.g;
+  if(gHeap>.5)r=D.kind>1.5?vec2(-.5-.4*dk,-1.9):vec2(-.1-.4*dk,-1.1);
+  float x=sin(gT*8.+dk*7.+side*2.1);return mix(r,vec2(D.fold>0.?-1.:-2.5,-.6)+vec2(1.1,.4)*x,gAir);}
 void horde(){
-  vec4 at;float ph=0.,A=.1,cl=0.,run=0.,sd,dead=0.,fall=0.,off=0.,up1=0.,buck=0.,flat_=0.;hDead=0.;                              // at: x, y, z, heading
+  vec4 at;float ph=0.,A=.1,cl=0.,run=0.,sd,dead=0.,fall=0.,off=0.,up1=0.,flat_=0.;hDead=0.;Fall D=Fall(0.,0.,0.,0.,0.,0.,vec2(0.),0.,0.,0.,vec3(0.),0.);vec2 shot=vec2(0.),fly=vec2(0.);                              // at: x, y, z, heading
   int id=gl_InstanceID+uFrom;if(id<uLive){
     Body b=body(s0,s1,id);if(b.mode==FREE){hP=vec3(0.,-9e3,0.);hN=vec3(0.,1.,0.);hC=vec3(0.);return;}
     at=vec4(b.p.x,b.y,b.p.y,b.head);sd=b.seed;run=b.run;
-    if(b.mode>=DEAD){dead=max(b.t,0.);fall=b.ph*PI2;off=max(b.air,0.);buck=b.mode==DROP?1.:0.;if(b.mode==FLAT){flat_=min(dead*8.,1.);dead*=3.;}if(b.t<=0.)A=.12;}
+    if(b.mode>=DEAD){dead=max(b.t,0.);fall=b.ph*PI2;off=max(b.air,0.);if(b.mode==FLAT){flat_=min(dead*8.,1.);dead*=3.;}if(b.t<=0.)A=.12;
+      shot=dot(b.v,b.v)>1e-5?normalize(b.v):vec2(sin(fall),cos(fall));if(b.mode==DEAD&&b.vy!=0.){float v=sqrt(max(b.vy*b.vy+26.*off+.22*b.vy,.01));fly=vec2(clamp(.5-.5*b.vy/v,0.,1.),v)*smoothstep(0.,.08,dead);}}
     else{ph=b.ph;A=gait(sd,run,length(b.v));vec2 q=(b.p+${L.size / 2}.)/${L.size}.;float J=textureLod(f0,q,0.).b,E=textureLod(f2,q,0.).a;up1=clamp((b.y-.5)*1.6,0.,1.)*E;cl=max(smoothstep(.45,.8,E),smoothstep(.4,.8,J)*(fract(sd*7.)<.3?.7:.12));if(b.mode==OVER){up1=clamp(b.y*1.1-.2,0.,1.);cl=.8*(1.-up1);A=.5;}}      // on all fours over the barricade
   }else{
     int k=(id-uLive)*2;vec4 a=texelFetch(tHeap,ivec2(k&127,k>>7),0),c=texelFetch(tHeap,ivec2((k&127)+1,k>>7),0);
-    at=a;sd=c.x;fall=c.y;dead=9.;at.y-=.55*(1.-smoothstep(0.,2.5,uT-c.z))+.7*smoothstep(0.,2.5,uT-c.w);
+    at=a;sd=c.x;fall=c.y;dead=9.;flat_=-1.;at.y-=.55*(1.-smoothstep(0.,2.5,uT-c.z))+.7*smoothstep(0.,2.5,uT-c.w);
   }
   Build B=build(sd);float h1=B.h1,h2=B.h2,h3=B.h3,h4=B.h4,h5=B.h5,sc=B.sc*uGrow;
   float pt=aL.w;vec3 skin=uSkin[int(h1*3.99)],top=uTop[int(h2*7.99)]*(1.+.15*run);
   hC=pt<.5?skin:pt<1.5?top:pt<2.5?uLeg[int(h3*3.99)]:pt<4.5?vec3(1.):pt<5.5?skin*(.25+.5*h4):h5<.5?top:skin;
   hDead=smoothstep(0.,.5,dead);if(dead>0.)hC=mix(hC,BLOODY,hDead*(pt>.5&&pt<1.5?.75:hh(sd+pt)*.65));                      // the dead are bloody, above all the chest
-  float limp=smoothstep(0.,.35,dead),k=min(dead/.42,1.);k*=k;k-=step(.42,dead)*.07*abs(sin((dead-.42)*11.))*exp(-(dead-.42)*7.);
+  float limp=smoothstep(0.,.35,dead),k=min(dead/.42,1.);k*=k;bool own=dead>0.&&flat_<=0.;if(own){if(aL.x<3.5)D=falling(sd,dead,fall-at.w,shot,at.w,fly,flat_<0.);limp=smoothstep(0.,.12,dead);}else k-=step(.42,dead)*.07*abs(sin((dead-.42)*11.))*exp(-(dead-.42)*7.);      // own: a body with a fall of its own; the run over keep the old one
   vec3 p=position,n=normal;
   if(aL.x>3.5){                                                                                          // a flat outline, turned to the camera
-    vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);vec2 F=vec2(sin(fall),cos(fall));float w=sin(ph*PI2)*.08*p.y;
+    vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);vec2 F=vec2(sin(fall),cos(fall));float w=sin(ph*PI2)*.08*p.y;if(own)r=mix(r,vec3(-F.y,0.,F.x),k);      // lying down its width goes across the way it fell: with the camera's own sideways it shrank to a line, or turned its back, half of the time
+   
     float ln=mix(B.lean,.5,run)+B.hunch*.4,top=max(p.y-.81,0.)*B.tl,fw=(top*sin(ln)+step(1.7,p.y)*B.neck)*sc*(1.-k);if(p.y>1.&&p.y<1.7)p.x*=B.sh;p.y=min(p.y,.81)+top*mix(cos(ln),1.,k);      // the outline carries height, shoulders and the lean: its upper rows are pushed the way it walks
-    p.x+=w;p*=sc;hP=at.xyz+r*p.x*mix(1.,1.35,k)+mix(vec3(0.,p.y,0.),vec3(F.x*p.y,.2+off*.4,F.y*p.y),k)+vec3(sin(at.w),0.,cos(at.w))*fw;hN=normalize(vec3(r.z*-.4+sin(at.w)*.3,1.,.5+cos(at.w)*.3));return;}
+    p.x+=w;if(flat_<0.)p*=vec3(1.3,.7,1.);p*=sc;hP=at.xyz+r*p.x*mix(1.,1.35,k)+mix(vec3(0.,p.y,0.),vec3(F.x*p.y,.2+off*.4,F.y*p.y),k)+vec3(sin(at.w),0.,cos(at.w))*fw;hN=normalize(vec3(r.z*-.4+sin(at.w)*.3,1.,.5+cos(at.w)*.3));return;}
   float sA=sin(A),d=mix(STANCE_W,STANCE_R,run),side=aL.y,w=aL.z;
   vec2 L=step1(ph,d),Rr=step1(fract(ph+.5),d);float sl=L.x*sA,sr=Rr.x*sA,cA=cos(A);
   float drop=LEG*(1.-max(L.y>0.?cA:sqrt(1.-sl*sl),Rr.y>0.?cA:sqrt(1.-sr*sr)))*(1.-limp);
   float wob=sin(uT*(1.1+h1)+sd*40.),beat=sin(ph*PI2),tq=uT*(4.2+2.6*h2)+sd*50.;
-  float lean=mix(mix(B.lean,.5+.12*h1,run),.3+.12*sin(tq*.5),cl)+wob*.04+up1*.75;lean*=1.-limp;      // up1: on top of the others, crawling forward
-  float hn=B.hunch*(1.-limp),CH=.81+.34*B.tl;                                                             // the back bends above the chest; shoulders, arms and head ride on it
+  float lean=mix(mix(B.lean,.5+.12*h1,run),.3+.12*sin(tq*.5),cl)+wob*.04+up1*.75;lean=lean*(1.-limp)+D.fold;      // up1: on top of the others, crawling forward
+  float hn=B.hunch*(1.-limp)+D.back,CH=.81+.34*B.tl;                                                             // the back bends above the chest; shoulders, arms and head ride on it
   if(aL.x<.5){
     vec2 g=side<0.?L:Rr;float lame=abs(side-(h3<.5?-1.:1.))<.5&&h4<.6?mix(.3,1.,run):1.;                 // most drag one foot
     float th=asin(g.x*sA),kn=g.y*(.2+1.25*A+.75*run)*lame+.03+up1*.9;float up=-(th+kn*.5)-up1*(.2+.5*h2)*side;
-    float dk=side<0.?h2:h5;up=mix(up,-dk*.55+.1,limp);kn=mix(kn,dk*1.1,limp);
+    float dk=side<0.?h2:h5;vec2 to=own?legOf(D,dk,side):vec2(-dk*.55+.1,dk*1.1);up=mix(up,to.x,limp);kn=mix(kn,to.y,limp);if(own&&w<.01&&p.y<.3)w=limp;      // a leg without a knee: its foot goes where the foot of a bent leg would be, so that all figures kneel and curl up alike
     p-=vec3(0.,.86,0.);
     if(w>1.5){p.y+=.8;rX(p,n,-(up+kn)*.85*(1.-limp)+limp*.6);p.y-=.8;}
     if(w>.01){p.y+=.42;rX(p,n,kn*min(w,1.));p.y-=.42;}
-    rX(p,n,up);rZ(p,n,side*(.03+limp*.28*dk));p.y+=.86;
+    rX(p,n,up);rZ(p,n,side*(.03+limp*(own?D.wide*.4*dk:.28*dk)));p.y+=.86;
   }else{
     if(aL.x>2.5){
       // Walking, the arms hang: away from the trunk, elbows a little bent, one in front and one behind, and they do not follow the trunk as it leans (keep: a trunk bent forward would swing a stiff arm back). Held out level they are only on top of the others and at a barricade (cl). Away from the trunk by 6 to 14 degrees, no more: wider and they are the legs of a crab (ART-740).
@@ -167,22 +202,25 @@ void horde(){
       float a=mix(.16+.3*h5,-(.3+.25*h4),fr)+.2*s*A-keep;a=mix(a,-(1.12+.45*h3+.12*side*(h4-.5))+.13*s,up1);a=mix(a,-1.15+.75*s,run);
       float el=-mix(.15+.2*h3,.25+.25*h5,fr);el=mix(el,-(.3+.3*h5),up1);el=mix(el,-1.+.3*s,run);
       float ck=sin(tq+side*(1.2+h4));a=mix(a,-(1.75+.35*h3)-.55*ck,cl);el=mix(el,-(.55-.5*ck),cl);
-      float dk=side<0.?h3:h4;a=mix(a,dk<.55?-.7*dk:-3.5+.9*dk,limp);el=mix(el,-.5*h2,limp);
+      float dk=side<0.?h3:h4;vec2 to=own?armOf(D,dk,side):vec2(dk<.55?-.7*dk:-3.5+.9*dk,-.5*h2);a=mix(a,to.x,limp);el=mix(el,to.y,limp);
       vec3 j=vec3(side*.33,1.41,0.);p-=j;p.y*=B.al;float eb=.36*B.al;
       if(miss>1.5)p=vec3(0.);else if(miss>.5&&w>.01)p=vec3(0.,-eb,0.);                                   // a missing arm ends at the shoulder, a missing forearm at the elbow: no area, no triangle more
       if(w>.01){p.y+=eb;rX(p,n,el*min(w,1.));p.y-=eb;}
-      rX(p,n,a);rZ(p,n,side*(mix(.105+.14*h5,-.12,step(a+keep,-.6))+limp*(.25+1.1*dk)));p+=j;p.x+=side*.26*(B.sh-1.);p.y+=.6*(B.tl-1.);
+      rX(p,n,a);rZ(p,n,side*(mix(.105+.14*h5,-.12,step(a+keep,-.6))+limp*(own?D.wide*(.2+.9*dk)-.1:.25+1.1*dk)));p+=j;p.x+=side*.26*(B.sh-1.);p.y+=.6*(B.tl-1.);
     }else if(aL.x>1.5){
-      vec3 j=vec3(0.,1.47,.02);p-=j;p*=B.hd;rZ(p,n,(h4-.5)*.75+beat*.05);rX(p,n,-(lean+hn)*.3+(h5-.5)*.3+cl*.12*sin(tq*.7)-limp*.3);rY(p,n,(h3-.5)*.7+wob*.12);p+=j;p.z+=B.neck;p.y+=.66*(B.tl-1.)+side*.03*beat*beat;p.x-=side*.05*beat;      // the head is carried in front of the shoulders, and lower the more the back is bent
+      vec3 j=vec3(0.,1.47,.02);p-=j;p*=B.hd;rZ(p,n,(h4-.5)*.75+beat*.05);rX(p,n,-(lean+hn)*.3+(h5-.5)*.3+cl*.12*sin(tq*.7)-(own?0.:limp*.3)+D.nod.x);rZ(p,n,D.nod.y);rY(p,n,(h3-.5)*.7+wob*.12+D.nod.z);p+=j;p.z+=B.neck*(own?1.-(.8+.4*gHeap)*limp:1.);p.y+=.66*(B.tl-1.)-(own?(.07+.1*gHeap)*limp:0.)+side*.03*beat*beat;p.x-=side*.05*beat;      // the head is carried in front of the shoulders, and lower the more the back is bent
     }else{float t=smoothstep(.8,1.4,p.y);p.x*=mix(.5+.5*B.bl,B.sh,t);p.z=p.z*mix(B.bl,B.dp,t)+(B.bl-1.)*.12*(1.-t);p.y+=max(p.y-.81,0.)*(B.tl-1.)+step(1.5,position.y)*.04*smoothstep(.15,.4,B.hunch);p.x-=side*(1.-w)*.05*beat;}      // the point of the back stands .12 to .16 m over the shoulders; side: only the column without legs has it, and sways .05 m with its step, its head .03 m up and down
     {float hw=aL.x>1.5?.5:smoothstep(1.,1.4,position.y);p.y-=CH;rX(p,n,hn*hw);p.y+=CH;}
     float st=aL.x<1.5?1.-w:1.;p.y-=.81;rX(p,n,lean*st);rZ(p,n,(beat*.09*(.4+A)+B.tilt+wob*.02)*st);rY(p,n,((sl-sr)*.22+cl*.18*sin(tq*.5))*st);p.y+=.81;      // st: the foot of a figure without legs stays on the ground
   }
   p.y-=drop;p.xz+=vec2(wob,sin(uT*1.3+sd*70.))*.02*p.y*(1.-limp);p*=sc;
-  if(dead>0.){
-    // topple towards fall; while still in the air the body keeps turning, by its height, so that it always lands flat
-    float q=fall-at.w,an=k*1.5+off*(1.1+h3)*(h4<.5?-1.:1.);vec2 F=vec2(sin(q),cos(q));p.y-=.8*min(off,1.)+buck*1.5*k*max(1.-k,0.);float c=cos(an),s=sin(an),a=dot(p.xz,F),na=dot(n.xz,F);
-    p.xz+=F*(a*c+p.y*s-a);p.y=p.y*c-a*s+.17*k+.8*min(off,1.);n.xz+=F*(na*c+n.y*s-na);n.y=n.y*c-na*s;p.y*=1.-.6*flat_;p.xz*=1.+.12*flat_;
+  if(own){
+    // tipped about the hips, which come down on their own way; a thrown one turns about them, each about another axis. A bent body is set back by half its bend, so that its middle stays on the line. Nothing goes through the ground it lies on
+    float hip=.84*sc,q=fall-at.w-D.yaw,lift=min(off,1.);if(aL.x>.5){float up=clamp((p.y-hip)/hip,0.,1.6);p.xz+=D.whip*.1*up;}p.y-=hip;p.z-=.42*sin(max(D.fold,0.))*D.k*sc;rY(p,n,gRoll);q+=gSkew;vec2 F=vec2(sin(q),cos(q));float an=D.an+gSpin,c=cos(an),s=sin(an),a=dot(p.xz,F),na=dot(n.xz,F);
+    p.xz+=F*(a*c+p.y*s-a);p.y=p.y*c-a*s;n.xz+=F*(na*c+n.y*s-na);n.y=n.y*c-na*s;q-=gSkew;p.xz+=vec2(sin(q),cos(q))*D.go*sc;p.y=max(p.y+D.h*sc+.75*lift,.03-off);at.w+=D.yaw;
+  }else if(dead>0.){                                                                                     // run over: pressed flat the way the tracks went
+    float q=fall-at.w,an=k*1.5;vec2 F=vec2(sin(q),cos(q));float c=cos(an),s=sin(an),a=dot(p.xz,F),na=dot(n.xz,F);
+    p.xz+=F*(a*c+p.y*s-a);p.y=p.y*c-a*s+.17*k;n.xz+=F*(na*c+n.y*s-na);n.y=n.y*c-na*s;p.y*=1.-.6*flat_;p.xz*=1.+.12*flat_;
   }
   rY(p,n,at.w);hP=p+at.xyz;hN=n;
 }`;
