@@ -22,7 +22,7 @@
 - C-290 长产线用户已同意。C-299 接进工厂页、量 iPad（Opus，13:15 起，限 1 小时）：占 `src/forge/`、`src/portal/make/works/line2*`、`build.mjs`
 - 产线跟着模型走（审查页 146，用户 12-30 问「如果我们之后改素材了怎么办」）：产线用的还是旧的 `anvil.py`（v5），军械页已是 `anvil_cn_v6.py`。等 C-299 交了、用户选了再派：`line2_parts.py` 改成「一套车间 + 每种车一张装配顺序表」，零件从精细模型自动拆；加一项检查，模型比产线文件新就报错
 - C-288 用户已同意（颜色选甲）。C-292 美洲火箭车和吉普、C-294 欧洲直升机的游戏版用户已同意。游戏模型只剩美洲坦克（等 C-297）
-- C-297 美洲坦克精细版 v8 用户已同意。用户 12-30：「优化后的小兵也欧美的装备也要接进 主页」：美洲坦克的导出并进 C-300（和欧美小队一起），登记由主会话接。C-301 美洲坦克游戏低面数版（Opus，13:26 起，限 1 小时）：占 `src/art/make/anvil-us.js` 和它的参数、`catalog.js`、`src/game/models.js`、`tools/clip-check.mjs`、`src/lab/items.js`。美洲全家福主会话在渲（`family.py`）
+- C-297 美洲坦克精细版 v8 用户已同意。用户 12-30：「优化后的小兵也欧美的装备也要接进 主页」：美洲坦克的导出并进 C-300（和欧美小队一起），登记由主会话接。C-301 美洲坦克游戏低面数版（Opus，13:26 起，限 1 小时）：占 `src/art/make/anvil-us.js` 和它的参数、`catalog.js`、`src/game/models.js`、`tools/clip-check.mjs`、`src/lab/items.js`。美洲全家福（C-302）用户已同意，已告诉 C-298 一起接
 - C-283 军械页接上七件已交，在审查页。游戏模型都换完后重出底部按钮的小剪影（`src/portal/dossier/shapes.mjs`）
 - C-298 军械页接标尺乙、缩放、亚洲和欧洲全家福（Opus，13:22 起，限 1 小时）：占 `src/portal/dossier/`、`tools/portal-check.mjs`。C-300 导出欧洲、美洲小队精细版（Opus，13:22 起，限 1 小时）：占 `export_fine.py`、`docs/play/assets/fine/wick.ru.js`、`wick.us.js`，登记那几行交给主会话接
 - C-279、C-273 用户已同意。C-286 欧洲火箭车、吉普游戏版已交，在审查页（135）
