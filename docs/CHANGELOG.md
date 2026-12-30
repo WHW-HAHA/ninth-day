@@ -85,6 +85,16 @@
 
 ## 记录
 
+### C-313 去掉背景嗡嗡声，载具换成真实录音
+- 时间：2026-12-30 17:51　谁做的：Opus agent　状态：待验收（等用户听）
+- 加了：五种载具各有停、开两段真实录音，随速度交叉淡化；听得到最近两辆别人的车（iPad 一辆）；audio-check 新增「没有一直响的单音」
+- 改了：删掉塔声和方碑低鸣；东京夜和白天底噪去掉哨音和一直响的蝉；坦克主炮、火箭发射由全合成改为录音加少量合成低频；录音包 317 KB（原约 302）
+- 文件：src/audio/、src/game/{audio,cues}.js、assets/samples/、assets/params/sound.*、tools/{make-samples.py,audio-check.mjs}、docs/design/AUDIO.md、ls-fx-audio、nd-fx-audio
+- 怎么确认的：三城安静背景 8 分贝以上的单音由 21 到 30 根变成 0 根；旧版在新检查里 25 种有 17 种不合格；打包通过
+- 没确认的：最后微调后没重跑 audio-check（上一次剩牧犬行驶 67 赫兹、火箭车怠速替身两项，已改）；Safari 和真 iPad 解 mp3；直升机机炮没找到干净录音，没换
+- 图：docs/play/draft/sound/c313_v1_spectra.png，试听 docs/play/draft/sound/c313_v1.html
+- 提交：
+
 ### 2026-12-30 · C-320 平衡工具和第一轮基线（没调数）
 
 `tools/balance.mjs` 能按联邦、高难度、新技能开关对打（`--arsenal cn|us|ru|mix --fed --hard --skills --eu-old`），报告加「输在哪」和「技能用处」；高难度参数 `src/shared/hard.js`（未接规则）。基线（2e17f42，第八街区，各 40 局）：普通 18%，高难度 0%，189 局输局全在首领阶段。全美洲、全欧洲没跑。报告 `docs/for-review/findings/2026-12-30-make-c320-balance-v1.md`。
