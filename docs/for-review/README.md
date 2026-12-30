@@ -16,7 +16,8 @@
 | `gallery/` | 主会话验收通过的图，按主题分文件夹 |
 | `docs/design/` | 设计文档 |
 | `src/`、`tools/`、`assets/`、`server/` | 源码、检查工具、素材参数、联网服务器 |
-| `.claude/skills/ls-*/SKILL.md` | 八份通用规则 |
+| `.claude/skills/nd-*/SKILL.md` | 十一份美术规则（样子以 `docs/design/ninth-day/ART.md` 为准） |
+| `.claude/skills/ls-*/SKILL.md` | 八份通用做法 |
 
 ## 三类 review
 

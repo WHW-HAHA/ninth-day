@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "awk \"/^## /{n++} n==1\" \"$CLAUDE_PROJECT_DIR/CLAUDE.md\" 2>/dev/null || echo \"MACRO NOT LOADED: read CLAUDE.md section 1 by hand before acting.\"",
+            "command": "awk -f \"$CLAUDE_PROJECT_DIR/tools/macro-brief.awk\" \"$CLAUDE_PROJECT_DIR/CLAUDE.md\" 2>/dev/null || echo \"MACRO NOT LOADED: read CLAUDE.md section 1 by hand before acting.\"",
             "timeout": 10
           }
         ]

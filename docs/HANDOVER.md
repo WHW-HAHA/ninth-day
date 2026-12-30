@@ -19,7 +19,7 @@
 - **样子**：用户在审查页审，不派美术评审 agent；用户说「我不在，让 agent 审」才派。
 - **性能和玩法**：技术评审、设计评审，12-31 起恢复，攒 3 件看一次。先补欠账：`docs/DETAILS.md` D-114（工厂页平板三角形）、D-115（几件装备小件数超标），还有警报。
 - 用户没说就走开：要看样子的等着；会挡住后面开发的才先按推荐做，标「先做了，待审」。
-- 审查页 http://127.0.0.1:4390/review ：服务器用 `node tools/crew.mjs` 开。加一条 `python .tmp/crew/add.py <json>`，记答复 `python .tmp/crew/heard.py <id> <编号> <回执> <已定那一行>`，改完跑 `node .tmp/crew/peek.mjs`。用户的答复在 `docs/crew/verdicts.jsonl`，等于用户亲口说的，绝不改；等答复用 `node .tmp/crew/votes.mjs <当前字节数>`（后台）。
+- 审查页 http://127.0.0.1:4390/review ：服务器用 `node tools/crew.mjs` 开。加一条 `python tools/crew/add.py <json>`，记答复 `python tools/crew/heard.py <id> <编号> <回执> <已定那一行>`，改完跑 `node tools/crew/peek.mjs`。用户的答复在 `docs/crew/verdicts.jsonl`，等于用户亲口说的，绝不改；等答复用 `node tools/crew/votes.mjs <当前字节数>`（后台）。
 
 ## 3. 用户定过、最容易忘的
 
@@ -39,7 +39,8 @@
 - 值班室的 token 数每件活结束时更新一次，不实时算（用户 12-30）；页面要显示有几件等用户审。
 
 - 一切测试、打包、浏览器、Blender 都排队：`node tools/heavy.mjs <命令>`；派 agent 前看 `--status`。
-- **整套检查**：清单 `.tmp/m14/full/list`（43 段，就是原来的 37 项，门户和教学拆开了），`xargs -P 4 -L 1 bash .tmp/m15/one.sh < .tmp/m16/all.txt`，结果在 `.tmp/m15/full/*.txt`；一次 3 到 5 项，开 8 项会占满处理器、假失败。
+- **整套检查**：`node tools/suite.mjs`（后台跑），清单 `tools/suite.txt`（48 段），结果在 `.tmp/suite/<名字>.txt`；一次 4 项，开 8 项会占满处理器、假失败。只跑几项就写名字。
+- **任务书**都写上 `docs/design/ninth-day/task-common.md`（通用规矩），不再每次重抄。
 - 每攒 3 件通过的：合并、跑整套、更新测试版 `node tools/heavy.mjs node tools/release.mjs <提交> --lab`。用户用的链接固定：`docs/test/portal.html`。**请用户看车、直升机、轰炸时给完整战斗的链接** `docs/test/index.html?teach=0`：从主页进第八街区是教学，没有呼叫卡。
 - **更新测试版前先提交打包好的单位模型和头像**：`git add -f docs/play/assets/models.js docs/play/assets/face-*`。更新只认提交里的那份，漏了的话测试版里还是旧车（12-30 差点漏掉）。
 - 只有主会话提交；按文件名 `git add -f`（`docs/play/` 被 .gitignore 挡着），不 `-A`。不要 `reset`、`checkout --`、`stash`、`clean`。
@@ -50,9 +51,9 @@
 
 ## 5. 还没验证的
 
-- **真 iPad 一次都没测过**，流畅是硬线：测试版更新后请用户用 iPad 打开玩一局（`node tools/serve.mjs`，同一局域网）。
+- **真 iPad**：用户 12-29 试过线上旧版（`12fd6ee`），说单机性能没问题；换新模型后没再试，没量过帧数，流畅是硬线。请用户用 iPad 打开玩一局（`node tools/serve.mjs`，同一局域网）。
 - 真 Safari、帧时间没单独量；第 8 波出现过一次 42 毫秒的卡顿，没查。
 
 ## 6. 编号
 
-看 `docs/CHANGELOG.md`、`docs/DETAILS.md`、`docs/PENDING.md`（连同存档）、`docs/for-review/TRIAGE.md` 里最大的号往后接。写这份时：CHANGELOG 下一个 C-332，PENDING 下一个 184，DETAILS 下一个 D-136。整套检查里已知不过的只有：hud 三处（C-315 送审时写明的编号相压、警报条重叠）、旁观镜头 D-135。
+看 `docs/CHANGELOG.md`、`docs/DETAILS.md`、`docs/PENDING.md`（连同存档）、`docs/for-review/TRIAGE.md` 里最大的号往后接。写这份时：CHANGELOG 下一个 C-333，PENDING 下一个 184，DETAILS 下一个 D-136。整套检查里已知不过的只有：hud 三处（C-315 送审时写明的编号相压、警报条重叠）、旁观镜头 D-135。

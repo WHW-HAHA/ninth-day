@@ -1,0 +1,48 @@
+sim0 PART=0/4 node tools/sim-test.mjs
+sim1 PART=1/4 node tools/sim-test.mjs
+sim2 PART=2/4 node tools/sim-test.mjs
+sim3 PART=3/4 node tools/sim-test.mjs
+net node tools/net-test.mjs
+worker node tools/worker-test.mjs
+city-tk node tools/city-check.mjs tokyo
+city-sh node tools/city-check.mjs shanghai
+city-b8 node tools/city-check.mjs block8
+controls node tools/controls-test.mjs
+webkit node tools/webkit-test.mjs
+lab node tools/lab-check.mjs
+teachui-pc node tools/teach-check.mjs pc
+teachui-pad node tools/teach-check.mjs pad
+teachui-phone node tools/teach-check.mjs phone
+teachui-off node tools/teach-check.mjs off
+teachui-front node tools/teach-check.mjs front
+teachsim node tools/teach-test.mjs
+call node tools/call-check.mjs
+hud node tools/hud-check.mjs
+portalA node tools/portal-check.mjs words,cover,desk,hand,close,family
+portalB node tools/portal-check.mjs record,hd,window,pad,phone,mini
+portalC node tools/portal-check.mjs air,safari,side,cars,rest,works
+glass node tools/glass-check.mjs
+house node tools/house-check.mjs
+ruin node tools/ruin-test.mjs
+walls1 CITY=block8 node tools/ruin-walls-check.mjs new=docs/play/index.html
+walls2 CITY=shanghai node tools/ruin-walls-check.mjs new=docs/play/index.html
+walls3 CITY=tokyo node tools/ruin-walls-check.mjs new=docs/play/index.html
+art node tools/art-check.mjs
+muzzle node tools/muzzle-check.mjs
+models node tools/models-check.mjs
+gllost node tools/gl-lost-check.mjs
+depot node tools/depot-check.mjs
+forge node tools/forge-check.mjs
+forget node tools/forge-test.mjs
+goto node tools/goto-check.mjs
+near node tools/near-check.mjs
+rapid node tools/rapid-check.mjs
+sight node tools/sight-check.mjs
+spawn node tools/spawn-check.mjs
+takeover node tools/takeover-check.mjs
+vista node tools/vista-check.mjs
+audio node tools/audio-check.mjs
+director node tools/director-check.mjs --quick
+balance node tools/balance-test.mjs
+trialui node tools/trial-check.mjs
+skillfx node tools/skill-fx-check.mjs

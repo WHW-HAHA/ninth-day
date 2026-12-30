@@ -85,6 +85,16 @@
 
 ## 记录
 
+### C-332 配置和文档整理：脚本搬家、状态表、进度板、素材 skill、提醒钩子（2026-12-30）
+- 用户：「6到12 你都做了」。谁做的：主会话。
+- 只在 `.tmp` 里的脚本进了版本库：`tools/crew/{add,heard}.py`、`tools/crew/{peek,votes}.mjs`；整套检查变成 `tools/suite.mjs` 加清单 `tools/suite.txt`（两份旧清单的并集，48 段，一项没少）；任务书通用规矩在 `docs/design/ninth-day/task-common.md`。
+- 给 reviewer 的状态表重写，三份指南的「已经知道的问题」更新，图库补上用户在审查页同意过的图。
+- 进度板 194 行压成一页，全文存 `docs/design/ninth-day/archive/BOARD-2026-12-30.md`。
+- `ls-assets` 158 行压到 47 行，原文在 `reference.md`；`nd-art` 里「模型不许漏」的细节挪到 `solid-models.md`。
+- 每条消息的提醒从宏全文改成条目标题（`tools/macro-brief.awk`），约 4.2 KB 变 1.1 KB；全文仍在 `CLAUDE.md`。
+- 删掉 `.git` 里 746 MB 的中断残留包；删前逐个核对过，里面 3928 个对象仓库里都有。
+- 没改：宏的内容，任何游戏代码。
+
 ### C-331 文件夹改名：last-street → ninth-day，附属文件夹归进主文件夹（2026-12-30）
 - 用户：「把 E 盘下面所有的 文件夹和 文件 仍然按照旧项目名称命名都改成新的 不要影响 项目 路径应该改的也都改 然后将 并归档到我们现在的主文件夹」。
 - 搬了：`E:\last-street-making|ref|review|upload` → `E:\ninth-day\archive\making|ref|review|upload`（同盘改名，没复制、没删），`.gitignore` 挡住 `archive/`；评审副本用 `git worktree move`。

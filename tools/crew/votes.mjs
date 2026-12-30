@@ -1,0 +1,3 @@
+// node tools/crew/votes.mjs <size of verdicts.jsonl now>: wakes the main session when the owner has answered and then been quiet for 40 seconds; gives up after 9 hours
+import fs from 'node:fs'; const F='E:/ninth-day/docs/crew/verdicts.jsonl', size=()=>{try{return fs.statSync(F).size}catch{return 0}}; const s0=Number(process.argv[2]??size()); let last=size(), t=Date.now(); const end=t+9*36e5;
+const i=setInterval(()=>{const n=size(); if(n!==last){last=n;t=Date.now()} if(last>s0&&Date.now()-t>4e4||Date.now()>end){clearInterval(i); console.log(last>s0?fs.readFileSync(F).subarray(s0).toString('utf8'):'no answers'); process.exit(0)}},5000);

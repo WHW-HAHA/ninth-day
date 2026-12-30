@@ -90,7 +90,7 @@
 | 做过什么、改过什么 | `docs/CHANGELOG.md` |
 | 给 reviewer 的入口、状态表、三份指南（游戏设计 / 美术和故事 / 优化） | `docs/for-review/README.md` |
 
-上表里 `WORLD.md`、`EXPANSION.md`、`STYLE.md`、`CITIES.md` 和五个旧风格 skill 是末街时期的：讲样子和旧设定（天算、静默塔）的部分作废，做法、预算、检查命令仍然有效。五个旧 skill 已压成一页（用户 12-30 同意），原文在各自目录的 `reference.md`。
+上表里 `WORLD.md`、`EXPANSION.md`、`STYLE.md`、`CITIES.md` 和五个旧风格 skill 是末街时期的：讲样子和旧设定（天算、静默塔）的部分作废，做法、预算、检查命令仍然有效。旧 skill 都已压成一页（用户 12-30 同意），原文在各自目录的 `reference.md`。
 
 ## 硬性要求
 
@@ -148,6 +148,7 @@ node tools/webkit-test.mjs          # Safari 内核里有没有脚本和着色�
 node tools/serve.mjs                # 局域网里给真 iPad 打开单机版，Ctrl+C 停
 node server/node.mjs                # 本机联网服务器
 node tools/crew.mjs                 # 值班室 http://127.0.0.1:4390：谁在干活、哪个组、干到哪（用户 12-29 要的；双击 tools\crew.cmd 也行）。/review 是美术审查页：清单 docs/crew/review.json，用户的答复 docs/crew/verdicts.jsonl 等于用户亲口说的，不许删改。组是从 agent 的标题认的：派活时标题写清「美术评审：…」「补拍…」「…方案」
+node tools/suite.mjs                 # 整套检查（清单 tools/suite.txt，一次 4 项，只由主会话合并后跑，放后台）；写名字就只跑那几项
 node tools/clip-check.mjs --city block8 --max 0.001 --who cars   # 量单位插进楼里多少
 ```
 
