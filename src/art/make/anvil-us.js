@@ -4,6 +4,7 @@
 // 骨架在 arsenal-tank.js，通用件在 arsenal-kit.js。下面炮塔里的 z 都按整车坐标写（turret() 开头挪回去一次）。v.no：换车号；v.lite：远处用的简化版。
 import { C } from '../tokens.js';
 import { tank } from './arsenal-tank.js';
+import { fit, only } from './kits.js';
 import { armour, block, disc, livery, patch, quad, ram, shrine, skirt, slab, stencil } from './arsenal-kit.js';
 
 const DECK = 1.36, HW = 1.48, Z0 = 2.1, NOSE = 3.7, TAIL = -3.95, SIDE = 2.2, RZ = 0.1;                           // 甲板高、甲板半宽、首上从哪开始、首上前沿、车尾、车体半宽、座圈中心
@@ -12,11 +13,18 @@ const ZB = 1.04, ZS = -0.42, ZK = -2.15, ZE = -3.1, X0 = 0.78, FOOT = 1.68, LEAN
 const glacis = (_, z) => DECK - Math.max(0, z - Z0) * 0.185, lip = x => 2.161 - (Math.abs(x) - X0) / (OUT - X0) * 0.395;      // 首上板的高；前脸顶沿往两边后掠
 const flip = (P, s) => P.map(([x, z]) => [s * x, z]);
 
-export default function makeAnvilUs(p, v) {
+/** 改件装在哪（kits.js，C-325）。制退器接在炮口前面，炮加长 0.62 米，炮口的点跟着前移；驻锄比精细版往车体贴近一掌。 */
+const FIT = {
+  brake: { y: 1.86, z: 6.35, r: 0.32, long: 0.62 },
+  spade: { x: [1.06, 2.08], box: 1.9, rod: 1.53, y: 1.17, z: -4.06, beam: [1.0, 2.04, 0.8, 0.95, -3.86, -4.04], clear: 0.46 },
+};
+export default (p, v) => only(makeAnvilUs(p, v), v, FIT, p.size, at => (v.kit === 'brake' ? { muzzle: [0, 0, +(at.muzzle[2] + FIT.brake.long * p.size * p.turret).toFixed(3)] } : {}));
+
+function makeAnvilUs(p, v) {
   const lite = !!v.lite, skin = [p.hull, p.edge, p.hullDark], bevel = lite ? 0 : 0.05;
   return tank(p, v, {
     use: { lamp: p.lamp, lampThrow: p.lampThrow, lampHalo: p.lampHalo, tail: p.tail, tailPool: p.tailPool, turret: p.turret, gunLength: p.gunLength, gunThick: p.gunThick, size: p.size, ash: p.ash, ashK: p.ashK },
-    name: '铁砧·美洲型', limit: { small: 12 + 16 /* 6 片是挂臂，3 片是泄压板，4 片是灯壳和灯龛，3 片是舱盖和并列机枪口，都贴在大面上 */ }, half: SIDE, ash: 1.14, track: [1.15, 2.06], zf: 3.75, zr: -3.85, run: [[-3.78, 0.6], [-3.34, 0.08], [2.8, 0.08], [3.5, 0.6], [3.56, 0.88], [3.2, 1.06], [-3.42, 1.06], [-3.8, 0.88]], wheels: [[3.02, 0.61, 0.53], [-3.3, 0.61, 0.53]], road: [[2.42, 1.57, 0.72, -0.13, -0.98, -1.83, -2.68], 0.47, 0.38], wheelCol: p.wheel, wheelN: 6, shoeCol: p.steel, flatCol: p.hull,
+    name: v.kit ? '' : '铁砧·美洲型', limit: { small: 12 + 16 /* 6 片是挂臂，3 片是泄压板，4 片是灯壳和灯龛，3 片是舱盖和并列机枪口，都贴在大面上 */ }, half: SIDE, ash: 1.14, track: [1.15, 2.06], zf: 3.75, zr: -3.85, run: [[-3.78, 0.6], [-3.34, 0.08], [2.8, 0.08], [3.5, 0.6], [3.56, 0.88], [3.2, 1.06], [-3.42, 1.06], [-3.8, 0.88]], wheels: [[3.02, 0.61, 0.53], [-3.3, 0.61, 0.53]], road: [[2.42, 1.57, 0.72, -0.13, -0.98, -1.83, -2.68], 0.47, 0.38], wheelCol: p.wheel, wheelN: 6, shoeCol: p.steel, flatCol: p.hull,
     ring: [DECK, RZ], ringR: 1.36, gun: [1.86, 1.6], mg: [-0.73, 2.58, 0.06], lamps: [1.2, 1.17, 3.5], twin: p.hullDark, tails: [1.28, 1.04, TAIL - 0.02], vent: [0.95, 1.6, -3.3], barrel: 0.262,
     // 炮：炮根套筒、隔热套、管、炮口一道粗箍，都是同色台阶，不画色箍（ART-810）
     bore: [[0.34, 0], [0.34, 0.66], [0.3, 0.7], [0.3, 2.5], [0.262, 2.54], [0.262, 3.78], [0.32, 3.82], ...(lite ? [[0.32, 4.25], [0, 4.25]] : [[0.32, 4.22], [0.18, 4.25], [0, 4.0]])], boreCols: () => [...Array(lite ? 7 : 8).fill(p.gun), C.pitch],
@@ -34,6 +42,7 @@ export default function makeAnvilUs(p, v) {
       if (!lite) { patch(k, p.deep, [[-0.95, 2.96], [0.95, 2.96], [0.95, 3.01], [-0.95, 3.01]], glacis); patch(k, p.hullDark, [[-0.42, 2.3], [0.42, 2.3], [0.42, 2.84], [-0.42, 2.84]], (x, z) => glacis(x, z) + 0.01); }      // 首上中间一块厚板的缝；驾驶员舱盖
       livery(k, v.no ?? p.no, p.bone, { side: { x: SIDE + 0.015, y: 0.93, z: 2.28, h: 0.5 * p.mark } }, lite);
       ram(k, [[-SIDE, 3.98], [-1.25, 4.4], [1.25, 4.4], [SIDE, 3.98]], 0.24, 0.86, 3.6, { body: SIDE * 2, lean: 0.09, cols: { top: p.dark, face: p.dark, seam: C.pitch, worn: p.steel }, seams: 4, lite });
+      fit(k, p, v, FIT, 'hull', [1.14 * p.size, 0.5 * p.size]);
     },
     turret(k, { team, S }) {
       k.push(0, 0, -RZ);
@@ -84,6 +93,7 @@ export default function makeAnvilUs(p, v) {
       const w = 0.7, Z = z => z - RZ, y0 = R0 - 0.02, a = Z(2.24), c = a + LEAN; quad(k, 'paint', p.hull, [-w, y0, Z(1.72)], [w, y0, Z(1.72)], [w, y0, a], [-w, y0, a], [0, 1, 0]); quad(k, 'paint', p.hullDark, [-w, y0, a], [w, y0, a], [w, FOOT, c], [-w, FOOT, c], [0, 0.4, 1]); quad(k, 'paint', p.deep, [-w, FOOT, c], [w, FOOT, c], [w, 1.56, c - 0.19], [-w, 1.56, c - 0.19], [0, -0.6, 1]);
       for (const s of [-1, 1]) quad(k, 'paint', p.deep, [s * w, y0, Z(1.72)], [s * w, y0, a], [s * w, FOOT, c], [s * w, 1.56, Z(1.72)], [s, 0, 0]);
       if (!lite) disc(k, 'dark', C.pitch, 0.5, 1.9, a + 0.13, 0.075, 6, 'z', 1);      // 并列机枪口
+      fit(k, p, v, FIT, 'gun');
     },
   });
 }

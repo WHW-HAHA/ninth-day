@@ -3,13 +3,21 @@
 // 三层台阶，越低越暗：履带近黑，甲板顶中绿，炮塔顶亮绿。没有逐板的亮棱；立面一律用最深的绿，夜里从上面才分得出顶和侧。骨架在 arsenal-tank.js，通用件在 arsenal-kit.js。v.no：换车号（默认用参数里的）；v.lite：远处用的简化版。
 import { C } from '../tokens.js';
 import { tank } from './arsenal-tank.js';
+import { fit, only } from './kits.js';
 import { armour, block, livery, mantlet, patch, quad, ram, shrine, skirt, slab, strap } from './arsenal-kit.js';
 
-export default function makeAnvilCn(p, v) {
+/** 改件装在哪（kits.js，C-325）；尺寸按没缩放的写。弹药箱占侧裙中间那一块的位置，车不变宽；驻锄比精细版往车体贴近一掌，贴墙时少蹭楼。 */
+const FIT = {
+  ammo: { x: [2.12, 2.5], y: [0.6, 1.33], at: [[-1.45, -0.47], [-0.3, 0.68]], hide: [[2.25, 2.5, 0.51, 1.27, -1.463, 0.693]] },
+  spade: { x: [1.24, 2.16], box: 1.9, rod: 1.66, y: 1.19, z: -4.17, beam: [0.8, 2.06, 0.84, 1.0, -3.9, -4.15], clear: 0.462 },
+};
+export default (p, v) => only(makeAnvilCn(p, v), v, FIT, p.size);
+
+function makeAnvilCn(p, v) {
   const lite = !!v.lite, skin = [p.hull, p.hull, p.deep], roof = (_, z) => (z > -0.4 ? 2.5 - (z + 0.4) * 0.15 : 2.5), face = (x, z) => 2.68 - 0.2 * Math.abs(x) - 0.12 * z;      // 炮塔顶、刃的顶面各在多高
   return tank(p, v, {
     use: { lamp: p.lamp, lampThrow: p.lampThrow, lampHalo: p.lampHalo, tail: p.tail, tailPool: p.tailPool, turret: p.turret, gunLength: p.gunLength, gunThick: p.gunThick, size: p.size, ash: p.ash, ashK: p.ashK },
-    name: '铁砧·亚洲型', half: 2.48, ash: 1.3, track: [1.25, 2.32], zf: 4.0, zr: -4.1, run: [[-4.0, 0.62], [-3.5, 0.08], [2.9, 0.08], [3.78, 0.64], [3.84, 0.96], [3.4, 1.2], [-3.6, 1.2], [-4.04, 0.96]], wheels: [[3.2, 0.66, 0.58], [-3.44, 0.65, 0.57]], road: [[2.2, 1.25, 0.25, -0.8, -1.9, -2.85], 0.5, 0.4], wheelCol: p.wheel, wheelN: 8, shoeCol: p.steel,
+    name: v.kit ? '' : '铁砧·亚洲型', half: 2.48, ash: 1.3, track: [1.25, 2.32], zf: 4.0, zr: -4.1, run: [[-4.0, 0.62], [-3.5, 0.08], [2.9, 0.08], [3.78, 0.64], [3.84, 0.96], [3.4, 1.2], [-3.6, 1.2], [-4.04, 0.96]], wheels: [[3.2, 0.66, 0.58], [-3.44, 0.65, 0.57]], road: [[2.2, 1.25, 0.25, -0.8, -1.9, -2.85], 0.5, 0.4], wheelCol: p.wheel, wheelN: 8, shoeCol: p.steel,
     ring: [1.44, -0.1], ringR: 1.36, gun: [2.0, 2.15], lamps: [1.46, 1.24, 3.34], twin: p.hullDark, tails: [1.5, 1.02, -4.1], barrel: 0.305,
     // 炮：一根一色，不画色箍（ART-810），只留炮根一级同色台阶和炮口的制退器；比近黑的船艏亮一档，俯视压在船艏上才看得见
     bore: [[0.39, 0], [0.39, 0.85], [0.305, 0.95], [0.305, 3.2], [0.39, 3.26], ...(lite ? [[0.39, 3.98], [0, 3.98]] : [[0.39, 3.95], [0.2, 3.98], [0, 3.7]])], boreCols: () => [p.gun, p.gun, p.gun, p.gun, p.gun, ...(lite ? [] : [p.gun]), C.pitch],
@@ -26,6 +34,7 @@ export default function makeAnvilCn(p, v) {
       }
       livery(k, v.no ?? p.no, p.bone, { side: { x: 2.515, y: 0.87, z: 1.55, h: 0.56 * p.mark } }, lite);                                                                                    // 裙板上的车号
       ram(k, [[-2.5, 4.4], [0, 5.06], [2.5, 4.4]], 0.14, 1.1, 4.0, { body: 5, lean: 0.06, cols: { top: p.dark, face: p.dark, seam: C.pitch, worn: p.steel }, seams: 3, lite });          // 车头的实心船艏
+      fit(k, p, v, FIT, 'hull', [1.3 * p.size, 0.5 * p.size]);
     },
     turret(k, { team, S }) {
       // 炮塔芯：前尖后宽，顶面从车尾往炮口斜下去

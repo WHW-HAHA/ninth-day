@@ -4,13 +4,24 @@
 import { rect } from '../kit.js';
 import { C } from '../tokens.js';
 import { mouth, truck } from './arsenal-truck.js';
+import { fit, only } from './kits.js';
 import { armour, block, livery, patch, quad, ram, shrine, skirt, slab, strap } from './arsenal-kit.js';
 
-export default function makeRainCn(p, v) {
+/** 改件装在哪（kits.js，C-325）；尺寸按没缩放的写。十二管换掉原来的八管；备弹架不越过 z = 1.27，发射箱放平转过去才扫不到；四条支腿换掉车尾两条不能动的。 */
+const FIT = {
+  tubes: { col: [0.525, 0.93, 1.335], row: [1.965, 2.475], front: 0.75, back: -4.2, r: 0.2, hide: [[0.36, 1.49, 1.7, 2.74, 0.77, 0.79], [0.36, 1.49, 1.7, 2.74, -4.23, -4.22]] },
+  rack: { x: 1.64, y: 1.34, rows: [1.95, 2.24], cols: [1.42, 1.7, 1.98], r: 0.142 },
+  legs: { front: { x: 1.71, z: 0.055, y: [0.68, 1.36], size: [0.46, 0.42], foot: [1.84, 0.6, 0.62], clear: 0.456 }, rear: { x: 1.77, z: -4.1, y: [0.57, 1.03], size: [0.54, 0.42], foot: [1.8, 0.68, 0.54], clear: 0.367 }, hide: [[1.25, 1.75, 0.14, 0.42, -4.08, -3.84]] },
+};
+/** 开火一管接一管，照 tubes 这张表的顺序（models.js 的 load()）：十二管排成相邻两发至少隔两列，步长是几都不会连着打相邻的两管。 */
+const TWELVE = Array.from({ length: 12 }, (_, i) => { const c = [0, 3, 1, 4, 2, 5][i % 6], { col, row } = FIT.tubes; return [c < 3 ? -col[2 - c] : col[c - 3], row[(i + (i > 5)) % 2]]; });
+export default (p, v) => only(makeRainCn(p, v), v, FIT, p.size, at => (v.kit === 'tubes' ? { tubes: at.tubes } : {}));
+
+function makeRainCn(p, v) {
   const lite = !!v.lite, bevel = lite ? 0 : 0.06, skin = [p.hull, p.hull, p.deep], ROOF = 2.6, TOP = 3.12;
   const nose = (_, z) => 1.78 + (5.3 - z) * 0.4, wide = z => 0.7 + (5.3 - z) * 0.36, blade = (x, z) => 2.463 - 0.38 * (Math.abs(x) - 0.78) - 0.338 * (z - 3.34), shoulder = (x, z) => 3.38 - 0.341 * Math.abs(x) - 0.21 * z;      // 首上甲、前刃、肩板的顶面各在多高
   return truck(p, v, {
-    use: { lamp: p.lamp, lampThrow: p.lampThrow, lampHalo: p.lampHalo, tail: p.tail, tailPool: p.tailPool, box: p.box, size: p.size, ash: p.ash, ashK: p.ashK }, name: '连枷·亚洲型', limit: { flat: 0.8, stout: 0.4, small: 12 + 24 /* 24 片是箱口和箱尾的管口圆片 */ },
+    use: { lamp: p.lamp, lampThrow: p.lampThrow, lampHalo: p.lampHalo, tail: p.tail, tailPool: p.tailPool, box: p.box, size: p.size, ash: p.ash, ashK: p.ashK }, name: v.kit ? '' : '连枷·亚洲型', limit: { flat: 0.8, stout: 0.4, small: 12 + 24 /* 24 片是箱口和箱尾的管口圆片 */ },
     axles: [4.05, 2.6, -1.75, -3.15], track: [1.43, 1.43, 1.66, 1.66], tyre: 0.66, rim: C.rubber, hub: p.wheel, zf: 5.5, zr: -4.05, half: 2.0, ash: 1.3, spine: 0.7, lamps: [1.0, 1.1, 5.34], twin: p.hullDark, tails: [1.35, 0.62, -4.09],
     body(k, { S }) {
       // 车头的芯：一圈深色直壁，上面是首上甲、横贯的观察缝、平顶板；顶板后面让出一条近黑的平台，灯龛坐在上面：从车后往前看时，箱子和车头靠它分开
@@ -28,7 +39,7 @@ export default function makeRainCn(p, v) {
       slab(k, 'dark', p.dark, 0, 0.42, -3.96, 3.5, 0.46, 0.24, 'ulrb');
       livery(k, v.no ?? p.no, p.bone, { slash: { at: [0, 4.36], w: p.slash, faces: [[[[0.7, 5.3], [-0.7, 5.3], [-wide(3.68), 3.68], [wide(3.68), 3.68]], nose], ...S.map(s => [[[s * 0.78, 5.38], [s * 1.24, 5.38], [s * 2.04, 3.4], [s * 1.45, 3.4]], blade])] } }, lite);      // 白斜条：没有大炮塔的车画在车头斜面上
       shrine(k, 0.8, 2.42, 2.33, 0.62, { col: p.amber, halo: p.mastHalo, iron: p.dark, edge: p.gun, lite }); k.pool(p.amber, p.mastPool, 0.8, 2.33, 1.6, 1.6);
-      if (lite) return;
+      fit(k, p, v, FIT, 'hull', [1.3 * p.size, 0.85 * p.size]); if (lite) return;
       for (const s of S) { for (const z of [-0.05, 0.9]) quad(k, 'paint', C.pitch, [s * 1.812, 0.42, z - 0.035], [s * 1.812, 0.42, z + 0.035], [s * 1.812, 1.34, z + 0.035], [s * 1.812, 1.34, z - 0.035], [s, 0, 0]); slab(k, 'dark', p.dark, s * 1.5, 0.14, -3.96, 0.5, 0.28, 0.24, 'lrb'); }      // 舱侧两道竖缝；车尾两条支腿
     },
     cradle(k, { S }) {
@@ -50,7 +61,7 @@ export default function makeRainCn(p, v) {
       // 白漆：车号在鞍箍顶和两只箱子的外侧
       livery(k, v.no ?? p.no, p.bone, { top: { at: [0, TOP + 0.062, -1.82], h: 1.25 * p.mark }, side: { x: 1.735, y: 2.05, z: -1.82, h: 0.86 * p.mark } }, lite);
       for (const s of S) strap(k, team, s < 0 ? [[-1.735, 2.2], [-1.735, y1 - 0.06], [-1.68, y1 + 0.014], [-xa, y1 + 0.014]] : [[xa, y1 + 0.014], [1.68, y1 + 0.014], [1.735, y1 - 0.06], [1.735, 2.2]], -3.7 - 0.24 * p.teamArea, -3.7);                  // 识别带：绕两只箱子的后段一圈，和铁砧炮塔尾上的同一条
-      return { tubes, front: z1, back: z0 };
+      fit(k, p, v, FIT, 'box'); return { tubes: v.kit === 'tubes' ? TWELVE : tubes, front: z1, back: z0 };
     },
   });
 }

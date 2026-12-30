@@ -11,6 +11,7 @@ description: 第九日（旧名末街）单位和敌人的做法：动画认的�
 
 - `userData`：`soldiers[i]`（`root body torso arms legs muzzle`）、`gatling`、`gesture`、`muzzle` / `muzzles` / `breech`；Boss 的 `pose`、`furnace`、`hands`、`feet`、`drawn`、`setStage`、`heat`。
 - 骨头：车 `barrelL/R`、`wheel{i}{L|R}`；直升机 `rotorL/R`、`ductL/R`；步兵 `m{i}body` 等；兽 `hips > chest > neck > head`、`armL/R > foreL/R`、`thighL/R > shinL/R`。新特征挂在现有骨头上，不加骨头。
+- 改件（战斗中升级装上的外挂件）：不并进基础型，形状写在 `src/art/make/kits.js`（通用，颜色从车的参数取），装在哪、多大写进那辆车文件里的 `FIT` 表；`dress(基础型, [改件])` 合成一张网格，绘制次数不变。查漏时把基础型当双面，漏的才算改件的。
 - 内部代号 `anvil rain wick owl mule herd`、联邦键 `cn us ru`（亚洲、美洲、欧洲）不跟着显示名改。
 
 ## 最容易错的
