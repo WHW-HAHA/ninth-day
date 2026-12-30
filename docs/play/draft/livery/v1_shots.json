@@ -1,0 +1,107 @@
+{
+ "unit.anvil.cn": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.anvil.us": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.anvil.ru": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.rain.cn": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.rain.us": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.rain.ru": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.owl.cn": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.owl.us": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.owl.ru": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.mule.cn": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.mule.us": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.mule.ru": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.herd.cn": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.herd.us": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ },
+ "unit.herd.ru": {
+  "city": "block8",
+  "night": "另摆一个 (-10, 85)",
+  "near": "棚拍",
+  "black": "棚拍",
+  "day": "另摆一个 (72, -48)"
+ }
+}

@@ -115,7 +115,7 @@ const bill = u => {
     const h = el('tr'); h.append(el('th', '', title), el('th', '', '新读'), el('th', '', '写出'), el('th', '', '重读')); rows.push(h); const top = Math.max(1, ...list.map(x => fresh(x.use)));
     for (const x of list) { const id = `${title}${x.name}`, had = [...box.children].find(r => r.dataset.id === id), r = had ?? el('tr'); if (!had) { r.dataset.id = id; const a = el('td', '', x.name); a.append(el('small', 'num'), el('i')); r.append(a, el('td', 'num'), el('td', 'num'), el('td', 'num')); } put(r.querySelector('small'), title === '按种类' && x.name !== '主会话' ? `${x.n} 件` : ''); r.querySelector('i').style.setProperty('--v', fresh(x.use) / top); [...r.children].slice(1).forEach((d, i) => put(d, wan(x.use[i]), true)); rows.push(r); }
   }
-  box.replaceChildren(...rows); put($('use-note'), `从 ${new Date(u.since).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })} 起合计：新读 ${wan(u.sum[0])}，写出 ${wan(u.sum[1])}。重读 ${wan(u.sum[2])}，是每走一步把前面的内容再过一遍，单价低。每交一件活更新一次。`);
+  box.replaceChildren(...rows); put($('use-note'), `从 ${new Date(u.since).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })} 起合计：新读 ${wan(u.sum[0])}，写出 ${wan(u.sum[1])}。重读 ${wan(u.sum[2])}，是每走一步把前面的内容再过一遍；单价约是新读的十分之一，但量大，约占花费的四成。每交一件活更新一次。`);
 };
 // the ledger: kinds against models, and under it one line for each job. A kind that is clicked leaves only its own jobs
 let rowsAll = [], only = '', timer = 0;

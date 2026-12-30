@@ -7,7 +7,7 @@ import { BODY, man, pack, rifle, ring } from './troop-kit.js';
 
 const PI = Math.PI, V = (...a) => new THREE.Vector3(...a);
 /* ================= 灯芯小队 · 重做（规格单 specs/human-units/soldiers-v1.md，第 9 节定稿优先；C-206 是 S1：亚洲型四人小样；C-210 按 ART-750 到 753 返工）=================
-   守最后一道防线的普通步兵：布军服、胸挂、背包、圆盔带檐，一律军绿，三个联邦颜色一样。没有外骨骼、肩甲、灯条、数字、十字。
+   守最后一道防线的普通步兵：布军服、胸挂、背包、圆盔带檐，衣服和本家的车同色（亚洲军绿、欧洲蓝灰、美洲沙黄；C-268），颜色只从参数文件取。没有外骨骼、肩甲、灯条、数字、十字。
    一个人在对局镜头里只有十几像素，四个兵种各靠一个别人没有的大件认：
      机枪手 m0    背架撑起一只圆弹鼓，高过肩、盘面朝上偏后，转管机枪端在腰侧朝前，腰间一根承重臂；全队最宽
      火箭筒手 m1  一根比人长的发射筒（行军时 models.js 把它斜挎到背上），全队唯一的斜线；全队最窄
@@ -15,14 +15,14 @@ const PI = Math.PI, V = (...a) => new THREE.Vector3(...a);
      医疗兵 m3    比肩宽的浅色硬壳箱，箱顶横捆一卷担架；全队只有他是浅色。盖子那一面留空，符号等用户设计
    骨头名、挂点名、站位和 wick-arsenal.js 一模一样（44 根）。机枪手不再另画步枪（rifle 那根骨头留着、空的），他的枪口点就是转管机枪的枪口。
    头盔：圆盔带檐；p.wedge = 1 换成楔形（只当备选，放在旁边比）。 */
-/* 三个联邦：颜色一模一样，四个兵种的大件位置和大小一致。都从圆盔出发，只在下面这几样上变（规格单 2.3、9.3）：
+/* 三个联邦：底色各随本家的车（C-268），四个兵种的大件位置和大小一致。都从圆盔出发，只在下面这几样上变（规格单 2.3、9.3）：
      亚洲 cn  窄檐圆盔；背包窄而高；步枪中等长；发射筒粗而短
      美洲 us  无檐、两侧护耳、盔前一道目镜带；背包和胸一样宽、扁；步枪最短、护木粗；发射筒方截面、最长
      欧洲 ru  锅盔，后面一片长护颈；衣摆盖到大腿中段；背一卷圆筒包；步枪最长；发射筒细，弹头露在外面、比筒粗一倍 */
 const KIND = {
-  cn: { cut: {}, rifle: {}, tubeN: 6, tubeLen: 1, tubeR: 1, packW: .42, packH: .5, packD: .14 },
-  us: { cut: { brim: 0, ear: .07 }, band: 1, rifle: { len: 1.02, body: .82 }, tubeN: 4, tubeLen: 1.14, tubeR: .92, packW: .6, packH: .4, packD: .12 },
-  ru: { cut: { brim: .45, nape: .07 }, skirt: .2, rifle: { len: 1.38, body: .7 }, tubeN: 6, tubeLen: .96, tubeR: .68, warhead: 1, roll: 1 },
+  cn: { cut: {}, steps: 0, rifle: {}, tubeN: 6, tubeLen: 1, tubeR: 1, packW: .42, packH: .5, packD: .14 },
+  us: { cut: { brim: 0, ear: .07 }, steps: 24, band: 1, rifle: { len: 1.02, body: .82 }, tubeN: 4, tubeLen: 1.14, tubeR: .92, packW: .6, packH: .4, packD: .12 },
+  ru: { cut: { brim: .45, nape: .07 }, steps: 24, skirt: .2, rifle: { len: 1.38, body: .7 }, tubeN: 6, tubeLen: .96, tubeR: .68, warhead: 1, roll: 1 },
 };
 const make = sys => function makeTroop(p, { team, lite }) {
   const K = KIND[sys];
@@ -88,6 +88,6 @@ const make = sys => function makeTroop(p, { team, lite }) {
   // 无人机：三个联邦同一个造型，深灰的壳，背上一条队伍色（造型和重排面是 S3，这里只换壳色）
   { const D = { ...DRONE, hull: p.droneHull }, [x, y, z] = perch; k.bone('drone', 'root', x, y, z); addDrone(k, D, team, x, y, z, lite); }
   const m = v => v.map(q => q * p.size), { hip, knee, waist } = BODY; soot(k, p.soot, (lite ? .5 : .3) * p.size, .02 * p.size, lite ? .92 : .5, SQUAD.flatMap((_, i) => [`m${i}shinL`, `m${i}shinR`]));
-  return finish(k.occlude(.13, .75), { at: { size: p.size, /* 支点和跪下时沉多少，动画照这些算 */ waist, neck: ARMS - waist, kneel: ((hip - knee) * (1 - Math.cos(1.45)) + .02) * p.size, torch: m([.1, 1.19 - ARMS, .15 + .85 * p.gun]), torchHeld: m([.3, 1.02 - ARMS, .15 + .85 * p.gun]), muzzle: muzzle.map(m), big: m(big), eject: m(eject), tube: m(tube), breech: m(breech), perch, /* 机枪平时就在手里，不上背（models.js 和 unit-anim.js 照这个走） */ held: 1 } });
+  return finish(k.occlude(.13, .75, K.steps), { at: { size: p.size, /* 支点和跪下时沉多少，动画照这些算 */ waist, neck: ARMS - waist, kneel: ((hip - knee) * (1 - Math.cos(1.45)) + .02) * p.size, torch: m([.1, 1.19 - ARMS, .15 + .85 * p.gun]), torchHeld: m([.3, 1.02 - ARMS, .15 + .85 * p.gun]), muzzle: muzzle.map(m), big: m(big), eject: m(eject), tube: m(tube), breech: m(breech), perch, /* 机枪平时就在手里，不上背（models.js 和 unit-anim.js 照这个走） */ held: 1 } });
 };
 export const TROOP = { cn: make('cn'), us: make('us'), ru: make('ru') };

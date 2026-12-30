@@ -133,13 +133,14 @@ export class Kit extends Builder {
 
   scaled(x, y, z, sx, sy, sz, fn, ry = 0, rx = 0, rz = 0) { this.stack.push(this.top.clone().multiply(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(sx, sy, sz)))); fn(this); return this.pop(); }
   // darkens corners and undersides: the finished triangles are dropped into a coarse voxel grid and each vertex looks around in it
-  occlude(cell = .2, k = .75) {
+  // steps: round the darkening to 1/steps, so that the baked file packs smaller (24: one step is 4%, not visible); 0 leaves it as it is
+  occlude(cell = .2, k = .75, steps = 0) {
     const p = this.a.p, n = this.a.n, c = this.a.c, S = new Set(), key = (x, y, z) => Math.floor(x / cell) * 73856093 ^ Math.floor(y / cell) * 19349663 ^ Math.floor(z / cell) * 83492791, A = V(), B = V(), C = V();
     for (let i = 0; i < p.length; i += 9) { A.fromArray(p, i); B.fromArray(p, i + 3).sub(A); C.fromArray(p, i + 6).sub(A); const m = Math.min(60, Math.ceil(Math.max(B.length(), C.length(), B.distanceTo(C)) / cell * 1.3) + 1); for (let u = 0; u <= m; u++) for (let v = 0; v <= m - u; v++) { const s = u / m, t = v / m; S.add(key(A.x + B.x * s + C.x * t, A.y + B.y * s + C.y * t, A.z + B.z * s + C.z * t)); } }
     const D = Array.from({ length: 22 }, (_, i) => { const y = 1 - (i + .5) / 11, r = Math.sqrt(1 - y * y), a = i * 2.39996; return V(Math.cos(a) * r, y, Math.sin(a) * r); }), memo = new Map(), N = V();
     for (let i = this.sculpted ? this.sculpted * 3 : 0; i < p.length; i += 3) {
       const kk = [p[i], p[i + 1], p[i + 2], n[i], n[i + 1], n[i + 2]].map(x => Math.round(x * 50)).join(); let ao = memo.get(kk);
-      if (ao === undefined) { N.fromArray(n, i); A.fromArray(p, i).addScaledVector(N, cell * 1.45); let o = 0, w = 0; for (const d of D) { const q = d.dot(N); if (q < .1) continue; w += q; for (let s = 0; s < 5; s++) { const t = cell * 1.2 * s, y = A.y + d.y * t; if (y < 0) { o += q * .5; break; } if (S.has(key(A.x + d.x * t, y, A.z + d.z * t))) { o += q * (1 - s * .16); break; } } } ao = 1 - k * o / w; memo.set(kk, ao); }
+      if (ao === undefined) { N.fromArray(n, i); A.fromArray(p, i).addScaledVector(N, cell * 1.45); let o = 0, w = 0; for (const d of D) { const q = d.dot(N); if (q < .1) continue; w += q; for (let s = 0; s < 5; s++) { const t = cell * 1.2 * s, y = A.y + d.y * t; if (y < 0) { o += q * .5; break; } if (S.has(key(A.x + d.x * t, y, A.z + d.z * t))) { o += q * (1 - s * .16); break; } } } ao = 1 - k * o / w; if (steps) ao = Math.round(ao * steps) / steps; memo.set(kk, ao); }
       if (this.a.s[i / 3 * 4 + 3] < .01) { c[i] *= ao; c[i + 1] *= ao; c[i + 2] *= ao; }
     }
     return this;

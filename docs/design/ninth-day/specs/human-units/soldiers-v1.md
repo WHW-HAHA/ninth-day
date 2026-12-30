@@ -62,7 +62,7 @@
 
 ### 2.4 颜色
 
-不新增颜色。军服 `uniformOlive`、暗面和裤子 `uniformOliveDark`（`tokens.js` 里已有）；头盔 `#7b7e60`（`units-v1.md` 第 193 行）；枪和筒 `infGun`、`gunmetal`；无人机壳换深灰；发光只有头盔灯、提灯、手电、无人机腹灯，亮度照旧。队伍色只在脚圈、四人之间的淡色块、肩上一道细条、天线小片、无人机背上，都是现有位置。
+衣服按联邦取色（C-268）：亚洲 `uniformOlive`、`uniformOliveDark`、`helmetOlive`，欧洲 `uniformRu`、`uniformRuDark`、`helmetRu`，美洲 `uniformUs`、`uniformUsDark`、`helmetUs`，只在 `unit.wick.*.json` 里指名字；枪和筒 `infGun`、`gunmetal`；无人机壳换深灰；发光只有头盔灯、提灯、手电、无人机腹灯，亮度照旧。队伍色只在脚圈、四人之间的淡色块、肩上一道细条、天线小片、无人机背上，都是现有位置。
 
 ## 3. 动作
 
