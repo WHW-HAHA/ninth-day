@@ -19,7 +19,6 @@
 
 | 编号 | 什么活 | 占着的文件 |
 |---|---|---|
-| C-308 | 高楼、空中连廊盖住小队周围街面时变透明 | `src/game/glass-pass.js`、`look.js`、`city-world.js`、`block-world.js`、`tools/glass-check.mjs`、`house-check.mjs` |
 | C-310 | 三只精细行尸，照奔袭者的精细程度；之后接进档案收录页，身后 33 只（用户选甲） | `src/portal/make/horde/husk_v2.py`（新）、`docs/play/draft/horde/` |
 | C-314 | 装备模型漏面：只做通用修法和查漏工具，不再逐件建模（用户 12-30 停了我方单位建模），剩下的列清单 | `src/portal/make/{export_fine,kit}.py` 和各装备脚本、`src/portal/dossier/fine.js`、`docs/play/assets/{fine,works}/`、`src/art/make/`、`src/art/kit.js`、`tools/leak-check.mjs` |
 | C-315 | 手机、平板界面接入乙「顶栏加拇指轮」（16:00 起） | `docs/play/index.html`、`src/game/{ui-frame,callin,hud,cards,input,text,teach,trial-ui}.js`、`tools/{hud,call,teach,takeover}-check.mjs` 等 |
