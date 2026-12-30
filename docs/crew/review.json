@@ -1,5 +1,23 @@
 [
   {
+    "id": "family-us-302",
+    "title": "美洲全家福",
+    "what": "和你同意过的亚洲、欧洲两张同一个机位、同一套光。坦克用今天刚同意的新炮塔。",
+    "pics": [
+      {
+        "f": "docs/play/draft/family/c302_v1_us_2400.jpg",
+        "cap": "美洲"
+      },
+      {
+        "f": "docs/play/draft/family/c302_v1_three.jpg",
+        "cap": "三张放在一起：亚洲、欧洲、美洲"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。同意后和另外两张一起放进军械页。",
+    "pend": "147"
+  },
+  {
     "id": "line-sync",
     "title": "产线要不要跟着装甲单位走",
     "word": true,

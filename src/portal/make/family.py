@@ -26,7 +26,7 @@ exec(compile(open(_STAGE, encoding='utf-8').read().split('\nsetup()\n')[0], _STA
 FAMILY = {
     'cn': {'anvil': 'anvil_cn_v6', 'herd': 'herd_cn_v4', 'rain': 'rain_cn_v6', 'mule': 'mule_cn_v5', 'owl': 'owl_v8', 'squad': 'cn'},
     'eu': {'anvil': 'anvil_eu', 'herd': 'herd_eu', 'rain': 'rain_eu', 'mule': 'mule_eu', 'owl': 'owl_eu', 'squad': 'eu'},
-    'us': {'anvil': 'anvil_us', 'herd': 'herd_us', 'rain': 'rain_us', 'mule': 'mule_us', 'owl': 'owl_us_v1', 'squad': 'us'},
+    'us': {'anvil': 'anvil_us_v8', 'herd': 'herd_us', 'rain': 'rain_us', 'mule': 'mule_us', 'owl': 'owl_us_v1', 'squad': 'us'},
 }
 
 # cam：h 镜头离地、lens 焦距、pitch 往下看几度、shift 画面平移（不歪竖线）。
