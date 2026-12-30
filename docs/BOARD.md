@@ -17,7 +17,7 @@
 - C-253 精细坦克接进主页军械页：用户同意（104）。C-265 接亚洲的四件：火箭车、步兵车、吉普、直升机（Opus，在副本里做；欧洲的等改完底色）：占 `src/portal/dossier/`、`export_fine.py`、`docs/play/assets/fine/`；C-266 士兵小队接进去，等 C-265 交了再派
 - C-250 直升机 C 案主页精细版：用户同意（100），等 C-253 做通后接主页。C-251 游戏低面数版：用户同意（101）；C-253 交了以后一起跑整套检查，再更新测试版
 - C-252 首领：用户说怪兽不做，刚开工就停了，没留下文件
-- C-261 各阶段的警报小样（用户 12-30：参考 EVA 使徒来袭的作战室警报）（Fable）：只出图和录像，占 `docs/design/ninth-day/specs/ui/alarm-v1.md`、`docs/play/draft/alarm/`
+- C-261（已交，等用户选 108）各阶段的警报小样（用户 12-30：参考 EVA 使徒来袭的作战室警报）（Fable）：只出图和录像，占 `docs/design/ninth-day/specs/ui/alarm-v1.md`、`docs/play/draft/alarm/`
 - C-262 收总装线的现实照片（Sonnet）：占 `E:\last-street-ref\real\works\`
 - C-263 武器装配产线第一张图（Fable，Blender 建模）：占 `src/portal/make/works/`、`docs/play/draft/works/`
 - C-267 三个联邦的底色小样（Opus）：占 `livery.py`、`herd_eu.py`、`owl_eu.py`、`wick_types.py`；C-268 预留：游戏里的底色和士兵衣服（`src/art/tokens.js`），等小样点头
