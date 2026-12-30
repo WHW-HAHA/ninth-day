@@ -34,6 +34,7 @@
 - 一切测试、打包、浏览器、Blender 都排队：`node tools/heavy.mjs <命令>`；派 agent 前看 `--status`。
 - **整套检查**：清单 `.tmp/m14/full/list`（43 段，就是原来的 37 项，门户和教学拆开了），`xargs -P 8 -L 1 bash .tmp/m14/one.sh < .tmp/m14/full/list`，结果在同目录 `*.txt`。
 - 每攒 3 件通过的：合并、跑整套、更新测试版 `node tools/heavy.mjs node tools/release.mjs <提交> --lab`。用户用的链接固定：`docs/test/portal.html`。
+- **更新测试版前先提交打包好的单位模型和头像**：`git add -f docs/play/assets/models.js docs/play/assets/face-*`。更新只认提交里的那份，漏了的话测试版里还是旧车（12-30 差点漏掉）。
 - 只有主会话提交；按文件名 `git add -f`（`docs/play/` 被 .gitignore 挡着），不 `-A`。不要 `reset`、`checkout --`、`stash`、`clean`。
 - 上传每次都要用户重新点头，只用 `last-street-test` 预览分支，绝不碰 `main`。正式版只放用户通过的。
 - 不要递归删除 `.tmp/m2`、`.tmp/merge1`、`.tmp/blood/tree`、`.tmp/f7/tree`、`.tmp/teach/tree`、`.tmp/dusk/tree`（里面有指向真目录的联接）。清 `.tmp` 前先跑 `node tools/keep-making.mjs`。
