@@ -85,6 +85,10 @@
 
 ## 记录
 
+### 2026-12-30 · C-320 平衡工具和第一轮基线（没调数）
+
+`tools/balance.mjs` 能按联邦、高难度、新技能开关对打（`--arsenal cn|us|ru|mix --fed --hard --skills --eu-old`），报告加「输在哪」和「技能用处」；高难度参数 `src/shared/hard.js`（未接规则）。基线（2e17f42，第八街区，各 40 局）：普通 18%，高难度 0%，189 局输局全在首领阶段。全美洲、全欧洲没跑。报告 `docs/for-review/findings/2026-12-30-make-c320-balance-v1.md`。
+
 ### 2026-12-30 · C-310 三只普通行尸精细版（待审，没接页面）
 
 瘦高、宽肩厚背、胖三只重做，每只 1.17 到 1.32 万个三角形，另有 1,500 个的减面版给后排；身高改回真人。新文件 `src/portal/make/horde/{husk_v2,clay,export_husk}.py`。漏面检查和平板测帧没做。报告 `docs/for-review/findings/2026-12-30-make-c310-husks-v1.md`。

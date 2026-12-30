@@ -8,13 +8,12 @@
 
 | 编号 | 什么活 | 占着的文件 |
 |---|---|---|
-| 平衡待调 | 靶场量出（12-30）：吉普、步战车清尸群欧洲快过亚洲；蜂群几乎没用（C-322 在修）；火箭车新技能打光后剩一半尸群（已改半箱，重量）；步战车导弹三家都一发打死巨汉，分不出高下 | 等 C-316、C-320、C-322 交齐，由一个人统一调 |
+| 平衡待调 | 靶场量出（12-30）：吉普、步战车清尸群欧洲快过亚洲；蜂群几乎没用（C-322 在修）；火箭车新技能打光后剩一半尸群（已改半箱，重量）；步战车导弹三家都一发打死巨汉，分不出高下 。**顺序（C-320 量过）**：先改座位分配（联邦和车种都按座位除 3 的余数，绑死了）→ 首领血量 92000 往下试 → 大家伙对路障的伤害 → 高难度减压下限（导演把多加的人抵掉了）| 等 C-322、C-326 交齐、用户定 168，由一个人统一调 |
 | C-324 | 美洲火箭车大弹筒返工小样（用户觉得架着不稳） | `src/portal/make/addons_heavy.py` 里美洲火箭车那段、`docs/play/draft/addons/` |
 | C-325 | 用户同意的三辆（两辆坦克、亚洲火箭车）加件做成游戏低面数版，能收放 | `src/art/make/{anvil-cn,anvil-us,rain-cn}.js`、`tools/clip-check.mjs` |
 | C-326 | 查三家数值打开后 22 项不过的原因；登录页旧口号换成新定位 | `src/portal/{text,federation}.js`、`tools/{portal-check,balance-fed}.mjs`、`docs/design/EXPANSION.md` 5.3；`src/sim` 只读 |
 | C-322 | 技能第二批九个：直升机、吉普、步兵战车；改三连急射、拦阻齐射 | `src/sim/{skills,brace,skill-log,weapons,units,bots,crates}.js`、`src/shared/skill-data.js`、`src/net/protocol.js`、`tools/skills-test.mjs` |
 | C-323 | 第一批九个技能的画面、瞄准预告、架车动画接口 | `src/game/{arms,aim,fx*,marks,unit-anim,horde,actors}.js`、`docs/play/draft/skills/` |
-| C-320 | 对打工具加「全用一家」、输的原因、高难度；先量一轮要多久 | `tools/balance*.mjs`、`src/shared/hard.js`（新） |
 
 ## 12-30 15:20 起（最新）：用户试玩后提的六件
 
