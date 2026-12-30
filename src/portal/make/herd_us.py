@@ -4,10 +4,10 @@
 # 没有型号名、厂标、国徽、旗帜；条和编号一律白色。
 #
 # 和亚洲型拉开（白模缩到 64 像素、俯 55 度时最弱的一辆），主尺寸不动，只用上色：
-#   1. 底色：美洲型自己的漆，色值只在 livery.py（用户还在挑颜色），换色不用改这里。
+#   1. 底色：沙黄（用户 12-30 选定），色值只在 livery.py。
 #   2. 白斜条刷在车尾盖板上（中线过 (0, -2.3)，和游戏里现在的位置一样），亚洲型的在首上板；盖板、灯箱、尾箱是暗一档的底色。
 #   3. 首上板右半是一整块深色百叶（动力舱）。
-# 漆：主色写 green、暗块写 greenDark，coat(k, 'us') 换成这一家的两档；炮盾、瞄准镜、百叶是深灰黑，履带和轮子不变。第一稿是军绿车体加深灰炮塔，留底在 .tmp/c260/green/。
+# 漆：主色写 green、暗块写 greenDark，coat(k, 'us') 换成沙黄的两档；下排侧裙整排用暗的一档（C-276：沙黄侧面整片发平，白车号也不够跳）；炮盾、瞄准镜、百叶是深灰黑，履带和轮子不变。第一稿是军绿车体加深灰炮塔，留底在 .tmp/c260/green/。
 # 文件前半是美洲型几辆车共用的件（slope、slab、scope、shackle、rail、latch），rain_us.py、mule_us.py 直接 import。
 import math
 import os
@@ -137,7 +137,7 @@ def hull(k):
                 pts = [(s * x, y, b) for x, y in prof] + [(s * x, max(y, .74), a) for x, y in prof] + [(s * x, y, a + .22) for x, y in prof]
             else:
                 pts = [(s * x, y, z) for x, y in prof for z in (a, b)]
-            k.wedge(pts, 'green', .04, 'skirt')
+            k.wedge(pts, 'greenDark', .04, 'skirt')
             if i != 3 and not k.flat:                                            # 喷车号的那一块不放螺栓；导出 glb 时侧裙的都省掉
                 k.bolts([(s * 2.052, 1.1, z) for z in (a + .11, b - .11)], (s, 0, 0), .044, .016)
         for a, b in TILE:

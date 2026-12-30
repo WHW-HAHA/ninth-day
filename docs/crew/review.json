@@ -1,5 +1,66 @@
 [
   {
+    "id": "us-turret5",
+    "title": "美洲坦克的新炮塔：甲还是乙",
+    "what": "炮塔缩短、收窄、立高：原来占车身 84%，现在约 40%，也不再是一整块长方形。车体没动。这是没有细节的白模，只看形状。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v5-b-top55-size.jpg",
+        "cap": "从上往下看：旧版、甲、乙"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v5-c-with-anvil-v5.jpg",
+        "cap": "和亚洲坦克并排：上面是甲，下面是乙"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v5-a-night-old-a-b.jpg",
+        "cap": "同一角度：旧版、甲、乙"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v5-d-64px-b.jpg",
+        "cap": "游戏里的实际大小"
+      }
+    ],
+    "state": "白模，等你选",
+    "choices": [
+      "甲 盾形，前宽后窄（推荐）",
+      "甲，但炮塔后半再加长一点",
+      "乙 八角墩，下宽上窄"
+    ],
+    "note": "推荐甲：更低更宽，压得住，正面保留两块大厚盾。乙更高，板块更碎。嫌炮塔太小就选第二个。选定后精做，直接上沙黄。",
+    "pend": "121"
+  },
+  {
+    "id": "us-four-sand",
+    "title": "美洲四件换成沙黄：直升机、吉普、步兵车、火箭车",
+    "what": "造型没动，只换颜色。喷车号的那块板用深一档的沙黄，字才看得清。坦克等你选好炮塔再上色。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/us-four-sand-v1.jpg",
+        "cap": "四件，夜"
+      },
+      {
+        "f": "docs/play/draft/blender/herd-us-sand-vs-asia-europe-night-v1.jpg",
+        "cap": "步兵车：亚洲、美洲、欧洲"
+      },
+      {
+        "f": "docs/play/draft/blender/owl-us-sand-vs-asia-europe-night-v1.jpg",
+        "cap": "直升机：亚洲、美洲、欧洲"
+      },
+      {
+        "f": "docs/play/draft/blender/rain-us-sand-vs-asia-europe-night-v1.jpg",
+        "cap": "火箭车三家"
+      },
+      {
+        "f": "docs/play/draft/blender/mule-us-sand-vs-asia-europe-night-v1.jpg",
+        "cap": "吉普三家"
+      }
+    ],
+    "state": "主页精细版，等你看颜色",
+    "note": "同意的话接进主页军械页。美洲和欧洲直升机现在都是 731 号，接之前给欧洲那架换一个。",
+    "pend": "122"
+  },
+  {
     "id": "eu-grey-game",
     "title": "游戏里的三家颜色：欧洲要多灰",
     "what": "车和士兵都换好了：亚洲军绿、欧洲蓝灰、美洲沙黄。同一个蓝灰放进游戏，被游戏的光照得发天蓝。",

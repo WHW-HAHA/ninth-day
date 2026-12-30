@@ -5,7 +5,7 @@
 #   2. 桅顶的圆鼓和它的细脖子 → 贴着桨毂的一块八边扁盖（桨毂整流盖，没有脖子，侧影里旋翼上面不再顶着东西）。
 #   3. 后掠垂尾、侧置四片剪刀形尾桨、尾端低置大平尾 → 燕尾：两片往外倒 44 度、后掠的厚板，每片里嵌两只电动小风扇（共四只）代替尾桨；没有平尾。俯视尾端是一个「V」。
 # 另外一处为了和亚洲型在 64 像素下分得开：桨叶四片改五片（弦 0.56 → 0.50，实度不变）。环境变量 OWL_US_BLADES=4 改回四片。
-# 漆：机身深橄榄灰（用户 12-30 给了照片定的，比亚洲型的军绿更暗、更灰；色值只在 livery.py，这里主色写 green、暗块写 greenDark，build 第一行 coat(k, 'us') 换色），机腹、设备、钢件深灰黑；条和编号一律哑光白（rigWhite）；两片短翼和后座舱顶甲各一道白斜条，三道同向；机号在短舱外侧和背甲上；不放旗徽，没有型号名。
+# 漆：机身沙黄（用户 12-30 选定，比亚洲型的军绿亮、偏暖；短舱外侧的甲板用暗的一档，白机号才看得清（C-276）；色值只在 livery.py，这里主色写 green、暗块写 greenDark，build 第一行 coat(k, 'us') 换色），机腹、设备、钢件深灰黑；条和编号一律哑光白（rigWhite）；两片短翼和后座舱顶甲各一道白斜条，三道同向；机号在短舱外侧和背甲上；不放旗徽，没有型号名。
 # 漆、窗缝、灯、挂架的做法照亚洲型精细版 owl_v8.py（只读参考，没有 import 它：那份文件别人还在改）；从它抄来的通用件见下面「建议挪进 kit.py」。
 # 用法（和 owl_v8.py 一样交给 stage.py）：任务里 name 写 owl_us_v1。环境变量：CLAY=1 灰模，OWL_FLY=1 飞行姿态，OWL_PAIR=米 和铁砧 v5 同框，OWL_PHASE 停放时第一片桨叶的角度。
 # 直接运行（-P owl_us_v1.py -- 任务.json）：借 owl_types_v3.main 的白模镜头和光出同比例的格子；任务里 'paint': true 就不刷成灰模。
@@ -37,7 +37,7 @@ CHORD = .5 if N == 5 else U['chord']
 DROOP, CONE = .04, -.035
 PHASE = float(os.environ.get('OWL_PHASE', '60' if FLY else '74'))
 CANT = math.radians(44)                                                          # 燕尾每片往外倒多少
-G, GD = 'green', 'greenDark'                                                    # 主色、暗块：由 livery.coat(k, 'us') 换成美洲的深橄榄灰两档
+G, GD = 'green', 'greenDark'                                                    # 主色、暗块：由 livery.coat(k, 'us') 换成美洲的沙黄两档
 
 # ---------- 建议挪进 kit.py 的通用件（先写在这里，不改 kit.py） ----------
 
@@ -171,7 +171,7 @@ def engines(k):
         k.lathe(at, ax, [(.29, 0), (.29, .6), (.22, .6), (.22, .12), (0, .12)], 'gun', 20, name='exhaust')
         k.lathe(at + ax * .13, ax, [(.215, 0), (.215, .012), (0, .012)], 'soot', 16, name='exhaust.dark')
         x = s * 1.6
-        wall = k.plate([(x, 1.84, -2.1), (x, 1.84, .6), (x, 2.4, .6), (x, 2.4, -2.1)], (-s * .12, 0, 0), G, .04, [((x, 1.8, -.72), (x, 2.5, -.72))], .028, 'greyDark', .07, 'nacelle.wall')
+        wall = k.plate([(x, 1.84, -2.1), (x, 1.84, .6), (x, 2.4, .6), (x, 2.4, -2.1)], (-s * .12, 0, 0), GD, .04, [((x, 1.8, -.72), (x, 2.5, -.72))], .028, 'greyDark', .07, 'nacelle.wall')
         k.number(wall, NO, (x, 2.12, -.06), (0, 0, -s), (0, 1, 0), .36)                # 机号喷在短舱外侧的甲板上：侧甲上那一处从主页镜头看会被起落架的减震柱和挂架挡住
         k.grille((x + .004 * s, 2.28, -1.12 if s > 0 else -1.74), (0, 0, -s), (0, -1, 0), (.62, .3), (s, 0, 0), 5, 'gun')
         k.bolts([(x + .004 * s, y, z) for y in (1.9, 2.34) for z in (-2.0, -.84, -.6, .5)], (s, 0, 0), .034, .024)
@@ -339,7 +339,7 @@ def build_us(k, fly=False):
 
 def build(k):
     """给 stage.py 用。"""
-    from livery import coat; coat(k, 'us')                                       # 第一行：之后的 green、greenDark 都是美洲的深橄榄灰
+    from livery import coat; coat(k, 'us')                                       # 第一行：之后的 green、greenDark 都是美洲的沙黄
     import bpy
     for tier in ('top', 'dark'):                                                 # 只为给 livery.py 提建议出对比图用（OWL_TRY_TOP、OWL_TRY_DARK 给色值）；成品不设，色值仍只在 livery.py
         if os.environ.get('OWL_TRY_' + tier.upper()):
