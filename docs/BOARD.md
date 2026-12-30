@@ -22,7 +22,8 @@
 - C-263 产线第一张图：用户同意（112）。C-274 做会动的坦克线（Opus）：占 `src/portal/make/works/`、`src/forge/`
 - C-267 底色小样：欧洲蓝灰、美洲沙黄都定了。C-268 游戏里的底色和士兵衣服（Opus）：占 `src/art/tokens.js`、士兵的造型文件和头像
 - C-271 欧洲旗：用户选丙，已换
-- 下一个 CHANGELOG 编号 C-278。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
+- C-278 背景音效（用户 12-30：「做所有的背景音效 主页 产线页 游戏内各阶段」）：先做试听小样（Opus），甲「只有环境」、乙「环境加低音」，只建新文件；用户听了选定再接进主页、`src/forge`、`src/audio/director.js`
+- 下一个 CHANGELOG 编号 C-279。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 
