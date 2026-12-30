@@ -1,5 +1,5 @@
 # 第九日 · 主页档案的精细版奔袭者，推倒重做（C-248，白模两案）。用户看了 c239_dusk_runner_1920_v1.jpg：造型不对，照「终结者」重建。
-# 上一版（horde.py 的 runner）像穿大衣的速滑选手、秃头光脸。这一版从终结者取的是手法（看的图在 E:\last-street-ref\terminator-dark-fate、terminator-zero；terminator 文件夹是空的）：
+# 上一版（horde.py 的 runner）像穿大衣的速滑选手、秃头光脸。这一版从终结者取的是手法（看的图在 E:\ninth-day\archive\ref\terminator-dark-fate、terminator-zero；terminator 文件夹是空的）：
 #   1. 骨架一样的瘦硬结构：腰收到只剩脊柱宽，肋骨下沿是一道台阶，胳膊和身子之间、肋和胯之间留出空（dark-fate 05）。
 #   2. 关节外露：肩、肘、膝、胯骨、脊椎、肩胛是肢体上最宽的地方，中段反而细（dark-fate 05、03）。
 #   3. 头锁住目标：身子怎么栽，脸都是水平地正对着你；脸本身看不清，只剩眉骨下的黑窝和张开的下颌，或者整个藏在兜帽里（dark-fate 06、zero 05、07）。

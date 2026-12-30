@@ -288,7 +288,7 @@ def human(x, y, deg=0):
 def tank(x, y, deg):
     """借主页精细版的铁砧（只读它存下的 .blend）。拿不到就放一个同样大小的方块。"""
     try:
-        with bpy.data.libraries.load(r'E:\last-street-making\blender\anvil-v5.blend', link=False) as (src, dst):
+        with bpy.data.libraries.load(r'E:\ninth-day\archive\making\blender\anvil-v5.blend', link=False) as (src, dst):
             dst.collections = [c for c in src.collections if c == 'model']
         c = dst.collections[0]
         S.collection.children.link(c)
@@ -468,7 +468,7 @@ if JOB == 'ab':
         render(f'{k}_side.png')
         for o in b.objs + [b.root] + m.objs + [m.root] + L + [cam, cam2]:
             bpy.data.objects.remove(o)
-    bpy.ops.wm.save_as_mainfile(filepath=r'E:\last-street-making\blender\beasts-nd3-v1-ab.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=r'E:\ninth-day\archive\making\blender\beasts-nd3-v1-ab.blend')
 
 if JOB == 'family':
     world('dusk')
@@ -483,7 +483,7 @@ if JOB == 'family':
     camera((.6, -1.6, 1.5), 38, 12, 80, 5.6, (1800, 900))
     dusk((0, -1, 1.6), 38)
     render('family.png')
-    bpy.ops.wm.save_as_mainfile(filepath=r'E:\last-street-making\blender\beasts-nd3-v1-family.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=r'E:\ninth-day\archive\making\blender\beasts-nd3-v1-family.blend')
 
 if JOB == 'master':
     world('dusk')
@@ -538,4 +538,4 @@ if JOB == 'game':
     S.cycles.samples = 16
     S.render.film_transparent = False
     render('game_sil.png')
-    bpy.ops.wm.save_as_mainfile(filepath=r'E:\last-street-making\blender\beasts-nd3-v1-game.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=r'E:\ninth-day\archive\making\blender\beasts-nd3-v1-game.blend')

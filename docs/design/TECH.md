@@ -4,7 +4,7 @@
 
 ## 0. 工作规矩
 
-- 项目在 `E:\last-street`。**所有文件、缓存、截图、下载都放 E 盘**，不要写到 C 盘。
+- 项目在 `E:\ninth-day`。**所有文件、缓存、截图、下载都放 E 盘**，不要写到 C 盘。
 - 不是 git 仓库，不要 `git init`。不要删改 `docs/style/`、`docs/district/`（已交付给用户的页面）和 `src/main.js`、`src/district.js`（旧样片，留作参考）。
 - 依赖只有 three 0.187、esbuild；服务器可加 `ws`。别的依赖先在汇报里说明理由再加。
 - 页面必须能双击（file://）打开：打包成 IIFE，不用 module worker、不用 fetch 本地文件。

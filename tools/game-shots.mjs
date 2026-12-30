@@ -2,8 +2,8 @@
 // Balance numbers keep moving, so the moments are searched for first, in a frozen copy of the very simulation that was bundled.
 import { build } from 'esbuild'; import { execSync } from 'node:child_process';
 async function plan() {
-  execSync('node build.mjs', { cwd: 'E:/last-street' }); await build({ entryPoints: ['E:/last-street/src/game/session.js'], bundle: true, format: 'esm', outfile: 'E:/last-street/.tmp/session.mjs', logLevel: 'error' });
-  const { LocalSession, L } = await import('file:///E:/last-street/.tmp/session.mjs?' + Date.now()), out = {};
+  execSync('node build.mjs', { cwd: 'E:/ninth-day' }); await build({ entryPoints: ['E:/ninth-day/src/game/session.js'], bundle: true, format: 'esm', outfile: 'E:/ninth-day/.tmp/session.mjs', logLevel: 'error' });
+  const { LocalSession, L } = await import('file:///E:/ninth-day/.tmp/session.mjs?' + Date.now()), out = {};
   for (let seed = 12; seed < 40 && !(out.breach && out.relight && out.edge && out.boss && out.dawn && out.loss); seed++) {
     const s = new LocalSession({ name: 'x', kind: 'anvil', seed, watch: true }), S = s.sim.state, near = (x, z, r, kinds) => S.players.findIndex(p => !p.down && kinds.includes(p.kind) && Math.hypot(p.x - x, p.z - z) < r); let lastDark = 0;
     while (S.phase !== 'dawn' && S.phase !== 'lost') { s.sim.step(); const dark = S.zones.filter(z => z.dark).length;

@@ -1,9 +1,9 @@
 // node tools/weapon-melee.mjs <版本> [night,day] [次数] — 30 人混战同一时刻，改前改后交替测特效的绘制调用、粒子峰值、脚本时间；最后各拍一张，另拍 iPad 尺寸低档一张。
 // 「改前」用 git 提交 5ee00a3 的整棵树（见 packTree）；以前的做法是把 fx、actors、unit-anim、unit-fx、main、look、day 换成 .tmp/weapons/oldall/ 里动手之前的版本，其余文件相同。
 import { mkdirSync, cpSync } from 'node:fs'; import { build } from 'esbuild'; import { pack, launch, rig } from './weapon-lib.mjs';
-const [ver = 'v0', times = 'night,day', runs = '3'] = process.argv.slice(2), OUT = 'E:/last-street/docs/play/draft/weapons'; mkdirSync(OUT, { recursive: true });
+const [ver = 'v0', times = 'night,day', runs = '3'] = process.argv.slice(2), OUT = 'E:/ninth-day/docs/play/draft/weapons'; mkdirSync(OUT, { recursive: true });
 /** 「改前」整棵树：git 提交 5ee00a3（武器接线之前）解到 .tmp/oldtree，规则层也是当时的。 */
-async function packTree() { const T = 'E:/last-street/.tmp/oldtree', o = 'E:/last-street/.tmp/weapons/melee-old'; mkdirSync(o, { recursive: true }); cpSync(`${T}/docs/play/index.html`, `${o}/index.html`); cpSync(`${T}/docs/play/assets`, `${o}/assets`, { recursive: true }); await build({ entryPoints: [`${T}/src/game/main.js`], bundle: true, format: 'iife', outfile: `${o}/game.js`, logLevel: 'error', nodePaths: ['E:/last-street/node_modules'] }); return `file:///${o}/index.html`; }
+async function packTree() { const T = 'E:/ninth-day/.tmp/oldtree', o = 'E:/ninth-day/.tmp/weapons/melee-old'; mkdirSync(o, { recursive: true }); cpSync(`${T}/docs/play/index.html`, `${o}/index.html`); cpSync(`${T}/docs/play/assets`, `${o}/assets`, { recursive: true }); await build({ entryPoints: [`${T}/src/game/main.js`], bundle: true, format: 'iife', outfile: `${o}/game.js`, logLevel: 'error', nodePaths: ['E:/ninth-day/node_modules'] }); return `file:///${o}/index.html`; }
 const urls = { '新': await pack('melee') }; if (!process.env.NEW) urls['旧'] = await packTree(); const { browser, open } = await launch(), med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 const PAD = { w: 1133, h: 744, dpr: 2, touch: true }, Q = 'seed=12&bots=1&slot=6&t=245', FR = 600;
 /** 600 帧固定步长：每部分脚本的平均毫秒、特效更新单独计时、特效网格的绘制调用、粒子峰值。 */

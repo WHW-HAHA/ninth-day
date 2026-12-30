@@ -2,9 +2,9 @@
 // BG=1：不带界面的底图（jpg，设计图用）。
 // 图在 docs/play/draft/hud/<VER>_<尺寸>_<夜昼>_<状态>.png。PAGE=别的页面地址（默认 docs/play/index.html）。
 import { launch } from './weapon-lib.mjs'; import { mkdirSync } from 'node:fs';
-const args = process.argv.slice(2).filter(a => a[0] !== '-'), EN = process.argv.includes('--en'), VER = process.env.VER ?? 'v1', OUT = process.env.OUT ?? 'E:/last-street/docs/play/draft/hud'; mkdirSync(OUT, { recursive: true });
+const args = process.argv.slice(2).filter(a => a[0] !== '-'), EN = process.argv.includes('--en'), VER = process.env.VER ?? 'v1', OUT = process.env.OUT ?? 'E:/ninth-day/docs/play/draft/hud'; mkdirSync(OUT, { recursive: true });
 const SIZES = { pc: { w: 1600, h: 900, dpr: 1 }, pad: { w: 1024, h: 768, dpr: 2, touch: true, q: '&tier=pad' }, phone: { w: 844, h: 390, dpr: 3, touch: true, q: '&tier=pad' } };
-const sizes = (args[0] ?? 'pc,pad,phone').split(','), times = (args[1] ?? 'night,day').split(','), states = (args[2] ?? 'menu,play,alert,down,end').split(','), PAGE = process.env.PAGE ?? 'file:///E:/last-street/docs/play/index.html', EXTRA = process.env.Q ?? '';
+const sizes = (args[0] ?? 'pc,pad,phone').split(','), times = (args[1] ?? 'night,day').split(','), states = (args[2] ?? 'menu,play,alert,down,end').split(','), PAGE = process.env.PAGE ?? 'file:///E:/ninth-day/docs/play/index.html', EXTRA = process.env.Q ?? '';
 const { browser, open } = await launch(); const jobs = [];
 for (const size of sizes) for (const time of times) { if (states.includes('menu')) jobs.push([size, time, true]); if (states.some(s => s !== 'menu')) jobs.push([size, time, false]); }
 async function run([size, time, menu]) {

@@ -69,7 +69,7 @@ const inPage = () => {
 /* ---------- 一件一件查 ---------- */
 export const PITCH = GAME ? [6, 20, 40, 55, 64] : [4, 11, 20, 32, 46, 60], TURN = has('quick') ? 8 : GAME ? 12 : 16;      // 主页：stage.js 的俯仰 4 到 60 度；游戏：对局 55 度、全图 64 度，开始页和军械页的替身更低
 const items = await list(); if (!items.length) { console.log('没有找到要查的模型'); process.exit(2); }
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp'; const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), page = await browser.newPage(); page.on('pageerror', e => console.error('pageerror', e.message)); await page.goto('about:blank'); await page.evaluate(inPage);
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp'; const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), page = await browser.newPage(); page.on('pageerror', e => console.error('pageerror', e.message)); await page.goto('about:blank'); await page.evaluate(inPage);
 const rows = [], f1 = x => x < 9.95 ? x.toFixed(1) : String(Math.round(x)), pics = opt('pics'); let bad = 0; console.log(`${'编号'.padEnd(20)} 三角形   看穿  露里面  （最差角度，平方厘米）  最差在      平均   细缝   底稿`);
 for (const it of items) {
   const box = await page.evaluate(([a, b]) => window.load(a, b), [b64(it.tris), it.full && b64(it.full)]), views = [];

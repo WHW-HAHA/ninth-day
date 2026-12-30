@@ -60,7 +60,7 @@
 
 玩家表不加列（31 列，掩码上限 32，TECH-008）。分工用现成的 `picks` 列，联邦用现成的 `arsenal` 列。
 ### 0.7 怎么跑测试（用户新规矩：处理器占用不超过 90%）
-本文所有「跑几局」「sim-test」「net-test」「city-check」「controls-test」，一律在 `E:\last-street` 下写成：
+本文所有「跑几局」「sim-test」「net-test」「city-check」「controls-test」，一律在 `E:\ninth-day` 下写成：
 ```
 node tools/heavy.mjs node tools/balance.mjs 40 --city shanghai …
 ```

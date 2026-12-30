@@ -2,7 +2,7 @@
 // PAGE=dir/index.html  TIME=night|day  HOUSES=4  RATE=2  WORST=4 (how many frames)  MIN=0.6 (leave out what took less, ms)
 import { launch } from './weapon-lib.mjs'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
 const E = process.env, RATE = +(E.RATE ?? 2), WORST = +(E.WORST ?? 4), MIN = +(E.MIN ?? 0.6), { browser, open } = await launch(), r1 = v => Math.round(v * 10) / 10;
-const p = await open(pathToFileURL(resolve(E.PAGE ?? 'E:/last-street/docs/play/index.html')).href, `seed=12&slot=6&bots=1&t=245&time=${E.TIME ?? 'night'}&tier=pad`, { w: 1133, h: 744, dpr: 2, touch: true }), c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: RATE }); await p.waitForTimeout(4000);
+const p = await open(pathToFileURL(resolve(E.PAGE ?? 'E:/ninth-day/docs/play/index.html')).href, `seed=12&slot=6&bots=1&t=245&time=${E.TIME ?? 'night'}&tier=pad`, { w: 1133, h: 744, dpr: 2, touch: true }), c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: RATE }); await p.waitForTimeout(4000);
 await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start');
 const frames = await p.evaluate(n => { const S = __sim().debug, R = S.ruin.ruin, P = S.ruin.ground.plan, me = S.state.players[__info().me], H = P.houses.filter(h => h.b.floors >= 4).sort((a, b) => Math.hypot(a.cx - me.x, a.cz - me.z) - Math.hypot(b.cx - me.x, b.cz - me.z)).slice(0, n), step = S.ruin.step, out = [], raf = window.requestAnimationFrame, t0 = performance.now(), seen = {};
   function __markMarkMark() { const e = performance.now() + 8; while (performance.now() < e); } out.push({ mark: performance.now() }); __markMarkMark();

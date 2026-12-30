@@ -3,7 +3,7 @@
 // city：按城加载：名单和 layout.js 一致，地址里的字不进标签；城市文件没下到、下坏了、和 game.js 不是同一次打包，都有提示、游戏不启动、能重新载入。先用假的 game.js 逐种地址试，再用真的页面和测试空间各试一遍，最后试「连接挂着不动」和「慢但正常」。只在 .tmp/alone 的副本里试。
 // online：真服务器（地图来自源文件）加真页面（地图来自城市文件）：两座城都连得上；页面自己的对局里塌过楼以后照样连得上（TECH-100），之后状态和废墟没有对不上。
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path'; import { launch } from './weapon-lib.mjs'; import { serve } from './serve.mjs'; import { serve as host } from '../server/node.mjs'; import { cityFile, cityPack, pageFits } from './city-pack.mjs'; import { MAP_IDS } from '../src/shared/layout.js';
-const at = process.argv.indexOf('--site'), SITE = resolve(at > 0 ? process.argv[at + 1] : 'E:/last-street/docs/play'), only = ['file', 'serve', 'city', 'online'].find(k => process.argv.includes(k)), on = k => !only || only === k;
+const at = process.argv.indexOf('--site'), SITE = resolve(at > 0 ? process.argv[at + 1] : 'E:/ninth-day/docs/play'), only = ['file', 'serve', 'city', 'online'].find(k => process.argv.includes(k)), on = k => !only || only === k;
 const pack = await cityPack(), { browser } = await launch(); let bad = 0; const ok = (what, yes, note = '') => { if (!yes) bad++; console.log(yes ? 'ok  ' : 'FAIL', what, note); };
 /** A page that writes down everything it asks for, from the first byte on. */
 async function visit(url, wait = '__ready', first = null) {
@@ -26,7 +26,7 @@ if (on('serve')) {
   const a = await fetch(base), tag = a.headers.get('etag'), b = await fetch(base, { headers: { 'if-none-match': tag } }); ok('serve.mjs: the page is only sent once', b.status === 304, tag); ok('serve.mjs: the switch comes before the game', /LastStreetNet = null<\/script><script src="game\.js">/.test(await a.text())); await s.close();
 }
 if (on('city')) {
-  const T = 'E:/last-street/.tmp/alone', src = readFileSync(`${SITE}/index.html`, 'utf8'), list = /\/\*maps\*\/(.*?)\/\*maps\*\//.exec(src)?.[1].match(/[\w.]+/g) ?? [], stub = "window.__game=window.LSCITY?Object.keys(LSCITY).join():'none';window.__ready=1;", settle = "<script>window.__asked=[...document.querySelectorAll('script[src]')].map(s=>s.getAttribute('src'));window.__done=1;</script></body>";
+  const T = 'E:/ninth-day/.tmp/alone', src = readFileSync(`${SITE}/index.html`, 'utf8'), list = /\/\*maps\*\/(.*?)\/\*maps\*\//.exec(src)?.[1].match(/[\w.]+/g) ?? [], stub = "window.__game=window.LSCITY?Object.keys(LSCITY).join():'none';window.__ready=1;", settle = "<script>window.__asked=[...document.querySelectorAll('script[src]')].map(s=>s.getAttribute('src'));window.__done=1;</script></body>";
   const put = n => writeFileSync(`${T}/assets/${cityFile(n)}`, pack.texts[n]), old = n => writeFileSync(`${T}/assets/${cityFile(n)}`, pack.texts[n].replace(pack.stamps[n], '000000000000')), gone = n => rmSync(`${T}/assets/${cityFile(n)}`, { force: true }), cut = n => writeFileSync(`${T}/assets/${cityFile(n)}`, pack.texts[n].slice(0, 20000));
   ok('the list in the page is the one in layout.js', list.join() === MAP_IDS.filter(m => m !== 'block8').join(), list.join(' ')); ok('the page asks for the files that build.mjs writes', src.includes(`DATA = 'assets/${cityFile('*')}'`));
   rmSync(T, { recursive: true, force: true }); mkdirSync(T, { recursive: true }); cpSync(`${SITE}/assets`, `${T}/assets`, { recursive: true }); for (const f of ['index.html', 'lab.html']) writeFileSync(`${T}/${f}`, readFileSync(`${SITE}/${f}`, 'utf8').replace('</body>', () => settle)); for (const n of pack.names) gone(n);
@@ -50,7 +50,7 @@ if (on('city')) {
     (async () => { const p = await slow(Infinity, Infinity), t = await notice(p); ok('everything hangs: the notice after 60 s', t > 57 && t < 72, `${t.toFixed(1)} s`); await p.context().close(); })(),
   ]); await s.close();
   // what release.mjs asks of a commit (TECH-103)
-  const game = readFileSync(`${SITE}/game.js`, 'utf8'), fits = (h, g) => pageFits('E:/last-street', h, g).then(b => b.length); ok('release: this page and this game.js belong together', await fits(src, game) === 0); ok('release: a game.js without the client is found out', await fits(src, game.replaceAll('last-street-seat', '')) === 1); ok('release: a page of before C-168 asks for net.js and is let through', await fits('<script src="net.js"></script>', '') === 0); ok('release: another list of cities is found out', await fits(src.replace("'tokyo.1'", "'paris.1'"), game) === 1);
+  const game = readFileSync(`${SITE}/game.js`, 'utf8'), fits = (h, g) => pageFits('E:/ninth-day', h, g).then(b => b.length); ok('release: this page and this game.js belong together', await fits(src, game) === 0); ok('release: a game.js without the client is found out', await fits(src, game.replaceAll('last-street-seat', '')) === 1); ok('release: a page of before C-168 asks for net.js and is let through', await fits('<script src="net.js"></script>', '') === 0); ok('release: another list of cities is found out', await fits(src.replace("'tokyo.1'", "'paris.1'"), game) === 1);
 }
 if (on('online')) {
   const s = await host({ port: 0, host: '127.0.0.1', root: SITE, room: { seed: 5, log() {} } });

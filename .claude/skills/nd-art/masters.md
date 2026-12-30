@@ -24,4 +24,4 @@
 
 对照图在 `docs/design/ninth-day/`：`art-compare-tokyo-v1.jpg`、`art-compare-shanghai-v1.jpg`（现在的游戏和母版并排）、`livery-options-v3.jpg`（各城涂装色，只用在工事和墙上；载具上的条和编号一律白色）。
 
-影视和游戏参考图（母版之后才看）：清单 `docs/design/ninth-day/ref/keep-v1.md`，60 张，图在 `E:\last-street-ref\`，只存本机。
+影视和游戏参考图（母版之后才看）：清单 `docs/design/ninth-day/ref/keep-v1.md`，60 张，图在 `E:\ninth-day\archive\ref\`，只存本机。

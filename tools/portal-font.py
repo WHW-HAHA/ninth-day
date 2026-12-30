@@ -1,6 +1,6 @@
 # python tools/portal-font.py — packs the portal's two typefaces into src/portal/fonts.css (base64, so the page works from file://). Run it again whenever the wording in src/portal/text.js changes.
 # Serif: only the characters serif() in text.js lists, weight 900. Condensed: ASCII and a few signs, weights 500 and 700. Sources and licences: src/portal/FONTS.md.
-# Needs fontTools and brotli in .tmp/py:  pip install --target E:\last-street\.tmp\py fonttools brotli
+# Needs fontTools and brotli in .tmp/py:  pip install --target E:\ninth-day\.tmp\py fonttools brotli
 import base64, io, json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, '.tmp', 'py'))
 from fontTools import subset

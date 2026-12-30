@@ -3,7 +3,7 @@
 // 两组一前一后，同时只开一个页面：电脑（键盘、左键、右键走路、按住不动、观战、结算）和平板（点街道、左摇杆、按住不动、技能键；最后看单机的 bots=1）。
 // --shots：只出提示的截图（电脑、iPad、手机，中英文），放 docs/play/draft/c124/，VER=v2 换文件名。
 import { build } from 'esbuild'; import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { launch } from './weapon-lib.mjs'; import { serve } from '../server/node.mjs';
-const ROOT = 'E:/last-street', SITE = `${ROOT}/.tmp/takeover/site`, OUT = `${ROOT}/docs/play/draft/c124`, SHOTS = process.argv.includes('--shots'), VER = process.env.VER ?? 'v1', IDLE = 30, began = Date.now();
+const ROOT = 'E:/ninth-day', SITE = `${ROOT}/.tmp/takeover/site`, OUT = `${ROOT}/docs/play/draft/c124`, SHOTS = process.argv.includes('--shots'), VER = process.env.VER ?? 'v1', IDLE = 30, began = Date.now();
 mkdirSync(SITE, { recursive: true }); cpSync(`${ROOT}/docs/play/index.html`, `${SITE}/index.html`); cpSync(`${ROOT}/docs/play/assets`, `${SITE}/assets`, { recursive: true });
 await build({ absWorkingDir: ROOT, entryPoints: ['src/game/main.js'], bundle: true, minify: true, format: 'iife', outfile: `${SITE}/game.js`, logLevel: 'error' });
 // counts how often the page has the server told that somebody is there (session.touch, C-123), once a second at most, as the session does it

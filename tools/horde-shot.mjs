@@ -1,6 +1,6 @@
 // node tools/horde-shot.mjs <outDir> "name:query" ...   name:query:seq shoots 6 frames 100 ms apart, advanced by hand so timing is exact
 import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-mkdirSync('E:/last-street/.tmp', { recursive: true }); process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+mkdirSync('E:/ninth-day/.tmp', { recursive: true }); process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test');
 const [out = 'docs/play/draft', ...jobs] = process.argv.slice(2); mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });

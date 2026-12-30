@@ -1,6 +1,6 @@
 # Review 指南 · 游戏设计
 
-管玩法、规则、数值、平衡、操作、关卡结构、联网规则。先读 `README.md` 和 `STATUS.md`。路径都相对于 `E:\last-street-review`。
+管玩法、规则、数值、平衡、操作、关卡结构、联网规则。先读 `README.md` 和 `STATUS.md`。路径都相对于 `E:\ninth-day\archive\review`。
 
 ## 这个游戏是什么
 
@@ -47,7 +47,7 @@
 
 ## 怎么自己验证
 
-在 `E:\last-street-review` 下（`node_modules` 已接好）：
+在 `E:\ninth-day\archive\review` 下（`node_modules` 已接好）：
 
 ```
 node tools/sim-test.mjs          # 规则测试

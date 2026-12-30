@@ -2,9 +2,9 @@
 // What is drawn is the layout and nothing else: every road, house, lamp and box as the rules know them. --cells: also where the horde can walk.
 import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module';
 import { layoutOf, isCity, MAP_IDS } from '../src/shared/layout.js'; import { towerField, UNIT } from '../src/sim/field.js';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test');
-const args = process.argv.slice(2), v = args.includes('--v') ? args[args.indexOf('--v') + 1] : 'v2', cells = args.includes('--cells'), ids = args.filter(isCity), OUT = 'E:/last-street/docs/play/draft/city'; mkdirSync(OUT, { recursive: true });
+const args = process.argv.slice(2), v = args.includes('--v') ? args[args.indexOf('--v') + 1] : 'v2', cells = args.includes('--cells'), ids = args.filter(isCity), OUT = 'E:/ninth-day/docs/play/draft/city'; mkdirSync(OUT, { recursive: true });
 
 const KIND = {                                                         // colour, name
   house: ['#8b95a3', '住宅'], hospital: ['#f2ead8', '医院'], lilong: ['#b9705a', '里弄 / 老城民居'], deco: ['#c9a86a', '装饰艺术楼'], bund: ['#d8cfbd', '江岸石楼'], godown: ['#8f4a3c', '仓库'],

@@ -1,8 +1,8 @@
-// PLAYWRIGHT_BROWSERS_PATH=E:/last-street/.tmp/pw node tools/beast-webkit.mjs — 变异兽在 Safari 内核（WebKit for Windows）里画不画得出来：犬群和冲阵兽合批的姿态表（浮点贴图、半浮点贴图各试一遍）。
+// PLAYWRIGHT_BROWSERS_PATH=E:/ninth-day/.tmp/pw node tools/beast-webkit.mjs — 变异兽在 Safari 内核（WebKit for Windows）里画不画得出来：犬群和冲阵兽合批的姿态表（浮点贴图、半浮点贴图各试一遍）。
 // 先跑 node tools/beast-shots.mjs none 打好私用包（.tmp/beasts/）。这不是 iPad：只说明着色器编得过、贴图读得到，不说明速度。
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= 'E:\\last-street\\.tmp\\pw'; process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= 'E:\\ninth-day\\.tmp\\pw'; process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { createRequire } from 'node:module'; import { extname, join, normalize } from 'node:path';
-const { webkit } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), DIR = 'E:\\last-street\\.tmp\\beasts', TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
+const { webkit } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), DIR = 'E:\\ninth-day\\.tmp\\beasts', TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
 const server = createServer(async (q, r) => { try { let path = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (path.endsWith('/')) path += 'index.html'; const file = normalize(join(DIR, path)); if (!file.startsWith(DIR)) throw 0; const body = await readFile(file); r.writeHead(200, { 'content-type': TYPE[extname(file)] ?? 'application/octet-stream' }); r.end(body); } catch { r.writeHead(404); r.end(); } });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok)); const port = server.address().port, browser = await webkit.launch(); let bad = 0; console.log('WebKit', browser.version());
 const check = (ok, what) => { console.log(ok ? '  ok  ' : '  FAIL', what); if (!ok) bad++; };

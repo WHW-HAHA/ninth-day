@@ -1,6 +1,6 @@
 // Pictures of the ruin test page. import { open } : one browser with the real graphics card, a page whose time only moves when told.
 import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; import { mkdirSync } from 'node:fs';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp'; mkdirSync('.tmp', { recursive: true });
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp'; mkdirSync('.tmp', { recursive: true });
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test');
 export const browser = () => chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
 export async function open(b, query = '', size = { width: 1600, height: 900 }) {

@@ -1,7 +1,7 @@
 // node tools/review-shots.mjs portal|game [--only=regex] — the pictures the art-director review asked for (docs/for-review/findings), taken from the released test build docs/test/.
 // Writes docs/for-review/shots/r2/{portal,game}/*.jpg and <group>.json (file, list item, how). Real graphics card (tools/weapon-lib.mjs). Reads the build only.
 import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { launch } from './weapon-lib.mjs';
-const ROOT = 'E:/last-street', OUT = `${ROOT}/docs/for-review/shots/r2`, GAME = pathToFileURL(`${ROOT}/docs/test/index.html`).href, PORTAL = pathToFileURL(`${ROOT}/docs/test/portal.html`).href;
+const ROOT = 'E:/ninth-day', OUT = `${ROOT}/docs/for-review/shots/r2`, GAME = pathToFileURL(`${ROOT}/docs/test/index.html`).href, PORTAL = pathToFileURL(`${ROOT}/docs/test/portal.html`).href;
 const group = process.argv[2], only = new RegExp(process.argv.find(a => a.startsWith('--only='))?.slice(7) ?? '.');
 const PC = { w: 1920, h: 1080 }, PC16 = { w: 1600, h: 900 }, PAD = { w: 1133, h: 744, dpr: 2, touch: true }, BAR = { w: 1133, h: 700, dpr: 2, touch: true }, PHONE = { w: 390, h: 844, dpr: 2, touch: true }, SIDE = { w: 844, h: 390, dpr: 2, touch: true };
 mkdirSync(`${OUT}/portal`, { recursive: true }); mkdirSync(`${OUT}/game/gray320`, { recursive: true });

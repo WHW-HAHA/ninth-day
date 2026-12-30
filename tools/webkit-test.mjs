@@ -1,8 +1,8 @@
-// PLAYWRIGHT_BROWSERS_PATH=E:/last-street/.tmp/pw node tools/webkit-test.mjs — opens the game in WebKit with an iPad's window and touch, plays into a fight at night and by day, and fails on any script or shader error.
+// PLAYWRIGHT_BROWSERS_PATH=E:/ninth-day/.tmp/pw node tools/webkit-test.mjs — opens the game in WebKit with an iPad's window and touch, plays into a fight at night and by day, and fails on any script or shader error.
 // This is WebKit for Windows: it finds things Safari's language, page layout and shader checks would refuse. It is not an iPad: nothing here says anything about speed, sound, or how iOS treats touches.
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= 'E:\\last-street\\.tmp\\pw'; process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= 'E:\\ninth-day\\.tmp\\pw'; process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { serve } from './serve.mjs'; import { housesStandStill } from './house-check.mjs';
-const { webkit } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), OUT = 'E:/last-street/docs/play/draft/pad'; mkdirSync(OUT, { recursive: true });
+const { webkit } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), OUT = 'E:/ninth-day/docs/play/draft/pad'; mkdirSync(OUT, { recursive: true });
 const site = await serve(0, '127.0.0.1'), browser = await webkit.launch(); let bad = 0; console.log('WebKit', browser.version());
 const check = (ok, what) => { console.log(ok ? '  ok  ' : '  FAIL', what); if (!ok) bad++; };
 for (const time of (process.env.TIMES ?? 'night,day').split(',')) {

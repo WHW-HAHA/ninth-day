@@ -142,7 +142,7 @@ description: 【末街旧文件：讲样子的部分作废，样子听 nd-art；
 5. 去游戏的地址只用 `play(城)` 拼，不手写。
 6. 四种屏幕、两种语言各截一张自己看过，把页面加进 `portal-check.mjs` 的走查和 `portal-shots.mjs` 的清单。
 
-## 命令（在 `E:\last-street`）
+## 命令（在 `E:\ninth-day`）
 
 ```
 python tools/portal-font.py          # 改了文案必跑：重做字体

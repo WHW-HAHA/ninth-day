@@ -32,4 +32,4 @@ description: 第九日（THE NINTH DAY）的生物：尸潮（转录体）、特
 - 第一版有哪几种感染者和兽。以前定过的（只做犬、冲阵兽、攻城兽；每座城的兽保留自己的样子）在新故事下是否照旧，等玩法定。
 - 白金单位收走尸体的场面做不做。
 
-**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「尸潮和感染者」「街上的兽和巨兽」；图在 `E:\last-street-ref\`。用户的母版排在它们前面。
+**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「尸潮和感染者」「街上的兽和巨兽」；图在 `E:\ninth-day\archive\ref\`。用户的母版排在它们前面。

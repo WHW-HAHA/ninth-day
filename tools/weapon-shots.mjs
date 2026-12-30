@@ -1,6 +1,6 @@
 // node tools/weapon-shots.mjs <版本> [场景,场景] [day|night] [old] — 每种武器一组连拍（开火、飞行、命中、之后），存 docs/play/draft/weapons/。
 import { mkdirSync, writeFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { pack, launch, rig } from './weapon-lib.mjs';
-const [ver = 'v0', want = 'all', time = 'night', old] = process.argv.slice(2), OUT = 'E:/last-street/docs/play/draft/weapons', TMP = 'E:/last-street/.tmp/weapons/cells'; mkdirSync(OUT, { recursive: true }); mkdirSync(TMP, { recursive: true });
+const [ver = 'v0', want = 'all', time = 'night', old] = process.argv.slice(2), OUT = 'E:/ninth-day/docs/play/draft/weapons', TMP = 'E:/ninth-day/.tmp/weapons/cells'; mkdirSync(OUT, { recursive: true }); mkdirSync(TMP, { recursive: true });
 const url = await pack(old ? 'shots-old' : 'shots', { base: !!old }), { browser, open } = await launch();
 /* 每个场景：谁、站哪、朝哪看（鼠标在屏幕上的位置）、准备、等什么、之后第几毫秒各拍一张。 */
 const N = 1, SC = {
@@ -55,6 +55,6 @@ for (const name of list) {
   if (s.tap) await p.keyboard.press('Space'); const got = await p.evaluate(w => __until(w, 900), s.wait); if (got < 0) console.log(name, '没等到'); let now = 0; const cells = [];
   for (const [i, ms] of s.at.entries()) { await p.evaluate(([d, calm]) => { const n = Math.max(1, Math.round(d * 60)); if (calm === undefined) __step(d / n, n); else for (let i = 0; i < n; i++) { __S.state.players[calm].reload = 0.24; __step(d / n, 1); } }, [(ms - now) / 1000, s.calm ? s.slot : undefined]); now = ms; const f = `${TMP}/${name}_${time}_${i}.png`; await p.screenshot({ path: f, ...(clip ? { clip: s.clip ?? clip } : {}) }); cells.push(f); }
   if (p.errors.length) console.log(name, 'errors', p.errors.length); const st = await p.evaluate(() => window.__fx?.stats?.()); console.log(name, time, 'steps', got, JSON.stringify(st ?? null)); await p.context().close();
-  execFileSync('python', ['-I', 'E:/last-street/tools/weapon-sheet.py', `${OUT}/${ver}_${name}_${time}.jpg`, ...cells]);
+  execFileSync('python', ['-I', 'E:/ninth-day/tools/weapon-sheet.py', `${OUT}/${ver}_${name}_${time}.jpg`, ...cells]);
 }
 await browser.close();

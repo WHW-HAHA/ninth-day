@@ -1,7 +1,7 @@
 // node tools/sight-check.mjs [光源,...] — 「有光才有视野」（GDD C.28）：每一种光，画出来照到的地面和规则算「看得见」的地面差多少米。PAGE=lab.html 的位置；MAP=1 另存一张对照图到 .tmp。
 // 「画面照到」= 这种光给地面的亮度不低于夜空给地面的亮度（光让地面至少亮一倍）。地面每米取一点；只算画面少照的（规则看得见、画面不亮）和多照的（画面亮、规则看不见），量它到最近的对得上的地方有多远。规则按 4 米一格，所以 2 米以内是取整。
 import { mkdirSync, writeFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path'; import { launch } from './weapon-lib.mjs';
-const only = process.argv[2]?.split(','), PAGE = pathToFileURL(resolve(process.env.PAGE ?? 'E:/last-street/docs/play/lab.html')).href, OUT = 'E:/last-street/.tmp/c077/maps'; mkdirSync(OUT, { recursive: true });
+const only = process.argv[2]?.split(','), PAGE = pathToFileURL(resolve(process.env.PAGE ?? 'E:/ninth-day/docs/play/lab.html')).href, OUT = 'E:/ninth-day/.tmp/c077/maps'; mkdirSync(OUT, { recursive: true });
 const side = [70, -100], N = Math.PI, dark = { dark: true }, box = (x, z, r) => [x - r, x + r, z - r, z + r];
 /** use: 哪一层光。at/aim: 站哪、指哪。box: 量哪一块。only: 只算规则里这一种来源的格子（别的来源会混进来时用）。 */
 const CASES = {

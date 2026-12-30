@@ -1,9 +1,9 @@
 // node tools/controls-test.mjs [routes|mouse|aim|shots|touch ...] — mouse and keyboard controls, driven with real Playwright input events only.
 // PAGE=path picks another copy of the page; the start of a match is used so that nothing gets in the way.
 import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test');
-const PAGE = pathToFileURL(resolve(process.env.PAGE ?? 'E:/last-street/docs/play/index.html')).href, OUT = 'E:/last-street/docs/play/draft/controls', want = process.argv.slice(2), on = k => !want.length || want.includes(k); mkdirSync(OUT, { recursive: true });
+const PAGE = pathToFileURL(resolve(process.env.PAGE ?? 'E:/ninth-day/docs/play/index.html')).href, OUT = 'E:/ninth-day/docs/play/draft/controls', want = process.argv.slice(2), on = k => !want.length || want.includes(k); mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); let bad = 0;
 const check = (ok, what, more = '') => { console.log(ok ? 'ok  ' : 'FAIL', what, more); if (!ok) bad++; }, hyp = Math.hypot, wait = ms => new Promise(r => setTimeout(r, ms));
 

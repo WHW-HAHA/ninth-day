@@ -1,6 +1,6 @@
 // Horde renderer at 1920x1080, one page at a time so nothing shares the GPU.  node tools/bench-horde.mjs [view,view] [tier,tier]
 import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-mkdirSync('E:/last-street/.tmp', { recursive: true }); process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+mkdirSync('E:/ninth-day/.tmp', { recursive: true }); process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test');
 const [views = 'game,gate,near', tiers = 'high,mid,pad,low'] = process.argv.slice(2), f = x => x.toFixed(2);
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });

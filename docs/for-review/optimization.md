@@ -1,6 +1,6 @@
 # Review 指南 · 优化设计
 
-管帧率、绘制开销、下载大小、规则耗时、联网流量、设备适配。先读 `README.md` 和 `STATUS.md`。路径都相对于 `E:\last-street-review`。
+管帧率、绘制开销、下载大小、规则耗时、联网流量、设备适配。先读 `README.md` 和 `STATUS.md`。路径都相对于 `E:\ninth-day\archive\review`。
 
 ## 硬要求
 
@@ -72,7 +72,7 @@
 
 ## 怎么量
 
-在 `E:\last-street-review` 下。量帧必须用真显卡（工具已带参数），并且**一次只开一个浏览器**：用户正在这台机器上玩，而且并行会让数字失真。
+在 `E:\ninth-day\archive\review` 下。量帧必须用真显卡（工具已带参数），并且**一次只开一个浏览器**：用户正在这台机器上玩，而且并行会让数字失真。
 
 ```
 node build.mjs                                   # 打包（产物在 docs/play/）
@@ -82,7 +82,7 @@ node tools/ruin-bench.mjs                        # 楼塌时的开销
 node tools/portal-bench.mjs                      # 门户页
 node tools/netbench.mjs                          # 联网流量
 node tools/art-check.mjs                         # 素材面数和首次下载大小
-node tools/webkit-test.mjs                       # Safari 内核有没有着色器错误（要先设 PLAYWRIGHT_BROWSERS_PATH=E:/last-street/.tmp/pw）
+node tools/webkit-test.mjs                       # Safari 内核有没有着色器错误（要先设 PLAYWRIGHT_BROWSERS_PATH=E:/ninth-day/.tmp/pw）
 ```
 
 页面参数：`tier=high|mid|pad|low`、`city=shanghai|tokyo|block8`、`time=day|night`、`t=<秒>` 跳到那一刻、`bots=1` 让电脑打、`perf=1` 显示计数。

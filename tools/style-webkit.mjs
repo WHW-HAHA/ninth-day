@@ -1,9 +1,9 @@
 // node tools/style-webkit.mjs : 预览页 docs/play/style-test.html 在 WebKit（Safari 的内核）里开，夜和昼各一次，有脚本或着色器报错就失败（C-084）。先 node tools/style-build.mjs。
 // 这是 Windows 上的 WebKit，不是 iPad：只说明着色器、单通道图集、内嵌字体能用，不说明速度。
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= 'E:\\last-street\\.tmp\\pw'; process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= 'E:\\ninth-day\\.tmp\\pw'; process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url';
-const { webkit } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), OUT = 'E:/last-street/docs/play/draft/style', VER = process.env.VER ?? 'v2'; mkdirSync(OUT, { recursive: true });
-const browser = await webkit.launch(), URL0 = pathToFileURL('E:/last-street/docs/play/style-test.html').href; let bad = 0; console.log('WebKit', browser.version());
+const { webkit } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), OUT = 'E:/ninth-day/docs/play/draft/style', VER = process.env.VER ?? 'v2'; mkdirSync(OUT, { recursive: true });
+const browser = await webkit.launch(), URL0 = pathToFileURL('E:/ninth-day/docs/play/style-test.html').href; let bad = 0; console.log('WebKit', browser.version());
 try { for (const time of ['night', 'day']) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, locale: 'zh-CN' }), p = await ctx.newPage(), errors = [];
   p.on('pageerror', e => errors.push('script: ' + e.message)); p.on('console', m => { if (m.type() === 'error' || /THREE|WebGL|shader/i.test(m.text())) errors.push(`${m.type()}: ${m.text().slice(0, 400)}`); });

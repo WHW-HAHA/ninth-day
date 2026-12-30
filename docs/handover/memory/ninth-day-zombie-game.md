@@ -1,6 +1,6 @@
 ---
-name: last-street-zombie-game
-description: 「末街」全球多人网页尸潮游戏，项目在 E:\last-street；30 人守一个大街区；12-28 夜用户把设定扩成 2035 年六城战局（超级 AI「天算」、门户地球页、中美俄三个军械体系、守城/战区/工厂），设计在 docs/design/WORLD.md 和 EXPANSION.md；新功能先进测试空间；通用的改动必须写进项目 skill 或项目文件
+name: ninth-day-zombie-game
+description: 「末街」全球多人网页尸潮游戏，项目在 E:\ninth-day；30 人守一个大街区；12-28 夜用户把设定扩成 2035 年六城战局（超级 AI「天算」、门户地球页、中美俄三个军械体系、守城/战区/工厂），设计在 docs/design/WORLD.md 和 EXPANSION.md；新功能先进测试空间；通用的改动必须写进项目 skill 或项目文件
 metadata:
   node_type: memory
   type: project
@@ -17,7 +17,7 @@ metadata:
 - 大街区：`docs/district/大街区.html`（全景 + 三阶段分区图），代码 `src/district.js`、`src/night.js`；约 400×400 米、86 栋楼、10 个关口各 3 人、外圈→中圈→灯塔、南边运河两座桥。**大小、布局、灯塔和运河用户还没确认。** 1080p/4070S 16399 只静止丧尸约 1–3.5ms。1 号和 10 号关口隔着西北角，约 310 米，支援偏远。
 - 工具：`node build.mjs` 打包；`node tools/shot.mjs <目录> ABC wide,front,phone,far` 截图；`node tools/bench.mjs` 测每帧耗时。
 
-- **12-28 晚用户全权委托**：「先把游戏设计定稿，美术风格、资源消耗、游戏玩法要均衡，全权交给你，我只看成品，期间不用问我」；可以多 agent 协同，主会话（Fable）负责设计和审美。项目已搬到 `E:\last-street`（原位置是目录联接）。设计定稿在 `docs/design/GDD.md`，技术规格在 `docs/design/TECH.md`。
+- **12-28 晚用户全权委托**：「先把游戏设计定稿，美术风格、资源消耗、游戏玩法要均衡，全权交给你，我只看成品，期间不用问我」；可以多 agent 协同，主会话（Fable）负责设计和审美。项目已搬到 `E:\ninth-day`（原位置是目录联接）。设计定稿在 `docs/design/GDD.md`，技术规格在 `docs/design/TECH.md`。
 
 - **12-28 之后的进展和用户决定**（细节以仓库为准）：
   - 可玩版在 `docs/play/index.html`（夜战 + 白昼开关，单机补满 29 个电脑队友）；联网只在本机跑通，**没有部署，部署要先问用户**。
@@ -34,7 +34,7 @@ metadata:
 ## 12-28 晚：用户同意开工 + 新要求
 - 用户原话「可以开工」：评审里的重做、改进、优化都做。「你不用开始做」已作废。
 - **最低设备：iPad mini 能流畅玩**（用户定；我按第 6 代 A15 算，没有真机，用户没说是哪一代）。
-- 用户要求：美术风格、单位、场景、界面写成 skill → 已写在 `E:\last-street\.claude\skills\ls-*`（六个，另含弹道音效、素材册）；项目规则在 `E:\last-street\CLAUDE.md`。
+- 用户要求：美术风格、单位、场景、界面写成 skill → 已写在 `E:\ninth-day\.claude\skills\ls-*`（六个，另含弹道音效、素材册）；项目规则在 `E:\ninth-day\CLAUDE.md`。
 - 用户要求改动可追踪 → `docs/CHANGELOG.md`（每项改动一条，agent 必须写）+ 本地 git（没有远程；只有主会话在验收后提交，这是我为「可追踪」自己加的，用户没单独说要 git）。
 - 用户还要：武器音效、武器弹道、**步兵小队三人一组**；高效管理美术素材 → 我定的办法是「素材册」（登记表 + 参数和代码分开 + 素材台网页 + 预先烘焙 + 自动对比图）。
 - 我定的：夜鸮→游隼(Falcon)、雨幕→连枷(Flail)，代号 owl/rain 不变；尸群加密不改规则（逻辑一只画三只，显示数字乘三）；决定都记在 GDD 附录 C 和 CHANGELOG「决定」表。
@@ -95,9 +95,9 @@ metadata:
 
 12-29 用户：「设计、玩法适配度、性能的均衡，写进单子」。REVIEW.md 第 0 节（E1–E7）：三样都及格且不互相拖累；验收给三行结论加一行是否拖累。
 
-12-29 晚用户改定基准：「美术风格和设计 50% 参考 EVA，30% 参考 Steam 游戏灰烬战争，20% 参考战锤 40k」。灰烬战争 = Dust Front RTS（我查到并看过商店截图）。分工是我定的：EVA 管形/图形/我方，灰烬战争管战场地面和空气（炭灰、烟、火、红是战争色），40k 管重量；总规则「开局是 EVA，打到后面是灰烬」。写在 STYLE.md 0.5、CLAUDE.md、REVIEW A2。参考图在 E:\last-street\.tmp\ref-dustfront（只看不用）。
+12-29 晚用户改定基准：「美术风格和设计 50% 参考 EVA，30% 参考 Steam 游戏灰烬战争，20% 参考战锤 40k」。灰烬战争 = Dust Front RTS（我查到并看过商店截图）。分工是我定的：EVA 管形/图形/我方，灰烬战争管战场地面和空气（炭灰、烟、火、红是战争色），40k 管重量；总规则「开局是 EVA，打到后面是灰烬」。写在 STYLE.md 0.5、CLAUDE.md、REVIEW A2。参考图在 E:\ninth-day\.tmp\ref-dustfront（只看不用）。
 
-**12-29 06:30 状态**：提交 351396e 已发到 `E:\last-street\docs\test\`（`portal.html` → 第八街区 / 上海 / 东京；`lab.html` 测试空间）：两座城按正式布局可玩、军械第二版三体系、三种兽、楼塌、界面改版。主会话复跑全套检查通过，pad 档三座城 60 帧（第八街区白昼 109 次绘制 / 40 万三角形超预算，C-095 在修）。在跑：C-093 灰烬+神性、C-094 战机舰炮、C-095。待用户定：游戏里体系叫「持久系/精确系/量大系」而门户写「中/美/俄」；触屏要不要「指着楼打」。兽的近景模型偏素（游戏镜头里认得出），没标验收。
+**12-29 06:30 状态**：提交 351396e 已发到 `E:\ninth-day\docs\test\`（`portal.html` → 第八街区 / 上海 / 东京；`lab.html` 测试空间）：两座城按正式布局可玩、军械第二版三体系、三种兽、楼塌、界面改版。主会话复跑全套检查通过，pad 档三座城 60 帧（第八街区白昼 109 次绘制 / 40 万三角形超预算，C-095 在修）。在跑：C-093 灰烬+神性、C-094 战机舰炮、C-095。待用户定：游戏里体系叫「持久系/精确系/量大系」而门户写「中/美/俄」；触屏要不要「指着楼打」。兽的近景模型偏素（游戏镜头里认得出），没标验收。
 
 **12-29 09:xx 状态**：提交 393df7f（C-093 灰烬与神性、C-094 战机舰炮、C-095 第八街区白昼压进预算）已发到 docs/test（含门户）。全套检查过；平板档三城昼夜 60 帧、40–56 次绘制、8.7–17.6 万三角形。我把浮灰压暗过一次（ash-map.js）。之后派了两个 agent：C-096 三种兽重新设计、C-097 重封和临时路障。
 
@@ -111,9 +111,9 @@ metadata:
 
 12-29 10:45 发布 b962405 到 docs/test（重封路障 C-097、新兽 C-096、注视调淡、滚轮全范围）+ 门户 C-098 展示页/档案收录（提交在其后一笔）。全套检查过；这一版的平板档我没复测（当时有 agent 在跑）。在跑：C-099 两种载具+底部面板缩小、C-100 楼塌自然触发+上帝视角（都是 Opus）。之后：C-101 四档难度调平（GDD C.34）。
 
-**12-29 用户新建了几个 review agent**（游戏设计 / 美术和故事 / 优化三类），要求我「现在以及以后阶段性整理和存放所有文件」并写进最顶层规则。做法：干净副本 `E:\last-street-review`（git worktree，只有已提交的成品 + `gallery/` 验收图 + `play/` 成品），入口 `docs/for-review/README.md`、`STATUS.md`、三份指南；每个阶段发布后更新 STATUS/指南/gallery.json 并跑 `node tools/review-snapshot.mjs <提交>`；reviewer 的发现在 `docs/for-review/findings/`，每阶段开始前读。CLAUDE.md 最优先事项第一条已写。散放旧文件的物理整理等三个 agent 交付后再做。
+**12-29 用户新建了几个 review agent**（游戏设计 / 美术和故事 / 优化三类），要求我「现在以及以后阶段性整理和存放所有文件」并写进最顶层规则。做法：干净副本 `E:\ninth-day\archive\review`（git worktree，只有已提交的成品 + `gallery/` 验收图 + `play/` 成品），入口 `docs/for-review/README.md`、`STATUS.md`、三份指南；每个阶段发布后更新 STATUS/指南/gallery.json 并跑 `node tools/review-snapshot.mjs <提交>`；reviewer 的发现在 `docs/for-review/findings/`，每阶段开始前读。CLAUDE.md 最优先事项第一条已写。散放旧文件的物理整理等三个 agent 交付后再做。
 
-**12-29 常驻 reviewer（用户定）**：主会话和常驻 reviewer 自迭代。游戏设计总监已建（Fable 5.2 high，常驻，靠发消息续，不是一事一开——这是用户批准的例外），角色文件 `docs/for-review/roles/game-design-reviewer.md`，协作流程在 `docs/for-review/README.md`；美术 reviewer 等用户写定义。reviewer 只读、只看 `E:\last-street-review`，意见是输入不是用户批准，和用户定过的冲突一律报用户。**新设定（用户确认）**：三个联邦（欧洲/美洲/亚洲）取代中美俄军械体系、敌人六类、AI 有自己的文明，记在 WORLD.md 第 0 节；六城归属和现有三套模型归哪个联邦未定，要问用户。玩法参考：Helldivers 2、World War Z、Running with Rifles、Foxhole、EDF、They Are Billions（只学原理）。
+**12-29 常驻 reviewer（用户定）**：主会话和常驻 reviewer 自迭代。游戏设计总监已建（Fable 5.2 high，常驻，靠发消息续，不是一事一开——这是用户批准的例外），角色文件 `docs/for-review/roles/game-design-reviewer.md`，协作流程在 `docs/for-review/README.md`；美术 reviewer 等用户写定义。reviewer 只读、只看 `E:\ninth-day\archive\review`，意见是输入不是用户批准，和用户定过的冲突一律报用户。**新设定（用户确认）**：三个联邦（欧洲/美洲/亚洲）取代中美俄军械体系、敌人六类、AI 有自己的文明，记在 WORLD.md 第 0 节；六城归属和现有三套模型归哪个联邦未定，要问用户。玩法参考：Helldivers 2、World War Z、Running with Rifles、Foxhole、EDF、They Are Billions（只学原理）。
 
 **12-29 美术总监 reviewer 已建**（Fable 5.2 high 常驻），角色文件 `docs/for-review/roles/art-director-reviewer.md`，评审制度 `docs/for-review/REVIEW-SYSTEM.md`（P0/P1 必须解决或用户明确接受；同一问题复审两轮不过就列给用户；四处调整用户未逐条答复）。**参考层级改成五级严格排序**（用户写在角色定义里）：EVA > 终结者 > 生化危机 > Dust Front RTS（确认就是「灰烬战争」）> 战锤 40k，记在 STYLE.md 0.6，取代 50/30/20；同时定了比例真实、恐怖强度高、界面参考 EVA 指挥图形+现代军用信息系统。技术 reviewer 用户说「另行配置」，还没有。
 
@@ -139,15 +139,15 @@ metadata:
 
 12-29 用户：PENDING 10、11「按照你说的」：文字不写血腥、动机不说破；公约在上、三联邦是其下三支。待定清单已清空，下一条编号从 16 起。
 
-12-29 首次上传（用户两次确认）：测试版 12fd6ee → https://last-street-test.toseeamountain.pages.dev/portal ，部署 edb554d9，用见山的 Cloudflare Pages 项目 toseeamountain 的预览分支 last-street-test，正式站不动。包放 E:\last-street-upload\<日期-提交>，在 E:\last-street-upload\_empty 里跑 `npx wrangler@4 pages deploy <包> --project-name toseeamountain --branch last-street-test`，不加 --force，绝不用 main 分支。以后每次上传仍要用户点头，传完提醒删上一个部署。
+12-29 首次上传（用户两次确认）：测试版 12fd6ee → https://last-street-test.toseeamountain.pages.dev/portal ，部署 edb554d9，用见山的 Cloudflare Pages 项目 toseeamountain 的预览分支 last-street-test，正式站不动。包放 E:\ninth-day\archive\upload\<日期-提交>，在 E:\ninth-day\archive\upload\_empty 里跑 `npx wrangler@4 pages deploy <包> --project-name toseeamountain --branch last-street-test`，不加 --force，绝不用 main 分支。以后每次上传仍要用户点头，传完提醒删上一个部署。
 
 12-29 下午用户在 iPad 上试过线上测试版：单机性能没问题；走路不好用（没有右键点地走路）→ 已加 `tapwalk.js`；「白光扫过没必要 删除这项」→ 注视已删，**以后不要再加任何扫过画面的光**。新包 5d33ab1 已在 docs/test，上传要等用户点头。
 
-**12-29 用户的宏要求放在 `C:\Users\user1\Desktop\Project\CLAUDE.md`**（用户同意新建，每次自动加载）：第一节由用户写，我不擅自改；第二节要求开工前和压缩后先读 E:\last-street 的 CLAUDE.md 和 REVIEW.md（那两个不会自动加载）。
+**12-29 用户的宏要求放在 `C:\Users\user1\Desktop\Project\CLAUDE.md`**（用户同意新建，每次自动加载）：第一节由用户写，我不擅自改；第二节要求开工前和压缩后先读 E:\ninth-day 的 CLAUDE.md 和 REVIEW.md（那两个不会自动加载）。
 
 12-29 下午用户的三条宏（全文在 Desktop\Project\CLAUDE.md 第一节）：美术改动必须和美术评审迭代到没有 P0/P1；玩法改动动手前后都送游戏设计评审；满负荷并行。每条用户消息和每份交付处理前先读那一节。ART-083 联邦标记改「一形一缝」，C-115 在做。
 
-12-29 14:43 用户说「19 21 做」：5d33ab1 已传到 last-street-test 预览网址（部署 28ec705f；包和线上逐个比对一致）；`Desktop\Project\.claude\settings.json` 加了 UserPromptSubmit 自动附宏第一节（见山的 SessionStart 那条保留），原设置备份在 E:\last-street\.tmp\settings-before-macro-hook.json。以后每次上传仍要单独问。下一条编号 22。
+12-29 14:43 用户说「19 21 做」：5d33ab1 已传到 last-street-test 预览网址（部署 28ec705f；包和线上逐个比对一致）；`Desktop\Project\.claude\settings.json` 加了 UserPromptSubmit 自动附宏第一节（见山的 SessionStart 那条保留），原设置备份在 E:\ninth-day\.tmp\settings-before-macro-hook.json。以后每次上传仍要单独问。下一条编号 22。
 
 12-29 下午：宏的自动提醒实测生效，agent 交付时也会触发。C-099（驮马、牧犬、缩小面板）看图合格，等和 C-101、C-111 合并提交；东京胜率待重量。
 

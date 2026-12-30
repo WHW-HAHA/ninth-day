@@ -1,8 +1,12 @@
-# 交接（2026-12-30 下午）
+# 交接（2026-12-30 晚）
 
 新对话先读这一份，再读 `docs/design/REVIEW.md`、`docs/PENDING.md`、`docs/BOARD.md`。搬家时的旧交接在 `docs/design/ninth-day/archive/HANDOVER-2026-12-29.md`。
 
 ## 1. 现在在做什么
+
+- **文件夹改名（用户 12-30 晚）**：主文件夹叫 `E:\ninth-day`；四个附属文件夹搬进 `archive\`。用户双击 `E:\rename-ninth-day.cmd` 做最后一步（要先关 VS Code），结果写在 `.tmp/m16/finish.txt`。做过之前 `E:\ninth-day` 只是指向旧文件夹的联接，两个路径都能用。**新对话先查**：`E:\last-street` 还在不在；不在了就删掉 E 盘根目录的 `rename-ninth-day.cmd` 和 `.ps1`（我们自己放的），重开值班室和答复监听。旧记录（CHANGELOG、`findings/`）里的 `E:\last-street-making|ref|review|upload` 就是现在的 `archive\` 下同名夹。
+- **下一步是改技能**：用户正在设计坦克、火箭车的改件位置和技能，来之前不出灰模、不写升级规则（`specs/human-units/upgrades-v1.md`）。
+- **故意没提交的**：军械页和登录页的新技能文字（`src/portal/dossier/{main,numbers,text}.js`、`dossier.css`、`fonts.*`，`src/portal/{text,federation}.js`、`fonts.*`），等技能重做完再放，不许退回。
 
 - **12-30 16:15 恢复派活**：技能设定用户已同意（`specs/human-units/skills-v1.md`、`skill-design-v1.md`），谁在做什么看 `docs/BOARD.md`。
 
@@ -35,7 +39,7 @@
 - 值班室的 token 数每件活结束时更新一次，不实时算（用户 12-30）；页面要显示有几件等用户审。
 
 - 一切测试、打包、浏览器、Blender 都排队：`node tools/heavy.mjs <命令>`；派 agent 前看 `--status`。
-- **整套检查**：清单 `.tmp/m14/full/list`（43 段，就是原来的 37 项，门户和教学拆开了），`xargs -P 8 -L 1 bash .tmp/m14/one.sh < .tmp/m14/full/list`，结果在同目录 `*.txt`。
+- **整套检查**：清单 `.tmp/m14/full/list`（43 段，就是原来的 37 项，门户和教学拆开了），`xargs -P 4 -L 1 bash .tmp/m15/one.sh < .tmp/m16/all.txt`，结果在 `.tmp/m15/full/*.txt`；一次 3 到 5 项，开 8 项会占满处理器、假失败。
 - 每攒 3 件通过的：合并、跑整套、更新测试版 `node tools/heavy.mjs node tools/release.mjs <提交> --lab`。用户用的链接固定：`docs/test/portal.html`。**请用户看车、直升机、轰炸时给完整战斗的链接** `docs/test/index.html?teach=0`：从主页进第八街区是教学，没有呼叫卡。
 - **更新测试版前先提交打包好的单位模型和头像**：`git add -f docs/play/assets/models.js docs/play/assets/face-*`。更新只认提交里的那份，漏了的话测试版里还是旧车（12-30 差点漏掉）。
 - 只有主会话提交；按文件名 `git add -f`（`docs/play/` 被 .gitignore 挡着），不 `-A`。不要 `reset`、`checkout --`、`stash`、`clean`。
@@ -50,4 +54,4 @@
 
 ## 6. 编号
 
-看 `docs/CHANGELOG.md`、`docs/DETAILS.md`、`docs/PENDING.md`（连同存档）、`docs/for-review/TRIAGE.md` 里最大的号往后接。写这份时：CHANGELOG 下一个 C-306，PENDING 下一个 154，DETAILS 下一个 D-118。
+看 `docs/CHANGELOG.md`、`docs/DETAILS.md`、`docs/PENDING.md`（连同存档）、`docs/for-review/TRIAGE.md` 里最大的号往后接。写这份时：CHANGELOG 下一个 C-332，PENDING 下一个 184，DETAILS 下一个 D-136。整套检查里已知不过的只有：hud 三处（C-315 送审时写明的编号相压、警报条重叠）、旁观镜头 D-135。

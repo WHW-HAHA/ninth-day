@@ -1,9 +1,9 @@
 // node tools/heavy.mjs node tools/gl-lost-check.mjs [night|day|pad|menu|net|pages]   显卡上下文被收走以后画面能不能回来（C-122，src/game/gl-lost.js）。不写就全跑。
 // 每一档在同一页里依次试：丢了又还、切到后台时丢、一分钟内连丢两次、丢了不还（等 8 秒出说明页，迟到也能接回，按钮重新载入）。night 还试显卡进程崩溃；net 起一个本机服务器试联机。
 // pages 只拍图：每一种页面中英文各一张，平板大小（C-149）。
-// 图放 docs/play/draft/c122/，OUT=c149 换文件夹，VER=v2 换文件名。PAGE=网址 用已经打好的页面。WEBKIT=1：换成 Safari 内核（PLAYWRIGHT_BROWSERS_PATH=E:/last-street/.tmp/pw）。「后台」是改 document.hidden 假装的，不是真的 iPad。
+// 图放 docs/play/draft/c122/，OUT=c149 换文件夹，VER=v2 换文件名。PAGE=网址 用已经打好的页面。WEBKIT=1：换成 Safari 内核（PLAYWRIGHT_BROWSERS_PATH=E:/ninth-day/.tmp/pw）。「后台」是改 document.hidden 假装的，不是真的 iPad。
 import { pack, launch } from './weapon-lib.mjs'; import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
-const ROOT = 'E:/last-street', OUT = `${ROOT}/docs/play/draft/${process.env.OUT ?? 'c122'}`, VER = process.env.VER ?? 'v1', WEBKIT = process.env.WEBKIT === '1', only = process.argv[2]; mkdirSync(OUT, { recursive: true });
+const ROOT = 'E:/ninth-day', OUT = `${ROOT}/docs/play/draft/${process.env.OUT ?? 'c122'}`, VER = process.env.VER ?? 'v1', WEBKIT = process.env.WEBKIT === '1', only = process.argv[2]; mkdirSync(OUT, { recursive: true });
 let bad = 0; const ok = (what, yes, note = '') => { if (!yes) bad++; console.log(yes ? '  ok  ' : '  FAIL', what, note); }, wait = ms => new Promise(r => setTimeout(r, ms));
 const url = process.env.PAGE || await pack('gl-lost'), dir = fileURLToPath(url.replace(/index\.html$/, ''));
 let browser, open; if (!WEBKIT) ({ browser, open } = await launch()); else {

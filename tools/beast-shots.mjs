@@ -2,7 +2,7 @@
 // 变异兽的验收图，放在 docs/play/draft/beasts/：三视图、三种的动作关键帧、纯黑剪影、游戏镜头下的合影（夜、昼）。真实显卡；页面是和游戏打在一起的私用包（.tmp/beasts/）。
 import { build } from 'esbuild'; import { execSync } from 'node:child_process'; import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url';
 import { launch, rig } from './weapon-lib.mjs';
-const ROOT = 'E:/last-street', OUT = `${ROOT}/docs/play/draft/beasts`, DIR = `${ROOT}/.tmp/beasts`, VER = process.env.VER ?? 'v2', want = process.argv.slice(2), on = k => !want.length || want.includes(k); mkdirSync(OUT, { recursive: true }); mkdirSync(DIR, { recursive: true });
+const ROOT = 'E:/ninth-day', OUT = `${ROOT}/docs/play/draft/beasts`, DIR = `${ROOT}/.tmp/beasts`, VER = process.env.VER ?? 'v2', want = process.argv.slice(2), on = k => !want.length || want.includes(k); mkdirSync(OUT, { recursive: true }); mkdirSync(DIR, { recursive: true });
 cpSync(`${ROOT}/docs/play/index.html`, `${DIR}/index.html`); cpSync(`${ROOT}/docs/play/assets`, `${DIR}/assets`, { recursive: true });
 const hook = { name: 'hook', setup(b) { b.onLoad({ filter: /src[\\/]game[\\/]main\.js$/ }, a => ({ contents: readFileSync(a.path, 'utf8') + '\n;window.__H={THREE,scene,stage,camera,renderer,hemi,moon,look,groundY,rig,get actors(){return actors;}};', loader: 'js' })); } };
 await build({ entryPoints: [`${ROOT}/tools/beast-page.js`], bundle: true, format: 'iife', outfile: `${DIR}/game.js`, logLevel: 'error', plugins: [hook] });

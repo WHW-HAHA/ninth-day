@@ -2,9 +2,9 @@
 // The processor is only slowed by a factor (2 is close to an A15) and the graphics card is not slowed at all, so this finds script cost and spikes. It says nothing about the GPU.
 // PAGE=other/index.html (compare two builds)  RATES=2,4  TIMES=night,day  SECS=20  RUNS=1 (medians of several)  QUERY=tier=pad  SHOT=1  JSON=file  PHONE=1 (844x390 at 3)
 import { mkdirSync, writeFileSync } from 'node:fs'; import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), E = process.env, list = (v, d) => (v ?? d).split(',').filter(Boolean);
-const PAGE = pathToFileURL(resolve(E.PAGE ?? 'E:/last-street/docs/play/index.html')).href, SECS = +(E.SECS ?? 20), RUNS = +(E.RUNS ?? 1), PHONE = E.PHONE === '1', OUT = 'E:/last-street/docs/play/draft/pad';
+const PAGE = pathToFileURL(resolve(E.PAGE ?? 'E:/ninth-day/docs/play/index.html')).href, SECS = +(E.SECS ?? 20), RUNS = +(E.RUNS ?? 1), PHONE = E.PHONE === '1', OUT = 'E:/ninth-day/docs/play/draft/pad';
 const UA = PHONE ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
 const med = a => [...a].sort((x, y) => x - y)[a.length >> 1], r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 

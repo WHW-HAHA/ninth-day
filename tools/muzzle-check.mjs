@@ -2,7 +2,7 @@
 // Three parts. model: the point a model calls its muzzle is the end of the barrel that is drawn, near and far version alike. fire: every tracer, flash and rocket starts at such a point while the unit really shoots.
 // ground: whatever the squad does, every rifle stays above the street, and so does every round. cases: names of units (anvil, rain, wick, owl, mule, herd), arsenals (cn, us, ru) or of things the squad does (idle, walk, …); comma between them.
 import { launch } from './weapon-lib.mjs'; import { mkdirSync } from 'node:fs';
-const label = process.argv[2] ?? 'now', PAGE = process.argv[3] || 'file:///E:/last-street/docs/play/lab.html', OUT = 'E:/last-street/.tmp/muzzle', LOW = 0.35, SYS = ['cn', 'us', 'ru'], KINDS = ['anvil', 'rain', 'wick', 'owl', 'mule', 'herd']; mkdirSync(OUT, { recursive: true });
+const label = process.argv[2] ?? 'now', PAGE = process.argv[3] || 'file:///E:/ninth-day/docs/play/lab.html', OUT = 'E:/ninth-day/.tmp/muzzle', LOW = 0.35, SYS = ['cn', 'us', 'ru'], KINDS = ['anvil', 'rain', 'wick', 'owl', 'mule', 'herd']; mkdirSync(OUT, { recursive: true });
 const { browser, open } = await launch(); let bad = 0;
 const ask = process.argv[4]?.split(','), pick = (list, all) => { const l = ask ? all.filter(x => ask.includes(x)) : all; return l.length ? l : list; };
 const say = (good, name, text, page) => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name.padEnd(16), text, page.errors.slice(0, 1).join().slice(0, 200)); };

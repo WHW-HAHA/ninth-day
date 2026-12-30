@@ -1,8 +1,8 @@
 // 弹道和爆炸的截图、计数工具共用的部分。页面打包到 .tmp/weapons/<名字>/，不碰 docs/play，别人同时打包也不会串。
 // base: true 时把特效相关的几个文件换成动手之前的版本（.tmp/weapons/base/），用来做前后对比。
 import { build } from 'esbuild'; import { cpSync, mkdirSync, readFileSync, existsSync } from 'node:fs'; import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; import { basename } from 'node:path';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
-const ROOT = 'E:/last-street', OLD = ['fx.js', 'actors.js', 'unit-anim.js', 'unit-fx.js', 'main.js'];
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
+const ROOT = 'E:/ninth-day', OLD = ['fx.js', 'actors.js', 'unit-anim.js', 'unit-fx.js', 'main.js'];
 export async function pack(name, { base = false, from = 'base' } = {}) { base ||= from !== 'base';
   const out = `${ROOT}/.tmp/weapons/${name}`; mkdirSync(out, { recursive: true }); cpSync(`${ROOT}/docs/play/index.html`, `${out}/index.html`); cpSync(`${ROOT}/docs/play/assets`, `${out}/assets`, { recursive: true });
   const swap = { name: 'swap', setup(b) { b.onLoad({ filter: /src[\\/]game[\\/][\w-]+\.js$/ }, a => { const f = `${ROOT}/.tmp/weapons/${from}/${basename(a.path)}`; return (from !== 'base' || OLD.includes(basename(a.path))) && existsSync(f) ? { contents: readFileSync(f, 'utf8'), loader: 'js' } : null; }); } };

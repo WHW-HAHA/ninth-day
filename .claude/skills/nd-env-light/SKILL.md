@@ -32,4 +32,4 @@ description: 第九日（THE NINTH DAY）的环境和光：路面、水、植被
 
 - 巴黎的天气和光；「LOGOS 到来」时环境怎么变。
 
-**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「天空和光」「断电的夜」；图在 `E:\last-street-ref\`。用户的母版排在它们前面。
+**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「天空和光」「断电的夜」；图在 `E:\ninth-day\archive\ref\`。用户的母版排在它们前面。

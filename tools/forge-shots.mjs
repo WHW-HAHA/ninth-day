@@ -1,7 +1,7 @@
 // node tools/forge-shots.mjs [name …] — pictures of the works page in docs/play/draft/c148/, at fixed times of a pretend clock: desktop, iPad, phone upright and on its side, Chinese and English. VER=v2 names the round; OUT=folder; PAGE=another build of the page (V1=1 if it reads only saves of version 1). A picture is never written over (every round is kept for the making-of film): if the name is taken the run stops.
 import { existsSync, mkdirSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { launch } from './weapon-lib.mjs';
 import { apply, fresh, HOUR } from '../src/forge/rules.js';
-const OUT = process.env.OUT ?? 'E:/last-street/docs/play/draft/c148', VER = process.env.VER ?? 'v1', PAGE = pathToFileURL(process.env.PAGE ?? 'E:/last-street/docs/play/forge.html').href, only = process.argv.slice(2); mkdirSync(OUT, { recursive: true });
+const OUT = process.env.OUT ?? 'E:/ninth-day/docs/play/draft/c148', VER = process.env.VER ?? 'v1', PAGE = pathToFileURL(process.env.PAGE ?? 'E:/ninth-day/docs/play/forge.html').href, only = process.argv.slice(2); mkdirSync(OUT, { recursive: true });
 const NOW = new Date(2026, 11, 29, 17, 12, 0).getTime(), run = (...steps) => steps.reduce((s, [ago, order]) => apply(s, order, NOW - ago * HOUR).state, fresh()), make = (item, city) => ({ do: 'assign', item, city }), send = { do: 'deliver' }, long = { ...fresh(), up: 5, seen: 5, worked: 180 * HOUR };
 const past = [[120, make('anvil', 'shanghai')], [96, send], [70, send], [44, make('ammo', 'tokyo')], [40, make('rain', 'paris')], [10.4, send]];
 export const SCENES = {

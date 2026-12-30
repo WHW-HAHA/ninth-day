@@ -9,3 +9,5 @@ docs/test/
 gallery/
 play/
 SNAPSHOT.txt
+# 归档的附属文件夹（制作素材、参考图、评审副本、上传包）：只在本机，不进版本库
+/archive/

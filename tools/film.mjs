@@ -4,8 +4,8 @@
 // Shoots from a copy of docs/play in .tmp/film/play (made anew every run; KEEP=1 to reuse it). Time in the page only moves frame by frame, so a clip is smooth however busy the machine is.
 import { cpSync, mkdirSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; import { spawn } from 'node:child_process';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
-const ROOT = 'E:/last-street', SRC = `${ROOT}/.tmp/film/play`, OUT = `${ROOT}/docs/play/draft/film`, TAG = process.env.TAG ?? 'nd0', FPS = 30, W = 1280, H = 720;
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
+const ROOT = 'E:/ninth-day', SRC = `${ROOT}/.tmp/film/play`, OUT = `${ROOT}/docs/play/draft/film`, TAG = process.env.TAG ?? 'nd0', FPS = 30, W = 1280, H = 720;
 const [name, only] = process.argv.slice(2);
 
 /* ---------------- in the page: the stage ---------------- */

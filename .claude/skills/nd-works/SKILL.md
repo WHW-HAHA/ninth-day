@@ -21,7 +21,7 @@ description: 第九日（THE NINTH DAY）的武器装配产线：总装车间内
 - 每个工位最多两只大机械臂，一个工位一次只装一个零件，看得清装到了哪里；几个工位可以同时开工，落位的时刻错开。
 - **一直循环，地上亮着的编号表示你的车装到哪一步**（用户 12-30 选甲）；线很长，画面能左右拖动、缩放。
 
-- **车间、传送带、机械臂、吊车用本机 Blender 建模**（`src/portal/make/works/shop.py`）；车的零件从主页展示的那份精细模型拆，不重画、不另改。网页里实时画，规格单 `docs/design/ninth-day/specs/works/line-v2.md`。现实照片在 `E:\last-street-ref\real\works\`（只在本机看）。
+- **车间、传送带、机械臂、吊车用本机 Blender 建模**（`src/portal/make/works/shop.py`）；车的零件从主页展示的那份精细模型拆，不重画、不另改。网页里实时画，规格单 `docs/design/ninth-day/specs/works/line-v2.md`。现实照片在 `E:\ninth-day\archive\ref\real\works\`（只在本机看）。
 
 ## 素材变了怎么更新，加一种车怎么做（C-303）
 

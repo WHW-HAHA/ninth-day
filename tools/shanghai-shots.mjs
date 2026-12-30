@@ -1,6 +1,6 @@
 // node tools/shanghai-shots.mjs [VER=v1] [only=名字,名字]：上海素材的验收图和数字。真实显卡（tools/weapon-lib.mjs 的 launch）。图在 docs/play/draft/shanghai/<VER>_*.png。
 import { launch } from './weapon-lib.mjs'; import { pathToFileURL } from 'node:url'; import { writeFileSync } from 'node:fs';
-const VER = process.env.VER ?? 'v2', only = (process.env.ONLY ?? '').split(',').filter(Boolean), dir = 'E:/last-street/docs/play/draft/shanghai', url = pathToFileURL(dir + '/index.html').href, { browser, open } = await launch(), nums = {};
+const VER = process.env.VER ?? 'v2', only = (process.env.ONLY ?? '').split(',').filter(Boolean), dir = 'E:/ninth-day/docs/play/draft/shanghai', url = pathToFileURL(dir + '/index.html').href, { browser, open } = await launch(), nums = {};
 const want = n => !only.length || only.some(o => n.includes(o));
 const shot = async (page, name) => { await page.waitForTimeout(250); await page.screenshot({ path: `${dir}/${VER}_${name}.png` }); console.log(name); };
 const D = Math.PI / 180, pol = (r, a) => [2 + r * Math.cos(a * D), r * Math.sin(a * D)];

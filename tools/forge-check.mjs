@@ -1,6 +1,6 @@
 // node tools/forge-check.mjs — walks through the works page (docs/play/forge.html) opened from disk, with a pretend clock: start, close, come back, deliver, change, stations that came up, clock put back, broken save; then layout at eight sizes in both languages. Run tools/forge-build.mjs first.
 import { readFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { launch } from './weapon-lib.mjs'; import { apply, fresh, HOUR } from '../src/forge/rules.js';
-const PAGE = pathToFileURL('E:/last-street/docs/play/forge.html').href, NOW = new Date(2026, 11, 29, 17, 12, 0).getTime(), font = new Set(readFileSync('E:/last-street/src/forge/fonts.css', 'utf8').match(/\/\*! ([\s\S]*?) \*\//)[1]);
+const PAGE = pathToFileURL('E:/ninth-day/docs/play/forge.html').href, NOW = new Date(2026, 11, 29, 17, 12, 0).getTime(), font = new Set(readFileSync('E:/ninth-day/src/forge/fonts.css', 'utf8').match(/\/\*! ([\s\S]*?) \*\//)[1]);
 let bad = 0, n = 0; const check = (ok, what) => { n++; console.log(ok ? '  ok  ' : '  FAIL', what); if (!ok) bad++; }, { browser, open } = await launch(), asked = [], errors = [];
 const info = p => p.evaluate(() => __forge.info()), text = (p, s) => p.locator(s).first().innerText(), save = p => p.evaluate(() => JSON.parse(localStorage.getItem('ls.forge')));
 /** Closes the page and opens it again in the same browser at another time: a real new page, only the browser's store is kept. */

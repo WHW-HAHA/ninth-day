@@ -2,7 +2,7 @@
 // 量三样：任意两段字的框相交；一块底板盖住别的块的字；看得见的最小字号。world 里跟着人走的名牌、补给牌、跳字也算。
 // PAGE=页面地址（默认 docs/play/index.html），OUT=出图目录，VER=文件名前缀，Q=附加参数（例 &time=day），CITY=shanghai|tokyo|block8。加了 --shots 才出图，图名 <VER>_<尺寸>_<语言>_<状态>.jpg。
 import { launch } from './weapon-lib.mjs'; import { openFan, shapes } from './fan-lib.mjs'; import { mkdirSync } from 'node:fs';
-const args = process.argv.slice(2).filter(a => a[0] !== '-'), SHOTS = process.argv.includes('--shots'), OUT = process.env.OUT ?? 'E:/last-street/docs/play/draft/c121', VER = process.env.VER ?? 'v1', PAGE = process.env.PAGE ?? 'file:///E:/last-street/docs/play/index.html', EXTRA = process.env.Q ?? '', CITY = process.env.CITY ?? 'shanghai'; if (SHOTS) mkdirSync(OUT, { recursive: true });
+const args = process.argv.slice(2).filter(a => a[0] !== '-'), SHOTS = process.argv.includes('--shots'), OUT = process.env.OUT ?? 'E:/ninth-day/docs/play/draft/c121', VER = process.env.VER ?? 'v1', PAGE = process.env.PAGE ?? 'file:///E:/ninth-day/docs/play/index.html', EXTRA = process.env.Q ?? '', CITY = process.env.CITY ?? 'shanghai'; if (SHOTS) mkdirSync(OUT, { recursive: true });
 const SIZES = { phone: { w: 844, h: 390 }, wide: { w: 740, h: 360 }, small: { w: 667, h: 375 }, pad: { w: 1024, h: 768 }, pc: { w: 1600, h: 900, touch: false } }, sizes = (args[0] ?? 'phone,wide,small,pad').split(','), langs = (args[1] ?? 'zh,en').split(','), only = args[2]?.split(',');
 const { browser, open } = await launch(); let bad = 0;
 

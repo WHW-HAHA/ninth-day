@@ -1,7 +1,7 @@
 // node tools/rapid-check.mjs — 步枪逐发响（audio.round）的数字：和原来五发一串（audio.shot）比峰值、响度、削波、发与发之间落下去多少；平板档 30 人混战每秒触发多少次、脚本用时多少。
-import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), page = await browser.newPage(); page.on('pageerror', e => console.error('pageerror', e.message));
-await page.goto(pathToFileURL('E:/last-street/docs/art/sounds.html').href); await page.waitForFunction(() => window.__audio?.ready, null, { timeout: 120000 });
+await page.goto(pathToFileURL('E:/ninth-day/docs/art/sounds.html').href); await page.waitForFunction(() => window.__audio?.ready, null, { timeout: 120000 });
 console.log(JSON.stringify(await page.evaluate(async () => {
   const A = window.__audio, out = {}; let seed = 5; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, line = (gap, sec, off = 0) => { const e = []; for (let i = 0; i < 3; i++) for (let k = 0; k * gap < sec; k++) e.push(Math.max(0, off + (k + i / 3) * gap + (k ? (R() - 0.5) * 0.06 : 0))); return e.sort((a, b) => a - b); };
   const dips = b => { const x = b.getChannelData(0), n = 0.004 * b.sampleRate | 0, env = []; for (let i = 0.5 * b.sampleRate | 0; i < 3.5 * b.sampleRate; i += n) { let s = 0; for (let j = 0; j < n; j++) s += x[i + j] ** 2; env.push(10 * Math.log10(s / n + 1e-12)); } env.sort((a, b) => a - b); return +(env[env.length * 0.95 | 0] - env[env.length * 0.2 | 0]).toFixed(1); };

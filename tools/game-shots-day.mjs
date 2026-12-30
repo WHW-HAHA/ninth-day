@@ -1,9 +1,9 @@
 // node tools/play.mjs tools/game-shots-day.mjs — the daylight pictures in docs/play/draft/day. SCENES=hot,edge picks some. Moments are searched for in the same simulation that gets bundled.
 import { build } from 'esbuild'; import { mkdirSync } from 'node:fs';
-const OUT = 'E:/last-street/docs/play/draft/day';
+const OUT = 'E:/ninth-day/docs/play/draft/day';
 async function plan() {
-  await build({ entryPoints: ['E:/last-street/src/game/session.js'], bundle: true, format: 'esm', outfile: 'E:/last-street/.tmp/day/session.mjs', logLevel: 'error' });
-  const { LocalSession, L } = await import('file:///E:/last-street/.tmp/day/session.mjs?' + Date.now()), out = {};
+  await build({ entryPoints: ['E:/ninth-day/src/game/session.js'], bundle: true, format: 'esm', outfile: 'E:/ninth-day/.tmp/day/session.mjs', logLevel: 'error' });
+  const { LocalSession, L } = await import('file:///E:/ninth-day/.tmp/day/session.mjs?' + Date.now()), out = {};
   for (let seed = 12; seed < 40 && !(out.breach && out.relight && out.edge && out.boss && out.dawn && out.loss && out.map); seed++) {
     const s = new LocalSession({ name: 'x', kind: 'anvil', seed, watch: true }), S = s.sim.state, near = (x, z, r, kinds) => S.players.findIndex(p => !p.down && kinds.includes(p.kind) && Math.hypot(p.x - x, p.z - z) < r);
     while (S.phase !== 'dawn' && S.phase !== 'lost') { s.sim.step(); const dark = S.zones.filter(z => z.dark).length;
@@ -34,6 +34,6 @@ export default async ({ open }) => {
     if (s === 'low' || s === 'mid') { const p = await open(`time=day&seed=${at.breach.seed}&tier=${s}&bots=1&t=${(at.breach.t - 12).toFixed(1)}&slot=${at.breach.slot}`); await p.waitForTimeout(6000); await shot(p, `14_${s}_tier_hot_gate`); await p.close(); }
     if (s === 'touch') { const p = await open(`time=day&seed=${at.breach.seed}&t=${(at.breach.t - 14).toFixed(1)}&slot=${at.breach.slot}&name=阿岚`, { w: 844, h: 390, dpr: 2, touch: true }); await p.waitForTimeout(4000); await shot(p, '13_touch_844'); await p.close(); const q = await open('time=day&seed=3', { w: 844, h: 390, dpr: 2, touch: true }); await q.waitForTimeout(800); await shot(q, '13_touch_start'); await q.close(); }
     if (s === 'start') { const p = await open('time=day&seed=12&tier=high'); await p.waitForTimeout(1200); await shot(p, '01_start'); await p.close(); }
-    if (s === 'pair') for (const t of ['night', 'day']) { const p = await open(`time=${t}&seed=${at.breach.seed}&tier=high&bots=1&t=${(at.breach.t - 12).toFixed(1)}&slot=${at.breach.slot}`); await p.evaluate(() => { window.__hold(true); window.__step(1 / 30, 150); }); await p.screenshot({ path: `E:/last-street/.tmp/day/pair_${t}.jpg`, type: 'jpeg', quality: 92 }); await p.close(); }
+    if (s === 'pair') for (const t of ['night', 'day']) { const p = await open(`time=${t}&seed=${at.breach.seed}&tier=high&bots=1&t=${(at.breach.t - 12).toFixed(1)}&slot=${at.breach.slot}`); await p.evaluate(() => { window.__hold(true); window.__step(1 / 30, 150); }); await p.screenshot({ path: `E:/ninth-day/.tmp/day/pair_${t}.jpg`, type: 'jpeg', quality: 92 }); await p.close(); }
   }
 };

@@ -10,10 +10,10 @@
 // Sound is not made (no AudioContext): what is compared is every call of the interface window.__sound, with its arguments and in order.
 // To make a build: node tools/release.mjs <commit> --lab --out .tmp/<folder>
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'; import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 
 const args = process.argv.slice(2), opt = k => { const a = args.find(a => a === `--${k}` || a.startsWith(`--${k}=`)); return a === undefined ? null : a.slice(k.length + 3); };
-const files = args.filter(a => !a.startsWith('--')), OUT = resolve(opt('out') || 'E:/last-street/.tmp/main-same'), PICS = opt('pics') !== null, HEAP = opt('heap') !== null;
+const files = args.filter(a => !a.startsWith('--')), OUT = resolve(opt('out') || 'E:/ninth-day/.tmp/main-same'), PICS = opt('pics') !== null, HEAP = opt('heap') !== null;
 
 /* ---------- the combinations ---------- */
 const COMBOS = [];

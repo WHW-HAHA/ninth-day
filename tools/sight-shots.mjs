@@ -1,7 +1,7 @@
 // node tools/sight-shots.mjs <名字前缀> [场景,...] — 「黑暗里的丧尸隐进黑里」（C.28b）的图。PAGE=别的目录/lab.html 换一个版本拍同一时刻；OUT=目录；BAND=1 打开「显示看得见的范围」。
 // 每个场景都停住时钟、按固定步数走，所以两个版本拍到的是同一时刻。
 import { mkdirSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path'; import { launch } from './weapon-lib.mjs';
-const [tag = 'v0', only] = process.argv.slice(2), OUT = process.env.OUT ?? 'E:/last-street/.tmp/c077/shots', PAGE = pathToFileURL(resolve(process.env.PAGE ?? 'E:/last-street/docs/play/lab.html')).href; mkdirSync(OUT, { recursive: true });
+const [tag = 'v0', only] = process.argv.slice(2), OUT = process.env.OUT ?? 'E:/ninth-day/.tmp/c077/shots', PAGE = pathToFileURL(resolve(process.env.PAGE ?? 'E:/ninth-day/docs/play/lab.html')).href; mkdirSync(OUT, { recursive: true });
 /** mass: 一块地方放丧尸（中心 x, z，半宽，长，每格几只）；set: 面板上的设定；at: 站在哪；aim: 往哪指（角度，0 = 南，π = 北）；run: 先走几秒；zoom: 镜头倍数；then: 拍之前在页面里做的事；clip: 只留哪一块。 */
 export const SCENES = {
   side: { set: { n: 900, dark: true, far: 25, from: 'round', still: true }, at: [70, -100], aim: Math.PI, run: 3 },

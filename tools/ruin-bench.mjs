@@ -2,9 +2,9 @@
 // all: script a frame, ms (median, 95 %, worst); atWorst: the part of the simulation in that worst frame; page: the worst frame without the simulation. PAGES=old=a/index.html,new=b/index.html: several builds by turns, so that whatever else the machine is doing hits all of them alike.
 // PAGE=other/index.html  TIMES=night,day  RUNS=3 (medians)  HOUSES=4  RATE=2  SHOT=file prefix. The graphics card is not slowed down: script and counts only.
 import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url'; import { cpus } from 'node:os';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'), E = process.env, RUNS = +(E.RUNS ?? 3), HOUSES = +(E.HOUSES ?? 4), RATE = +(E.RATE ?? 2);
-const PAGES = (E.PAGES ?? 'page=' + (E.PAGE ?? 'E:/last-street/docs/play/index.html')).split(',').map(q => q.split('=')).map(([name, f]) => ({ name, url: pathToFileURL(resolve(f)).href })), clock = () => cpus().reduce(([a, b], c) => [a + c.times.idle, b + Object.values(c.times).reduce((x, y) => x + y)], [0, 0]), UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+const PAGES = (E.PAGES ?? 'page=' + (E.PAGE ?? 'E:/ninth-day/docs/play/index.html')).split(',').map(q => q.split('=')).map(([name, f]) => ({ name, url: pathToFileURL(resolve(f)).href })), clock = () => cpus().reduce(([a, b], c) => [a + c.times.idle, b + Object.values(c.times).reduce((x, y) => x + y)], [0, 0]), UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
 const med = a => [...a].sort((x, y) => x - y)[a.length >> 1], r1 = v => Math.round(v * 10) / 10;
 async function once(browser, time, PAGE) {
   const ctx = await browser.newContext({ viewport: { width: 1133, height: 744 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'zh-CN', userAgent: UA }), p = await ctx.newPage(), c = await ctx.newCDPSession(p); p.on('pageerror', e => console.log('PAGE ERROR', e.message)); await c.send('Emulation.setCPUThrottlingRate', { rate: RATE });

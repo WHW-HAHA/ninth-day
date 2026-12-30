@@ -1,6 +1,6 @@
 // node tools/weapon-rhythm.mjs <版本> [night,day] — 步兵连射的节奏：每秒几发、每人每秒几发、两发最近隔多久、最长空档、停火多久后没声、换弹时少几发；再出一张 0.5 秒连拍。
 import { mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { pack, launch, rig } from './weapon-lib.mjs';
-const [ver = 'v0', times = 'night,day'] = process.argv.slice(2), OUT = 'E:/last-street/docs/play/draft/weapons', TMP = 'E:/last-street/.tmp/weapons/cells'; mkdirSync(OUT, { recursive: true }); mkdirSync(TMP, { recursive: true });
+const [ver = 'v0', times = 'night,day'] = process.argv.slice(2), OUT = 'E:/ninth-day/docs/play/draft/weapons', TMP = 'E:/ninth-day/.tmp/weapons/cells'; mkdirSync(OUT, { recursive: true }); mkdirSync(TMP, { recursive: true });
 const url = await pack('rhythm'), { browser, open } = await launch(), slot = 4;
 for (const time of times.split(',')) {
   const p = await open(url, `seed=12&tier=high&t=200&kind=wick&slot=${slot}&time=${time}&name=me`); await rig(p); await p.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' });

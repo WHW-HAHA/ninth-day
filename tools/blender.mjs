@@ -7,9 +7,9 @@
 //   镜头默认 80 毫米（带背景 75）、车头转开 44 度：近景用长焦，主炮和镜头方向至少差 35 度，az 不要小于 40（C-174，ART-280）。
 //   精细版的比例（炮管粗细、螺栓、倒角、浮土）在 kit.py 的 FINE，某辆车要改写在模型文件的 META['fine']；不改游戏里的参数。视图变换是 Standard。
 // 自己会去 tools/heavy.mjs 排队，外面不用再套一层；套了也行，会认出来。一次 Blender 最多 4.5 分钟；退出码 75 是没排上、没有跑。
-// 输出 docs/play/draft/blender/<名字>-v<版本>-*，源码变了或同一种又做一次就加一版，旧的不覆盖；同一份源码的图、glb、转圈共用一个版本号，记在 -v<版本>.json；.blend 源文件存 E:\last-street-making\blender\（不进版本库）。
+// 输出 docs/play/draft/blender/<名字>-v<版本>-*，源码变了或同一种又做一次就加一版，旧的不覆盖；同一份源码的图、glb、转圈共用一个版本号，记在 -v<版本>.json；.blend 源文件存 E:\ninth-day\archive\making\blender\（不进版本库）。
 import { spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { ROOT, art, at, sha } from './art-lib.mjs'; import { build } from 'esbuild';
-const EXE = process.env.BLENDER ?? 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe', OUT = at('docs/play/draft/blender'), KEEP = path.join(process.env.MAKING || 'E:/last-street-making', 'blender'), TMP = at('.tmp/blender');
+const EXE = process.env.BLENDER ?? 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe', OUT = at('docs/play/draft/blender'), KEEP = path.join(process.env.MAKING || 'E:/ninth-day/archive/making', 'blender'), TMP = at('.tmp/blender');
 const argv = process.argv.slice(2), name = argv.find(a => /^[a-z][a-z0-9_]*$/.test(a) && argv[argv.indexOf(a) - 1]?.match(/^--(light|view|size)$/) == null), has = f => argv.includes('--' + f), val = (f, d) => (argv.includes('--' + f) ? argv[argv.indexOf('--' + f) + 1] : d);
 const mode = ['still', 'glb', 'turn', 'check'].find(has), stop = (m, c = 1) => { console.error(m); process.exit(c); };
 if (!name || !mode) stop('用法：node tools/blender.mjs <名字> --still | --glb | --turn | --check   （详见文件开头）');

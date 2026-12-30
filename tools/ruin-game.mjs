@@ -1,7 +1,7 @@
 // node tools/ruin-game.mjs <name> <out prefix> [night|day] [scene,...] — houses coming down in the real game, played by a real player tank (mouse and Ctrl), on the real graphics card. PAGE=dir takes a packed build instead of docs/play.
 // Scenes: fresh (just come down), after (the street afterwards), map (the small map), horde (the horde goes round it).
 import { launch, rig } from './weapon-lib.mjs'; import { pathToFileURL } from 'node:url'; import { writeFileSync } from 'node:fs';
-const [, , out = '.tmp/ruin/g', time = 'night', want = 'fresh,after,map,horde'] = process.argv, dir = process.env.PAGE ?? 'E:/last-street/docs/play', tier = process.env.TIER ?? 'high';
+const [, , out = '.tmp/ruin/g', time = 'night', want = 'fresh,after,map,horde'] = process.argv, dir = process.env.PAGE ?? 'E:/ninth-day/docs/play', tier = process.env.TIER ?? 'high';
 const { browser, open } = await launch(), url = pathToFileURL(`${dir}/index.html`).href;
 const size = process.env.PAD ? { w: 1133, h: 744, dpr: 2, touch: false } : { w: 1920, h: 1080, dpr: +(process.env.DPR ?? 1) };
 const p = await open(url, `seed=12&t=100&tier=${tier}&kind=anvil&slot=3&time=${time}&name=me&bots=0&go=1`, size); await rig(p);

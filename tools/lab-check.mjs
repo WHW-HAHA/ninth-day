@@ -1,6 +1,6 @@
 // The test ground, used with a real mouse in the built page. node tools/lab-check.mjs [cases] [page]. Every case is its own page, and four run at the same time.
 import { launch } from './weapon-lib.mjs'; import { mkdirSync } from 'node:fs';
-const { browser, open } = await launch(), only = process.argv[2]?.split(','), PAGE = process.argv[3] ?? 'file:///E:/last-street/docs/play/lab.html', OUT = 'E:/last-street/.tmp/lab'; let bad = 0; mkdirSync(OUT, { recursive: true });
+const { browser, open } = await launch(), only = process.argv[2]?.split(','), PAGE = process.argv[3] ?? 'file:///E:/ninth-day/docs/play/lab.html', OUT = 'E:/ninth-day/.tmp/lab'; let bad = 0; mkdirSync(OUT, { recursive: true });
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x); }, cases = { hold: {}, holdpad: { w: 1133, h: 744, touch: true, q: '&tier=pad' }, merit: {}, retreat: {}, kinds: {}, count: {}, strength: {}, still: {}, switches: {}, foes: {}, guides: {}, mates: {}, matesday: { time: 'day' }, list: {}, ruin: { h: 1000 }, day: { time: 'day' }, pad: { w: 1133, h: 744, touch: true, q: '&tier=pad' } };
 const todo = Object.entries(cases).filter(([n]) => !only || only.includes(n)), one = async ([n, { w = 1600, h = 900, q = '', touch, time = 'night' }]) => {
   const page = await open(PAGE, `go=1&kind=wick&slot=3&seed=3&time=${time}${q}`, { w, h, touch });

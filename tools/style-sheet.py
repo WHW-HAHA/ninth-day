@@ -1,7 +1,7 @@
 # python tools/style-sheet.py <VER> : 把 style-shots.mjs 的图拼成新旧对比和眯眼图（C-084）。图在 docs/play/draft/style/。
 import sys, os
 from PIL import Image, ImageDraw, ImageFont
-V = sys.argv[1] if len(sys.argv) > 1 else 'v1'; D = 'E:/last-street/docs/play/draft/style/'; F = ImageFont.truetype('C:/Windows/Fonts/msyh.ttc', 30)
+V = sys.argv[1] if len(sys.argv) > 1 else 'v1'; D = 'E:/ninth-day/docs/play/draft/style/'; F = ImageFont.truetype('C:/Windows/Fonts/msyh.ttc', 30)
 def pair(name, a, b, la='旧', lb='新'):
     if not (os.path.exists(D + a) and os.path.exists(D + b)): return
     A, B = Image.open(D + a), Image.open(D + b); w, h = A.size; im = Image.new('RGB', (w * 2 + 12, h), '#000'); im.paste(A, (0, 0)); im.paste(B.resize((w, h)), (w + 12, 0)); d = ImageDraw.Draw(im)

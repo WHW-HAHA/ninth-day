@@ -5,7 +5,7 @@
 //   加 --base 把这次结果存成底数（.tmp/c195/base.json）；--only pad,block8 只数一部分；--out 文件；--t 秒 --slot 座位 换一刻
 // 规则是确定的：同一个种子、同一秒、同一个座位，谁在哪里、开什么车都一样，只有模型不同。特效有随机，会差几百个三角形。
 import { createRequire } from 'node:module'; import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { resolve, dirname, join } from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { deflateRawSync, gzipSync, inflateRawSync } from 'node:zlib';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const HERE = dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i < 0 ? d : argv[i + 1]; }, has = n => argv.includes('--' + n);
 const PLAY = resolve(argv.find((a, i) => !a.startsWith('--') && !['--only', '--out', '--t', '--slot', '--seed', '--peaks'].includes(argv[i - 1])) ?? join(HERE, '../../docs/play')), ONLY = opt('only', '').split(',').filter(Boolean), BASE = join(HERE, has('day') ? 'base-day.json' : 'base.json'), SEED = +opt('seed', 12), t0 = Date.now();
 // 每个场景：地图、画质、第几秒、看谁的座位。秒数是 sweep.mjs、sweep2.mjs 找出来的最挤的一刻

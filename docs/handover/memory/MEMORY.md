@@ -1,9 +1,9 @@
 # Memory Index
 
-- [末街：全球多人网页尸潮游戏](last-street-zombie-game.md) — **12-29：设计风格第一、资源第二（STYLE.md）；2050 年；第八街区当训练，先做上海东京且不做方格；只做三种兽**；**12-28 夜用户把设定扩成 2035 六城战局：AI「天算」、地球门户页、中美俄三个军械体系、守城/战区/工厂，喜欢 EVA 和 40k 的美术；设计在 `docs/design/WORLD.md`、`EXPANSION.md`，灯塔改静默塔**；在 `E:\last-street`；不能卡顿、至少 30 人守一个大街区；最低设备 iPad mini；新功能先进测试空间 docs/test/lab.html，用户点通过才发布到 docs/game；规则在项目 CLAUDE.md 和 ls-* skill，改动记 docs/CHANGELOG.md + 本地 git；步兵四人一组；没有部署
-- [末街：徽章和旗帜用户自己设计](last-street-badges-by-owner.md) — 12-29 用户定；我不设计、不审核，现有标记当占位
-- [末街：创作素材全部保留](last-street-keep-making-material.md) — 12-29 用户要做「制作心路历程」视频；不删过程图，归档到 E:\last-street-making（tools/keep-making.mjs）
-- [末街：每次回复都列等用户点头的事](last-street-pending-list.md) — 12-29 用户定；按重要性排、一直累着列，清单在 docs/PENDING.md，编号固定
+- [末街：全球多人网页尸潮游戏](ninth-day-zombie-game.md) — **12-29：设计风格第一、资源第二（STYLE.md）；2050 年；第八街区当训练，先做上海东京且不做方格；只做三种兽**；**12-28 夜用户把设定扩成 2035 六城战局：AI「天算」、地球门户页、中美俄三个军械体系、守城/战区/工厂，喜欢 EVA 和 40k 的美术；设计在 `docs/design/WORLD.md`、`EXPANSION.md`，灯塔改静默塔**；在 `E:\ninth-day`；不能卡顿、至少 30 人守一个大街区；最低设备 iPad mini；新功能先进测试空间 docs/test/lab.html，用户点通过才发布到 docs/game；规则在项目 CLAUDE.md 和 ls-* skill，改动记 docs/CHANGELOG.md + 本地 git；步兵四人一组；没有部署
+- [末街：徽章和旗帜用户自己设计](ninth-day-badges-by-owner.md) — 12-29 用户定；我不设计、不审核，现有标记当占位
+- [末街：创作素材全部保留](ninth-day-keep-making-material.md) — 12-29 用户要做「制作心路历程」视频；不删过程图，归档到 E:\ninth-day\archive\making（tools/keep-making.mjs）
+- [末街：每次回复都列等用户点头的事](ninth-day-pending-list.md) — 12-29 用户定；按重要性排、一直累着列，清单在 docs/PENDING.md，编号固定
 - [资源尽量放 E 盘](resources-on-e-drive.md) — 12-28 用户定：C 盘紧张，新项目、素材、下载、构建产物放 E 盘；搬旧项目时原位置留目录联接
 - [生图先给用户看提示词](image-gen-show-prompt-first.md) — 12-29 用户定：调生图 API 前展示完整提示词，一张一张来，点头才生成；用阿里云百炼钥匙
 - [后台 agent 每个任务开新的](agents-fresh-per-task.md) — 用户要省 token：做完一个任务就结束，靠文档交接，不把新任务续给旧 agent；没有自动压缩子 agent 的设置

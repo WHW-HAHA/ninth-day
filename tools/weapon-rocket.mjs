@@ -1,6 +1,6 @@
 // node tools/weapon-rocket.mjs <版本> [night,day] — 一枚火箭：出膛、飞行中、落地前。上排正常缩放，下排放大三倍。
 import { mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { pack, launch, rig } from './weapon-lib.mjs';
-const [ver = 'v0', times = 'night,day'] = process.argv.slice(2), OUT = 'E:/last-street/docs/play/draft/weapons', TMP = 'E:/last-street/.tmp/weapons/cells'; mkdirSync(OUT, { recursive: true }); mkdirSync(TMP, { recursive: true });
+const [ver = 'v0', times = 'night,day'] = process.argv.slice(2), OUT = 'E:/ninth-day/docs/play/draft/weapons', TMP = 'E:/ninth-day/.tmp/weapons/cells'; mkdirSync(OUT, { recursive: true }); mkdirSync(TMP, { recursive: true });
 const url = await pack('rocket'), { browser, open } = await launch();
 for (const time of times.split(',')) {
   const p = await open(url, `seed=12&tier=high&t=200&kind=rain&slot=3&time=${time}&name=me`); await rig(p); await p.mouse.move(960, 60); await p.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' });

@@ -1,6 +1,6 @@
 # python tools/arsenal-glyphs.py  -> src/art/make/arsenal-glyphs.js (the big numbers on the arsenal vehicles). TOL, TOLD: how coarse the outlines are (thousandths of the em); FAT: how much the horizontal strokes are thickened. Defaults are the ones in use.
 import io, json, os, sys, math
-ROOT = r'E:\last-street'; sys.path.insert(0, os.path.join(ROOT, '.tmp', 'py'))
+ROOT = r'E:\ninth-day'; sys.path.insert(0, os.path.join(ROOT, '.tmp', 'py'))
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer

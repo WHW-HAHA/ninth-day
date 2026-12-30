@@ -1,6 +1,6 @@
 // node tools/ruin-page.mjs — houses that come down, on the real page: does the page's own map say the same as the match's, do feet stand on the rubble, does everything survive a change of quality and a new match.
 import { launch, rig } from './weapon-lib.mjs'; import { pathToFileURL } from 'node:url';
-const dir = process.env.PAGE ?? 'E:/last-street/docs/play', { browser, open } = await launch(); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x); };
+const dir = process.env.PAGE ?? 'E:/ninth-day/docs/play', { browser, open } = await launch(); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x); };
 await Promise.all(['night', 'day'].map(async time => {
   const p = await open(pathToFileURL(`${dir}/index.html`).href, `seed=5&t=60&tier=pad&kind=wick&slot=3&time=${time}&name=me&go=1`, { w: 1133, h: 744, dpr: 1 }); await rig(p);
   await p.evaluate(() => { window.same = () => { const A = __ruins().ground, B = __S.ruin.ground, d = []; for (const k of ['walk', 'solid', 'nav']) { let n = 0; for (let c = 0; c < 25600; c++) if (A.V.grid[k][c] !== B.V.grid[k][c]) n++; if (n) d.push(k + ' ' + n); } for (let c = 0; c < 25600; c++) if (A.high[c] !== B.high[c]) { d.push('height'); break; } return d.join(', '); };

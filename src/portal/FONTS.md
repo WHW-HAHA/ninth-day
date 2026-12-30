@@ -12,7 +12,7 @@
 **文案改了就重跑** `python tools/portal-font.py`，再跑 `node tools/portal-build.mjs`。`.tmp` 清空过的话先装工具、重新下载 Barlow：
 
 ```
-pip install --target E:\last-street\.tmp\py fonttools brotli
+pip install --target E:\ninth-day\.tmp\py fonttools brotli
 ```
 
 漏跑也不会出乱码，只是缺的字会换成系统字体；`node tools/portal-check.mjs` 会查出来。玩家昵称什么字都可能有，不用宋体，用正文字体加粗。

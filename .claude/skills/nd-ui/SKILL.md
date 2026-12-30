@@ -38,5 +38,5 @@ description: 第九日（THE NINTH DAY）的界面和平面：对局界面、小
 - 窄体工业字体具体用哪一款。
 - 门户有哪些页面进第一版。
 
-**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「界面和警报」；图在 `E:\last-street-ref\`。用户的母版排在它们前面。
+**没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「界面和警报」；图在 `E:\ninth-day\archive\ref\`。用户的母版排在它们前面。
 - **手机和平板先保战斗画面**（用户 12-30）：不是一直要看的都收起来，用到才出现；占屏上限看 `REVIEW.md` A8f，小样在 `docs/play/draft/mobile-hud/`（C-307，等用户选）。

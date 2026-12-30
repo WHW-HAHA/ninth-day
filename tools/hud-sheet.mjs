@@ -2,7 +2,7 @@
 // 样式取自 PAGE（默认 docs/play/index.html，设计阶段用 PAGE=.tmp/hud/index.html），标记取自 src/game/ui-frame.js，字体取自 src/ui/fonts.js：设计图和游戏用的是同一份，只有数值是摆的。
 // --shots：每个画面按设备尺寸各截一张 docs/play/draft/hud/<VER>_sheet_*.png（VER 默认 v1），外加整张设计图。
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-const ROOT = 'E:/last-street', PAGE = process.env.PAGE ?? `${ROOT}/docs/play/index.html`, OUT = `${ROOT}/docs/design/hud`, VER = process.env.VER ?? 'v1'; mkdirSync(OUT, { recursive: true });
+const ROOT = 'E:/ninth-day', PAGE = process.env.PAGE ?? `${ROOT}/docs/play/index.html`, OUT = `${ROOT}/docs/design/hud`, VER = process.env.VER ?? 'v1'; mkdirSync(OUT, { recursive: true });
 globalThis.location = { search: '?lang=zh' };
 const { T } = await import('../src/game/text.js'), { hudHTML } = await import('../src/game/ui-frame.js'), { layout: L } = await import('../src/shared/layout.js'), F = await import('../src/ui/fonts.js'), { ICON } = await import('../src/game/hud.js').catch(() => ({ ICON: null }));
 const page = readFileSync(PAGE, 'utf8'), css = page.match(/<style>([\s\S]*?)<\/style>/)[1], body = page.match(/<div id="start">[\s\S]*?<div id="turn">/)[0].replace('<div id="turn">', '');

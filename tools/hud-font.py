@@ -1,6 +1,6 @@
 # python tools/hud-font.py — 把对局界面的两种字体打进 src/ui/fonts.js（base64，file:// 也能用）。src/game/text.js 的字改了就重跑，再 node build.mjs。
 # 做法和门户一样（tools/portal-font.py，来源和许可见 src/portal/FONTS.md）：宋体只取 text.js 的 serif() 列出的字，字重 900；窄体取 ASCII 和几个符号，字重 500、700。
-# 需要 .tmp/py 里的 fontTools 和 brotli：pip install --target E:\last-street\.tmp\py fonttools brotli
+# 需要 .tmp/py 里的 fontTools 和 brotli：pip install --target E:\ninth-day\.tmp\py fonttools brotli
 import base64, io, json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, '.tmp', 'py'))
 from fontTools import subset

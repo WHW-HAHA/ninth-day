@@ -1,5 +1,5 @@
 // 创作素材归档（用户 12-29：「创作素材都保留，我们后面需要生成制作心路历程的视频」）
-// 把过程图、录像、声音、草稿页从 .tmp 和 docs/play/draft 等处复制到仓库外的 E:\last-street-making。
+// 把过程图、录像、声音、草稿页从 .tmp 和 docs/play/draft 等处复制到 E:\ninth-day\archive\making（在主文件夹里，但不进版本库）。
 // 只增不删：同名文件内容变了就另存一份（文件名加修改时间），从不覆盖。保留原修改时间，方便排时间线。
 // 用法：node tools/keep-making.mjs            全部
 //       node tools/keep-making.mjs tmp|draft|docs   只做一部分（可以同时开几个）
@@ -9,7 +9,7 @@ import { join, extname, dirname, relative, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = process.env.MAKING || 'E:/last-street-making';
+const OUT = process.env.MAKING || 'E:/ninth-day/archive/making';
 const MEDIA = new Set('.jpg .jpeg .png .webp .gif .svg .mp4 .webm .mov .wav .ogg .mp3 .flac .m4a .glb .blend .psd'.split(' '));
 const PAGES = new Set('.html .md .txt'.split(' '));
 const SKIP = /^(node_modules|npm-cache|pw|\.git|playwright.*|.*_chromiumdev_profile.*)$/;

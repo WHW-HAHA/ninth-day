@@ -1,13 +1,13 @@
 // node tools/play.mjs <script.mjs> — opens docs/play/index.html on the real GPU and hands { page, open, shot, step, info } to the script's default export.
 import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-process.env.TEMP = process.env.TMP = 'E:\\last-street\\.tmp';
+process.env.TEMP = process.env.TMP = 'E:\\ninth-day\\.tmp';
 const { chromium } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test');
-const OUT = 'E:/last-street/docs/play/draft/game'; mkdirSync(OUT, { recursive: true });
+const OUT = 'E:/ninth-day/docs/play/draft/game'; mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 export async function open(query = '', { w = 1920, h = 1080, dpr = 1, touch = false, lang = 'zh-CN' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch, locale: lang }), page = await ctx.newPage(); page.errors = [];
   page.on('pageerror', e => { page.errors.push(e.message); console.error('pageerror:', e.message, (e.stack ?? '').slice(0, 600)); }); page.on('console', m => ['error', 'warning'].includes(m.type()) && console.error(m.type(), m.text().slice(0, 1500)));
-  const t = Date.now(); await page.goto(`${pathToFileURL(resolve('E:/last-street/docs/play/index.html'))}?${query}${/teach=/.test(query) ? '' : '&teach=0'}`);      /* the full rules; the lesson of Block 8 with teach=1 */ await page.waitForFunction(() => window.__ready, null, { timeout: 60000 }); page.loadMs = Date.now() - t;
+  const t = Date.now(); await page.goto(`${pathToFileURL(resolve('E:/ninth-day/docs/play/index.html'))}?${query}${/teach=/.test(query) ? '' : '&teach=0'}`);      /* the full rules; the lesson of Block 8 with teach=1 */ await page.waitForFunction(() => window.__ready, null, { timeout: 60000 }); page.loadMs = Date.now() - t;
   /** Drives the player's unit through way-points with real key presses. */
   page.drive = async (pts, max = 40) => {
     const held = new Set(), key = async (k, on) => { if (on !== held.has(k)) { on ? held.add(k) : held.delete(k); await page.keyboard[on ? 'down' : 'up'](k); } }, t0 = Date.now();
