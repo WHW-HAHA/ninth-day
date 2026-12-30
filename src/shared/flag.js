@@ -1,4 +1,4 @@
-// The flags of the three federations, as the owner drew them: docs/design/ninth-day/flags/*-v1.svg, letter for letter (tools/portal-check.mjs, "words", compares them). Nothing about them may be changed here, not a line and not a colour; when he draws a new one, put the new text in.
+// The flags of the three federations, as the owner drew them: docs/design/ninth-day/flags/ (asia-v1, america-v1, europe-v2: the simpler one he chose on 30 December), letter for letter (tools/portal-check.mjs, "words", compares them). Nothing about them may be changed here, not a line and not a colour; when he draws a new one, put the new text in.
 // One piece for every page: the portal, the works, the start page of the game. It makes text, so it needs no page. Which places a flag may stand in is decided page by page; where it would be too small to read (a tab), only the name stands.
 // Keys: the short names the game's address and the browser's memory use. cn: Asian, us: American, ru: European Federation.
 export const FLAGS = {
@@ -21,15 +21,10 @@ export const FLAGS = {
 </svg>`,
   ru: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024">
 <rect width="1536" height="1024" fill="#013f44"/>
-<path d="M793,124 L793,210 L833,210 L833,176 L879,176 L879,272 L855,272 L855,340 L880,340 L880,307 L923,307 L923,340 L957,340 L957,307 L1000,307 L1000,340 L1032,340 L1032,307 L1080,307 L1080,368 L1055,395 L1055,593 L768,850 L481,593 L481,395 L456,368 L456,307 L504,307 L504,340 L536,340 L536,307 L579,307 L579,340 L613,340 L613,307 L656,307 L656,340 L681,340 L681,272 L657,272 L657,176 L703,176 L703,210 L743,210 L743,124Z" fill="#feefd0"/>
-<path d="M768,247 C822,312 861,395 861,465 C861,465 861,716 861,716 C861,716 768,800 768,800 C768,800 675,716 675,716 C675,716 675,465 675,465 C675,395 714,312 768,247Z" fill="#013f44"/>
-<path d="M899,419 L911.5,407 L924,419 L924,531 L899,531Z" fill="#013f44"/>
-<path d="M949,419 L961.5,407 L974,419 L974,531 L949,531Z" fill="#013f44"/>
-<path d="M1000,419 L1012.5,407 L1025,419 L1025,531 L1000,531Z" fill="#013f44"/>
-<path d="M637,419 L624.5,407 L612,419 L612,531 L637,531Z" fill="#013f44"/>
-<path d="M587,419 L574.5,407 L562,419 L562,531 L587,531Z" fill="#013f44"/>
-<path d="M536,419 L523.5,407 L511,419 L511,531 L536,531Z" fill="#013f44"/>
-<path d="M768,307.9 C771.6,344.2 777,368.2 786,377.8 C793.8,387.4 811.2,393.4 830.1,397 C811.2,400.6 793.8,406.6 786,416.2 C777,425.8 771.6,449.8 768,486.1 C764.4,449.8 759,425.8 750,416.2 C742.2,406.6 724.8,400.6 705.9,397 C724.8,393.4 742.2,387.4 750,377.8 C759,368.2 764.4,344.2 768,307.9Z" fill="#e99f17"/>
+<path d="M439,262 L505,262 L505,322 L569,322 L569,262 L635,262 L635,765 L439,590Z" fill="#feefd0" fill-rule="evenodd"/>
+<path d="M1097,262 L1031,262 L1031,322 L967,322 L967,262 L901,262 L901,765 L1097,590Z" fill="#feefd0" fill-rule="evenodd"/>
+<path d="M653,128 L727,128 L727,196 L809,196 L809,128 L883,128 L883,781 L768,884 L653,781Z M768,300 C812,344 842,396 842,450 L842,640 L768,706 L694,640 L694,450 C694,396 724,344 768,300Z" fill="#feefd0" fill-rule="evenodd"/>
+<path d="M768.0,387.9 C771.7,425.4 777.3,450.2 786.6,460.2 C794.7,470.1 812.6,476.3 832.2,480.0 C812.6,483.7 794.7,489.9 786.6,499.8 C777.3,509.8 771.7,534.6 768.0,572.1 C764.3,534.6 758.7,509.8 749.4,499.8 C741.3,489.9 723.4,483.7 703.8,480.0 C723.4,476.3 741.3,470.1 749.4,460.2 C758.7,450.2 764.3,425.4 768.0,387.9Z" fill="#e99f17"/>
 </svg>`,
 };
 /** A flag as HTML. name: what a screen reader says. The page sets only its width (.flag { width: … }); the height follows, three to two. It stands in a flex or grid row; elsewhere the page adds display: block. */

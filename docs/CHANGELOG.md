@@ -93,9 +93,9 @@
 - 没确认的：关节没有真的转过；没对现实照片（照片后来才收到，在 E:\last-street-ref\real\works\）；没写规格单；动画的下载量是估算；工位的叫法没审。
 
 ### C-271 欧洲旗帜简化，三个方案（小样）
-- 时间：2026-12-30 11:20　谁做的：主会话　状态：等用户选（PENDING 110）
+- 时间：2026-12-30 11:20　谁做的：主会话　状态：用户选丙，已换（PENDING 110）
 - 加了：甲（一座城）、乙（两塔加盾尖，三块拼成）、丙（三座塔）。都保留城堡、盾尖、用户原来的金星和两种颜色。
-- 改了：还没换；现在用的仍是 europe-v1。选定后换 `src/shared/flag.js` 和 `ART.md` 第 13 节。
+- 改了：`src/shared/flag.js` 的欧洲旗 europe-v1 → europe-v2（丙），`ART.md` 第 13 节、`tools/portal-check.mjs` 跟着改。
 - 文件：docs/design/ninth-day/flags/europe-v2-a.svg、-b、-c；docs/play/draft/flags/europe-simple-v1.png
 
 ### C-264 美洲型吉普「驮马」主页精细版
