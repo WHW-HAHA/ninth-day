@@ -97,9 +97,10 @@
 - 文件：src/portal/make/{owl_us_v1,mule_us,herd_us,rain_us}.py、livery.py（只改注释）；图 docs/play/draft/blender/us-four-sand-v1.jpg
 - 怎么确认的：总图、改前改后和三家并排图看过；彩色分得开，灰度下要靠轮廓。
 
-### C-268 三家底色进游戏（欧洲灰度待用户定）
+### C-268 三家底色进游戏（欧洲用户选了更灰的乙）
 - 时间：2026-12-30 11:40　谁做的：agent　状态：待验收
 - 改了：欧洲深军绿改蓝灰（top #4a5038 → #4a5c71，`livery.py` 的色相和饱和度，明度 ×0.88），美洲灰改沙黄（top #62666a → #7a6d58）；士兵衣服按联邦拆开（新增 uniformRu/Us、uniformRu/UsDark、helmetRu/Us），亚洲不变。`occlude()` 加取整参数，欧洲士兵 25,244 → 24,788 字节，D-087 销掉。
+- 12-30 12:05 补：用户选乙，欧洲七个颜色饱和度再减 45%（top #4a5c71 → #535d68），已打包；头像和验收图还是旧颜色，等 C-279 交了一起重出。
 - 文件：src/art/tokens.js、src/art/kit.js、src/art/make/wick-troop.js、assets/params/unit.wick.{ru,us}.json；图 docs/play/draft/livery/c268_*
 - 怎么确认的：build、art-check（0 个错）、models-check 通过；三角形和材质不变；首次下载 1,621 → 1,640 KB（上限 2,048，其中 12 KB 是别人的代码）。没量帧时间，其余检查等整套统一跑。
 
