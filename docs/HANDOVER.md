@@ -28,6 +28,9 @@
 
 ## 4. 怎么干活
 
+- **用户每条输入（聊天和审查页的点击都算）处理完，回复里写一句「规则：改了哪份 / 不用改」**（宏第 8 条；用户 12-30 追问过有没有遵守）。同一类意见第一次听到就写进规则，不等第二次。
+- 值班室的 token 数每件活结束时更新一次，不实时算（用户 12-30）；页面要显示有几件等用户审。
+
 - 一切测试、打包、浏览器、Blender 都排队：`node tools/heavy.mjs <命令>`；派 agent 前看 `--status`。
 - **整套检查**：清单 `.tmp/m14/full/list`（43 段，就是原来的 37 项，门户和教学拆开了），`xargs -P 8 -L 1 bash .tmp/m14/one.sh < .tmp/m14/full/list`，结果在同目录 `*.txt`。
 - 每攒 3 件通过的：合并、跑整套、更新测试版 `node tools/heavy.mjs node tools/release.mjs <提交> --lab`。用户用的链接固定：`docs/test/portal.html`。
