@@ -6,7 +6,7 @@
 header{position:sticky;top:0;z-index:2;background:var(--ink);border-bottom:2px solid var(--orange);padding:12px 24px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}h1{font:600 26px/1.2 var(--serif)}#left{color:var(--amber);font-size:17px}
 #dots{display:flex;flex-wrap:wrap;gap:5px;margin-left:auto}#dots a{min-width:32px;height:32px;line-height:30px;text-align:center;border:1px solid var(--soft);color:var(--bone);text-decoration:none;font-family:var(--cond)}#dots a.yes{background:var(--bone);color:#14171a;border-color:var(--bone)}#dots a:is(.fix,.rebuild,.three,.drop){background:var(--orange);color:#14100a;border-color:var(--orange)}
 main{max-width:1680px;margin:auto;padding:0 24px 60px}.intro{padding:16px 0 0;color:var(--soft)}
-section{padding:28px 0 30px;border-bottom:1px solid var(--line);scroll-margin-top:70px}h2{font:600 28px/1.3 var(--serif)}h2 b{font-family:var(--cond);color:var(--orange);margin-right:12px}.state{color:var(--amber)}.what{max-width:60em;margin:4px 0}.note{max-width:60em;color:var(--soft)}
+section{padding:28px 0 30px;border-bottom:1px solid var(--line);scroll-margin-top:70px}h2{font:600 28px/1.3 var(--serif)}h2 b{font-family:var(--cond);color:var(--orange);margin-right:12px}.state{color:var(--amber)}.what{max-width:60em;margin:4px 0;white-space:pre-line}.note{max-width:60em;color:var(--soft)}
 figure{margin:14px 0 0}figcaption{color:var(--soft);margin-bottom:4px}img{display:block;max-width:100%;max-height:86vh;background:#000;cursor:zoom-in}
 .ask{margin-top:16px;background:var(--room);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}.ask textarea{flex:1 1 340px;min-height:52px;background:var(--ink);border:1px solid #59616a;padding:8px 10px;resize:vertical}
 .ask button{border:2px solid var(--bone);background:none;padding:10px 26px;min-height:52px;cursor:pointer;font-weight:700}.ask button.no{border-color:var(--orange);color:var(--amber)}.ask button[aria-pressed=true]{background:var(--bone);color:#14171a}.ask button.no[aria-pressed=true]{background:var(--orange);color:#14100a}
@@ -23,7 +23,7 @@ const $=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.app
 big.onclick=()=>big.close();
 function mark(){const d=I.filter(i=>V[i.id]).length;document.getElementById('left').textContent=d===I.length?'全部看完了，可以去睡了':`看了 ${d} 件，还剩 ${I.length-d} 件`;I.forEach((i,n)=>{document.getElementById('d'+n).className=V[i.id]?.say??''})}
 const WRONG=['太暗','太亮','太红','颜色不对','光不对','像玩具','造型不对','太简单','太乱','看不清','气势不够','不像第九日'],LIKE=['我给的母版图','EVA','终结者','生化危机','Dust Front','战锤 40k'];
-const ways=i=>[['yes','同意'],['fix','方向对，再改一版'],['rebuild',i.model?'推倒，照参考用 Blender 重建':'推倒，照参考重做'],['three','换方向，先出三个小样'],['drop','完全舍弃，退回改前']];
+const ways=i=>i.word?[['yes','按推荐'],['fix','不同意，我写意见']]:[['yes','同意'],['fix','方向对，再改一版'],['rebuild',i.model?'推倒，照参考用 Blender 重建':'推倒，照参考重做'],['three','换方向，先出三个小样'],['drop','完全舍弃，退回改前']];
 function card(i,n){
   const saved=V[i.id],W=ways(i),wrong=new Set(saved?.wrong),like=new Set(saved?.like),said=$('div',{className:'said'});said.setAttribute('role','status');
   const box=$('textarea',{placeholder:'想补一句就写在这里，写完自动存（可以不写）',value:localStorage['rv-'+i.id]??saved?.text??''});box.setAttribute('aria-label',i.title+'：意见');
@@ -33,12 +33,12 @@ function card(i,n){
   const show=()=>{const v=V[i.id];go.forEach((b,k)=>b.setAttribute('aria-pressed',v?.say===W[k][0]));said.className='said';said.textContent=v?'已存：'+[W.find(w=>w[0]===v.say)[1],v.wrong?.length?'不对的：'+v.wrong.join('、'):'',v.like?.length?'照着：'+v.like.join('、'):'',v.text].filter(Boolean).join('；'):''};
   let line=Promise.resolve();
   const send=say=>line=line.then(async()=>{const text=box.value.trim();
-    if(say==='fix'&&!text&&!wrong.size){said.className='said bad';said.textContent='勾一个「哪里不对」，或者写一句，再点「再改一版」。';return}
+    if(say==='fix'&&!text&&!wrong.size){said.className='said bad';said.textContent=i.word?'先在下面写一句你想要什么，再点「不同意」。':'勾一个「哪里不对」，或者写一句，再点「再改一版」。';return}
     try{const r=await fetch('/vote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:i.id,say,text,wrong:[...wrong],like:[...like]})});if(!r.ok)throw 0;V[i.id]=await r.json();if(box.value.trim()===text)delete localStorage['rv-'+i.id];show();mark()}catch{said.className='said bad';said.textContent='没存上：值班室没开着。你写的字还在，稍后再点一次。'}});
   box.oninput=()=>{localStorage['rv-'+i.id]=box.value};box.onchange=()=>{V[i.id]?send(V[i.id].say):hint()};show();if(!V[i.id]&&box.value)hint();
   const row=(name,...k)=>$('div',{className:'row'},$('span',{textContent:name}),...k);
   return $('section',{id:'i'+n},$('h2',{},$('b',{textContent:n+1}),i.title),$('p',{className:'what',textContent:i.what}),$('p',{className:'state',textContent:'现在：'+i.state}),i.note?$('p',{className:'note',textContent:'要知道的：'+i.note}):'',
-    ...i.pics.map(p=>{const m=$('img',{src:src(p.f),alt:p.cap,loading:n<2?'eager':'lazy'});m.onclick=()=>{big.firstChild.src=m.src;big.firstChild.alt=p.cap;big.showModal()};return $('figure',{},$('figcaption',{textContent:p.cap}),m)}),$('div',{className:'ask'},row('怎么处理',...go),row('哪里不对',...chips(WRONG,wrong)),row('照谁做',...chips(LIKE,like)),box,said))}
+    ...i.pics.map(p=>{const m=$('img',{src:src(p.f),alt:p.cap,loading:n<2?'eager':'lazy'});m.onclick=()=>{big.firstChild.src=m.src;big.firstChild.alt=p.cap;big.showModal()};return $('figure',{},$('figcaption',{textContent:p.cap}),m)}),$('div',{className:'ask'},row('怎么处理',...go),...(i.word?[]:[row('哪里不对',...chips(WRONG,wrong)),row('照谁做',...chips(LIKE,like))]),box,said))}
 // Whatever has an answer when the page opens is put away at the bottom. New pictures for an item get a "since" in review.json: an older answer no longer counts and the item comes back up.
 fetch('/review.json').then(r=>r.json()).then(j=>{V=j.votes;for(const i of j.items)if(i.since&&V[i.id]&&V[i.id].at<i.since)delete V[i.id];
   const all=j.items,wait=all.filter(i=>['fix','rebuild','three'].includes(V[i.id]?.say)),done=all.filter(i=>['yes','drop'].includes(V[i.id]?.say));I=all.filter(i=>!V[i.id]);let n=I.length;

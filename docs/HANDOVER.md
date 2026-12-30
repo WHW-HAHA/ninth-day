@@ -20,7 +20,7 @@
 1. `CLAUDE.md`（自动加载；第一节是用户的宏，一字不改搬过来的）
 2. 本文件
 3. `docs/design/REVIEW.md`（验收单）
-4. `docs/PENDING.md`（等用户点头的事；每次回复用户，末尾都要列）
+4. `docs/PENDING.md`（等用户点头的事；都放进审查页，聊天里只说还剩几件）
 5. `docs/for-review/STATUS.md`（做到哪了）
 
 ## 2. 东西都在哪
