@@ -9,7 +9,10 @@
 用户在审查页同意五件（91、弹药、游戏五种车、残血红、五件精细装甲），直升机要减薄或加大旋翼。
 - C-243 直升机白模（Fable）：占 `src/portal/make/owl_v8.py`
 - C-244 精细士兵精做（Opus）：占 `src/portal/make/wick.py`
-- 等用户点：86 三型车、88 战机、92 奔袭者、66 封面
+- C-245 欧洲型、C-246 美洲型地面车白模重做（Fable）：占 `types_eu_v3.py`、`types_us_v3.py`
+- C-247 欧洲（卡-52）、美洲（AH-64）直升机白模：等 C-243 交了接着派
+- C-248 奔袭者照终结者重做（Fable）：占 `horde/runner_v2.py`；C-249 收装甲墙和闸门照片（Sonnet）
+- 下一个 CHANGELOG 编号 C-250。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 
