@@ -112,7 +112,7 @@
 - 图：docs/play/draft/horde-armour/c279_v1_gray-before-after-fine.jpg
 
 ### C-273 奔袭者换成「扑」的新造型（游戏低面数版）
-- 时间：2026-12-30 12:02　谁做的：Opus agent　状态：主会话看过图，待用户审
+- 时间：2026-12-30 12:02　谁做的：Opus agent　状态：已验收（用户 12-30 同意）
 - 改了：前倾约 54 度、头夹在两肩间、一爪探前一爪举在头边、头发往后飘；中弹从前扑直接倒，不再先站直。普通丧尸逐像素不变，碰撞、速度、数值没动
 - 数字：三角形（92/33/22/14）和批次不变；下载 +885 字节（gzip）
 - 文件：src/game/walker.js、src/lab/items.js、specs/creatures/horde-v1.md
