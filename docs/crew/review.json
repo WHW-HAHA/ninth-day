@@ -1,9 +1,17 @@
 [
   {
     "id": "cover",
-    "title": "主页封面大图（第二版）",
+    "title": "主页封面大图（已接进主页）",
     "what": "黄昏的东京外墙：08 号闸门、车队、远处的东京塔和雪山，墙外是尸潮和方碑。第一版太黑，照你给的母版重打了光。",
     "pics": [
+      {
+        "f": "docs/play/draft/cover/cover-hook-v1-pc-1920.png",
+        "cap": "电脑上真实的页面"
+      },
+      {
+        "f": "docs/play/draft/cover/cover-hook-v1-phone-390.png",
+        "cap": "手机竖屏"
+      },
       {
         "f": "docs/play/draft/cover/cover-v2-title-wide-1920.png",
         "cap": "叠上标题的样子"
@@ -17,7 +25,7 @@
         "cap": "左第一版，右第二版"
       }
     ],
-    "state": "美术评审通过，正在接进主页；你不同意就退回原样",
+    "state": "美术评审通过，已接进主页；不同意可以单独退回",
     "note": "墙面还很干净，没有母版上的弹孔和污渍。",
     "pend": "66",
     "model": true

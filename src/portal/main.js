@@ -86,9 +86,18 @@ function explain(kind) {
 }
 
 // ---------------------------------------------------------------- opening, sign-on, arsenal, archive
+/** The cover behind the last screen of the opening (portal-v1.md 2.1): one file for each device, chosen once. It is asked for after the page has loaded, while the four lines run; until it is there, or if it never comes, the same words stand on black. */
+let cover = null; const upright = window.matchMedia('(orientation: portrait)');
+function picture() {
+  if (cover) return cover; const big = !window.matchMedia('(pointer: coarse)').matches && innerWidth * devicePixelRatio > 2000, img = h('img', { alt: '', fetchpriority: 'low' }), box = cover = h('div', { class: 'cover' + (upright.matches ? ' tall' : ''), 'aria-hidden': 'true' }, img);
+  img.src = `assets/cover-v2-${upright.matches ? 'tall-1080x1620' : big ? 'wide-2560' : 'wide-1920'}.webp`; img.decode().then(() => { box.dataset.here = '1'; uncover(); }, () => { box.remove(); if (cover === box) cover = null; }); return box;
+}
+/** Fades it in once it is both decoded and on the page. Built again with the class already on (another language), it simply stands there. */
+function uncover() { if (cover?.dataset.here && cover.isConnected) { void cover.offsetWidth; cover.classList.add('on'); } }
+const later = f => (document.readyState === 'complete' ? f() : addEventListener('load', () => setTimeout(f), { once: true }));
 function intro() {
-  const last = opening >= T.intro.lines.length, next = () => showLine(opening + 1), way = keep('ls.intro') ? button('pick big', () => go('globe'), T.intro.enter) : [toBlock('pick big', T.train.go), h('p', { class: 'after' }, T.train.line), button('look', () => { keep('ls.intro', '1'); go('globe'); }, T.intro.look)];      // the first time (GD-026) the way on is into Block 8, with nothing to fill in; the portal is one quiet line under it, and whoever takes either is not asked again
-  return h('section', { id: 'intro', class: 'screen' + (last ? ' last' : ''), onclick: last ? undefined : next }, last ? h('div', { class: 'name' }, h('h1', { class: 'zh' }, T.title), h('p', { class: 'zh' }, T.sub), way)
+  const last = opening >= T.intro.lines.length, next = () => showLine(opening + 1), way = keep('ls.intro') ? h('div', { class: 'ways' }, button('pick big', () => go('globe'), T.intro.enter)) : [h('div', { class: 'ways' }, toBlock('pick big', T.train.go), button('look', () => { keep('ls.intro', '1'); go('globe'); }, T.intro.look)), h('p', { class: 'after' }, T.train.line)]; if (!last) { cover?.classList.remove('on'); later(picture); }      // the first time (GD-026) the way on is into Block 8, with nothing to fill in; the portal is one quiet line beside it, and whoever takes either is not asked again
+  return h('section', { id: 'intro', class: 'screen' + (last ? ' last' : ''), onclick: last ? undefined : next }, last ? [picture(), h('div', { class: 'code en' }, T.intro.code), languages(), h('div', { class: 'name' }, h('h1', { class: 'zh' }, T.title), en(T.latin, 'latin'), h('p', { class: 'zh' }, T.sub), h('div', { class: 'night en' }, T.day(war.day).join(' ').trim()), way)]
     : [h('div', { class: 'code en' }, T.intro.code), h('div', { class: 'say' }, h('div', { class: 'line' }, T.intro.lines[opening]), lang === 'zh' ? h('div', { class: 'gloss en' }, INTRO_EN[opening].replace(/\n/g, ' ')) : null), h('button', { type: 'button', class: 'skip en', onclick: e => { e.stopPropagation(); showLine(99); } }, T.intro.skip), h('div', { class: 'prog', 'aria-hidden': 'true' }, T.intro.lines.map((_, i) => h('i', { class: i <= opening ? 'on' : '' })))]);
 }
 function showLine(n) { opening = Math.min(n, T.intro.lines.length); clearTimeout(openTimer); if (opening < T.intro.lines.length && !time.held) openTimer = setTimeout(() => screen === 'intro' && showLine(opening + 1), LINE_MS); show(); }
@@ -125,7 +134,7 @@ const SCREENS = { intro, login, globe: home, arsenal: room('arsenal'), foes: roo
 /** Builds the current screen again. still: keep the scroll position and skip the fade (the same screen, something on it changed). */
 function show(still = false) {
   const top = still ? page.querySelector('.scroll')?.scrollTop ?? 0 : 0; explain(null); for (const k in $) delete $[k]; const next = SCREENS[screen](); if (!still && screen !== 'intro') next.classList.add('fresh');
-  if (screen !== 'arsenal' && screen !== 'foes') globalThis.LSDOSSIER?.leave(); labels.hidden = screen !== 'globe'; document.body.dataset.screen = screen; page.replaceChildren(next); if (screen === 'globe') { page.append(labels); shownWar = ''; refresh(); pickView(); } else if (top) next.querySelector('.scroll').scrollTop = top; lampsNow(); if (screen === 'globe') { measure(); if (time.held) paint(true); } wake();
+  if (screen !== 'arsenal' && screen !== 'foes') globalThis.LSDOSSIER?.leave(); labels.hidden = screen !== 'globe'; document.body.dataset.screen = screen; page.replaceChildren(next); if (screen === 'globe') { page.append(labels); shownWar = ''; refresh(); pickView(); } else if (top) next.querySelector('.scroll').scrollTop = top; lampsNow(); uncover(); if (screen === 'globe') { measure(); if (time.held) paint(true); } wake();
 }
 function go(to) { if (!SCREENS[to]) return; screen = to; clearTimeout(openTimer); if (to !== 'globe') { city = null; globe.choose(null); } if (to === 'intro') showLine(opening); else show(); }
 function choose(id) { if (screen !== 'globe') return; city = id && CITIES.some(c => c.id === id) ? id : null; explain(null); globe.choose(city); globe.war(war); pickView(); measure(); if (time.held) paint(true); }
