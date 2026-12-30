@@ -7,10 +7,10 @@
 **只管 12-30 这一天**（用户：「今天我来审核 agent 只工作」）：不派评审 agent。交付由主会话按验收单看图、跑检查，明显坏的先修，然后直接放进审查页请用户审；用户在场，小样等用户点头再精做。明天起恢复三位评审。
 
 用户在审查页同意五件（91、弹药、游戏五种车、残血红、五件精细装甲），直升机要减薄或加大旋翼。
-- C-243 直升机白模（Fable）：占 `src/portal/make/owl_v8.py`
+- 改 `tools/crew/review.html` 后必跑 `node .tmp/crew/peek.mjs`，看真页面开得出来再提交
 - C-244 精细士兵精做（Opus）：占 `src/portal/make/wick.py`
 - C-245 欧洲型、C-246 美洲型地面车白模重做（Fable）：占 `types_eu_v3.py`、`types_us_v3.py`
-- C-247 欧洲（卡-52）、美洲（AH-64）直升机白模：等 C-243 交了接着派
+- C-247 欧洲（卡-52）、美洲（AH-64）直升机白模（Fable）：占 `owl_types_v3.py`；C-243 已交，等用户在审查页选（93）
 - C-248 奔袭者照终结者重做（Fable）：占 `horde/runner_v2.py`；C-249 收装甲墙和闸门照片（Sonnet）
 - 下一个 CHANGELOG 编号 C-250。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
