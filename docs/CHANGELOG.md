@@ -85,6 +85,14 @@
 
 ## 记录
 
+### 2026-12-30 · C-310 三只普通行尸精细版（待审，没接页面）
+
+瘦高、宽肩厚背、胖三只重做，每只 1.17 到 1.32 万个三角形，另有 1,500 个的减面版给后排；身高改回真人。新文件 `src/portal/make/horde/{husk_v2,clay,export_husk}.py`。漏面检查和平板测帧没做。报告 `docs/for-review/findings/2026-12-30-make-c310-husks-v1.md`。
+
+### 2026-12-30 · C-316 三个联邦的武器差异和军械页
+
+差异集中在 `src/shared/federations.js`，规则和画面都经 `unitOf()` 取数；军械页改成三家对比条，加定位、18 件介绍和「试验中」标签。对局开关 `FED.live` 仍关：开着时 sim-test 有 22 项待处理，联网一致性待测。报告 `docs/for-review/findings/2026-12-30-make-c316-federations-v1.md`。
+
 ### 2026-12-30 · C-317 单件靶场（常备工具）
 
 `node tools/range-test.mjs`：18 件装备各打尸群、巨汉、跑 300 米放技能，`--expect` 查三家排名。测试空间加「靶场」页和录像模式（`lab.html?range=anvil.cn&foe=brute&n=3&film=1`）。旧技能 3 件、新技能 2 件排名不对，都是清尸群欧洲快过亚洲。报告 `docs/for-review/findings/2026-12-30-make-c317-range-v1.md`。
