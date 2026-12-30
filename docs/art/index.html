@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>末街 · 素材台</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>第九日 · 素材台</title>
 <style>
 :root{--bg:#0e1114;--panel:#171b20;--line:#2a3138;--ink:#e9edf0;--dim:#9aa6b1;--amber:#ffb25a;--cyan:#39cdea;--red:#ff6a58;--ok:#8fd18a}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr}
@@ -16,7 +16,7 @@ aside{border-left:1px solid var(--line);overflow:auto;padding:16px 18px 40px}asi
 .strip{display:flex;flex-wrap:wrap;gap:4px}.strip span{width:88px;font-size:11px;color:var(--dim);line-height:1.3}.strip i{display:block;height:30px;border-radius:4px;border:1px solid #fff2;margin-bottom:3px}.row{position:relative;max-width:1500px}.row img{width:100%;display:block;border-radius:8px}.row b{position:absolute;bottom:4%;transform:translateX(-50%);font-weight:400;font-size:13px;color:#10151a;white-space:nowrap}
 @media(max-width:900px){.one{grid-template-columns:1fr;grid-template-rows:55vh auto;height:auto}main.full{overflow:auto}aside{border-left:0}}
 </style></head><body>
-<header><h1>末街 · 素材台</h1><nav id="nav"></nav><span id="srv"></span></header><main id="m"></main>
+<header><h1>第九日 · 素材台</h1><nav id="nav"></nav><span id="srv"></span></header><main id="m"></main>
 <script src="data.js"></script><script>
 const $=(s,e=document)=>e.querySelector(s),D=window.ART,M=$('#m'),STATE={draft:'在做',review:'等看图',accepted:'已验收'},byId=Object.fromEntries(D.assets.map(a=>[a.id,a])),hexes=Object.assign({},...D.tokens.map(g=>Object.fromEntries(g.of.map(t=>[t.n,t.hex])))),fmt=n=>n==null?'—':n.toLocaleString('en-US'),kb=n=>n==null?'—':(n/1024).toFixed(1)+' KB',esc=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 const NAV=[['','总览'],['row','剪影排队'],['tokens','颜色表'],['fx','特效'],['sound','声音']],local=location.protocol.startsWith('http');let served=false,view=null;

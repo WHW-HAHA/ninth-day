@@ -14,7 +14,7 @@ export function createPerf(get) {
   /** Everything on the panel plus the machine, as plain text. */
   function report() {
     const g = get(); let gpu = ''; try { const gl = document.createElement('canvas').getContext('webgl2'), e = gl.getExtension('WEBGL_debug_renderer_info'); gpu = gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER); gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* not told */ }
-    return ['Last Street', location.search, text(), `window ${innerWidth}x${innerHeight} @${devicePixelRatio} screen ${screen.width}x${screen.height}`, `load ${JSON.stringify(g.load)}`, `cores ${navigator.hardwareConcurrency ?? '?'} touch ${navigator.maxTouchPoints} gpu ${gpu}`, navigator.userAgent].join('\n');
+    return ['THE NINTH DAY', location.search, text(), `window ${innerWidth}x${innerHeight} @${devicePixelRatio} screen ${screen.width}x${screen.height}`, `load ${JSON.stringify(g.load)}`, `cores ${navigator.hardwareConcurrency ?? '?'} touch ${navigator.maxTouchPoints} gpu ${gpu}`, navigator.userAgent].join('\n');
   }
   // Over plain http in the home network a page has no clipboard interface, so the old way has to do; failing that, the text is put up to be copied by hand.
   btn.addEventListener('click', async () => {

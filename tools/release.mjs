@@ -37,7 +37,7 @@ try {
   if (/\bDATA = '[^']/.test(readFileSync(`${play}/index.html`, 'utf8'))) { cities = await cityPack(tree); cities.write(`${stage}/assets`); }
   await Promise.all([bundle('src/game/main.js', 'game.js', cities?.split), ...(readFileSync(`${play}/index.html`, 'utf8').includes('src="net.js"') ? [bundle('src/net/client.js', 'net.js')] : []), ...(lab ? [bundle('src/lab/lab.js', 'lab.js', cities?.split)] : [])]);
   cpSync(`${play}/index.html`, `${stage}/index.html`);      // net.js above: only for commits before C-168, whose page asks for it
-  if (lab) { const page = readFileSync(`${stage}/index.html`, 'utf8'), tag = '<script src="game.js"></script>'; if (!page.includes(tag)) throw new Error('index.html: no game.js tag'); writeFileSync(`${stage}/lab.html`, page.replace(tag, '<script src="lab.js"></script>' + tag).replace(/<title>[^<]*<\/title>/, '<title>末街 · 测试空间</title>')); }
+  if (lab) { const page = readFileSync(`${stage}/index.html`, 'utf8'), tag = '<script src="game.js"></script>'; if (!page.includes(tag)) throw new Error('index.html: no game.js tag'); writeFileSync(`${stage}/lab.html`, page.replace(tag, '<script src="lab.js"></script>' + tag).replace(/<title>[^<]*<\/title>/, '<title>第九日 · 测试空间</title>')); }
 } catch (e) { stop(`not released: ${why(e)}`); }
 // the portal and the works build in their own processes while the game is being checked
 const built = Object.fromEntries(pages.map(p => [p.page, (async () => {

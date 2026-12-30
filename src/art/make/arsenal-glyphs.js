@@ -1,4 +1,4 @@
-// 末街 · 军械体系的标记字形（大字车号用）。由 tools/arsenal-glyphs.py 从字体轮廓生成，不要手改；做法和许可见 src/portal/FONTS.md。
+// 第九日 · 军械体系的标记字形（大字车号用）。由 tools/arsenal-glyphs.py 从字体轮廓生成，不要手改；做法和许可见 src/portal/FONTS.md。
 // 汉字：思源宋体 Noto Serif SC 字重 900，横画加粗 11‰（刷在车顶上、十几个像素高也要读得出）；数字：Barlow Condensed Bold。都是 SIL OFL 1.1。
 // 一个字 = [字宽, [轮廓…]]，轮廓是 x,y 交替的整数，单位是字身的千分之一，y 向上，基线在 0。顺时针的是笔画，逆时针的是笔画里的洞。
 export const GLYPHS = {

@@ -33,7 +33,7 @@ import { CALLS } from '../sim/index.js';
 import { createAudio } from './audio.js';
 import { LocalSession, openSession, lessonFor } from './session.js';
 import { tickModels } from './models.js';
-import { T, ZH } from './text.js';
+import { T, TIMES, ZH } from './text.js';
 import { DAY, SUN } from './day.js';
 import { shadowArea } from './shadow-area.js';
 import { MOBILE } from './device.js';
@@ -242,7 +242,7 @@ const setBody = c => { document.body.className = c + (DAY ? ' daylight' : ''); }
 /** Night or day. The two looks share no materials, so the page starts over; everything typed so far is kept. */
 function timeSwitch() {
   const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window: the address carries it */ } };
-  for (const k of ['night', 'day']) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: T.time[k] }), on = (k === 'day') === DAY; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on); $('time').append(b);
+  for (const k of ['night', 'day']) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: T.time[TIMES[k]] }), on = (k === 'day') === DAY; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on); $('time').append(b);
     b.onclick = () => { save('ls.time', k); if (on) return; save('ls.name', $('nick').value.trim()); const q = new URLSearchParams(location.search); q.set('time', k); location.search = q.toString(); }; }
 }
 async function boot() {

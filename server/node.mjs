@@ -73,5 +73,5 @@ export async function serve({ port = 8080, host = '0.0.0.0', root = PLAY, maxRoo
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const e = process.env, s = await serve({ port: +(e.PORT ?? 8080), host: e.HOST ?? '0.0.0.0', maxRooms: +(e.MAX_ROOMS ?? 20), ipCap: +(e.IP_CAP ?? 8), trustProxy: e.TRUST_PROXY === '1', warm: true });
-  console.log(`Last Street on http://localhost:${s.port}/   (stats at /stats)`); for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => s.close().then(() => process.exit(0)));
+  console.log(`THE NINTH DAY on http://localhost:${s.port}/   (stats at /stats)`); for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => s.close().then(() => process.exit(0)));
 }

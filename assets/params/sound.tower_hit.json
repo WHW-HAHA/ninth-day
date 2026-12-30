@@ -1,6 +1,6 @@
 {
   "id": "tower_hit",
-  "name": "Boss 砸灯塔",
+  "name": "Boss 砸中枢",
   "group": "爆炸和倒塌",
   "note": "整座铁塔像钟一样被撞响。全场都要听见。",
   "version": 1,

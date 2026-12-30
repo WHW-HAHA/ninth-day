@@ -185,4 +185,4 @@ function info() {
 window.__bench = n => { const g = renderer.getContext(), q = new Uint8Array(4), t = () => { g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); return performance.now(); }; for (let i = 0; i < 5; i++) draw(); const a = t(); for (let i = 0; i < n; i++) draw(); return (t() - a) / n; };
 addEventListener('resize', () => location.reload());
 const bar = document.getElementById('bar');
-if (bar && Q.get('ui') !== '0') bar.innerHTML = [['pano', '全景'], ['gate', '北门'], ['tower', '灯塔广场']].map(([k, n]) => `<a class="${k === VKEY ? 'on' : ''}" href="?view=${k}">${n}</a>`).join('') + '<a style="pointer-events:none">拖动旋转 · 滚轮缩放</a>';
+if (bar && Q.get('ui') !== '0') bar.innerHTML = [['pano', '全景'], ['gate', '北门'], ['tower', '中枢广场']].map(([k, n]) => `<a class="${k === VKEY ? 'on' : ''}" href="?view=${k}">${n}</a>`).join('') + '<a style="pointer-events:none">拖动旋转 · 滚轮缩放</a>';

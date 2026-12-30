@@ -101,7 +101,7 @@ export function* blockSteps(scene, { createCars, addTiles, zoneCirc, groundY }) 
   }
   // 关口两侧山墙上的黑底门牌
   for (const w of city.walls) if (w.h > 3) { const q = L.buildings.find(o => o.x0 < w.x && o.x1 > w.x && o.z0 < w.z && o.z1 + 1 > w.z), W = min((q ? q.x1 - q.x0 : 16) * 0.6, 11), at = e => [w.x, w.y, (q?.z1 ?? w.z) + 0.55 + e], o = { ...onWall(0, 1), layer: LAYER.wall }; mk.bar(at(0), W, W * 0.3, { ...o, tint: INK, wear: 0.05 }).text(GATE[w.gate.side] + '闸-' + p2(w.gate.id), at(0.08), { ...o, h: W * 0.19, wear: 0.2 }); }
-  mk.ring('灯亮着的地方是我们的 灯在城在 我守这条街 点灯守街活到天亮 ', [T.x, 0.23, T.z], 20.4, { h: 2.6, gap: 1.4, start: Math.PI * 1.5, layer: LAYER.road, wear: 0.35 });
+  mk.ring('灯亮着的地方是我们的 中枢 08 灯亮着的地方是我们的 中枢 08 ', [T.x, 0.23, T.z], 20.4, { h: 2.6, gap: 1.4, start: Math.PI * 1.5, layer: LAYER.road, wear: 0.35 });
   if (!ND1) for (const [x, z, side] of L.BLOCKED) { const s = Math.sign(side ? x : z) * -1; mk.hazard(side ? [x + s * 5.4, 0.06, z] : [x, 0.06, z + s * 5.4], 17, 1.3, 1.1, { ...flatTo(side ? 1 : 0, side ? 0 : 1), layer: LAYER.road, tint: K.hazard, wear: 0.25 }); }      // 封死的路口：集装箱前面一道斜纹
   for (const z of L.zones) { const [x, zz] = z.relay, sx = x > (z.rect[0] + z.rect[2]) / 2 ? -1 : 1, at = [x + sx * 3.6, groundY(x, zz) + 0.04, zz]; mk.text(p2(z.id + 1), at, { ...flatN, h: 1.9, num: 1, wear: 0.2 }).frame(at, 4.2, 2.9, 0.16, { ...flatN, wear: 0.2 }); }
   { const { x, z, r } = L.helipad, y = 0.3; mk.text('H', [x, y, z], { ...flatN, h: r * 0.9, num: 1, wear: 0.25 }).frame([x, y, z], r * 1.3, r * 1.3, 0.4, { ...flatN, tint: K.hazard, wear: 0.25 }); }

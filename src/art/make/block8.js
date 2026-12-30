@@ -158,7 +158,7 @@ export function block8Marks(marks, L, city, groundY = () => 0) {
     for (const m of [50, 100, 150]) { const Fm = m > 50 ? { ...F, layer: LAYER.roof } : F; marks.bar(at(m), g.half * 2 - 0.6, 0.7, { ...Fm, wear: 0.5 }).text(String(m), at(m - 4), { ...Fm, h: 5, num: 1, wear: 0.5 }); }   // 100、150 在灯照不到的地方，用屋顶那一层的微光，夜里隐约看得见
   }
   for (const w of city.walls) if (w.h > 3) { const l = Math.hypot(1, w.slope); marks.text(w.s < 0 ? SIDE[w.gate.side] : String(w.gate.id), [w.x, w.y, w.z], { right: [1, 0, 0], up: [0, 1 / l, -w.slope / l], n: [0, w.slope / l, 1 / l], h: w.h, num: w.s < 0 ? 0 : 1, layer: LAYER.wall, wear: 0.35 }); }
-  marks.ring('灯亮着的地方是我们的 灯在城在 我守这条街 点灯守街活到天亮 ', [T.x, Y + 0.19, T.z], 20.4, { h: 3.2, gap: 0.86, start: PI * 1.5, layer: LAYER.road, wear: 0.3 });
+  marks.ring('灯亮着的地方是我们的 中枢 08 灯亮着的地方是我们的 中枢 08 ', [T.x, Y + 0.19, T.z], 20.4, { h: 3.2, gap: 0.86, start: PI * 1.5, layer: LAYER.road, wear: 0.3 });
   const top = new Map(); for (const r of city.roofs) { const o = top.get(r.zone); if (!o || r.w * r.d > o.w * o.d) top.set(r.zone, r); }                  // 屋面够大的才写号；每个街坊最大的那个屋面一定写
   for (const r of city.roofs) if (top.get(r.zone) === r) marks.text(two(r.zone + 1), [r.num.x, r.y + 0.04, r.num.z], { ...flat(0), h: r.num.h, num: 1, track: 0.02, layer: LAYER.roof, wear: 0.45 });
   for (const z of L.zones) { const [x, zz] = z.relay, sx = x > (z.rect[0] + z.rect[2]) / 2 ? -1 : 1, P = [x + sx * 3.6, groundY(x, zz) + 0.03, zz]; marks.text(two(z.id + 1), P, { ...flat(0), h: 1.9, num: 1, layer: LAYER.road, wear: 0.2 }).frame(P, 4.2, 2.9, 0.16, { ...flat(0), layer: LAYER.road, wear: 0.2 }); }
