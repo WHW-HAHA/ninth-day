@@ -1,5 +1,102 @@
 [
   {
+    "id": "sound-c278",
+    "title": "背景音效：听一听，选一个方向",
+    "what": "一共 9 个场景，每个都有甲、乙两版，另外各有一段「一整局」。甲只有环境声：风、机器、远炮、尸潮。乙是同样的环境，下面垫一条很低的长音，局势越紧它越紧。先听最上面两段「一整局」最快。",
+    "pics": [
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_match.m4a",
+        "cap": "甲 · 一整局，92 秒，带枪声和警报"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_match.m4a",
+        "cap": "乙 · 一整局，92 秒，带枪声和警报"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_home.m4a",
+        "cap": "甲 · 主页"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_home.m4a",
+        "cap": "乙 · 主页"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_works.m4a",
+        "cap": "甲 · 产线页"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_works.m4a",
+        "cap": "乙 · 产线页"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_muster.m4a",
+        "cap": "甲 · 集结"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_muster.m4a",
+        "cap": "乙 · 集结"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_assault.m4a",
+        "cap": "甲 · 尸潮来袭"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_assault.m4a",
+        "cap": "乙 · 尸潮来袭"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_lull.m4a",
+        "cap": "甲 · 两波之间"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_lull.m4a",
+        "cap": "乙 · 两波之间"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_critical.m4a",
+        "cap": "甲 · 中枢告急"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_critical.m4a",
+        "cap": "乙 · 中枢告急"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_boss.m4a",
+        "cap": "甲 · 首领现身"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_boss.m4a",
+        "cap": "乙 · 首领现身"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_dawn.m4a",
+        "cap": "甲 · 天亮"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_dawn.m4a",
+        "cap": "乙 · 天亮"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/a_lost.m4a",
+        "cap": "甲 · 失守"
+      },
+      {
+        "f": "docs/play/draft/sound/c278_v1/b_lost.m4a",
+        "cap": "乙 · 失守"
+      }
+    ],
+    "choices": [
+      "主页和游戏用乙，产线页用甲（推荐）",
+      "全部用甲",
+      "全部用乙"
+    ],
+    "state": "声音我听不见，只量过响度和接缝，好不好听由你定。推荐混用：游戏里枪声大，乙的低音能让人听出局势变了；产线页要挂很久，长音容易腻。",
+    "note": "哪一段不像、太吵或太闷，直接在下面写场景名和意见。",
+    "pend": "134",
+    "word": true,
+    "model": false
+  },
+  {
     "id": "family-c284",
     "title": "三个联邦的全家福：选一种排法",
     "what": "低清小样，先定怎么摆。甲：低机位一字排开，坦克当主角。乙：车队从闸口拐出来，小队站在灯圈里，直升机从墙顶掠过。欧洲摆了两种，亚洲和美洲各出了一张乙。",
