@@ -1,0 +1,11 @@
+{
+ "commit": "fea94bf",
+ "title": "Runner, fine front page version, waiting for the owner (C-254); front page check no longer measures a hovered button",
+ "released": "2026-12-30 11:19:41",
+ "pages": [
+  "index.html",
+  "portal.html",
+  "forge.html",
+  "lab.html"
+ ]
+}

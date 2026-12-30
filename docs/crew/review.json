@@ -1,5 +1,68 @@
 [
   {
+    "id": "alarm2",
+    "title": "作战室警报第二版：放疏、半透明",
+    "what": "照你说的改了：警告块从 74 块减到 20 块，只留顶上和两边，中间和下半屏全让开；红色从占画面四成多降到一成半。\n警告块半透明，底下的街道、楼和尸潮都看得见；字压在一小块实红上，看得清。\n图上从左到右三档，越往右越透。",
+    "pics": [
+      {
+        "f": "docs/play/draft/alarm/c261_v2_wave.mp4",
+        "cap": "尸潮来袭，中间那档（点播放，7 秒）"
+      },
+      {
+        "f": "docs/play/draft/alarm/c261_v2_gate.mp4",
+        "cap": "关口告急，中间那档（6 秒）"
+      },
+      {
+        "f": "docs/play/draft/alarm/c261_v2_opacity.jpg",
+        "cap": "三档透明度：上排夜里，中排白天，下排尸潮最密"
+      },
+      {
+        "f": "docs/play/draft/alarm/c261_v2_v1-vs-v2.jpg",
+        "cap": "上一版对这一版"
+      },
+      {
+        "f": "docs/play/draft/alarm/c261_v2_phone-side.jpg",
+        "cap": "手机上"
+      }
+    ],
+    "choices": [
+      "深一点（65%）",
+      "中间（45%）",
+      "最透（25%）"
+    ],
+    "state": "小样，还没进游戏",
+    "note": "推荐「中间」：深的那档夜里接近实心，最透的那档警告块几乎看不见了。\n你选了我就做进游戏，并且按上次的推荐：只在第一波、最后一波、首领现身、中枢告急、失守时这样全屏，其余只用顶上一条。不想这样就写一句。",
+    "pend": "108",
+    "model": false
+  },
+  {
+    "id": "us-herd-rain",
+    "title": "美洲型步兵车、火箭车（只看造型）",
+    "what": "照你同意的白模精做。\n步兵车：两侧六块厚侧裙加一排附加装甲，车头右半是深色百叶，炮塔带导弹箱，白斜条在车尾。\n火箭车：厚板驾驶室只开窄观察窗，后面八管发射箱外面套一圈深灰框架。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/herd-us-fine-vs-asia-night.jpg",
+        "cap": "步兵车。左：亚洲型；右：美洲型"
+      },
+      {
+        "f": "docs/play/draft/blender/rain-us-fine-vs-asia-night.jpg",
+        "cap": "火箭车。左：亚洲型；右：美洲型"
+      },
+      {
+        "f": "docs/play/draft/blender/herd-us-fine-vs-clay.jpg",
+        "cap": "步兵车：你同意的白模对精做"
+      },
+      {
+        "f": "docs/play/draft/blender/rain-us-fine-vs-clay.jpg",
+        "cap": "火箭车：你同意的白模对精做"
+      }
+    ],
+    "state": "精细版，颜色还没定",
+    "note": "推荐同意造型。颜色先不用管：图里是上一版的漆，你选了美洲的新底色，这两辆和直升机、吉普一起换。",
+    "pend": "114",
+    "model": true
+  },
+  {
     "id": "runner-fine",
     "title": "奔袭者 · 主页精细版",
     "what": "照你选的甲「扑」精做：头压低夹在两肩之间，一只爪探到最前，一只举在头边；手指一节一节分得清，头发往后飘，嘴张开。\n第一版太暗，看不清脸和手，我退回去重打了光。",
