@@ -5,7 +5,8 @@
 # 做四件事：
 #  1. 用 kit 的 flat 模式建一遍（圆件少分几段、履带少一层），小到看不见的倒角不做。
 #  2. 大面切到 CELL 米一格，每个角算一次环境遮挡（离得近的面和地面挡住多少天光），厚重感靠它：板缝、炮塔底、履带里是暗的。
-#  3. 从展厅的镜头（仰角 4 到 60 度，留了余量）怎么转都看不到的三角形扔掉：车底、板子背面、装甲里面。所以这个文件只能给军械页用，不能从下面看。
+#  3. 从展厅的镜头（仰角 4 到 60 度，留了余量）怎么转都看不到的三角形扔掉：车底、板子背面、装甲里面。看不看得见由显卡画出来数（sight.py，C-314），不抽样猜。所以这个文件只能给军械页用，不能从下面看。
+#     没删过的一份留在 .tmp/leak/full/，tools/leak-check.mjs 拿它当底查漏；日志里「源模型漏的件」要是空的（漆片除外）。只查不导：FINE_ONLY=full。
 #  4. 位置 0.5 毫米一格、法线两个字节，按字节分层再压缩（deflate），写成一个普通脚本：双击网页也能读，不用服务器。
 # 浮土、棱边磨亮不存成贴图，由网页的着色器按高度和「这个面是不是倒角」现算，数字和 kit.py 的材质同源（随文件带过去）。烟黑和铲刃的磨痕（k.stain）单独存几片。
 import base64
@@ -29,34 +30,36 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import kit as K  # noqa: E402
+import sight  # noqa: E402
 
 FORMAT = 1                      # 改了文件的排法就加一，fine.js 里的 FORMAT 一起改
 GRID = .0005                    # 位置的格子（米）
 CELL = .5                       # 遮挡按多密的点算（米）
+FEW = 60                        # 从三千多个方向看，一共露出不到这么多像素（一个像素 3 毫米）的三角形不留：平均每个方向不到一个像素，看不见，省一成
 REACH = 1.6                     # 多远以内的东西算遮挡（米）
 RAYS = 72
 TINY = {'skirt.lip', 'shoe', 'pad', 'clip', 'lamp.bar', 'eye', 'rail', 'port', 'bolt', 'bolts'}      # 这些件不倒角：倒角不到 3 毫米，屏幕上不到一个像素；裙板的上唇和裙板齐平，倒角会变成一条虚线
 
-# 个别模型要的不一样，写在这里（C-275）。reach：代替 REACH；cells：{件名: 代替 CELL}，又长又匀的件（桨叶、筒）不用切那么密；less：{件名: 留下几成三角形}，布的褶子这类放样出来的密网用；tiny：另外哪些件不倒角；bolts：螺栓头不做第二道棱（2 到 3 个像素大，看不出）；fine：模型自己给材质的浮土参数（模型文件的 META 里没写的）；look：判断看不看得见时，每隔多少米看一个点（C-295，不写就只看四个点：大板子只从一条缝里露出来时会被当成看不见，那里就漏了）；grid：代替 GRID（C-300）；calm：{件名}，遮挡和相邻的点匀两遍，减过面的布不会有硬边的暗三角（C-300）
+# 个别模型要的不一样，写在这里（C-275）。reach：代替 REACH；cells：{件名: 代替 CELL}，又长又匀的件（桨叶、筒）不用切那么密；less：{件名: 留下几成三角形}，布的褶子这类放样出来的密网用；tiny：另外哪些件不倒角；bolts：螺栓头不做第二道棱（2 到 3 个像素大，看不出）；fine：模型自己给材质的浮土参数（模型文件的 META 里没写的）；grid：代替 GRID（C-300）；calm：{件名}，遮挡和相邻的点匀两遍，减过面的布不会有硬边的暗三角（C-300）
 OWN = {
-    'anvil_cn_v6': {'look': .1, 'cells': {'ram.face': .2}},      # 铲面、侧墙、尾门上加了小件，遮挡算密一点，不然小件周围是一团黑
-    'rain_cn_v6': {'look': .1},
-    'herd_cn_v4': {'look': .1, 'cells': {'wall': .25, 'ramp': .2}},
-    'mule_cn_v5': {'look': .1},
+    'anvil_cn_v6': {'cells': {'ram.face': .2}},      # 铲面、侧墙、尾门上加了小件，遮挡算密一点，不然小件周围是一团黑
+    'rain_cn_v6': {},
+    'herd_cn_v4': {'cells': {'wall': .25, 'ramp': .2}},
+    'mule_cn_v5': {},
     'owl_eu': {'bolts': True, 'cells': {'blade': 1.2, 'blade.edge': 1.2, 'tube': 1, 'nacelle': .8, 'nacelle.core': 1.2, 'pod': .8}},
-    'wick': {'reach': .7, 'look': .02, 'cells': {'case': .2, 'case.lid': .2}, 'tiny': {'link', 'finger', 'palm', 'knuckle', 'pouch.flap', 'belt.tab', 'latch', 'case.buckle', 'roll.buckle', 'board.rib', 'mag.foot', 'slot', 'sole', 'sole.heel', 'elbow', 'belt.flap', 'yoke', 'mag.rib'},
-             'less': {'trouser': .17, 'sleeve': .17, 'jacket': .2, 'skirt': .25, 'collar': .35, 'gaiter': .4, 'number': .35, 'helmet': .6, 'helmet.rim': .5, 'helmet.band': .5, 'round': .5, 'duct': .5, 'knee.strap': .4, 'elbow.strap': .4, 'shoulder.strap': .4, 'boot.strap': .4, 'cuff.strap': .4,
-                      'boot.shaft': .4, 'cuff': .4, 'boot': .55, 'boot.toe': .4, 'canteen': .4, 'canteen.strap': .4, 'vest': .6, 'drum': .6, 'drum.lid': .6, 'belt': .4, 'roll.edge': .4, 'helm.lamp.ring': .5, 'pack.strap': .6},
+    'wick': {'reach': .7, 'cells': {'case': .2, 'case.lid': .2}, 'tiny': {'link', 'finger', 'palm', 'knuckle', 'pouch.flap', 'belt.tab', 'latch', 'case.buckle', 'roll.buckle', 'board.rib', 'mag.foot', 'slot', 'sole', 'sole.heel', 'elbow', 'belt.flap', 'yoke', 'mag.rib'},
+             'less': {'trouser': .17, 'sleeve': .17, 'jacket': .2, 'skirt': .25, 'collar': .35, 'gaiter': .4, 'number': .35, 'helmet': .6, 'helmet.rim': .5, 'helmet.band': .5, 'round': .5, 'knee.strap': .4, 'elbow.strap': .4, 'shoulder.strap': .4, 'boot.strap': .4, 'cuff.strap': .4,
+                      'boot.shaft': .4, 'cuff': .4, 'boot': .55, 'boot.toe': .4, 'canteen': .4, 'canteen.strap': .4, 'vest': .6, 'drum': .6, 'drum.lid': .6, 'belt': .4, 'helm.lamp.ring': .5, 'pack.strap': .6},
              'fine': {'dust': (.03, .36), 'dust_k': .2}},      # 人比车小，遮挡只看近处；布褶、带子、靴子、弹链减面，脸、枪、背具的大形不动；浮土同 wick.py 的 skins()
 }
-OWN['anvil_us_v8'] = {'look': .1}                              # 美洲坦克（C-300）
-OWN['wick_types'] = {**OWN['wick'], 'look': .02, 'grid': .001, 'cells': {'case': .13, 'case.lid': .13}, 'less': {**OWN['wick']['less'], 'sole': .5, 'sole.heel': .5, 'round': .35, 'boot': .4}, 'calm': {'trouser', 'sleeve', 'jacket', 'skirt', 'collar', 'gaiter'}}      # 欧洲、美洲小队（C-300）：同一套造型换布料和护甲的颜色，减面照亚洲型，只有鞋和弹链再少一点；发射筒背面和裤子的漏面、箱扣周围的暗斑、布上的硬三角在这里补，亚洲型的设置不动
-OWN['runner_v3'] = {'reach': .7, 'look': .02, 'cells': {'runner': .16}, 'flesh': True, 'two': True}      # 奔袭者（C-304）。flesh：身子是一整张网格，颜色在它自己的材质里，不用零件库；two：头发、布条、撕开的衣服是不闭合的薄片，两面都要画（看不见的那一面照样会被扔掉）
+OWN['anvil_us_v8'] = {}                              # 美洲坦克（C-300）
+OWN['wick_types'] = {**OWN['wick'], 'grid': .001, 'cells': {'case': .13, 'case.lid': .13}, 'less': {**OWN['wick']['less'], 'sole': .5, 'sole.heel': .5, 'round': .35, 'boot': .4}, 'calm': {'trouser', 'sleeve', 'jacket', 'skirt', 'collar', 'gaiter'}}      # 欧洲、美洲小队（C-300）：同一套造型换布料和护甲的颜色，减面照亚洲型，只有鞋和弹链再少一点；箱扣周围的暗斑、布上的硬三角在这里补，亚洲型的设置不动
+OWN['runner_v3'] = {'reach': .7, 'cells': {'runner': .16}, 'flesh': True, 'two': True}      # 奔袭者（C-304）。flesh：身子是一整张网格，颜色在它自己的材质里，不用零件库；two：头发、布条、撕开的衣服是不闭合的薄片，两面都要画（看不见的那一面照样会被扔掉）
 name, ident = sys.argv[sys.argv.index('--') + 1:][:2]
 if name == 'wick_types':                                         # 穿哪一家的颜色看编号：wick.ru 欧洲，wick.us 美洲
     os.environ['WICK_COAT'] = {'ru': 'eu', 'us': 'us'}[ident.split('.')[1]]
 own = OWN.get(name, {})
-REACH, LESS, CELLS, LOOK = own.get('reach', REACH), own.get('less', {}), own.get('cells', {}), own.get('look')
+REACH, LESS, CELLS = own.get('reach', REACH), own.get('less', {}), {'track.belt': 9, **own.get('cells', {})}      # 履带的衬底近黑、藏在缝里，不用切
 GRID, CALM = own.get('grid', GRID), own.get('calm', set())
 TINY |= own.get('tiny', set())
 T0 = time.time()
@@ -78,8 +81,8 @@ bridge = json.loads(run.stdout.strip().splitlines()[-1])
 
 class Lean(K.Kit):
     """同一套零件，按网页的需要省一点：小件不倒角；使用痕迹照做（flat 模式本来会跳过）。"""
-    def _obj(self, name, bm, mat, bevel=0, limit=25, smooth=None):
-        o = super()._obj(name, bm, mat, 0 if name in TINY else bevel, limit, smooth)
+    def _obj(self, name, bm, mat, bevel=0, limit=25, smooth=None, **k):
+        o = super()._obj(name, bm, mat, 0 if name in TINY else bevel, limit, smooth, **k)
         for m in o.modifiers:                                    # 倒角的面记一个号，网页上磨亮一档
             if m.type == 'BEVEL':
                 o.data.materials.append(o.data.materials[0])
@@ -217,27 +220,23 @@ made = len(p)
 solid = BVHTree.FromPolygons(p.reshape(-1, 3).tolist(), np.arange(made * 3).reshape(-1, 3).tolist())
 print(f'[export] 建好 {made} 个三角形，{time.time() - T0:.1f} 秒；最多的：', sorted(spent.items(), key=lambda q: -q[1])[:12])
 
-# ---------- 怎么转都看不到的扔掉 ----------
-EYES = [Vector((math.cos(a) * math.cos(t), math.sin(t), math.sin(a) * math.cos(t))) for t in (math.radians(d) for d in (-3, 12, 30, 50, 68)) for a in (i / 20 * math.tau + t for i in range(20))]
+# ---------- 留一份没删过的：tools/leak-check.mjs 拿它当底（哪里本来是实的） ----------
+folder = os.environ.get('FINE_FULL') or os.path.join(ROOT, '.tmp', 'leak', 'full')
+os.makedirs(folder, exist_ok=True)
+with open(os.path.join(folder, ident + '.bin'), 'wb') as f:
+    q = json.dumps({'n': len(p), 'parts': list(spent)}).encode()
+    q += b' ' * (-len(q) % 4)
+    f.write(struct.pack('<I', len(q)) + q + p.astype(np.float32).tobytes() + (e >> 1).astype(np.uint16).tobytes())
 
-
-def seen(P, N):
-    c = P.mean(0)
-    fn = np.cross(P[1] - P[0], P[2] - P[0])
-    fn = Vector(fn / np.linalg.norm(fn))
-    if fn.dot(Vector(N.mean(0))) < 0:
-        fn = -fn
-    dirs = [d for d in EYES if fn.dot(d) > .02]
-    at = [c, c * .25 + P[0] * .75, c * .25 + P[1] * .75, c * .25 + P[2] * .75]
-    if LOOK:
-        k = min(3 + int(max(np.linalg.norm(P[i] - P[i - 1]) for i in range(3)) / LOOK), 14)
-        at += [(P[0] * i + P[1] * j + P[2] * (k - i - j)) / k for i in range(1, k - 1) for j in range(1, k - i)]
-    for q in at:
-        s = Vector(q) + fn * .002
-        for d in dirs:
-            if solid.ray_cast(s, d)[0] is None:
-                return True
-    return False
+# ---------- 怎么转都看不到的扔掉（C-314：显卡画出来数，见 sight.py） ----------
+front, back = sight.look(p)
+flip = ((np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]) * n.sum(1)).sum(1) < 0) & (front + back > 0)
+hole = np.bincount(e >> 1, back * (back > 3), len(spent))        # 最前面是背面：源模型那里没有封口，页面上会看穿
+order = [(k, int(v)) for v, k in sorted(zip(hole, spent), reverse=True) if v > max(200, front.sum() * 1e-7)]
+print(f'[export] 源模型漏的件（露出背面的像素占 {back.sum() / max(1, front.sum() + back.sum()) * 1e4:.2f} / 万）：', order[:20], f'；法线和绕向不一致的三角形 {int(flip.sum())}')
+if os.environ.get('FINE_ONLY') == 'full':                        # 只查源模型漏不漏，不往下做
+    sight.done()
+    raise SystemExit(0)
 
 
 # ---------- 大面切小：只看边长，两边的三角形对同一条边做一样的决定，不会裂 ----------
@@ -264,14 +263,17 @@ def split(p, n, m, e):
     return p, n, m, e
 
 
-keep = np.array([seen(p[i], n[i]) for i in range(len(p))])
+over = (back > 3) & ~np.array([K.MAT[k][3] == 'decal' for k in names])[m]      # 还有露出背面的（薄片、忘了封口的）：补一片朝外的，页面上就不会看穿。补得多说明源模型要改
+extra = np.bincount((e >> 1)[over], minlength=len(spent))
+print(f'[export] 补了背面的三角形 {int(over.sum())}：', sorted(((k, int(v)) for k, v in zip(spent, extra) if v), key=lambda q: -q[1])[:12])
+p, n, m, e = (np.concatenate([a, b[over]]) for a, b in ((p, p[:, [0, 2, 1]]), (n, -n[:, [0, 2, 1]]), (m, m), (e, e)))
+p, n, m, e = split(p, n, m, e)                                     # 先切小再看：大板子只露出一角的，只留那一角
+got = sight.look(p, sight.fine())[0]
+keep = got > FEW
 p, n, m, e = p[keep], n[keep], m[keep], e[keep]
 left = len(p)
+sight.done()
 print(f'[export] 看得见的 {left}，{time.time() - T0:.1f} 秒')
-p, n, m, e = split(p, n, m, e)
-keep = np.array([seen(p[i], n[i]) for i in range(len(p))])       # 切小以后再看一遍：大板子被盖住的那一半也扔掉
-p, n, m, e = p[keep], n[keep], m[keep], e[keep]
-print(f'[export] 切小、再挑一遍后 {len(p)}，{time.time() - T0:.1f} 秒')
 
 cost = np.bincount(e >> 1, minlength=len(spent))
 print('[export] 最后最多的：', sorted(zip(spent, cost.tolist()), key=lambda q: -q[1])[:24])

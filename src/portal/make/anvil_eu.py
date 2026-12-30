@@ -273,7 +273,7 @@ def gun(k):
     k.clamps((0, y, 2.4 + 2.12), (0, y, 2.4 + 3.11), .288, 2, 'steel', .045)
     k.lathe(c, ax, [(.23, 3.18), (.225, 4.02)], 'gun', 48, name='barrel')
     k.clamps((0, y, 2.4 + 1.1), (0, y, 2.4 + 2.0), .228, 3, 'steel', .045)
-    k.lathe(c, ax, [(.18, 4.4), (.245, 4.4), (.255, 4.38), (.255, 4.04), (.225, 4.0)], 'greyDark', 48, name='barrel.muzzle', open_=True)
+    k.lathe(c, ax, [(.18, 4.4), (.245, 4.4), (.255, 4.38), (.255, 4.04), (.225, 4.0)], 'greyDark', 48, name='barrel.muzzle', open_=True, turn=True)
     k.lathe((0, y, 6.8), ax, [(.19, -.02), (.19, .004), (.165, .004), (.155, -.5), (0, -.5)], 'steel', 48, name='bore', open_=True)
     k.box((0, y + .27, 6.6), (.11, .08, .2), 'gun', .01, name='port.mrs')
 

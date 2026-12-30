@@ -22,7 +22,7 @@
 
 | 编号 | 什么活 | 占着的文件 |
 |---|---|---|
-| C-314 | 装备模型漏面：只做通用修法和查漏工具，不再逐件建模（用户 12-30 停了我方单位建模），剩下的列清单 | `src/portal/make/{export_fine,kit}.py` 和各装备脚本、`src/portal/dossier/fine.js`、`docs/play/assets/{fine,works}/`、`src/art/make/`、`src/art/kit.js`、`tools/leak-check.mjs` |
+| C-314 | **18:00 交了、已提交，等用户看**；装备模型漏面：只做通用修法和查漏工具，不再逐件建模（用户 12-30 停了我方单位建模），剩下的列清单 | `src/portal/make/{export_fine,kit}.py` 和各装备脚本、`src/portal/dossier/fine.js`、`docs/play/assets/{fine,works}/`、`src/art/make/`、`src/art/kit.js`、`tools/leak-check.mjs` |
 | C-315 | 手机、平板界面接入乙「顶栏加拇指轮」（**18:05 交了**，等用户看；代码未提交，等合并；D-124 到 D-126） | `docs/play/index.html`、`src/game/{ui-frame,callin,hud,cards,input,text,teach,trial-ui}.js`、`tools/{hud,call,teach,takeover}-check.mjs` 等 |
 | C-313 | 去掉背景嗡嗡声；载具换真实录音（**17:51 交了**，audio-check 全合格，等用户听；代码未提交，等合并） | `src/audio/`、`src/game/{audio,cues}.js`、`assets/samples/`、`assets/params/sound.*`、`tools/make-samples.py`、`audio-check.mjs` |
 

@@ -228,25 +228,6 @@ def bay(k):
             k.lathe((s * 1.35, .68, z), (s, 0, 0), [(.19, 0), (.19, .07), (.13, .12), (0, .12)], 'greenDark', 14, name='hub.cap')
     if k.flat:                                                                   # glb：被减速器盖挡住的轮毂不要
         drop(k, 'hub', 'axle')
-        for o in k.objs:                                                         # 看不见的面不要：轮胎朝车底里侧的那一面、减速器盖后面的轮辋、花纹块贴着胎的底面
-            what = o.name.split('.')[0]
-            if what not in ('tyre', 'rim', 'lugs'):
-                continue
-            bm = bmesh.new()
-            bm.from_mesh(o.data)
-            vs = [v.co for v in bm.verts]
-            c = sum(vs, Vector()) / len(vs)
-            near = min(V5.AX, key=lambda z: abs(-z - c.y))
-            axle = Vector((0, -near, .68)) - K.P(k.parts['wheels'][1])
-            def gone(q):
-                m = q.calc_center_median()
-                out = Vector((0, m.y - axle.y, m.z - axle.z))
-                if what == 'tyre':
-                    return q.normal.x * c.x < 0 and abs(q.normal.x) > .5 and (m.x - c.x) * c.x < 0
-                return out.length < .17 if what == 'rim' else q.normal.dot(out.normalized()) < -.9
-            bmesh.ops.delete(bm, geom=[q for q in bm.faces if gone(q)], context='FACES')
-            bm.to_mesh(o.data)
-            bm.free()
 
 
 # ---------- 托架和发射箱 ----------

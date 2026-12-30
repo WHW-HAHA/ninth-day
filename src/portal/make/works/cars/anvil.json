@@ -28,7 +28,7 @@
     { "mat": "mark", "to": "stripes" },
 
     { "in": "tracks", "is": "track pads", "ty": [0.8, 9], "to": "trUp{s}" },
-    { "in": "tracks", "is": "track pads", "to": "trLo{s}" },
+    { "in": "tracks", "is": "track pads track.belt", "to": "trLo{s}" },
     { "in": "tracks", "is": "wheel tyre bolts", "near": { "z": [3.26, 2.35, 1.4, 0.45, -0.5, -1.45, -2.4, -3.44] }, "to": "w{n}{s}" },
 
     { "in": "gun", "is": "mantlet gun.sight cover eye coax", "to": "mantlet" },

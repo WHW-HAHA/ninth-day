@@ -267,7 +267,11 @@ class Man:
             v.co = V((q.x, q.z, -q.y)) + out * lift
         if lost:
             bmesh.ops.delete(bm, geom=list(lost), context='VERTS')
-        return k._obj('number', bm, mat, 0, smooth=80)
+        for f in bm.faces:                                       # 一个字是好几片互不相连的，朝外的方向在这里定（C-314）
+            f.normal_update()
+            if f.normal.dot(out) < 0:
+                f.normal_flip()
+        return k._obj('number', bm, mat, 0, smooth=80, wound=True)
 
     def strap(self, M, pts, core, w, t, mat, name='strap'):
         """一条带子：pts 是走的路，core 是它绕着的那根轴上的点（决定哪一面朝外），宽 w 厚 t。"""
@@ -518,7 +522,7 @@ class Man:
         self.side(M, [(.12, .064), (.15, .064), (.15, .074), (.12, .074)], (.024, .046), D, .004, 'bolt')
         self.side(M, [(-.205, .03), (-.3, .036), (-.3, -.03), (-.268, -.034), (-.215, .002)], .0215, 'w.hole', 0, 'stock.gap')
         self.lathe(M, (0, .04, e - .005), (0, 0, 1), [(.0135, 0), (.0135, .07)], G, 10, 40, name='barrel')
-        self.lathe(M, (0, .04, e + .035), (0, 0, 1), [(.02, 0), (.024, .01), (.024, .085), (.019, .095), (.01, .095), (.01, .05)], G, 8, name='muzzle', open_=True)
+        self.lathe(M, (0, .04, e + .035), (0, 0, 1), [(.012, 0), (.02, 0), (.024, .01), (.024, .085), (.019, .095), (.01, .095), (.01, .05)], G, 8, name='muzzle', open_=True)
         self.side(M, [(-.05, .082), (e - .06, .076), (e - .06, .088), (-.05, .094)], .012, G, .004, 'rail')
         self.side(M, [(e - .09, .084), (e - .06, .084), (e - .066, .126), (e - .078, .126)], .008, G, .004, 'front.sight')
         self.side(M, [(.01, .084), (.1, .084), (.1, .1), (.01, .1)], .017, G, .004, 'optic.foot')

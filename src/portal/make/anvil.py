@@ -43,6 +43,7 @@ def track(k, s):
     pads = k.prism([(-.44, -.06, -.045), (-.44, -.06, .045), (-.44, -.02, .065), (-.44, -.02, -.065)], (.88, 0, 0), 'rubber', 0, 'pad')
     k.copies(shoe, ms, 'track')
     k.copies(pads, ms, 'pads')
+    k.belt(x, loop, .9)
     for i, (z, y, r) in enumerate(R):
         big = i < 2
         k.lathe((x - s * .36, y, z), (s, 0, 0), [(r, 0), (r, .74), (r * .86, .76), (r * .8, .66), (r * .42, .62), (r * .38, .78), (r * .22, .82), (0, .82)], 'greenDark' if not big else 'gun', 36, name='wheel')

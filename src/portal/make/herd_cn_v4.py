@@ -37,7 +37,7 @@ def lean(k):
         return
     import bmesh
     own = type(k)._obj
-    k._obj = lambda name, bm, mat, bevel=0, limit=25, smooth=None: own(k, name, bm, mat, 0 if name.startswith(SMALL) else bevel, limit, smooth)
+    k._obj = lambda name, bm, mat, bevel=0, limit=25, smooth=None, **q: own(k, name, bm, mat, 0 if name.startswith(SMALL) else bevel, limit, smooth, **q)
 
     def bolts(pts, n, r=.032, h=.022, mat='steel'):
         n, r, h = Vector(n).normalized(), r * k.fine['bolt'], h * k.fine['bolt']
@@ -53,7 +53,7 @@ def lean(k):
     k.bolts = bolts
     turn = {'ring': 40, 'tube': 17, 'tube.vent': 17, 'jacket.fin': 17, 'sight.base': 17, 'smoke': 13, 'cap': 13, 'can.cap': 13, 'hatch.ring': 27, 'hatch.lid': 27}      # 小圆件少分几段
     lathe = type(k).lathe
-    k.lathe = lambda at, axis, prof, mat='gun', n=32, smooth=35, name='lathe', phase=0, open_=False: lathe(k, at, axis, prof, mat, min(n, turn.get(name, n)), smooth, name, phase, open_)
+    k.lathe = lambda at, axis, prof, mat='gun', n=32, smooth=35, name='lathe', phase=0, open_=False, **q: lathe(k, at, axis, prof, mat, min(n, turn.get(name, n)), smooth, name, phase, open_, **q)
 
 
 def look(k, x, y, z, s, w=.22):

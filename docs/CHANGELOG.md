@@ -85,6 +85,15 @@
 
 ## 记录
 
+### C-314 主页 18 件精细模型补漏
+- 时间：2026-12-30 18:10　谁做的：Opus agent　状态：待验收（等用户看）
+- 改了：面朝反的零件改正；板缝后的衬底不再被误删；履带后加深色衬底；18 件全部重导，坦克产线跟着更新；新增查漏工具
+- 文件：src/portal/make/{kit,export_fine,sight,anvil,anvil_eu,mule_eu,herd_cn_v4,rain_cn_v6,wick}.py、works/cars/anvil.json、docs/play/assets/fine/、docs/play/assets/works/、tools/leak-check.mjs、nd-art
+- 怎么确认的：leak-check 快速档，改前 18 件全不合格，改后 15 件合格（任何角度不超过 2 平方厘米）；同角度并排看外形没变；产线检查通过；体积 1.05 到 1.20 倍
+- 没确认的：还差一点的三件见 D-127；完整档、portal-check、iPad、Safari、帧耗时没跑；游戏里的低面数版还没修，见 D-128
+- 图：docs/play/draft/leak/c314_v2_four.jpg、c314_v2_same_look.jpg
+- 提交：
+
 ### C-315 手机和平板的对局界面换成「顶栏加拇指轮」
 - 时间：2026-12-30 18:05　谁做的：Opus agent　状态：待验收（等用户看；合并后跑整套）
 - 改了：血量、弹药、波次并成一行顶栏；呼叫键在左摇杆上方，点开是扇形，也能按住滑到一张松手；视角、声音、全屏、交流收进菜单；小地图缩小；教学关第 5 步先提示点呼叫键；测试关卡的联邦切换放在扇形下方；技能键有「架车中 / 已架好」的样子和接口 `hud.brace()`

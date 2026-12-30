@@ -26,6 +26,8 @@
 #     比例一律走下面的 FINE：炮管用 k.thin()，螺栓和倒角 kit 自动收小；螺栓只留板角。轮廓和标识件（铲、炮塔、编号）不动。
 # 14. 近景用长焦（70 到 85 毫米），主要武器不正对镜头（炮管和镜头方向至少差 35 度）。短焦加炮口朝前，炮口会成画面里最近最大的一个圆。
 # 15. 使用痕迹只做点名的几处（FINE['dust'] 的浮土、k.stain() 的磨痕和烟黑），不整体做旧；材质里不再撒随机的掉漆点。
+# 16. 网页只画正面，Blender 两面都画：面朝反了，在 Blender 里看不出，网页上就是看穿的洞（C-314）。封口的件 _obj() 按体积把朝向定好；自己拼的薄片、碗，朝向在做它的函数里定好，再传 wound=True。
+#     敞口的车削件看里面的（轮辋、灯碗）写 turn=True；履带板后面有 belt() 衬底。导出时 export_fine.py 会报「源模型漏的件」，有就在这里或模型里改。
 import math
 import bmesh
 import bpy
@@ -141,6 +143,29 @@ def inset2(poly, d):
     return out
 
 
+def outward(bm):
+    """每一块的面朝外（C-314）。Blender 自己的 recalc 只看离中心最远的那一个面，百叶的叶片、薄盖板这类很薄的件会整块翻过来：Blender 里两面都画，看不出；网页只画正面，那里就看穿了。
+    封口的块按体积的正负定，不猜。没封口的（碗、薄片）谁朝外说不准，由做它的函数定（lathe 的 turn），导出时再按看得见的那一面核一遍。"""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    left = set(bm.faces)
+    while left:
+        one = [left.pop()]
+        for f in one:
+            for ed in f.edges:
+                for g in ed.link_faces:
+                    if g in left:
+                        left.discard(g)
+                        one.append(g)
+        if all(len(ed.link_faces) == 2 for f in one for ed in f.edges):
+            o = one[0].verts[0].co.copy()
+            v = 0
+            for f in one:
+                q = [x.co - o for x in f.verts]
+                v += sum(q[0].dot(q[i].cross(q[i + 1])) for i in range(1, len(q) - 1))
+            if v < 0:
+                bmesh.ops.reverse_faces(bm, faces=one)
+
+
 class Panel:
     """板的一块朝外的面：漆（条、字）刷在它上面。pts 是游戏坐标，已经收掉倒角。"""
     def __init__(self, pts, n):
@@ -182,12 +207,14 @@ class Kit:
         c = MAT[name][0]
         return c if c.startswith('#') else self.tokens[c]
 
-    def _obj(self, name, bm, mat, bevel=0, limit=25, smooth=None):
+    def _obj(self, name, bm, mat, bevel=0, limit=25, smooth=None, wound=False):
         """bm 用整车的游戏坐标。bevel 倒角宽（米）；smooth：小于这个角度的折边画成圆的（车削件、管子）。"""
         e, piv = self.parts[self.now]
         for v in bm.verts:
             v.co = P(v.co) - P(piv)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if not (self.__dict__.pop('_wound', False) or wound):     # wound：做它的函数已经定好了朝向
+            outward(bm)
+        bm.normal_update()                                       # 下面按折边的角度定硬边；新面的法线还没算过时角度全是 0，硬边会被画圆
         for f in bm.faces:
             f.smooth = True
         soft = math.radians(smooth or 0)
@@ -273,8 +300,9 @@ class Kit:
         return out
 
     # ---------- 圆的 ----------
-    def lathe(self, at, axis, prof, mat='gun', n=32, smooth=35, name='lathe', phase=0, open_=False):
-        """车削件：从 at 沿 axis，prof 是 [(半径, 走多远)…]。半径 0 收成尖。open_：起头不封口（炮口、管口）。"""
+    def lathe(self, at, axis, prof, mat='gun', n=32, smooth=35, name='lathe', phase=0, open_=False, turn=False):
+        """车削件：从 at 沿 axis，prof 是 [(半径, 走多远)…]。半径 0 收成尖。open_：起头不封口（炮口、管口）。
+        不封口的朝哪边看得见，由 prof 的走向定：顺着 axis 往前走，朝外看得见；往回走，看得见的是孔里面。turn：反过来（轮辋、灯碗、盘：从敞着的那一头往里看），少了它网页上是一个看穿的洞（C-314）。"""
         ax = V(axis).normalized()
         u = ax.orthogonal().normalized()
         w = ax.cross(u)
@@ -290,9 +318,13 @@ class Kit:
                 f = list(dict.fromkeys(f))
                 if len(f) > 2:
                     bm.faces.new(f)
-        for r in (rings[-1:] if open_ else (rings[0], rings[-1])):
+        for r in (rings[-1:] if open_ else (rings[0][::-1], rings[-1])):
             if len(r) > 1:
                 bm.faces.new(r)
+        wide = max(((a[0] + b[0], b[1] - a[1]) for a, b in zip(prof, prof[1:]) if abs(b[1] - a[1]) > 1e-6), default=(0, 0))      # 封了口的：最粗的那一圈一定朝外
+        if turn if open_ else wide[1] < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        self._wound = open_ or wide[1] != 0                      # 不当参数传：别处换过 _obj 的（工厂的 shop.py、尸潮）没有这个参数
         return self._obj(name, bm, mat, 0, smooth=smooth)
 
     def pipe(self, pts, r=.04, mat='rubber', fillet=.12, n=10, name='pipe'):
@@ -525,7 +557,7 @@ class Kit:
         w = w or 2 * r * self.fine['tyre']
         o, ax = V(at), Vector((s, 0, 0))
         self.lathe(o, -ax, [(r * .52, .02), (r - .08, 0), (r, .06), (r, w * .44), (r - .035, w * .46), (r - .035, w * .54), (r, w * .56), (r, w - .06), (r - .08, w), (r * .52, w)], 'rubber', 40, name='tyre', open_=True)
-        self.lathe(o, -ax, [(r * .54, -.004), (r * .54, .03), (r * .47, .06), (r * .42, .11), (r * .24, .11), (r * .22, .02), (0, .02)], mat, 36, name='rim', open_=True)
+        self.lathe(o, -ax, [(r * .56, .022), (r * .54, -.004), (r * .54, .03), (r * .47, .06), (r * .42, .11), (r * .24, .11), (r * .22, .02), (0, .02)], mat, 36, name='rim', open_=True, turn=True)
         self.lathe(o, -ax, [(r * .2, -.03), (r * .2, .1)], 'gun', 20, name='hub')
         if nuts:
             self.bolts([o - ax * .112 + Vector((0, math.sin(a), math.cos(a))) * r * .33 for a in (j / nuts * math.tau + .3 for j in range(nuts))], ax, .04, .03)
@@ -628,6 +660,25 @@ class Kit:
             out += face
         return out
 
+    def belt(self, x, loop, w, name='track.belt'):
+        """履带板后面的一圈衬底（C-314）：板和板之间有两三厘米的缝，没有它就从缝里看穿到背景。loop 是履带板中线那一圈 (z, y)，w 比履带略窄。近黑，缝看上去仍然是缝。"""
+        keep = [p for i, p in enumerate(loop) if i % 2 == 0 or (p - loop[i - 1]).length > .2 or (loop[(i + 1) % len(loop)] - p).length > .2]
+        n, bm, rings = len(keep), bmesh.new(), []
+        for dx, d in ((-w / 2, .008), (w / 2, .008), (w / 2, .032), (-w / 2, .032)):
+            ring = []
+            for i, p in enumerate(keep):
+                e = ((p - keep[i - 1]).normalized() + (keep[(i + 1) % n] - p).normalized()).normalized()
+                m = Vector((-e.y, e.x))                          # 往圈里
+                if m.dot(sum(keep, Vector((0, 0))) / n - p) < 0:
+                    m = -m
+                ring.append(bm.verts.new((x + dx, p.y + m.y * d, p.x + m.x * d)))
+            rings.append(ring)
+        for a, b in zip(rings, rings[1:] + rings[:1]):
+            for i in range(n):
+                j = (i + 1) % n
+                bm.faces.new((a[i], a[j], b[j], b[i]))
+        return self._obj(name, bm, 'pitch')
+
     def track(self, x, s, run, w=.9, pitch=.215, wheel='greenDark', top=None):
         """一条露在外面的宽履带（C-202，照 anvil.py 的 track() 做成通用的；履带车都用它）：x 履带中线，s 朝外的方向（-1、1），run = [(z, 轴高, 半径, 是不是主动轮或诱导轮)…]，w 履带宽
         （规格单：不小于 0.85，且不小于车体宽的两成），pitch 履带板的节距。轮子外缘绷出一圈路线，等距放履带板；负重轮是凹进去的盘，带一圈胶。top：履带上沿不许高过它（米），高了报错，免得穿进车体。
@@ -658,6 +709,7 @@ class Kit:
         hw, g = w / 2, pitch * .44
         shoe = self.prism([(-hw, -.03, -g), (-hw, -.03, g), (-hw, .03, g - .01), (-hw, .03, -g + .01)], (w, 0, 0), 'gun', .008 if not self.flat else 0, 'shoe')
         self.copies(shoe, ms, 'track')
+        self.belt(x, loop, w * .9)
         if not self.flat:
             pads = self.prism([(-hw * .88, -.06, -.045), (-hw * .88, -.06, .045), (-hw * .88, -.02, .065), (-hw * .88, -.02, -.065)], (w * .88, 0, 0), 'rubber', 0, 'pad')
             self.copies(pads, ms, 'pads')
