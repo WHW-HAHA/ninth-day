@@ -117,11 +117,10 @@ export function surface(mat, { color = '', rough = '', emit = '' }, { xray = fal
 const DAY_GROUND = /tl\(/;
 /** Names, numbers, frames and stripes on the roofs are for the view of the city: over the street they step back, all to the same small distance from the roof they stand on, and come up as the camera rises (ART-052, ART-123). Names on the ground step back a little too while one looks at a street. Letters step back, fields do not: the black field under a number is part of the house, without it a white city has only one colour left. mL 1: roofs. */
 export const QUIET = `{float ink=max(vColor.r,max(vColor.g,vColor.b));bool field=vMk.x>.985&&vMk.y>.985&&ink<.06;float up=smoothstep(175.,360.,cameraPosition.y);if(mL>.5&&mL<1.5&&!field)diffuseColor.a*=mix(ink>.3?.20:.58,1.,up);if(mL<.5&&vMk.x<.985)diffuseColor.a*=mix(mix(.35,.5,smoothstep(40.,105.,cameraPosition.y)),1.,smoothstep(135.,175.,cameraPosition.y));}`;
-/** thin 2 is every model of kit.js, the brute, the spitter and the boss too. These two keys are the squads, the vehicles and our supplies; three hands the key of the material over with the shader. Whoever is not in here stays as dark as before. */
-const OURS = /^kit-(hard|clean)$/;
+/** thin 2 is every model of kit.js, the brute, the spitter and the boss too. Which of them are the squads, the vehicles and our supplies, kit.js says itself (derive: ours). Whoever does not say it stops here, instead of staying dark without a word (TECH-152). */
 function daySurface(mat, { color, rough, emit }, { xray, cut, house, thin, survey, pane }) {
   mat.onBeforeCompile = sh => {
-    const ours = thin === 2 && OURS.test(sh.customProgramCacheKey), sees = !thin || ours; sh.uniforms.tN3 = { value: N3 }; Object.assign(sh.uniforms, G, DU);
+    if (thin === 2 && typeof sh.ours !== 'boolean') throw new Error('look.js: a material of kit.js has to say whether it is ours'); const ours = thin === 2 && sh.ours, sees = !thin || ours; sh.uniforms.tN3 = { value: N3 }; Object.assign(sh.uniforms, G, DU);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wq=vec4(position,1.);vec3 wn=normal;
       #ifdef USE_INSTANCING

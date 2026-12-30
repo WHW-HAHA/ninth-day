@@ -1,6 +1,7 @@
 // What waits for the user's verdict in the test ground. One line per thing that can be seen or felt; put new ones on top.
 // id: change-log number (C-0xx); while it is still being made, the section of the GDD (C.xx). v: raise it after a rework, the old verdict then no longer counts. ready: false = still being made, shown grey. scene: what the "摆好场景" button sets.
 export const ITEMS = [
+  { id: 'C-235', v: 1, ready: false, title: '载具残骸', look: '关掉无敌，让坦克被打毁，等它重生，夜战和白昼各看一遍。看：一，残骸是不是烧黑的，还认不认得出是坦克；二，重生前火先灭、车再沉进焦痕，有没有突然消失；三，黑车沉下去时像不像碎片。', scene: { kind: 'anvil', n: 1200, spot: 'gate', far: 30, god: false, time: 'night' } },
   { id: 'C-234', v: 1, ready: true, title: '小队倒下和重生', look: '关掉无敌，让丧尸把小队咬倒，夜战和白昼各看一遍。看：一，一眼看不看得出四个人都倒下了，认不认得出医疗兵的白箱；二，脚下还有没有黑方块；三，重生前尸体沉进地面，顺不顺，有没有突然消失；四，活着的人脚下的圆影子好不好看。', scene: { kind: 'wick', n: 1200, spot: 'gate', far: 30, god: false, time: 'night' } },
   { id: 'C-233', v: 1, ready: true, title: '普通丧尸的死法：三种倒法、炸飞、尸堆', look: '把镜头推近，先用步枪打，再叫坦克或用火箭筒炸。看：一，中弹倒下像不像真的死了，有没有滑稽或像玩具；二，炸飞时四肢散不散得开，落地有没有突然转一下；三，路障前的尸堆像不像一个暗的鼓包；四，拉回默认镜头，正在倒的和活着的分不分得开。', scene: { kind: 'wick', n: 2000, spot: 'gate', far: 40, gate: 'shut', time: 'night' } },
   { id: 'C-232', v: 1, ready: false, title: '白天站在丢了的区里，看得清自己人', look: '白昼看。站着别动看一遍，再走几步、转几圈。看：一，四个人和脚下的地面分不分得开，认不认得出谁是谁；二，远处照不到的地方是不是照旧灰暗，一眼看得出这个区丢了；三，转身时飘过的沙有没有一闪一闪；四，走到楼的影子里，还看不看得清。', scene: { kind: 'wick', n: 600, spot: 'side', dark: true, far: 30, time: 'day' } },

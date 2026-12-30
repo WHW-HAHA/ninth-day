@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Kit, rect } from '../art/kit.js';
 import { C } from '../art/tokens.js';
-import { stamp } from './kit.js';
+import { thing } from './kit.js';
 import { layout as L } from '../shared/layout.js';
 import { loadOf } from '../sim/supply.js';
 import { groundY, roofAt } from './world.js';
@@ -60,7 +60,7 @@ const LAMP = new THREE.Color('#ff9d45');       // the colour of the street lamps
 export function createDepots(scene, { fx }) {
   const D = L.depots, root = new THREE.Group(), view = createOverview(scene); scene.add(root);
   const sites = D.map((d, i) => {
-    const y = d.air ? max(groundY(d.x, d.z), roofAt(d.x, d.z)) : groundY(d.x, d.z), [ox, oz] = L.racks[d.id], hx = d.x + ox, hz = d.z + oz, G = stamp(hatch(i + 1)), o = new THREE.Group(); o.add(G); o.position.set(hx, d.air ? y : groundY(hx, hz), hz);
+    const y = d.air ? max(groundY(d.x, d.z), roofAt(d.x, d.z)) : groundY(d.x, d.z), [ox, oz] = L.racks[d.id], hx = d.x + ox, hz = d.z + oz, G = thing(hatch(i + 1)), o = new THREE.Group(); o.add(G); o.position.set(hx, d.air ? y : groundY(hx, hz), hz);
     o.traverse(q => { q.castShadow = false; }); o.visible = false; root.add(o); return { d, o, G, y, hx, hz, on: true, u: 1, hold: 0 };
   });
   /* lines on the ground, all in one draw. Colours by name from the table, through the same conversion as the models (ART-391) */

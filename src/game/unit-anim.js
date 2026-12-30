@@ -27,14 +27,14 @@ const PITCH = 0, ROLL = 2, HEAVE = 4, RACK = 6;
 
 export function makeRig() {
   return { S: new Float32Array(8), known: false, ry: 0, yaw: 0, fwd: 0, acc: 0, trk: 0, trkL: 0, trkR: 0, steer: 0, spin: random() * 6, power: 1, downT: -1, lit: 0, glow: 0, upT: -99, landed: true, code: -1, pulseT: -9, salvoT: -9, y0: 0, crashed: false, form: 0, turning: false, flip: false, next: 0, aimed: 0, wash: 0, seed: random() * 99, twist: 0, dip: 0, empty: -9, still: 0, sign: -9, deploy: 0, tube: 0, upAt: -9, boomT: -9, ends: false, turnT: -9, care: 0, stow: 0, left: 0, gone: 0, plus: 0, fly: makeFlight(random() * 3),
-    men: SQUAD.map((s, i) => ({ x: 0, z: 0, vx: 0, vz: 0, ry: 0, ph: i * 1.9, kn: 0, prone: 0, nth: 0, off: 0, fireT: -9, load: 0, arm: 0.5, side: i === 2 ? -1 : 1, wait: 0.05 + (i * 0.37 % 1) * 0.5, turn: 0 })) };
+    men: SQUAD.map((s, i) => ({ x: 1e9, z: 0, vx: 0, vz: 0, ry: 0, ph: i * 1.9, kn: 0, prone: 0, nth: 0, off: 0, fireT: -9, load: 0, arm: 0.5, side: i === 2 ? -1 : 1, wait: 0.05 + (i * 0.37 % 1) * 0.5, turn: 0 })) };
 }
 
 export function createUnitAnim(fx, ufx, tier, beams) {
   let t = 0, low = false, far = false, wx = 0, wz = 0, fires = 0, all = null;
   const at = (u, a, x, z) => { const s = sin(a), c = cos(a); wx = u.x + x * c + z * s; wz = u.z - x * s + z * c; };
-  const smoke = (x, y, z, dark, k, must) => dark ? ufx.put(PUFF, x, y, z, 0.7 + rnd(0.8), 2.6 + random(), rnd(0.8), 1.5 + random() * 0.7, 0.7 * k, 3 * k, SOOT, SOOT * 0.93, SOOT * 0.88, 0.8, 0, 0, must) : ufx.put(PUFF, x, y, z, 0.7 + rnd(0.6), 1.9 + random() * 0.7, rnd(0.6), 1.1 + random() * 0.5, 0.5 * k, 1.9 * k, 0.46, 0.46, 0.47, 0.45, 0, 0, must);
-  const flame = (x, y, z, s, must) => ufx.put(FLAME, x, y, z, 0.25, 1.1, 0, 0.3 + random() * 0.25, s, s * 0.75, 1.25, 1.1, 1, 1, 0, 0, must);
+  const smoke = (x, y, z, dark, k, must, life = 9, soot = SOOT) => dark ? ufx.put(PUFF, x, y, z, 0.7 + rnd(0.8), 2.6 + random(), rnd(0.8), min(life, 1.5 + random() * 0.7), 0.7 * k, 3 * k, soot, soot * 0.93, soot * 0.88, 0.8, 0, 0, must) : ufx.put(PUFF, x, y, z, 0.7 + rnd(0.6), 1.9 + random() * 0.7, rnd(0.6), 1.1 + random() * 0.5, 0.5 * k, 1.9 * k, 0.46, 0.46, 0.47, 0.45, 0, 0, must);
+  const flame = (x, y, z, s, must, life = 9) => ufx.put(FLAME, x, y, z, 0.25, 1.1, 0, min(life, 0.3 + random() * 0.25), s, s * 0.75, must ? 1.1 : 1.25, must ? 1.3 : 1.1, 1, 1, 0, 0, must);
   /** Ring of spray or dust pushed outwards along the ground. */
   const burst = (x, y, z, n, v, s) => { if (!low) for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(0.5), c = cos(a), q = sin(a); ufx.put(PUFF, x + c * s, y + 0.25, z + q * s, c * v, 0.9, q * v, (DAY ? 1.2 : 0.65) + random() * 0.3, s * 0.35, s * 0.95, AR, AG, AB, 0.42, 0, 0, true); } };
   const debris = (x, y, z, ground, n, v, s) => { for (let i = 0; i < n; i++) { const a = random() * TAU, r = v * (0.35 + random() * 0.65); ufx.put(CHUNK, x + cos(a) * 0.8, y + random() * 0.8, z + sin(a) * 0.8, cos(a) * r, v * (0.7 + random() * 0.8), sin(a) * r, 2.6 + random() * 1.8, s * (0.5 + random() * 0.8), ground, 0.04, 0.038, 0.035, 0.5 + random() * 0.5, -21, 0, true); } };
@@ -63,7 +63,7 @@ export function createUnitAnim(fx, ufx, tier, beams) {
   function wear(u, r, hp, dt) {
     const par = u.model.userData.par, up = t - r.upT, since = t - r.pulseT; let ch = clamp((0.62 - hp) * 0.95, 0, 0.55), em = 0, lamp = 1;
     if (hp < 0.3 && sin(t * 23 + r.seed) * sin(t * 7.1 + r.seed * 3) > 0.45) lamp = 0.3; if (up < 1) lamp = up < 0.45 ? 0 : sin(up * 60) > 0.2 || up > 0.8 ? 1 : 0.15;
-    if (r.downT >= 0) { const q = t - r.downT; ch = min(1, 0.4 + q * 2); em = q < 0.3 ? q / 0.3 : max(0.25, 1 - q / 7); lamp = q < 0.3 && sin(q * 70) > 0 ? 0.8 : 0; if (u.kind === 'wick') { ch = em = 0; lamp = -min(1, q / 0.3) - r.gone; } }
+    if (r.downT >= 0) { const q = t - r.downT; ch = min(1, 0.4 + q * 2); em = q < 0.3 ? q / 0.3 : max(0, 1.75 - q / 0.4); lamp = q >= 0.3 ? -min(1, (q - 0.3) / 0.3) - r.gone : sin(q * 70) > 0 ? 0.8 : 0; if (u.kind === 'wick') { ch = em = 0; lamp = -min(1, q / 0.3) - r.gone; } }
     par[0] = ch; par[1] = em; par[2] = lamp; par[3] = since < 0.55 ? 0.38 * (1 - since / 0.55) ** 2 : 0; u.model.scale.setScalar(since < 0.35 ? 1 + 0.07 * sin(since / 0.35 * PI) : 1);
   }
   const VENT = { anvil: [0.5, 1.7, -2.7], rain: [0.6, 2.2, 1.7], mule: [0.2, 1.5, 1.9], herd: [0.9, 2.05, 2], owl: [0, 0.8, -1.2], wick: [0, 1.7, 0] };      // where a model does not say it itself (at.vent)
@@ -71,10 +71,14 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     if (hp >= 0.6 || far) return; const v = u.model.userData.at.vent ?? VENT[u.kind], dark = hp < 0.3, men = u.kind === 'wick', k = men ? 0.6 : 1; at(u, a, v[0] + rnd(0.6), v[2] + rnd(0.5));
     if (often(dark ? 7.5 : 2.5 + (0.6 - hp) * 9, dt)) smoke(wx, u.y + v[1], wz, dark, k); if (dark && !men && !low && often(9, dt)) flame(wx, u.y + v[1] - 0.15, wz, 0.62 + random() * 0.3);
   }
-  function burn(u, q, y, dt) {
-    if (far) return; const hot = q < 3.5, a = random() * TAU, d = random() * 1.3, x = u.x + cos(a) * d, z = u.z + sin(a) * d; if (often((hot ? 13 : 7) * (low ? 0.5 : 1), dt)) flame(x, y + 0.7 + random() * 0.7, z, (hot ? 0.95 : 0.65) + random() * 0.5, true); if (q > 0.6 && often(hot ? 7 : 4.5, dt)) smoke(x, y + 1.8, z, true, 1.25, true);
-    if (fires++ < 5) fx.hold(u.x, y + 2.6, u.z, 13, (hot ? 95 : 55) * (0.8 + 0.2 * sin(t * 13 + u.slot) * sin(t * 7.7)), 1, 0.45, 0.12);
+  /** Flames and smoke of a wreck. Nothing lives longer than the wreck itself (left), and in its last second all of it gets smaller: no fire is ever left on an empty road (ART-285). */
+  function burn(u, r, q, y, dt) {
+    if (far) return; const left = r.left + 0.08, k = clamp((left - 0.25) / 0.7, 0, 1), h = u.model.scale.y, hot = q < 3.5, a = random() * TAU, d = random() * 1.3, x = u.x + cos(a) * d, z = u.z + sin(a) * d; if (k > 0.1 && often((hot ? 13 : 7) * (low ? 0.5 : 1), dt)) flame(x, y + (0.7 + random() * 0.7) * h, z, ((hot ? 0.95 : 0.65) + random() * 0.5) * k, true, left - 0.15);
+    if (q > 0.6 && left > 0.4 && often(hot ? 7 : 4.5, dt)) smoke(x, y + 1.8 * h, z, true, 1.25 * min(1, 0.3 + left * 0.3), true, left, DAY ? SOOT : 0.03);
+    if (fires++ < 5) fx.hold(u.x, y + 2.6, u.z, 13, (hot ? 95 : 55) * k * (0.8 + 0.2 * sin(t * 13 + u.slot) * sin(t * 7.7)), 1, 0.45, 0.12);
   }
+  /** The end of a wreck: pressed down to 15 % of its height, and what is left of it goes under the road, all by the time its owner is back (r.gone, the clock the fallen soldiers use too). */
+  function settle(u, r) { const m = u.model, g = u.kind === 'owl' ? u.floor ?? 0 : u.y, s = 1 - 0.85 * smooth(r.gone); m.scale.y *= s; m.position.y = g + (m.position.y - g) * s - (u.kind === 'owl' ? 0.7 : 0.45) * max(0, r.gone * 2 - 1) ** 2; }
 
   /* ---------- vehicles ---------- */
   function drive(u, r, dt) {
@@ -83,7 +87,6 @@ export function createUnitAnim(fx, ufx, tier, beams) {
   }
   /** Down from the hoist: falls the last metre and sits into its springs. */
   function lands(u, r) { const q = t - r.upT, h = 1.3 - 9 * q * q; if (h > 0) return h; if (!r.landed) { r.landed = true; r.S[HEAVE + 1] = -2.4; r.S[PITCH + 1] = 0.5; burst(u.x, u.y, u.z, 9, 5, 1.7); } return 0; }
-  const sink = q => max(0, q - RESPAWN.time + 0.8) * 2.4;
   function spray(u, r, x, z, rate, s) {                          // from under the tracks or the rear wheels, thrown backwards
     if (low && !run_ || far || DAY && !run_) return; const v = abs(r.fwd), run = run_ ? 1.9 : 1, k = clamp(v / 6, 0, 1.2) * run; if (v < 1.2) return; s *= run_ ? 1.35 : 1;
     for (const q of [-1, 1]) if (often(rate * k, dt_)) { at(u, u.ry, x * q + rnd(0.5), z + rnd(0.6)); const S = sin(u.ry), C = cos(u.ry), b = -1.4 - random() * 1.2; ufx.put(PUFF, wx, u.y + 0.3, wz, S * b + rnd(1), 1 + random() * 0.8, C * b + rnd(1), 0.5 + random() * 0.3, 0.22 * s, (0.7 + random() * 0.5) * s, AR, AG, AB, 0.42); if (random() < 0.6) ufx.put(DROP, wx, u.y + 0.25, wz, S * b * 2 + rnd(2), 2.2 + random() * 1.6, C * b * 2 + rnd(2), 0.42, 0.035, 0, AR, AG, AB, 0.9, -14); }
@@ -93,9 +96,9 @@ export function createUnitAnim(fx, ufx, tier, beams) {
   function anvil(u, r, d, P, dt) {
     const S = r.S, H = P.hull, q = t - r.downT, down = r.downT >= 0;
     if (down) {                                                  // the turret is lifted off its ring and comes down crooked
-      const k = min(1, q / 0.75), w = smooth(k), m = P.turret, p0 = m.userData.p0; m.position.set(p0.x + 0.35 * k, p0.y + 7 * k * (1 - k) + 0.16 * k, p0.z - 0.4 * k); m.rotation.set(-0.35 * sin(k * PI) - 0.07 * w, r.twist * 1.6 * w + r.aimed, 0.17 * w + 0.4 * sin(k * PI)); P.gun.rotation.x = 0.13 * w;
+      const k = min(1, q / 0.75), w = smooth(k), m = P.turret, p0 = m.userData.p0; m.position.set(p0.x + 0.35 * k, p0.y + 7 * k * (1 - k) + 0.04 * k, p0.z - 0.4 * k); m.rotation.set(-0.35 * sin(k * PI) - 0.07 * w, r.twist * 1.6 * w + r.aimed, 0.17 * w + 0.4 * sin(k * PI)); P.gun.rotation.x = 0.13 * w;
       H.position.y = H.userData.p0.y - 0.13 * w + spring(S, HEAVE, 0, 15, 0.35, dt); H.rotation.set(spring(S, PITCH, 0.03, 11, 0.3, dt), 0, spring(S, ROLL, -0.07, 11, 0.3, dt)); if (k === 1 && !r.crashed) { r.crashed = true; S[HEAVE + 1] = -1.3; burst(u.x, u.y, u.z, 5, 3, 1.4); }
-      d.fire(0, 9); P.turret.position.z = p0.z - 0.4 * k; d.fire(1, 9); P.turret.position.z = p0.z - 0.4 * k; u.model.position.y = u.y - sink(q); return;
+      d.fire(0, 9); P.turret.position.z = p0.z - 0.4 * k; d.fire(1, 9); P.turret.position.z = p0.z - 0.4 * k; u.model.position.y = u.y; return;
     }
     drive(u, r, dt); const fast = clamp(abs(r.fwd) / 7, 0, 1); d.roll(r.trkL, r.trkR);
     spring(S, PITCH, -r.acc * 0.0042, 12, 0.33, dt); spring(S, ROLL, r.yaw * r.fwd * 0.0055, 11, 0.4, dt); spring(S, HEAVE, 0, 15, 0.35, dt);
@@ -110,21 +113,21 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     const S = r.S, H = P.hull, B = P.box, q = t - r.downT;
     if (r.downT >= 0) {                                          // rack knocked over sideways, nose down on burst tyres
       const w = smooth(q / 0.5), b = q < 0.5 ? 0 : 0.05 * Math.exp(-(q - 0.5) * 5) * sin((q - 0.5) * 22); H.position.y = H.userData.p0.y - 0.24 * w + spring(S, HEAVE, 0, 14, 0.35, dt); H.rotation.set(spring(S, PITCH, 0.055, 10, 0.32, dt), 0, spring(S, ROLL, 0.08, 10, 0.32, dt));
-      P.launcher.rotation.set(0, r.aimed + r.twist * w, 0.3 * w + b); B.rotation.x = -0.5 + 0.42 * w; B.position.copy(B.userData.p0); for (let i = 0; i < d.wheels.length; i++) d.wheels[i].rotation.z = i % 2 ? -0.16 * w : 0.16 * w; u.model.position.y = u.y - sink(q); return;
+      P.launcher.rotation.set(0, r.aimed + r.twist * w, 0.3 * w + b); P.launcher.position.y = P.launcher.userData.p0.y - 0.3 * w; B.rotation.x = -0.5 + 0.42 * w; B.position.copy(B.userData.p0); for (let i = 0; i < d.wheels.length; i++) d.wheels[i].rotation.z = i % 2 ? -0.16 * w : 0.16 * w; u.model.position.y = u.y; return;
     }
     drive(u, r, dt); const fast = clamp(abs(r.fwd) / 9, 0, 1); r.steer = ease(r.steer, clamp(Math.atan(d.base * r.yaw / max(abs(r.fwd), 3)), -0.5, 0.5), dt, 12); d.roll(r.trk, r.steer);
     spring(S, PITCH, -r.acc * 0.0036, 10, 0.32, dt); spring(S, ROLL, r.yaw * r.fwd * 0.0062, 8.5, 0.36, dt); spring(S, HEAVE, 0, 13, 0.33, dt);
     H.rotation.set(clamp(S[PITCH], -0.1, 0.1) + fast * 0.005 * sin(r.trk * 0.9), 0, clamp(S[ROLL], -0.15, 0.15) + fast * 0.006 * sin(r.trk * 0.6)); H.position.y = H.userData.p0.y + clamp(S[HEAVE], -0.16, 0.16);
-    r.aimed = P.launcher.rotation.y = wrap(u.aim - u.ry); P.launcher.rotation.x = P.launcher.rotation.z = 0;
+    r.aimed = P.launcher.rotation.y = wrap(u.aim - u.ry); P.launcher.rotation.x = P.launcher.rotation.z = 0; P.launcher.position.y = P.launcher.userData.p0.y;
     const sal = t - r.salvoT, up = u.reload > 0 || u.supply === 1 ? 0.05 : sal < 1.3 ? 0.80 : armed || t - u.shotT < 5 ? 0.52 : 0.2; if (S[RACK] === 0) S[RACK] = up; B.rotation.x = -clamp(spring(S, RACK, up, sal < 1.3 ? 19 : 9, 0.55, dt), 0.05, 0.98); B.position.copy(B.userData.p0);
     u.model.position.y = u.y + lands(u, r); spray(u, r, d.half, d.rear, 11, 0.8);
   }
   /** The jeep: light on soft springs, it leans into every bend and squats when it starts; the gun and the searchlight beside it turn on the roof. */
   function mule(u, r, d, P, dt, p, own) {
     const S = r.S, H = P.hull, T = P.turret, q = t - r.downT; d.crates(p.charges);
-    if (r.downT >= 0) {                                          // on its side, the wheels splayed
-      const w = smooth(q / 0.6), b = q < 0.6 ? 0 : 0.05 * Math.exp(-(q - 0.6) * 5) * sin((q - 0.6) * 20), m = r.twist > 0 ? 1 : -1; H.position.y = H.userData.p0.y + 0.75 * w; H.rotation.set(spring(S, PITCH, 0.05, 10, 0.32, dt), 0, m * (1.25 * w + b)); T.rotation.set(0, r.aimed + r.twist * w, 0);
-      for (let i = 0; i < 4; i++) d.wheels[i].rotation.z = (i % 2 ? -0.35 : 0.35) * w; u.model.position.y = u.y - sink(q); return;
+    if (r.downT >= 0) {                                          // down on two burst tyres; on its side it showed a floor that is not there
+      const w = smooth(q / 0.6), b = q < 0.6 ? 0 : 0.05 * Math.exp(-(q - 0.6) * 5) * sin((q - 0.6) * 20), m = r.twist > 0 ? 1 : -1; H.position.y = H.userData.p0.y - 0.2 * w; H.rotation.set(spring(S, PITCH, 0.05, 10, 0.32, dt), 0, m * (0.24 * w + b)); T.rotation.set(0, r.aimed + r.twist * w, 0);
+      for (let i = 0; i < 4; i++) d.wheels[i].rotation.z = (i % 2 ? -0.3 : 0.3) * w; u.model.position.y = u.y; return;
     }
     drive(u, r, dt); const fast = clamp(abs(r.fwd) / 12, 0, 1); r.steer = ease(r.steer, clamp(Math.atan(d.base * r.yaw / max(abs(r.fwd), 3)), -0.55, 0.55), dt, 14); d.roll(r.trk, r.steer);
     spring(S, PITCH, -r.acc * 0.006, 11, 0.3, dt); spring(S, ROLL, r.yaw * r.fwd * 0.0075, 9, 0.32, dt); spring(S, HEAVE, 0, 14, 0.3, dt);
@@ -258,7 +261,7 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     const S = r.S, m = u.model, base = u.floor ?? 0, q = t - r.downT;
     if (r.downT >= 0) {                                          // one rotor goes, it turns round the dead side and drops
       const y = max(base + 1.25, r.y0 - 11 * q * q), T = Math.sqrt(max(0, r.y0 - base - 1.25) / 11), k = clamp(q / max(T, 0.05), 0, 1), w = smooth(k); if (k === 1 && !r.crashed) { r.crashed = true; if (q < T + 1) crash(u, base); }
-      r.power = ease(r.power, 0, dt, 2.2); r.spin += dt * 24 * r.power; P.rotorL.rotation.y = r.spin; P.rotorR.rotation.y = -r.spin * 0.3; m.rotation.y = u.head + 3.4 * k * k; m.position.set(u.x, (k < 1 ? y : base + 1.25) + spring(S, HEAVE, 0, 14, 0.4, dt) - sink(q), u.z);
+      r.power = ease(r.power, 0, dt, 2.2); r.spin += dt * 24 * r.power; P.rotorL.rotation.y = r.spin; P.rotorR.rotation.y = -r.spin * 0.3; m.rotation.y = u.head + 3.4 * k * k; m.position.set(u.x, (k < 1 ? y : base + 1.25) + spring(S, HEAVE, 0, 14, 0.4, dt) + 0.3 * w, u.z);
       d.lean(0.25 * w * (1 - 0.5 * w), 0.21 * w); P.ductL.rotation.x = 0.1 * w; P.ductR.rotation.x = -0.32 * w; P.gun.rotation.x = 0; d.setAltitude(max(0.2, m.position.y - base)); if (k < 1 && q > 0.4 && !far && often(34, dt)) smoke(u.x, y + 0.5, u.z, true, 1, true); return;
     }
     r.power = ease(r.power, 1, dt, 2.5); const old = u.head; u.head += wrap(u.aim - u.head) * min(1, dt * 7); r.yaw = ease(r.yaw, clamp(wrap(u.head - old) * (dt > 0 ? 1 / dt : 0), -3, 3), dt, 7);
@@ -278,9 +281,9 @@ export function createUnitAnim(fx, ufx, tier, beams) {
     /** dark: the street lamps where it stands are out. own: the player's. */
     pose(u, p, dt, armed, dark = false, own = false) {
       const m = u.model, d = m.userData, P = d.parts, r = u.rig, hp = p.hp / p.maxHp, down = r.downT >= 0; dt_ = dt; run_ = !!p.run && u.speed > 1.5; u.reload = p.reload; u.gat = p.gat; u.changing = p.changing; u.supply = p.supply; u.tend = p.tend;
-      if (down) { const e = p.respawnT - r.left; r.left += (abs(e) > 1 ? e : e * min(1, dt * 4)) - dt; r.gone = clamp((0.42 - r.left) / 0.5, 0, 1); }      // the clock of the rules comes in steps of a tenth; the last half second must run smoothly, and they are back one or two steps after it says 0
+      if (down) { const e = p.respawnT - r.left; r.left += (abs(e) > 1 ? e : e * min(1, dt * 4)) - dt; const n = u.kind === 'wick' ? 0.5 : 0.6; r.gone = clamp((n - 0.08 - r.left) / n, 0, 1); }      // the clock of the rules comes in steps of a tenth; the last half second must run smoothly, and they are back one or two steps after it says 0
       if (u.kind === 'owl') owl(u, r, d, P, dt, hp, p); else if (u.kind === 'wick') wick(u, r, d, dt, hp, own); else { m.position.set(u.x, u.y, u.z); m.rotation.y = u.ry; u.kind === 'rain' ? rain(u, r, d, P, dt, armed) : u.kind === 'mule' ? mule(u, r, d, P, dt, p, own) : anvil(u, r, d, P, dt); }
-      if (!down) { sprint(u, r, dt); emptyMark(u, r, p); } wear(u, r, hp, dt); shine(u, r, dt, dark, own); if (u.kind === 'wick') drone(u, r, d, dt, dark, own); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, t - r.downT, (u.kind === 'owl' ? u.floor ?? 0 : u.y) - sink(t - r.downT), dt);
+      if (!down) { sprint(u, r, dt); emptyMark(u, r, p); } wear(u, r, hp, dt); if (r.gone && u.kind !== 'wick') settle(u, r); shine(u, r, dt, dark, own); if (u.kind === 'wick') drone(u, r, d, dt, dark, own); if (!down) hurt(u, hp, u.kind === 'owl' || u.kind === 'wick' ? u.head : u.ry, dt); else if (u.kind !== 'wick' && (u.kind !== 'owl' || r.crashed)) burn(u, r, t - r.downT, u.kind === 'owl' ? u.floor ?? 0 : u.y, dt);
     },
     clear() { ufx.clear(); },
   };
