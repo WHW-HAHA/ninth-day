@@ -14,6 +14,7 @@
 | 编号 | 要定的事 | 推荐 | 来源 |
 |---|---|---|---|
 | 98 | 欧洲型四种地面车 v3 白模能不能精做 | 能；炮口开孔收细，步兵车和亚洲型再拉开。图：`docs/play/draft/blender/types-eu-v3-sheet.jpg` | C-245 |
+| 99 | 美洲型四种地面车 v3 白模能不能精做 | 能；坦克和欧洲型拉开，吉普轮拱改成一体厚板。图：`docs/play/draft/blender/types-v3-three-sides.jpg` | C-246 |
 
 ### 先做了，待审
 

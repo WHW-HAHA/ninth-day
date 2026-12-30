@@ -1,5 +1,28 @@
 [
   {
+    "id": "types-us3",
+    "title": "美洲型四种车重做：参考美国最新装备（白模）",
+    "what": "坦克：又长又平的大炮塔，侧裙一排等长平板。\n步兵车：车头钝，两条履带露在前面，侧面挂两排装甲块。\n火箭车：多面体驾驶室，整箱换弹。\n吉普：四只大轮顶在四角，前面高格栅。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/types-v3-three-sides.jpg",
+        "cap": "三个联邦并排（各格大小不完全等比）"
+      },
+      {
+        "f": "docs/play/draft/blender/types-us-v3-sheet.jpg",
+        "cap": "四辆车：游戏镜头和近景"
+      },
+      {
+        "f": "docs/play/draft/blender/types-us-v3-compare-v2.jpg",
+        "cap": "你否掉的那版和现在"
+      }
+    ],
+    "state": "白模小样，没上色",
+    "note": "推荐同意步兵车和火箭车；坦克和吉普精做时要改：坦克和欧洲型太像，要把炮塔和侧裙拉开；吉普的轮拱薄得像玩具，要做成和车身一体的厚板。整件点同意，我就按这个改着做。",
+    "pend": "99",
+    "model": true
+  },
+  {
     "id": "types-eu3",
     "title": "欧洲型四种车重做：参考德国最新装备（白模）",
     "what": "坦克：箭头炮塔、长炮、平直的厚侧甲。\n步兵车：长斜车首、整面高侧甲。\n火箭车：平头驾驶室，一整口八管大箱。\n吉普：整壳乘员舱，车尾挂备胎。",
@@ -7,6 +30,10 @@
       {
         "f": "docs/play/draft/blender/types-eu-v3-sheet.jpg",
         "cap": "四辆车：游戏镜头和近景"
+      },
+      {
+        "f": "docs/play/draft/blender/types-v3-three-sides.jpg",
+        "cap": "三个联邦并排（各格大小不完全等比）"
       },
       {
         "f": "docs/play/draft/blender/types-eu-v3-vs-asia.jpg",
