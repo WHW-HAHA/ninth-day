@@ -1,5 +1,183 @@
 [
   {
+    "id": "ruler-285",
+    "title": "展示页能放大缩小，加标尺：选一种样子",
+    "what": "滚轮、双指或按钮缩放，双击复位；尺寸从模型上量，旁边站一个 1.8 米的人。先看录像。想自己试：双击 E:\\last-street\\.tmp\\c285\\demo\\index.html，顶上能切换甲、乙。",
+    "pics": [
+      {
+        "f": "docs/play/draft/portal-ruler/c285_v1_handling.mp4",
+        "cap": "操作录像 13 秒"
+      },
+      {
+        "f": "docs/play/draft/portal-ruler/c285_v1_compare.png",
+        "cap": "甲乙对比"
+      },
+      {
+        "f": "docs/play/draft/portal-ruler/c285_v1_tank_yi_1920.png",
+        "cap": "乙 坦克"
+      },
+      {
+        "f": "docs/play/draft/portal-ruler/c285_v1_tank_jia_1920.png",
+        "cap": "甲 坦克"
+      },
+      {
+        "f": "docs/play/draft/portal-ruler/c285_v1_zoom_in_1920.png",
+        "cap": "放到最大"
+      },
+      {
+        "f": "docs/play/draft/portal-ruler/c285_v1_heli_yi_1920.png",
+        "cap": "乙 直升机"
+      },
+      {
+        "f": "docs/play/draft/portal-ruler/c285_v1_pad_yi.png",
+        "cap": "乙 iPad"
+      },
+      {
+        "f": "docs/play/draft/portal-ruler/c285_v1_phone_yi.png",
+        "cap": "乙 手机"
+      }
+    ],
+    "choices": [
+      "乙 图纸标线：细白线贴着外缘，默认打开（推荐）",
+      "甲 地面标尺：刻度画在地上，身后立高度尺"
+    ],
+    "state": "推荐乙：读数最清楚，不抢车，手机上也干净。甲更像街上的东西，但远端的数字压扁了看不清。",
+    "note": "军械页多下载 12 KB，首页不变。美洲、欧洲的士兵还没有精细模型，暂时不标尺寸。",
+    "pend": "139"
+  },
+  {
+    "id": "us-turret7",
+    "title": "美洲坦克的炮塔：改薄了，前脸选一种",
+    "what": "照你说的：留丙的前低后高，整个压薄；两块前装甲和炮塔顶接平、和侧面齐平，不再是两个肿块。还是没上细节的白模，选定后精做。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v7-b-front-low-c6-a-b.jpg",
+        "cap": "正面：上一版、甲、乙"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v7-a-night-old-c6-a-b.jpg",
+        "cap": "原版、上一版、甲、乙"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v7-d-with-anvil-v5.jpg",
+        "cap": "和亚洲坦克并排"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-clay-v7-c-top55-size.jpg",
+        "cap": "俯视和尺寸"
+      }
+    ],
+    "choices": [
+      "乙 斜面：顶平到前沿，正面一整块往后仰的板（推荐）",
+      "甲 楔面：顶往前往下斜，正面最薄"
+    ],
+    "state": "推荐乙：最像原版，和亚洲坦克放一起也压得住。甲最薄，但和亚洲坦克的长楔有点像。",
+    "note": "",
+    "pend": "138",
+    "model": true
+  },
+  {
+    "id": "us-game-288",
+    "title": "游戏里的美洲：颜色压暗到和展示页一样",
+    "what": "你说游戏里太亮，要和展示页保持一致。沙黄压暗三成二，五种车和士兵一起换。第一张：上两排是游戏里改前、改后，最下面是展示页。步兵车和直升机的造型没再动；后面几张造型图是换色前拍的。",
+    "pics": [
+      {
+        "f": "docs/play/draft/livery/c296_v2_us-game-vs-display.jpg",
+        "cap": "改前 / 改后 / 展示页"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c288_v1_before-after-fine.jpg",
+        "cap": "改前 / 改后 / 主页精细版"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c288_v1_close-crop-b.jpg",
+        "cap": "对局近景"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c288_v1_game-night-1080p.png",
+        "cap": "对局 夜"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c288_v1_game-day-1080p.png",
+        "cap": "对局 昼"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c288_v1_64px-three-types-b.png",
+        "cap": "三家俯视对比"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。量过：漆面亮度展示页 75，游戏里夜从 133 降到 87、昼从 116 降到 79；鲜艳程度也对上了。",
+    "pend": "136",
+    "model": true,
+    "since": "2026-12-30T11:51:04.000Z",
+    "reply": "收到：颜色已照展示页压暗，新图在第一张。"
+  },
+  {
+    "id": "cn-detail-281",
+    "title": "亚洲步兵车和吉普：加细节",
+    "what": "和你已经同意的亚洲火箭车、坦克同一种做法：只补分板、螺栓、舱盖、百叶、工具箱，轮廓、颜色、车号不变。每组四格：改前、改后、欧洲、美洲。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/herd-cn-v4-before-after-eu-us.jpg",
+        "cap": "步兵车 对比"
+      },
+      {
+        "f": "docs/play/draft/blender/mule-cn-v5-before-after-eu-us.jpg",
+        "cap": "吉普 对比"
+      },
+      {
+        "f": "docs/play/draft/blender/herd-cn-v4-night-1920.jpg",
+        "cap": "步兵车 改后"
+      },
+      {
+        "f": "docs/play/draft/blender/mule-cn-v5-night-1920.jpg",
+        "cap": "吉普 改后"
+      },
+      {
+        "f": "docs/play/draft/blender/herd-cn-v4-rear.jpg",
+        "cap": "步兵车 车尾"
+      },
+      {
+        "f": "docs/play/draft/blender/mule-cn-v5-rear.jpg",
+        "cap": "吉普 车尾"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。同意后亚洲四辆一起换进主页军械页，并渲亚洲的全家福。",
+    "pend": "137",
+    "model": true,
+    "reply": "同意，记下了。亚洲四辆正在一起换进主页军械页，亚洲的全家福也开始渲了。"
+  },
+  {
+    "id": "eu-game-286",
+    "title": "游戏里的欧洲火箭车和吉普",
+    "what": "换成和主页同一辆，颜色是你同意的冷灰。左改前，中改后，右主页精细版（精细版的图是换色前拍的）。",
+    "pics": [
+      {
+        "f": "docs/play/draft/horde-armour/c286_v1_before-after-fine.jpg",
+        "cap": "改前 / 改后 / 主页精细版"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c286_v1_game-night-1080p.png",
+        "cap": "对局 夜"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c286_v1_game-day-1080p.png",
+        "cap": "对局 昼"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c286_v1_64px-three-types.png",
+        "cap": "三家俯视对比"
+      }
+    ],
+    "state": "等你看",
+    "note": "推荐同意。面数比以前少；帧时间还没单独量。",
+    "pend": "135",
+    "model": true,
+    "reply": "同意，记下了。"
+  },
+  {
     "id": "sound-c278",
     "title": "背景音效：听一听，选一个方向",
     "what": "一共 9 个场景，每个都有甲、乙两版，另外各有一段「一整局」。甲只有环境声：风、机器、远炮、尸潮。乙是同样的环境，下面垫一条很低的长音，局势越紧它越紧。先听最上面两段「一整局」最快。",
@@ -125,7 +303,8 @@
     "state": "推荐乙：有前后层次，像出发的一刻；左边和下边留得出放文字的地方。精细渲染时会给闸口刷上编号，把直升机降一点，不让旋翼碰到画面上沿。",
     "note": "美洲坦克的炮塔和亚洲两辆的细节做完后，再渲正式版。",
     "pend": "133",
-    "model": false
+    "model": false,
+    "reply": "选甲「列阵」，记下了。先把欧洲那张精渲，三家用同一套摆位；美洲等坦克炮塔定，亚洲等步兵车和吉普你点头。"
   },
   {
     "id": "alarm-c272",
@@ -168,7 +347,8 @@
     "state": "推荐同意。小队和街一直看得见；但小队正好在闸口时，红板会盖住路障外的尸潮约 1.5 秒。嫌挡就点「方向对再改一版」，我把红板再压扁、往上提。",
     "note": "声音我听不见，等更新测试版后你听一下吵不吵。",
     "pend": "132",
-    "model": false
+    "model": false,
+    "reply": "同意，记下了。整套检查过后进测试版。"
   },
   {
     "id": "page-c283",
@@ -211,7 +391,8 @@
     "state": "推荐同意。选到哪件才下载哪件，主页打开速度不变；真 iPad 上还没量过。",
     "note": "底部按钮上的小剪影还是旧外形，等游戏里的模型都换完一起更新。",
     "pend": "131",
-    "model": false
+    "model": false,
+    "reply": "同意，记下了。"
   },
   {
     "id": "us-turret6",

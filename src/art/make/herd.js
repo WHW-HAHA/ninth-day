@@ -1,8 +1,9 @@
-// 第九日 · 牧犬（步兵车）三个军械体系。亚洲型是 C-224 重做的，和主页精细版同一辆；欧洲型在 herd-ru.js（C-279）；美洲型还是 C-099 的临时形体。参数文件 unit.herd.*。
+// 第九日 · 牧犬（步兵车）三个军械体系。亚洲型是 C-224 重做的，和主页精细版同一辆；欧洲型在 herd-ru.js（C-279），美洲型在 herd-us.js（C-288）。参数文件 unit.herd.*。
 // 借坦克的骨架 arsenal-tank.js，骨头完全一样（hull、turret、gun、barrelL、barrelR、linkFL/RL/FR/RR）；at.mg 是导弹筒口，游戏里当 tube 用。v.no：换车号（默认用参数里的）；v.lite：远处用的简化版。
 import { C } from '../tokens.js';
 import { tank } from './arsenal-tank.js';
 import { herdRu } from './herd-ru.js';
+import { herdUs } from './herd-us.js';
 import { armour, block, disc, livery, mantlet, patch, quad, ram, shrine, skirt, slab, slash, socket, stencil, strap } from './arsenal-kit.js';
 
 /**
@@ -54,39 +55,5 @@ function herdCn(p, v) {
   });
 }
 
-/** 三型的入口：参数里有车尾凹口 notch 的是欧洲型（herd-ru.js，C-279），有甲板色 deck 的是亚洲型，其余还是 C-099 的旧形体。 */
-export const makeHerd = (p, v) => (p.notch ? herdRu(p, v) : p.deck ? herdCn(p, v) : herdOld(p, v));
-
-/** 旧形体，美洲型还在用：长 7 米、宽 3.5 米。比坦克窄而高：车体是一只装人的高箱子，车尾一整块跳板；炮塔小而低，一根细长的机炮，左边挂一只双联导弹箱。 */
-function herdOld(p, v) {
-  const lite = !!v.lite, bevel = lite ? 0 : 0.07, skin = [p.hull, p.edge, p.hullDark];
-  return tank(p, v, {
-    use: { lamp: p.lamp, lampThrow: p.lampThrow, lampHalo: p.lampHalo, tail: p.tail, tailPool: p.tailPool, turret: p.turret, gunLength: p.gunLength, gunThick: p.gunThick, size: p.size, ash: p.ash, ashK: p.ashK },
-    half: 1.76, ash: 1.15, track: [1.02, 1.6], zf: 3.45, zr: -3.45, run: [[-3.3, 0.6], [-2.9, 0.08], [2.4, 0.08], [3.2, 0.66], [3.26, 0.96], [2.9, 1.14], [-3.0, 1.12], [-3.34, 0.9]], wheels: [[2.62, 0.68, 0.54], [-2.76, 0.64, 0.52]], road: [[1.75, 0.88, 0, -0.88, -1.76], 0.42, 0.36],
-    mg: [-1.3, 2.5, 0.95], ring: [2.0, 0.3], ringR: 1.02, gun: [2.4, 0.98], lamps: [1.12, 1.16, 3.36], tails: [1.42, 1.3, -3.5], vent: [0.9, 2.05, 2.0],
-    bore: [[0.17, 0], [0.17, 0.5], [0.1, 0.56], [0.085, 2.1], [0.14, 2.12], [0.14, 2.46], [0, 2.36]], boreCols: () => [p.hullDark, p.hullDark, p.gun, p.dark, p.dark, C.pitch],
-    hull(k, { S }) {
-      k.side('paint', p.deep, [[-3.3, 0.5], [2.6, 0.42], [3.3, 0.86], [3.2, 1.12], [-3.4, 1.12]], -1.04, 1.04, 0, { cap: false, base: false });
-      // 车体：一只高箱子，前面一整块长斜甲
-      k.side('paint', p.hullDark, [[-3.45, 1.08], [3.3, 1.08], [3.36, 1.2], [1.86, 1.94], [-3.45, 1.94]], -1.66, 1.66, 0, { cap: p.hullDark, base: p.hullDark });
-      const g = (x, z) => [x, 1.99 - (z - 1.86) * 0.493, z]; armour(k, skin, [g(-1.56, 3.34), g(1.56, 3.34), g(1.56, 1.92), g(-1.56, 1.92)], [0, -0.14, -0.05], { bevel });
-      armour(k, skin, [[-1.6, 2.06, 1.76], [1.6, 2.06, 1.76], [1.6, 2.06, -0.86], [-1.6, 2.06, -0.86]], 0.12, { bevel });
-      for (const s of S) armour(k, [p.id, p.id, p.idDark], [[s * 0.1, 2.06, -0.96], [s * 1.6, 2.06, -0.96], [s * 1.6, 2.06, -3.4], [s * 0.1, 2.06, -3.4]], 0.12, { bevel });      // 载员舱顶上两扇长盖板
-      slash(k, p.bone, [0, -2.3], p.slash, S.map(s => [[[s * 0.17, -1.03], [s * 1.53, -1.03], [s * 1.53, -3.33], [s * 0.17, -3.33]], 2.06]));      // 白斜条：车尾甲板
-      for (const s of S) {
-        for (let i = 0; i < (lite ? 1 : 3); i++) { const L = lite ? 5.9 : 1.92, z1 = 2.6 - i * 2.0, z0 = z1 - L; armour(k, skin, [[s * 1.72, 1.72, z0], [s * 1.72, 1.72, z1], [s * 1.8, 1.2, z1], [s * 1.8, 0.72, z1 - (i ? 0 : 0.3)], [s * 1.8, 0.72, z0]], [-s * 0.14, 0, 0], { bevel, skip: [3] }); }                                                // 侧甲：三块厚板，跟在车边的人靠它挡着
-        if (!lite) stencil(k, v.no ?? p.no, [s * 1.825, 1.2, -0.36], [0, 0, -s], [0, 1, 0], 0.62 * p.mark, { col: p.bone });
-        slab(k, 'dark', p.dark, s * 0.98, 0.5, 3.36, 0.3, 0.36, 0.3, 'ulrf');
-      }
-      armour(k, [p.hull, p.edge, p.dark], [[-1.34, 1.9, -3.5], [1.34, 1.9, -3.5], [1.34, 0.62, -3.62], [-1.34, 0.62, -3.62]], [0, 0, 0.12], { bevel }); if (!lite) { slab(k, 'dark', p.dark, 0, 1.0, -3.62, 0.7, 0.5, 0.06, 'ulrb'); socket(k, p.dark, 1.46, 1.6, -3.46, 0.16, 6); }      // 跳板
-    },
-    turret(k, { team, S }) {
-      const poly = [[-0.62, 1.12], [-1.0, 0.5], [-1.0, -1.2], [-0.72, -1.46], [0.72, -1.46], [1.0, -1.2], [1.0, 0.5], [0.62, 1.12]]; k.plan('paint', [p.hullDark, p.edge], poly, lite ? [[2.06, 0], [2.74, 0.1]] : [[2.06, 0], [2.66, 0.04], [2.74, 0.14]], { cap: p.hull, base: false });
-      strap(k, team, [[-1.02, 2.3], [-1.0, 2.62], [-0.86, 2.755], [0.86, 2.755], [1.0, 2.62], [1.02, 2.3]], -0.9 - 0.22 * p.teamArea, -0.9);                                          // 识别带
-      if (!lite) stencil(k, v.no ?? p.no, [0, 2.756, -0.18], [-1, 0, 0], [0, 0, 1], 0.6 * p.mark, { col: p.bone });
-      slab(k, 'paint', [p.id, p.idDark], -1.3, 2.26, 0.2, 0.46, 0.44, 1.36, 'ulrfb'); slab(k, 'dark', p.dark, -1.06, 2.36, 0.2, 0.12, 0.2, 0.4, 'uf'); for (const y of [2.38, 2.58]) disc(k, 'dark', C.pitch, -1.3, y, 0.892, 0.085, lite ? 5 : 7, 'z', 1);                        // 双联导弹箱
-      slab(k, 'dark', [p.gun, p.dark], 0.62, 2.72, 0.34, 0.36, 0.34, 0.4, 'ulrfb'); quad(k, 'glowS', p.strip, [0.5, 2.88, 0.55], [0.74, 2.88, 0.55], [0.74, 2.94, 0.55], [0.5, 2.94, 0.55], [0, 0, 1]);                                                                                  // 瞄准镜
-    },
-    mantlet(k) { k.cbox('dark', p.dark, 0, 2.18, 1.1, 0.66, 0.42, 0.62, lite ? 0 : 0.06); },
-  });
-}
+/** 三型的入口：参数里有车尾凹口 notch 的是欧洲型（herd-ru.js，C-279），有侧墙顶落差 ledge 的是美洲型（herd-us.js，C-288），其余是亚洲型。 */
+export const makeHerd = (p, v) => (p.notch ? herdRu(p, v) : p.ledge ? herdUs(p, v) : herdCn(p, v));

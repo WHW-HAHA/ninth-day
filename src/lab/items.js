@@ -1,6 +1,8 @@
 // What waits for the user's verdict in the test ground. One line per thing that can be seen or felt; put new ones on top.
 // id: change-log number (C-0xx); while it is still being made, the section of the GDD (C.xx). v: raise it after a rework, the old verdict then no longer counts. ready: false = still being made, shown grey. scene: what the "摆好场景" button sets.
 export const ITEMS = [
+  { id: 'C-286', v: 1, ready: false, title: '欧洲火箭车和吉普换成和主页同一辆', look: '用欧洲型进一局，夜战和白昼各看一遍。看：一，默认镜头下两辆和亚洲、美洲型分不分得开；二，火箭车齐射时火箭是不是从管口出来；三，吉普的机枪跟不跟着瞄准的方向转。' },
+  { id: 'C-288', v: 1, ready: false, title: '美洲步兵车和直升机换成和主页同一件', look: '用美洲型进一局，夜战和白昼各看一遍。看：一，沙黄色在街灯下和白天的路面上看不看得清；二，直升机的五片大旋翼挡不挡下面的街；三，直升机开火时炮弹和火箭是不是从炮口、箱口出来；四，被打下来时怎么坠。' },
   { id: 'C-279', v: 1, ready: false, title: '欧洲坦克和步兵车换成和主页同一辆', look: '用欧洲型进一局，夜战和白昼各看一遍。看：一，默认镜头下坦克压不压得住街面，和亚洲、美洲型分不分得开；二，颜色是不是你选的那种灰；三，炮塔转一圈，外挂装甲有没有碰到车身；四，开火时火光是不是从炮口出来。' },
   { id: 'C-273', v: 1, ready: false, title: '奔袭者换成新造型：扑过来的', look: '夜战和白昼各看一遍，镜头先用默认的，再推近。一半是奔袭者，一半是普通丧尸。看：一，混在一起时，一眼挑不挑得出哪些是跑着来抓人的；二，一只爪探在最前、一只举在头边，跑起来手有没有在抓；三，脚在地上滑不滑；四，打倒的时候顺不顺，有没有先站直再倒；五，普通丧尸有没有跟着变样（不应该变）。', scene: { kind: 'wick', n: 900, spot: 'gate', far: 45, runners: 0.5, time: 'night' } },
   { id: 'C-272', v: 1, ready: false, title: '作战室警报：斜闸', look: '要在正式对局里看（教学关不出大警报，进上海或东京；开局约 40 秒后来第一波），夜战和白昼各一局。看：一，尸潮来的那一秒半，自己的小队、街和尸潮看不看得见，主词读不读得清；二，收完以后波次条下面剩一条，点它会不会自动前往；三，自己的关口快破时，不看小地图知不知道是哪个口、还剩多少、多远；四，第 2 到第 7 波只有上沿一条，够不够醒目；首领来、中枢告急、失守还是大的，会不会嫌多；五，守住以后斜条从左到右翻成白色，像不像解除警报；六，打完八波吵不吵。', scene: { kind: 'wick', n: 1500, spot: 'gate', far: 45, time: 'night' } },

@@ -1,9 +1,10 @@
-// 第九日 · 驮马（吉普车）三个军械体系。亚洲型是 C-225 重做的，和主页精细版同一辆；美洲型、欧洲型还是 C-099 的临时形体，只换颜色。参数文件 unit.mule.*。
+// 第九日 · 驮马（吉普车）三个军械体系。亚洲型是 C-225 重做的，和主页精细版同一辆；欧洲型在 mule-ru.js（C-286）；美洲型还是 C-099 的临时形体。参数文件 unit.mule.*。
 // 骨头：hull、wheel0L…wheel1R、turret（车顶机枪座）、gun（在 turret 里俯仰）、crate0 / crate1（车斗里的两只弹药箱，卸下一只少一只）。at 里的锚点游戏在用，改形体不改名字。v.no：换车号（默认用参数里的）；v.lite：远处用的简化版。
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
 import { ammoBox } from './ammo-kit.js';
 import { level } from './arsenal-tank.js';
+import { muleRu } from './mule-ru.js';
 import { armour, beam, disc, finish, headlight, heavy, livery, mm, occludeKeeping, quad, ram, slab, slash, soot, stencil, strap, tub, wheel } from './arsenal-kit.js';
 
 const S = [-1, 1], PI = Math.PI, R = 0.52;
@@ -70,10 +71,10 @@ function muleCn(p, v) {
   const z = a => mm(a.map(q => q * p.size)); return finish(occludeKeeping(k, 0.16 * p.size, [p.bone, p.deck, p.crateBand]), { at: { muzzle: z([0, 0.02, 1.9]), lamp: z([-0.275, 0.43, 0.42]), vent: z([0.2, 1.6, 1.9]), crate: z([0, 0, -3.6]) } });
 }
 
-/** 三型的入口：参数里有甲板色 deck 的（现在只有亚洲型）用新形体，其余还是 C-099 的旧形体，等用户点头再换。 */
-export const makeMule = (p, v) => (p.deck ? muleCn(p, v) : muleOld(p, v));
+/** 三型的入口：参数里有备胎 spare 的是欧洲型（mule-ru.js，C-286），有甲板色 deck 的是亚洲型，其余还是 C-099 的旧形体。 */
+export const makeMule = (p, v) => (p.spare ? muleRu(p, v) : p.deck ? muleCn(p, v) : muleOld(p, v));
 
-/** 旧形体，美洲型和欧洲型还在用：长 5.3 米、宽 2.5 米、车顶高 2 米。车头短、驾驶室在中间、后面是敞着的车斗；车顶一挺遥控机枪，旁边一只跟着它转的探照灯。 */
+/** 旧形体，美洲型还在用：长 5.3 米、宽 2.5 米、车顶高 2 米。车头短、驾驶室在中间、后面是敞着的车斗；车顶一挺遥控机枪，旁边一只跟着它转的探照灯。 */
 function muleOld(p, v) {
   const k = new Kit(), lite = !!v.lite, bevel = lite ? 0 : 0.05, skin = [p.hull, p.edge, p.hullDark], X = 1.18; k.push(0, 0, 0, 0, 0, 0, p.size);
   k.shadow(0, 0, X + 0.5, 3.2, 0.86); for (const s of S) k.throwLight(p.lamp, p.lampThrow, s * 0.8, 2.6, 2.2, 10); k.pool(p.tail, p.tailPool, 0, -3.1, 1.8, 1);
