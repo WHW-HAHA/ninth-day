@@ -13,7 +13,7 @@
 - C-247 欧洲（卡-52）、美洲（AH-64）直升机白模（Fable）：占 `owl_types_v3.py`；C-243 已交，等用户在审查页选（93）
 - C-248 奔袭者照终结者重做（Fable）：占 `horde/runner_v2.py`；C-249 收装甲墙和闸门照片（Sonnet）
 - C-250 直升机 C 案主页精细版（Opus）：占 `owl_v8.py`；C-251 游戏低面数版（Opus）：占 `owl-cn.js`、`unit.owl.cn.json`
-- C-252 首领照 G 病毒怪物出两个白模（Fable）：占 `horde/boss_v1.py`
+- C-252 首领：用户说怪兽不做，刚开工就停了，没留下文件
 - 下一个 CHANGELOG 编号 C-253。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
