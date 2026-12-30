@@ -8,7 +8,7 @@
 
 | 编号 | 什么活 | 占着的文件 |
 |---|---|---|
-| C-317 | 单件靶场：命令行工具，加看得见、能录视频的场景；常备 | `tools/range-test.mjs`、`src/lab/range.js`（新） |
+| 平衡待调 | 靶场量出（12-30）：吉普、步战车清尸群欧洲快过亚洲；蜂群几乎没用（C-322 在修）；火箭车新技能打光后剩一半尸群（已改半箱，重量）；步战车导弹三家都一发打死巨汉，分不出高下 | 等 C-316、C-320、C-322 交齐，由一个人统一调 |
 | C-322 | 技能第二批九个：直升机、吉普、步兵战车；改三连急射、拦阻齐射 | `src/sim/{skills,brace,skill-log,weapons,units,bots,crates}.js`、`src/shared/skill-data.js`、`src/net/protocol.js`、`tools/skills-test.mjs` |
 | C-323 | 第一批九个技能的画面、瞄准预告、架车动画接口 | `src/game/{arms,aim,fx*,marks,unit-anim,horde,actors}.js`、`docs/play/draft/skills/` |
 | C-320 | 对打工具加「全用一家」、输的原因、高难度；先量一轮要多久 | `tools/balance*.mjs`、`src/shared/hard.js`（新） |

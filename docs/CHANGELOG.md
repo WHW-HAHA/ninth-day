@@ -85,6 +85,10 @@
 
 ## 记录
 
+### 2026-12-30 · C-317 单件靶场（常备工具）
+
+`node tools/range-test.mjs`：18 件装备各打尸群、巨汉、跑 300 米放技能，`--expect` 查三家排名。测试空间加「靶场」页和录像模式（`lab.html?range=anvil.cn&foe=brute&n=3&film=1`）。旧技能 3 件、新技能 2 件排名不对，都是清尸群欧洲快过亚洲。报告 `docs/for-review/findings/2026-12-30-make-c317-range-v1.md`。
+
 ### 2026-12-30 · C-319 重火力加件小样
 
 亚洲、美洲的坦克和火箭车补弹药箱、备弹架、炮口制退器、大弹筒、驻锄和支腿，能收放；欧洲不改。未进网页和游戏，待用户审。动画要照的部件名和行程在报告 `docs/for-review/findings/2026-12-30-make-c319-addons-v1.md`。
