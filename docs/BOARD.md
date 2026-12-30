@@ -12,7 +12,8 @@
 - C-245 欧洲型、C-246 美洲型地面车白模重做（Fable）：占 `types_eu_v3.py`、`types_us_v3.py`
 - C-247 欧洲（卡-52）、美洲（AH-64）直升机白模（Fable）：占 `owl_types_v3.py`；C-243 已交，等用户在审查页选（93）
 - C-248 奔袭者照终结者重做（Fable）：占 `horde/runner_v2.py`；C-249 收装甲墙和闸门照片（Sonnet）
-- C-248 奔袭者白模两案：已交，等用户选（95）
+- C-248 奔袭者：用户选甲；C-254 主页精做（Fable）：占 `horde/runner_v3.py`
+- C-244 精细士兵：用户同意，等 C-253 做通后接进主页
 - C-253 精细坦克接进主页军械页小样（Opus）：占 `src/portal/dossier/`；做通了再接其余几件
 - C-250 直升机 C 案主页精细版（Opus）：占 `owl_v8.py`；C-251 游戏低面数版（Opus）：占 `owl-cn.js`、`unit.owl.cn.json`
 - C-252 首领：用户说怪兽不做，刚开工就停了，没留下文件
