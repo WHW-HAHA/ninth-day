@@ -1,18 +1,19 @@
 // What flies and what it does when it lands. One function per weapon; the numbers that matter for the rules come with the events (docs/design/TECH.md 8.4).
 // Whose it is can be told at a glance: the player's own shots are bright, a team mate's two thirds of that, everybody else's under half and thinned out with distance.
+import { ORANGE, BAND } from './support-view.js';
 import { strikePlan } from '../shared/strike.js';
 import { Vector3 } from 'three';
 import { layout as L } from '../shared/layout.js';
 import { UNITS, FOES, BULLET, AUTO } from '../shared/constants.js';
 import { DAY } from './day.js';
 import { groundY, roofAt } from './world.js';
-import { FLASH, SMOKE, SPARK, HEAD, DUST, SHOCK, JET, BALL, WAVE, ROCKET } from './fx.js';
+import { FLASH, SMOKE, SPARK, HEAD, DUST, SHOCK, JET, BALL, WAVE, ROCKET, MISSILE, DART, BAZOOKA } from './fx.js';
 import { CHUNK, PUFF } from './unit-fx.js';
 
 const P3 = new Vector3(), TAU = Math.PI * 2, { sin, cos, max, min, hypot, random, sqrt, floor } = Math, rnd = n => (random() - 0.5) * n, V = { x: 0, y: 0, z: 0, set(x, y, z) { V.x = x; V.y = y; V.z = z; return V; } };
 // LINE: ours is amber, a team mate's is bone, as bright as his cyan was (ART-024). ACID flies and glows; BILE is what is left of it on the ground, and hurts nobody any more (GD-041).
-const BRIGHT = { me: 1, mate: 0.62, other: 0.42 }, LINE = { me: [1.15, 0.34, 0.035], mate: [0.59, 0.553, 0.458], other: [0.20, 0.21, 0.23] }, ACID = [0.62, 0.80, 0.05], BILE = [0.25, 0.27, 0.018], SLAG = [1.5, 0.42, 0.05];
-const BLOOD = DAY ? [0.095, 0.012, 0.010] : [0.18, 0.014, 0.012];                                 // the mist of a hit: dark, never bright red. What stays on bodies and streets is gore.js's business
+const BRIGHT = { me: 1, mate: 0.62, other: 0.42 }, LINE = { ...BAND, me: ORANGE }, ACID = [0.62, 0.80, 0.05], BILE = [0.25, 0.27, 0.018], SLAG = [1.5, 0.42, 0.05];
+const BLOOD = DAY ? [0.058, 0.021, 0.016] : [0.090, 0.030, 0.022];                                 // the mist of a hit: a dark brown, never red (C-171). What stays on bodies and streets is gore.js's business
 const [DR, DG, DB] = DAY ? [0.46, 0.37, 0.26] : [0.34, 0.35, 0.37], SHELL = 900;                 // SHELL: speed of the tank round
 /** Every how many rounds one is a tracer: rifles, the gatling, the hull gun, the gunship's gun. Counted on what is fired, not on what is drawn. */
 export const TRACER_EVERY = 10;
@@ -126,7 +127,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   function missile(e, u) {
     const d = u.model.userData, m = muzzle(u, d.tube), x = m.x, y = m.y, z = m.z, D = max(1, hypot(e.tx - x, e.tz - z)), ft = max(0.08, e.ft ?? D / UNITS.herd.ability.velocity), end = 1.6 + (roofAt(e.tx, e.tz) ? 0 : groundY(e.tx, e.tz)), vx = (e.tx - x) / ft, vy = (end - y) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], dx = (e.tx - x) / D, dz = (e.tz - z) / D; anim.shove(u, 0.3);
     landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'missile' }); if (u.team !== 'other') fx.guides.ring(e.tx, e.tz, UNITS.herd.ability.r, 0.12, LINE[u.team], { life: ft + 0.05, k: 0.8, from: UNITS.herd.ability.r * 1.6, over: u.team === 'me' });
-    fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.16, 1.9, low() ? 3 : max(4, Math.ceil(D / 10)), -0.42); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 3.1, 0.68, ...LINE[u.team], 0); if (!seen(x, z) || fx.whole()) return;
+    fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.16, 1.9, low() ? 3 : max(4, Math.ceil(D / 10)), -0.42); fx.put(MISSILE, x, y, z, vx, vy, vz, ft, 2.8, 0.50, ...BAND[u.team], 0); if (!seen(x, z) || fx.whole()) return;
     fx.put(FLASH, x, y, z, 0, 0, 0, 0.08, 1.2, 1.9, 2.8 * k, 1.7 * k, 0.6 * k); fx.light(x - dx * 2, y + 1, z - dz * 2, 18, 190 * (0.4 + 0.6 * k), 1, 0.62, 0.28, 0.14); for (let i = 0; i < fx.some(2) + 1; i++) fx.put(BALL, x - dx * 1.6, y, z - dz * 1.6, -dx * (12 + random() * 8), 0.3, -dz * (12 + random() * 8), 0.45, 0.35, 1.3, 0.15, DAY ? 0.4 : 0.24, 0.9, 0, 5);
     for (let i = 0, c = fx.some(6) + 2; i < c; i++) { const q = rnd(0.7), v = 6 + random() * 9; fx.put(DUST, x - dx * 1.8, y - 0.2, z - dz * 1.8, (-dx * cos(q) - dz * sin(q)) * v, random() * 0.8, (-dz * cos(q) + dx * sin(q)) * v, 1.2 + random() * 0.7, 0.5, 2.1, ...GAS, 0, 3.2); }
   }
@@ -136,7 +137,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
     if (u.kind !== 'rain') return; const d = u.model.userData; d.load(); const m = muzzle(u, d.muzzle), x = m.x, y = m.y, z = m.z, ft = max(0.5, e.ft), D = hypot(e.tx - x, e.tz - z), H = max(y + 8, 30 + 0.12 * D), a = sqrt(H - y), b = sqrt(H - 0.3), g = -2 * ((a + b) / ft) ** 2, vy = sqrt(-2 * g) * a, vx = (e.tx - x) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], own = u.team === 'me', r = UNITS.rain.main.r * (u.up_r ?? 1);
     const vis = seen(x, z, 1.5) || seen(e.tx, e.tz, 1.5); landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'rocket', dir: Math.atan2(e.tx - x, e.tz - z) });
     if (vis || own) { const c = LINE[u.team], o = { life: ft + 0.05, over: own }; if (!(t - u.rig.salvoT < 1.6)) fx.guides.ring(e.tx, e.tz, r, 0.09, c, { ...o, k: own ? 0.42 : u.team === 'mate' ? 0.5 : 0.3 }); if (u.team !== 'other') fx.guides.ring(e.tx, e.tz, r * 0.12, 0.13, c, { ...o, k: 0.95, from: r }); }          // the inner ring closes on the point of impact and is there when the rocket is
-    if (!vis) return; const w = 0.17 + k * 0.05, n = own ? fx.limit.seg : max(3, Math.round(fx.limit.seg * 0.75)); fx.trail(x, y, z, vx, vy, vz, g, ft, w, 2.2, n, -(0.42 + k * 0.16)); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 5.2, 1.05, ...LINE[u.team], g);
+    if (!vis) return; const w = 0.17 + k * 0.05, n = own ? fx.limit.seg : max(3, Math.round(fx.limit.seg * 0.75)); fx.trail(x, y, z, vx, vy, vz, g, ft, w, 2.2, n, -(0.42 + k * 0.16)); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 5.0, 0.92, ...BAND[u.team], g);
     if (!seen(x, z)) return; const dx = sin(u.aim), dz = cos(u.aim); fx.light(m.x, m.y + 1, m.z, 26, 560, 1, 0.62, 0.26, 0.2); if (!u.shown || fx.whole()) return; const br = muzzle(u, d.breech), X = br.x, Y = br.y, Z = br.z; anim.rocketOff(u, X, Y, Z, 0.75);
     for (let i = 0, c = fx.some(3) + 1; i < c; i++) { const v = 13 + random() * 9; fx.put(BALL, X - dx * 0.5, Y - 0.3, Z - dz * 0.5, -dx * v + rnd(3), -2.5, -dz * v + rnd(3), 0.7 + random() * 0.5, 0.4, 1.5 + random() * 0.6, 0.14, DAY ? 0.5 : 0.3, 0.9, 1, 3); }
     for (let i = 0, c = fx.some(4); i < c; i++) { const q = rnd(2.2), v = 8 + random() * 7, sx = -dx * cos(q) - dz * sin(q), sz = -dz * cos(q) + dx * sin(q); fx.put(SMOKE, X - dx * 2.4, u.y + 0.6, Z - dz * 2.4, sx * v, 0.8, sz * v, 1.8 + random() * 0.8, 0.8, 3.1, 0.28, 0.12, 0.04, 0, 2.2, 0.04); }
@@ -192,7 +193,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   /** The squad's rocket (GDD C.26): one straight shot from the shoulder. The gas goes out behind the man, so his back is where the smoke is. */
   function bazooka(e, u) {
     if (u.kind !== 'wick') return; anim.tuber(u, V); const x = V.x, y = V.y, z = V.z, end = 1.1 + (roofAt(e.tx, e.tz) ? 0 : groundY(e.tx, e.tz)), D = max(1, hypot(e.tx - x, e.tz - z)), ft = max(0.08, e.ft ?? D / UNITS.wick.ability.rocket.velocity), vx = (e.tx - x) / ft, vy = (end - y) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], dx = (e.tx - x) / D, dz = (e.tz - z) / D; u.rig.boomT = t;
-    landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'bazooka' }); fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.1, 1.5, low() ? 2 : max(3, Math.ceil(D / 14)), -0.34); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 2.3, 0.52, ...LINE[u.team], 0);
+    landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'bazooka' }); fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.1, 1.5, low() ? 2 : max(3, Math.ceil(D / 14)), -0.34); fx.put(BAZOOKA, x, y, z, vx, vy, vz, ft, 1.7, 0.50, ...BAND[u.team], 0);
     if (!seen(x, z) || fx.whole()) return; fx.put(FLASH, x, y, z, 0, 0, 0, 0.07, 0.8, 1.3, 2.6 * k, 1.6 * k, 0.6 * k); anim.breech(u, V); const X = V.x, Y = V.y, Z = V.z, g = u.y + 0.35; fx.light(X - dx, Y, Z - dz, 14, 80 * (0.4 + 0.6 * k), 1, 0.62, 0.28, 0.12); fx.put(BALL, X - dx * 0.4, Y, Z - dz * 0.4, -dx * 15, -1, -dz * 15, 0.35, 0.3, 1.1, 0.16, DAY ? 0.4 : 0.22, 0.9, 0, 5);
     for (let i = 0, c = fx.some(8) + 3; i < c; i++) { const q = rnd(0.5), v = 7 + random() * 13, sx = -dx * cos(q) - dz * sin(q), sz = -dz * cos(q) + dx * sin(q); fx.put(DUST, X + sx * 0.4, Y - 0.1, Z + sz * 0.4, sx * v, -1.2 + random() * 1.4, sz * v, 1.2 + random() * 0.8, 0.4, 1.7 + random() * 0.9, ...GAS, 0, 3.4); }      // grey smoke, and the street under it thrown up
     for (let i = 0, c = fx.some(3); i < c; i++) { const q = rnd(1.4), v = 5 + random() * 5; fx.put(DUST, X - dx * 2, g, Z - dz * 2, (-dx * cos(q) - dz * sin(q)) * v, 0.6, (-dz * cos(q) + dx * sin(q)) * v, 1 + random() * 0.5, 0.5, 2, DR, DG, DB, 0, 3); }
@@ -223,21 +224,23 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
     }
     fx.put(FLASH, x + dx, y - 0.2, z + dz, 0, 0, 0, 0.07, 1.1, 1.6, 3 * k, 2 * k, 0.9 * k); fx.light(e.tx, 1.5, e.tz, 11, 60, 1, 0.6, 0.25, 0.12); if (random() < (u.team === 'me' ? 0.5 : 0.2)) fx.marks.pits(e.tx, e.tz, dx, dz, 10, 0.9);
   }
-  /** The falcon's rockets: a slim dark body with a short flame, out of the left and the right pod in turn, each straight to its place (shared/strike.js). */
+  /** The falcon's rockets: slim darts without fins and with a short flame, out of the left and the right pod in turn, each straight to its place (shared/strike.js). */
   function strafe(e, u) {
     const A = UNITS.owl.ability, k = BRIGHT[u.team], d = u.model.userData, own = u.team === 'me', plan = strikePlan(L, e.x ?? u.x, e.z ?? u.z, e.tx, e.tz);
     if (own || u.team === 'mate') fx.guides.ring(e.tx, e.tz, A.spread + A.r * 0.6, 0.12, LINE[u.team], { life: plan[A.count - 1].at + plan[A.count - 1].ft, k: 0.7, over: own });
     for (const o of plan) { const due = t + o.at + o.ft; landings.push({ t: due, x: o.x, z: o.z, y: o.house ? o.y : 0, team: u.team, w: 'strike' });
       fx.later(o.at, () => { const m = muzzle(u, (o.side < 0 ? d.podL : d.podR) ?? d.muzzle), x = m.x, y = m.y, z = m.z, ft = max(0.08, due - t), vx = (o.x - x) / ft, vy = (o.y - y) / ft, vz = (o.z - z) / ft, s = 1 / hypot(vx, vy, vz), bx = vx * s, by = vy * s, bz = vz * s;
-        fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.17, 1.5, low() ? 2 : 5, -0.45); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 3.4, 0.7, ...LINE[u.team], 0); fx.put(FLASH, x, y, z, 0, 0, 0, 0.06, 0.8, 1.2, 2.2, 1.3, 0.5);
+        fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.17, 1.5, low() ? 2 : 5, -0.45); fx.put(DART, x, y, z, vx, vy, vz, ft, 2.2, 0.40, ...BAND[u.team], 0); fx.put(FLASH, x, y, z, 0, 0, 0, 0.06, 0.8, 1.2, 2.2, 1.3, 0.5);
         for (let i = 0; i < (low() ? 1 : 2); i++) fx.put(BALL, x - bx * 1.6, y - by * 1.6, z - bz * 1.6, -bx * (9 + random() * 6) + rnd(2), 0.6, -bz * (9 + random() * 6) + rnd(2), 0.6, 0.3, 1.1, 0.13, DAY ? 0.5 : 0.3, 0.9, 0, 3); if (own && o.side < 0) fx.light(x, y - 1, z, 16, 120, 1, 0.62, 0.28, 0.08); }); }
   }
 
   /* ---------- acid and slag ---------- */
+  /** A spitter gives no light of its own (C-175). For as long as SPIT the acid leaving its mouth lights it and the ground at its feet, so that who looks round in the dark sees who it was (GD-217). The flash at the mouth shrinks: growing, it hid the body it should show. The light falls off with the cube of its time, so it is given twice as long and is gone to the eye by SPIT. fx.light has a fixed number of places: the oldest goes first. */
+  const SPIT = 0.45;
   function hurl(e) {
     const o = foes.get(e.foe), slag = e.y > 5, mouth = o?.G.parent ? o.G.userData.muzzle?.getWorldPosition(P3) : null, x = mouth?.x ?? o?.x ?? e.x, z = mouth?.z ?? o?.z ?? e.z, y = mouth?.y ?? (slag ? 9 : 2.6), ft = e.ft, g = slag ? -26 : -17, vx = (e.tx - x) / ft, vz = (e.tz - z) / ft, vy = -(y - 0.3) / ft - 0.5 * g * ft, c = slag ? SLAG : ACID, r = slag ? FOES.boss.hurl.splash : FOES.spitter.splash;
     landings.push({ t: t + ft, x: e.tx, z: e.tz, w: slag ? 'slag' : 'acid' }); fx.ranked(3, () => { fx.guides.ring(e.tx, e.tz, r, 0.12, c, { life: ft, k: 0.95, from: r * 1.5, half: slag ? 0 : 20 }); fx.put(HEAD, x, y, z, vx, vy, vz, ft, slag ? 1.8 : 1.15, slag ? 1.8 : 1.3, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, g); });
-    fx.put(FLASH, x, y, z, 0, 0, 0, 0.18, 1, slag ? 4 : 2.2, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6); for (let i = 1; i < 5; i++) fx.put(HEAD, x, y, z, vx * (1 - i * 0.03), vy * (1 - i * 0.02), vz * (1 - i * 0.03), ft, 0.6 - i * 0.08, 0.5 - i * 0.08, c[0], c[1], c[2], g, 0, i * 0.045); fx.trail(x, y, z, vx, vy, vz, g, ft, slag ? 0.5 : 0.22, slag ? 0.9 : 0.4, low() ? 2 : 5, slag ? 0.6 : -0.3);
+    fx.put(FLASH, x, y, z, 0, 0, 0, slag ? 0.18 : SPIT, slag ? 1 : 0.95, slag ? 4 : 0.45, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6); if (!slag && !DAY) fx.light(x, y + 0.6, z, 6, 60, ...c, SPIT * 2); for (let i = 1; i < 5; i++) fx.put(HEAD, x, y, z, vx * (1 - i * 0.03), vy * (1 - i * 0.02), vz * (1 - i * 0.03), ft, 0.6 - i * 0.08, 0.5 - i * 0.08, c[0], c[1], c[2], g, 0, i * 0.045); fx.trail(x, y, z, vx, vy, vz, g, ft, slag ? 0.5 : 0.22, slag ? 0.9 : 0.4, low() ? 2 : 5, slag ? 0.6 : -0.3);
   }
   /** The acid hurts at the moment it lands, and that is what the closing dashed ring says. What lies there afterwards is only a stain: dull, see-through, no ring (GD-041). */
   function splat(x, z, r, slag) {

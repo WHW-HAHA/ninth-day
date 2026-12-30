@@ -17,7 +17,7 @@ export default function makeBoar(p) {
   const from = k.a.p.length / 3; k.sculpt(pr, { cell: .055, tris: p.tris, k: .09, soft: .07, paint: hide({ fur: p.fur, top: p.furTop, skin: p.skin, dark: p.hoof, mange: p.mange, f: 2.6, ribs: [-.4, .3, .55, 1.2, 4], sock: .5, extra: (q, n, b, c) => { if (b === 'head') c.multiplyScalar(1 - .45 * ramp(1.0, 1.5, q.z)); } }) });
   // the hump and the mane are gone: one slanted cut where they were, and three slabs in it, upright, of one size, one distance apart
   const at = z => 1.36 + .3 * z; slice(k, from, [0, 1.36, 0], [0, 1, -.3], { max: 13, grow: 1.05, lift: .012 });
-  k.on('chest'); for (let i = 0; i < 3; i++) { const z = .72 - i * .48; slab(k, [0, at(z) - .05, z], .54 * p.slabs, .56 * p.slabs, .12, { line: .04, faint: true }); }
+  k.on('chest'); for (let i = 0; i < 3; i++) { const z = .72 - i * .48; slab(k, [0, at(z) - .05, z], .54 * p.slabs, .56 * p.slabs, .12, { line: ['front', false, 'back'][i] }); }
   k.on('head').push(0, .5, 1.68, 0, 1.45, 0).lathe('hide', p.skin, [[.215, 0], [.215, .09], [0, .1]], 6).pop();                         // the flat disc of the snout
   for (const s of S) {
     horn(k, 'bone', p.tusk, [[s * .15, .47, 1.5, .08], [s * (.15 + .2 * T), .52 + .08 * T, 1.57, .065], [s * (.15 + .27 * T), .52 + .36 * T, 1.5, 0]]);        // tusks: out to the side first, then up

@@ -78,7 +78,7 @@ export function createDirector(mix, bank, rand = Math.random) {
     /** A house coming down, in three parts: 'crack' (the half second before), 'fall' (floor after floor), 'land' (it hits the street). k: how much of it, 0..1. Only the nearest few are played; twenty houses at once are one rumble. */
     ruin(part, d = 0, pan = 0, k = 1) { const id = RUIN[part], t = T(), gap = part === 'land' ? 0.18 : 0.35; if (!id || t - (next[id] ?? -9) < gap) return; next[id] = t; mix.play(id, { cls: 'blast', d, pan, k, rate: part === 'land' ? 1.12 - 0.2 * k : 1 }); if (part !== 'crack') mix.dip(heard(d, 60).g * k * (part === 'land' ? 0.8 : 0.4)); },
     alarm() { const t = T(); if (t - lastAlarm < 1.5) return; lastAlarm = t; mix.clear(1.1); mix.play('alarm', { cls: 'alert' }); },
-    lightOn() { mix.play('light_on', { cls: 'alert' }); }, lightOff() { mix.clear(1); mix.play('light_off', { cls: 'alert' }); }, click() { mix.play('click', { cls: 'alert' }); },
+    lightOn() { mix.play('light_on', { cls: 'alert' }); }, /** soft: one fuse, no defeat: quieter, and nothing makes way for it. */ lightOff(soft) { if (!soft) mix.clear(1); mix.play('light_off', { cls: 'alert', k: soft ? 0.45 : 1 }); }, click() { mix.play('click', { cls: 'alert' }); },
     ping(k) { const p = bank.get('ping')?.p.pattern; mix.play('ping', { cls: 'alert', notes: p?.[k] ?? p?.[1] }); },
     dawn() { mix.play('dawn', { cls: 'self' }); }, lost() { me.tower(0); mix.play('lost', { cls: 'self' }); mix.dip(1); },
     weather(id, on, fade = 2) { on ? mix.loop('weather', id, { up: fade }) : mix.endLoop('weather', fade); },

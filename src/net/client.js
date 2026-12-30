@@ -1,4 +1,4 @@
-// Browser session: looks like the local game to the renderer. Bundled to docs/play/net.js as window.LastStreetNet.
+// Browser session: looks like the local game to the renderer. Part of game.js (src/game/session.js, C-168); docs/play/net.js is the same thing on its own, for tools/net-test.mjs only.
 import { createSim, buildFlow, innerDown, linesOf, Hunt, SeaFlow } from '../sim/index.js';
 import { HORDE } from '../shared/constants.js';
 import { layoutOf, mapId } from '../shared/layout.js';
@@ -132,7 +132,7 @@ class Session {
  * Resolves to a session shaped like the local one, or null when no server lets us in within `timeout` ms.
  * Beyond { state, me, events, input, stateTime, stepMs, close } it has: touch() (somebody is here), status 'live' | 'reconnecting' | 'closed', room,
  * rtt (ms) and lag (ms from input() to seeing its effect in `state`). Extra events: { t:'match', seed } when a new match starts
- * in the same room, { t:'net', status, why } when the connection drops, returns or is given up (why: one of BYE, if the server said so; 7: away too long, his seat is gone; connect() again leads to the same room, and what merit he had is given back while the match lasts). city: the map the page shows; this file is a bundle of its own and does not know, so say it (without: Block 8).
+ * in the same room, { t:'net', status, why } when the connection drops, returns or is given up (why: one of BYE, if the server said so; 7: away too long, his seat is gone; connect() again leads to the same room, and what merit he had is given back while the match lasts). city: the map the page shows (without: the one useCity() chose, Block 8 in a bundle of its own).
  */
 export function connect({ name = '', kind, arsenal, url = defaultUrl(), room = null, timeout = 3000, city } = {}) {
   if (!url || typeof WebSocket === 'undefined') return Promise.resolve(null);
@@ -141,4 +141,5 @@ export function connect({ name = '', kind, arsenal, url = defaultUrl(), room = n
     const t = setTimeout(() => { if (s.ready) { s.ready = null; s.close(); resolve(null); } }, timeout); s.ready = v => { clearTimeout(t); resolve(v); }; s.open();
   });
 }
-if (typeof window !== 'undefined') window.LastStreetNet = { connect };
+// The switch: a page that has said `window.LastStreetNet = null` before game.js plays on its own (the test ground, tools/serve.mjs). Only an unset name is filled in: `??=` would undo their null.
+if (typeof window !== 'undefined' && window.LastStreetNet === undefined) window.LastStreetNet = { connect };

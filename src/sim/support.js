@@ -17,11 +17,11 @@ export function supportGap(kind, o, x, z) {
 export function supportReady(state, p, kind) {
   const K = SUPPORT.kinds[kind], o = state.support[kind]; if (!K || p.down) return 'down'; if (!['wave', 'lull', 'boss'].includes(state.phase)) return 'phase'; if (o.at > 0) return 'busy'; if (o.ready > state.tick) return 'wait'; return p.merit < K.price ? 'merit' : '';
 }
-/** Why it cannot come down there, or '': 'edge' (off the map), 'tower', 'depot' (too close to the lighthouse, to the crates), 'dark' (nobody can see the smoke: x, z must be lit). sight: a Sight (shared/sight.js) of the same state. The page asks the same function as the server. */
-export function supportPlace(L, sight, kind, x, z, dir = 0, day = false) {
+/** Why it cannot come down there, or '': 'edge' (off the map), 'tower', 'depot' (too close to the lighthouse, to the crates). Light does not matter: people may send them into the dark (owner, 12-29; C-176). The page asks the same function as the server. */
+export function supportPlace(L, kind, x, z, dir = 0) {
   const K = SUPPORT.kinds[kind], c = L.cellOf(x, z), T = L.TOWER, gun = kind === 'guns', m = L.size / 2 - 4; if (c < 0 || !(Math.abs(x) < m && Math.abs(z) < m)) return 'edge';       // where the smoke lies; a run may go on over the end of the map
   const far = (px, pz) => { if (gun) return hypot(px - x, pz - z); const t = max(0, min(K.len, (px - x) * sin(dir) + (pz - z) * cos(dir))); return hypot(px - x - sin(dir) * t, pz - z - cos(dir) * t); }, wide = gun ? K.r : K.half;
-  if (far(T.x, T.z) < SUPPORT.keep + wide) return 'tower'; if (L.depots.some(d => far(d.x, d.z) < d.r + wide)) return 'depot'; return sight.cell(c, day) ? '' : 'dark';
+  if (far(T.x, T.z) < SUPPORT.keep + wide) return 'tower'; if (L.depots.some(d => far(d.x, d.z) < d.r + wide)) return 'depot'; return '';
 }
 
 export function createSupport(S) {
@@ -37,7 +37,7 @@ export function createSupport(S) {
   }
   /** free: for the test ground, no merit and no clock. Returns why not, or ''. */
   function call(p, kind, x, z, dir, free = false) {
-    const K = SUPPORT.kinds[kind], why = (free ? (on[kind].at > 0 ? 'busy' : '') : supportReady(state, p, kind)) || supportPlace(L, S.sight, kind, x, z, dir, free || S.priv[p.slot].cmd.day); if (why) { S.ev({ t: 'refused', slot: p.slot, kind, why }); return why; }
+    const K = SUPPORT.kinds[kind], why = (free ? (on[kind].at > 0 ? 'busy' : '') : supportReady(state, p, kind)) || supportPlace(L, kind, x, z, dir); if (why) { S.ev({ t: 'refused', slot: p.slot, kind, why }); return why; }
     const o = on[kind]; if (!free) p.merit -= K.price; Object.assign(o, { x, z, dir: kind === 'guns' ? Math.atan2(-sea[0], -sea[1]) : dir, slot: p.slot, arsenal: p.arsenal, at: S.tick + round(K.delay / DT) }); const list = (kind === 'guns' ? guns : jets)(o, K); o.end = list.at(-1).t + round(K.tail / DT); o.ready = free ? 0 : S.tick + round(K.cd / DT);
     live[kind] = { list, next: 0, told: 0, hit: new Set() }; S.ev({ t: 'support', kind, slot: p.slot, arsenal: o.arsenal, x, z, dir: o.dir }); return '';
   }
@@ -56,11 +56,11 @@ export function createSupport(S) {
   /* ---- computer players ---- */
   const spare = kind => { let best = null; for (const p of state.players) if (p.bot && !p.down && !p.call && p.merit >= SUPPORT.kinds[kind].price * (p.kind === 'wick' ? SUPPORT.bots.purse : 1) && (!best || p.merit > best.merit)) best = p; return best; };
   const alone = (kind, o, m) => state.players.every(p => p.down || p.kind === 'owl' || supportGap(kind, o, p.x, p.z) > m);
-  /** Where it would do most in front of the barricades that are hard pressed, nobody of ours near: { x, z, dir }, or null. Looks at what is there and draws no lots. */
+  /** Where it would do most in front of the barricades that are hard pressed, nobody of ours near: { x, z, dir }, or null. Looks at what is there and draws no lots. Only where there is light, unlike people: whether the computer may use the dark as well is C-140. */
   function mark(kind) {
     const B = SUPPORT.bots, K = SUPPORT.kinds[kind], F = S.field; let best = null, most = B.least[kind];
     L.GATES.forEach((g, i) => { if (!state.gates[i].hot && !state.gates[i].broken) return; const a = Math.atan2(g.d[0], g.d[1]);
-      for (const [off, turn] of kind === 'jets' ? [[16, 0], [16, 0.2], [16, -0.2], [30, 0], [30, 0.35], [30, -0.35]] : [[58, 0], [74, 0.25], [74, -0.25]]) { const o = { x: g.x + sin(a + turn) * off, z: g.z + cos(a + turn) * off, dir: a + turn }, n = kind === 'jets' ? F.mass(o.x, o.z, sin(o.dir), cos(o.dir), K.len, K.half) : F.count(o.x, o.z, K.spread); if (n > most && alone(kind, o, B.clear) && !supportPlace(L, S.sight, kind, o.x, o.z, o.dir)) { most = n; best = o; } } }); return best;
+      for (const [off, turn] of kind === 'jets' ? [[16, 0], [16, 0.2], [16, -0.2], [30, 0], [30, 0.35], [30, -0.35]] : [[58, 0], [74, 0.25], [74, -0.25]]) { const o = { x: g.x + sin(a + turn) * off, z: g.z + cos(a + turn) * off, dir: a + turn }, n = kind === 'jets' ? F.mass(o.x, o.z, sin(o.dir), cos(o.dir), K.len, K.half) : F.count(o.x, o.z, K.spread); if (n > most && alone(kind, o, B.clear) && !supportPlace(L, kind, o.x, o.z, o.dir) && S.sight.cell(L.cellOf(o.x, o.z))) { most = n; best = o; } } }); return best;
   }
   /** With moderation: not before the wave SUPPORT.bots.from, never two kinds at once, and a person who saves up for it finds the clock free: they leave it alone for `rest` seconds after it is ready, `yield` when somebody plays. */
   function think() {

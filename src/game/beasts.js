@@ -13,6 +13,7 @@ import { M, SEEN, G as MAPS } from './look.js';
 import { groundY } from './world.js';
 import { emerge } from './emerge.js';
 import { DUST, SHOCK, SMOKE } from './fx.js';
+import { jolt } from './fx-level.js';
 import { LINE, FRAME, STROKE } from './guides.js';
 import { DAY } from './day.js';
 import pSh from '../../assets/params/foe.packsh.json'; import pTk from '../../assets/params/foe.packtk.json';
@@ -22,7 +23,7 @@ export const HAS = !!CITY[L.id]?.beasts, isBeast = f => FOES[f.type].beast === t
 const TOKYO = L.id.startsWith('tokyo'), HERD = TOKYO ? 'boar' : 'buffalo', BIG = TOKYO ? 'bear' : 'elephant', DOGS = 88, HEADS = 20;       // places in a batch: the living and those that lie about
 const FALLEN = { dog: 9, charger: 16 }, DIRT = DAY ? [0.62, 0.55, 0.46] : [0.17, 0.145, 0.13], WARN = DAY ? [0.85, 0.05, 0.03] : [1.5, 0.07, 0.04];
 /** The cold light of the machine, on the siege beast and on nothing else that walks (GD-046): how long the frame stays where a foot came down, its long side and the half of its line in metres. INK: what a cold line needs behind it on pale ground. */
-const COLD = new THREE.Color(C.steleCold).toArray(), INK = [0.012, 0.014, 0.017], PRINT = { life: 1.2, size: 2, w: 0.045 };
+const COLD = new THREE.Color(C.logosRed).multiplyScalar(0.5).toArray(),      /* ART-411: the red of LOGOS at half strength, dimmer than the line on the slab; the name stays */  INK = [0.012, 0.014, 0.017], PRINT = { life: 1.2, size: 2, w: 0.045 };
 /** What the siege beast wears when it is seen from high above (ART-159). Pixels of the page: the bar on its back, whole width and height, never less; the gap round it; the least width of a block on the ground, and the ink that shows on each side of it. Metres: a block, the gap after it (2:1), half its width; how high they lie outside: just over the heads of the horde, for at its feet every head bites a hole that crawls along, and that flickers; how far from the middle of the gate the last one ends; how far they reach once it is inside and heads for the lighthouse. k: their strength: quieter than the bar. */
 const BAR = { w: 5, h: 14, gap: 11 }, LANE = { on: 6, off: 3, half: 0.55, least: 1.6, ink: 1, y: 2.4, stop: 9, reach: 40, k: DAY ? 0.7 : 0.3, end: 0.6, under: 0.7 }, SOFT = 0.775;      // SOFT: guides.js lets a line fade over its outer part; this much of its half width is seen
 /** What throws a body about. Anything else, and that is bullets and dogs under a track, lays it down where it was. */
@@ -67,7 +68,7 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
     if (!dark || !kit.thread) return; const b = kit.big.userData.parts.chest; b.updateWorldMatrix(true, false); const [a, c, d] = kit.thread; P1.copy(a).applyMatrix4(b.matrixWorld); P2.copy(c).applyMatrix4(b.matrixWorld); P3.copy(d).applyMatrix4(b.matrixWorld); stroke(P1, P2, 0.05, COLD); stroke(P3, P2, 0.05, COLD);
   }
   const near = (x, z, k = 1) => abs(x - rig.focus.x) < rig.radius * 1.9 * k + 6 && abs(z - rig.focus.z) < rig.radius * 1.5 * k + 6;
-  const quake = (x, z, k) => { const u = actors.units[actors.beasts?.me ?? 0]; if (u) rig.shake = max(rig.shake, clamp(k - hypot(x - u.x, z - u.z) / 90, 0, 1)); };
+  const quake = (x, z, what) => { const u = actors.units[actors.beasts?.me ?? 0]; if (u) rig.shake = max(rig.shake, jolt(what, hypot(x - u.x, z - u.z))); };
   function kick(x, z, n, v, s) { if (!near(x, z)) return; const y = groundY(x, z); for (let i = 0; i < (dust() ? n : n / 2); i++) { const a = random() * TAU, q = v * (0.4 + random() * 0.6); fx.put(DUST, x + cos(a) * 0.4, y + 0.25, z + sin(a) * 0.4, cos(a) * q, 0.5 + random(), sin(a) * q, 0.8 + random() * 0.5, s * 0.5, s * 2, ...DIRT, 0, 2.4); } }
 
   /** One body: where it was shown last, where the rules have it now, and how far it has walked, so that its feet do not slide. */
@@ -86,7 +87,7 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
     o.dieT = t; o.v = null; if (o.type !== 'siege' && e && THROWS.has(e.w)) {
       let dx = o.x - (e.sx ?? o.x), dz = o.z - (e.sz ?? o.z), l = hypot(dx, dz); if (l < 0.3) { l = 1; dx = sin(o.seed * TAU); dz = cos(o.seed * TAU); } const k = (o.type === 'dog' ? 1 : 0.42) * (0.75 + random() * 0.5); o.v = [dx / l * 8 * k, 8.5 * k, dz / l * 8 * k]; o.spin = (random() - 0.5) * 9 * k; o.y = 0;
     } else o.slide = min(o.speed, 5);
-    if (o.type === 'siege') { quake(o.x, o.z, 1.1); audio.roar?.(); } fallen.push(o); if (fallen.length > 60) fallen.shift();
+    if (o.type === 'siege') { quake(o.x, o.z, 'siegeFall'); audio.roar?.(); } fallen.push(o); if (fallen.length > 60) fallen.shift();
   }
   function event(e, s) {
     if (e.t === 'blast') { from = { x: e.x, z: e.z, t }; return false; }
@@ -105,7 +106,7 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
       } else {
         if (m >= HEADS) continue; const run = o.state === 'charge'; o.dist += d / step[run ? 'charge' : 'walk']; const row = o.state === 'paw' || o.state === 'halt' ? rowOf(o.state, s, HERD_CLIP) : o.speed < 0.3 && !run ? rowOf('stand', t + o.seed * 7, HERD_CLIP) : rowOf(run ? 'charge' : 'walk', o.dist, HERD_CLIP); herd.set(m++, x, y, z, o.ry, row, 0, o.seed, 0.95 + o.seed * 0.12);
         if (run && (o.foot -= dt) < 0) { o.foot = 0.07; kick(x - sin(o.ry) * 1.5, z - cos(o.ry) * 1.5, 2, 2.4, 1.1); } if (o.state === 'paw' && (o.foot -= dt) < 0) { o.foot = 0.16; const y1 = y + 0.2; if (near(x, z)) fx.put(DUST, x + sin(o.ry) * 0.9, y1, z + cos(o.ry) * 0.9, -sin(o.ry) * 5, 1.6, -cos(o.ry) * 5, 0.7, 0.35, 1.2, ...DIRT, -4, 2); }
-        if (o.state === 'halt' && !o.hit) { o.hit = true; kick(x + sin(o.ry), z + cos(o.ry), 12, 6, 1.6); quake(x, z, 0.35); }
+        if (o.state === 'halt' && !o.hit) { o.hit = true; kick(x + sin(o.ry), z + cos(o.ry), 12, 6, 1.6); quake(x, z, 'beastHalt'); }
         if (o.state === 'paw') line(o, s);
       }
     }
@@ -122,11 +123,11 @@ export function createBeastView({ scene, fx, rig, actors, audio, dust = () => tr
   function line(o, s) { let r = 30, b = 1e9; for (const c of charges) { const d = hypot(c.x - o.x, c.z - o.z); if (d < b && d < 16) { b = d; r = c.r; } } const k = clamp(s / 0.7, 0, 1), beat = 0.65 + 0.35 * sin(s * (5 + s * 5)); fx.guides.show(LINE, o.x + sin(o.ry) * 1.8, o.z + cos(o.ry) * 1.8, r * k, 0.24, WARN, { dir: o.ry, k: beat, half: 2.4, y: 0.16 + groundY(o.x, o.z) }); }
   function giantAt(o, dt) {
     const G = kit.big, dead = o.dieT !== undefined, s = t - (dead ? o.dieT : o.since); if (!G.parent) actors.root.add(G); if (!dead) V.boss = o; o.G = G; G.position.set(o.x, groundY(o.x, o.z) + (dead ? 0 : emerge(o.type, t - o.born)), o.z); G.rotation.y = o.ry; const pose = G.userData.pose; if (!dead && o.state === 'ram') { const b = LUNGE(s); G.position.x += sin(o.ry) * b; G.position.z += cos(o.ry) * b; }
-    if (dead) { pose(min(s, 3.4), 'die', { side: 1 }); if (s > 2 && !o.down) { o.down = true; quake(o.x, o.z, 1.2); audio.crash?.(0, 0); for (let i = 0; i < 3; i++) kick(o.x + cos(o.ry) * (i - 1) * 3, o.z - sin(o.ry) * (i - 1) * 3, 16, 9, 3); if (near(o.x, o.z)) fx.put(SHOCK, o.x, 0.4, o.z, 0, 0, 0, 0.8, 2, 14, 0.4, 0.37, 0.34); } return; }
+    if (dead) { pose(min(s, 3.4), 'die', { side: 1 }); if (s > 2 && !o.down) { o.down = true; quake(o.x, o.z, 'siegeDown'); audio.crash?.(0, 0); for (let i = 0; i < 3; i++) kick(o.x + cos(o.ry) * (i - 1) * 3, o.z - sin(o.ry) * (i - 1) * 3, 16, 9, 3); if (near(o.x, o.z)) fx.put(SHOCK, o.x, 0.4, o.z, 0, 0, 0, 0.8, 2, 14, 0.4, 0.37, 0.34); } return; }
     const flinch = max(0, 1 - (t - o.hurt) / 0.25) * 0.4, run = o.state === 'charge', kind = o.state === 'rage' ? 'rage' : o.state === 'ram' ? 'ram' : o.state === 'hit' ? 'rage' : null;
-    if (kind) { pose(o.state === 'hit' ? 0.8 + s : s, kind, { flinch, side: o.side }); if (o.state === 'ram' && s > 0.84 && !o.hit) { o.hit = true; const x = o.x + sin(o.ry) * 5.5, z = o.z + cos(o.ry) * 5.5; kick(x, z, 12, 9, 2); quake(o.x, o.z, 1); for (let i = 0; i < 3; i++) fx.put(SMOKE, x, 1.5 + i, z, (random() - 0.5) * 6, 2, (random() - 0.5) * 6, 1.4, 1.2, 3.4, ...DIRT.map(v => v * 0.8), 0, 1.2); } if (o.state === 'rage' && !o.cried) { o.cried = true; audio.roar?.(); } return; }
+    if (kind) { pose(o.state === 'hit' ? 0.8 + s : s, kind, { flinch, side: o.side }); if (o.state === 'ram' && s > 0.84 && !o.hit) { o.hit = true; const x = o.x + sin(o.ry) * 5.5, z = o.z + cos(o.ry) * 5.5; kick(x, z, 12, 9, 2); quake(o.x, o.z, 'siegeRam'); for (let i = 0; i < 3; i++) fx.put(SMOKE, x, 1.5 + i, z, (random() - 0.5) * 6, 2, (random() - 0.5) * 6, 1.4, 1.2, 3.4, ...DIRT.map(v => v * 0.8), 0, 1.2); } if (o.state === 'rage' && !o.cried) { o.cried = true; audio.roar?.(); } return; }
     o.cried = false; const v = o.speed * dt / kit.step[run ? 'bigCharge' : 'bigWalk'], was = floor(o.dist * 4); o.dist += v; if (o.speed < 0.25) { pose(t, 'stand', { flinch }); return; } pose(t, run ? 'charge' : 'walk', { phase: o.dist, flinch });
-    if (floor(o.dist * 4) !== was) { const k = floor(o.dist * 4) & 1 ? 1 : -1, x = o.x + cos(o.ry) * k * 1.5 + sin(o.ry) * 1.8, z = o.z - sin(o.ry) * k * 1.5 + cos(o.ry) * 1.8, u = actors.units[V.me]; quake(o.x, o.z, run ? 0.55 : 0.32); if (u) audio.bossStep?.(hypot(u.x - o.x, u.z - o.z), 0); kick(x, z, run ? 8 : 5, run ? 6 : 4, run ? 1.6 : 1.1); const p = prints[print ^= 1]; p.x = x; p.z = z; p.y = groundY(x, z) + 0.12; p.at = t; }       // a foot comes down four times in a round
+    if (floor(o.dist * 4) !== was) { const k = floor(o.dist * 4) & 1 ? 1 : -1, x = o.x + cos(o.ry) * k * 1.5 + sin(o.ry) * 1.8, z = o.z - sin(o.ry) * k * 1.5 + cos(o.ry) * 1.8, u = actors.units[V.me]; quake(o.x, o.z, run ? 'siegeRun' : 'siegeStep'); if (u) audio.bossStep?.(hypot(u.x - o.x, u.z - o.z), 0); kick(x, z, run ? 8 : 5, run ? 6 : 4, run ? 1.6 : 1.1); const p = prints[print ^= 1]; p.x = x; p.z = z; p.y = groundY(x, z) + 0.12; p.at = t; }       // a foot comes down four times in a round
     actors.props?.hit(o.x, o.z, FOES.siege.r, t, sin(o.ry), cos(o.ry));                                  // lamps and trees along its road
   }
   const clear = () => { done = false; foes.clear(); fallen.length = 0; ends.clear(); charges.length = 0; latest = -1; V.boss = null; prints[0].at = prints[1].at = -9; };

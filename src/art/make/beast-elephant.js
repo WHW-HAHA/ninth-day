@@ -19,7 +19,7 @@ export default function makeElephant(p) {
     extra: (q, n, b, c) => { if (b.startsWith('trunk')) c.multiplyScalar(1 - .22 * Math.max(0, Math.sin(q.y * 26)) ** 2); } }) });                         // rings round the trunk
   // the ridge of the back is cut away in one plane and a stele stands in the cut: the only thing on it that is exactly upright
   slice(k, from, [0, 2.8, 0], [0, 1, -.17], { only: (q, b) => b !== 'head' && !b.startsWith('trunk'), max: 14 });
-  k.on('chest'); slab(k, [0, 2.72, .12], 1.3 * p.slabs, 1.9 * p.slabs, .42, { line: .07, down: .05 });
+  k.on('chest'); slab(k, [0, 2.72, .12], 1.3 * p.slabs, 1.9 * p.slabs, .42, { line: true });
   for (const s of S) {
     // ear: hinged at its front edge like a door, so anger can swing it wide. A notch and a torn lobe: it has been through fences
     k.on('ear' + AB(s)); const tear = s > 0 ? [[.98 * E, .62 * E], [.8 * E, .7 * E], [.84 * E, 1.02 * E]] : [[1.02 * E, .78 * E]];

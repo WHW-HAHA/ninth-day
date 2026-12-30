@@ -29,8 +29,8 @@ export const DAYPAL = { ...STYLES.A.pal,
   cars: ['#d6cbb4', '#8e3527', '#4d7078', '#b08a45', '#77766c', '#c9bda4'], trunk: '#7d6244', leaf: ['#4f6b34', '#5d773a', '#456030'], wood: '#8a6840', crate: '#a27a48', sand: ['#c0a677', '#b39a6d', '#cbb287'], barrier: ['#b8ab94', '#b5562a'], water: '#7f9d90',
   cloth: ['#b23b2c', '#2f648c', '#c9963a', '#e8dec8', '#3f7a4c', '#8d4f6a', '#d08a5a'],
 };
-// Months in the sun: dried blood, dust, grey-green skin. Dark on pale ground, the inverse of the night crowd.
-export const DAYDEAD = { skin: ['#5d604a', '#6b614d', '#515844', '#6f594d'], tops: ['#3f1e18', '#2f2b27', '#4a392b', '#262c2e', '#594636', '#2a1916', '#373a30', '#5a2e24'], legs: ['#2b2d33', '#3b322a', '#26262a', '#443a30'] };
+// Near-black figures on pale ground, as at night: lightness only, no hue (ART-241). Heads and hands are a step lighter than at night, because here the ground is.
+export const DAYDEAD = { skin: ['#444041', '#3f3b3c', '#474344', '#413d3e'], tops: ['#242022', '#211d1f', '#282426', '#1e1b1d', '#262224', '#201c1e', '#2a2628', '#221e20'], legs: ['#1a1719', '#1d191b', '#1b181a', '#1f1b1d'] };
 
 /** Side of the square, around the middle of the map, that is lit, stained with blood and covered with dust: everything a match can touch. The baked light, gore.js and the dust map share it. */
 export const BOX = L.free ? 840 : 528;
@@ -91,11 +91,13 @@ export const DAY_AIR = (thin, ground) => `{
 /* ---------- surfaces ---------- */
 // The noise texture repeats every 16 units, so flat ground reads it along a tilted plane: the pattern then never lines up with itself.
 const TILT = 'vec3 tl(vec2 p,float s,float o){return vec3(p.x*s,dot(p,vec2(.371,.233))*s+o,p.y*s);}\n';
-// Blood, dried by the sun (the map is made in gore.js): r what has gathered, g fresh, a single stains. Fresh is dark red, old is red-brown; noise keeps bare ground between.
+// Blood, dried by the sun (the map is made in gore.js): r what has gathered, g fresh, a single stains. All of it is a near-black brown, from far only darker ground (C-171): fresh is a shade redder for the ten seconds it is wet, never bright; noise keeps bare ground between.
 /** 0 in the street .. 1 when the picture is the whole city, from the height of the camera: there the dried blood goes darker, so that it is not taken for the horde inside the walls. */
 const FAR_Y = (L.free ? (L.bounds.z1 - L.bounds.z0) * 1.1 : 430) / 0.536; export const BLOOD_FAR = `smoothstep(${(FAR_Y * 0.68).toFixed(0)}.,${(FAR_Y * 0.86).toFixed(0)}.,cameraPosition.y)`;
+/** The most of a street that blood may cover. Where few have died (little gathered in r) every stain is whole; where many have, it stays in patches that leave more than half of the ground bare. Needs bl and the coarse noise e. */
+export const BLOOD_ROOM = 'mix(1.,smoothstep(.49,.59,e),smoothstep(.10,.55,bl.r))';
 const STAIN = `{vec4 bl=texture(tStain,(P-uDBox.xy)*uDBox.zw);if(bl.r+bl.a>.012){float q=fbm(tl(P,1.9,3.)),e=fbm(tl(P,.52,9.)),pool=smoothstep(.36,.60,bl.a+(q-.5)*.62),old=smoothstep(.06,.62,bl.r+(e-.5)*.55)*(.42+.58*smoothstep(.36,.60,q))*smoothstep(.02,.10,bl.r);
-  vec3 dry=mix(mix(vec3(.150,.052,.032),vec3(.078,.012,.009),pool),vec3(.034,.009,.007),${BLOOD_FAR}),wet=vec3(.100,.008,.0065);diffuseColor.rgb=mix(diffuseColor.rgb,mix(dry,wet,bl.g*pool)*(.55+.55*q),max(pool*.90,old*.76));}}`;
+  vec3 dry=mix(mix(vec3(.072,.052,.042),vec3(.030,.019,.015),pool),vec3(.026,.018,.015),${BLOOD_FAR}),wet=vec3(.042,.015,.012);diffuseColor.rgb=mix(diffuseColor.rgb,mix(dry,wet,bl.g*pool)*(.55+.55*q),max(pool*.90,old*.76)*${BLOOD_ROOM});}}`;
 /** For the ground of a city: the same blood on clean slabs. Needs P. */
 export const CITY_STAIN = STAIN;
 /** What the clean surfaces in look.js do not bring themselves. */

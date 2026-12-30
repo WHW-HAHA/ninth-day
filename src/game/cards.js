@@ -26,16 +26,16 @@ document.addEventListener('pointerdown', v => { if (open && (chosen(open) || kep
 /** Mouse: pressed is pressed. Finger: a tap calls, resting on it shows the slip. key: its place in the row. twice(): a tap only chooses it and shows the slip, the next one on the same square calls (the vehicles: a wrong one costs a whole wave of merit). */
 export function wire(e, press, key, twice = null) {
   e.style.order = key; e.style.setProperty('--col', (key - 1) % 4); e.style.setProperty('--seg', key === 4 || key === 7 ? 1 : 0);      // three groups, 1–3, 4–6, 7–8, with a gap between them in one row; in two rows of four there is none, so that the columns stand under each other (ART-145)
-  e.setAttribute('role', 'button'); let id = -1, timer = 0, t0 = 0;
+  e.setAttribute('role', 'button'); let id = -1, timer = 0, t0 = 0, rested = false;
   e.addEventListener('pointerdown', v => {
     v.preventDefault(); v.stopPropagation(); if (v.button) return; if (v.pointerType === 'mouse') { press(); return; }
-    if (open === e && chosen(e)) clearTimeout(gone); else shut(); id = v.pointerId; t0 = v.timeStamp; try { e.setPointerCapture(id); } catch { /* a made-up event of a test */ } clearTimeout(timer); timer = setTimeout(rest, REST);
+    if (open === e && chosen(e)) clearTimeout(gone); else shut(); id = v.pointerId; t0 = v.timeStamp; rested = false; try { e.setPointerCapture(id); } catch { /* a made-up event of a test */ } clearTimeout(timer); timer = setTimeout(rest, REST);
   });
-  const rest = () => { const was = chosen(e); shut(); open = e; e.dataset.tip = ''; if (was) kept = e; };      // resting: only what it is
+  const rest = () => { rested = true; const was = chosen(e); shut(); open = e; e.dataset.tip = ''; if (was) kept = e; };      // resting: only what it is
   const up = (v, call) => {
     if (v.pointerId !== id) return; id = -1; clearTimeout(timer);
-    // A rest needs both: the timer has run, and the finger was there that long by its own clock. While a slow frame holds the page up the timer can run before the lifting is heard; the tap was quick all the same (C-158).
-    if (open === e && !chosen(e) && v.timeStamp - t0 >= REST) { kept = null; clearTimeout(gone); gone = setTimeout(shut, STAY); return; } const sure = chosen(e) || kept === e;
+    // Only the finger's own clock says whether it rested; the timer merely brings the slip up early. While a slow frame holds the page up, the timer can run before the lifting of a quick tap is heard (C-158), or not yet have run when a long one is lifted (TECH-084).
+    if (v.timeStamp - t0 >= REST) { if (call && !rested) rest(); if (rested) { if (open === e) { kept = null; clearTimeout(gone); gone = setTimeout(shut, STAY); } return; } } const sure = chosen(e) || kept === e;
     if (call && twice) { const r = e.getBoundingClientRect(); if (v.clientX < r.left || v.clientX > r.right || v.clientY < r.top || v.clientY > r.bottom) call = false; }      // slid off it: no
     if (!call) { if (open === e) shut(); return; } if (sure || !twice?.()) { shut(); press(); return; } open = e; e.dataset.tip = e.dataset.sure = ''; gone = setTimeout(shut, AGAIN);
   };

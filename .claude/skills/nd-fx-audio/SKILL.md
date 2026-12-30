@@ -32,3 +32,6 @@ description: 第九日（THE NINTH DAY）的战斗特效和声音：枪口火焰
 - 旧的塔声和方碑低鸣已作废（用户 12-29），不再用。
 
 **没把握的造型先看参考图**：`docs/design/ninth-day/ref/keep-v1.md` 的「爆炸和弹道」「断电的夜」；图在 `E:\last-street-ref\`。用户的母版排在它们前面。
+
+- 震动的数只写在 `src/game/fx-level.js`，一律 `cues.quake(cues.jolt(名字, 距离, 数量))`，超过本级上限会被截掉。
+- 地上的血和尸体不许读成红，压到近黑的褐；空中那一下允许暗红，不到一秒，不发光（用户 12-30 同意）。

@@ -2,7 +2,7 @@
 <style>
 /* 公报与祷文 (C-087, docs/design/hud/sheet.html, rules in .claude/skills/ls-ui-design): ink plates with square corners, bone lettering, serif 900 for names, condensed numerals, no shadows, no blur.
    Amber = ours and what can be pressed, red = alarm, orange = me, cyan = my gate's squads. --ink is the colour of the LETTERING (bone); the ground is --bg. */
-:root{--amber:#ffb25a;--cyan:#39cdea;--me:#ff8a2e;--red:#ff4a26;--ink:#e9e2d0;--dim:#a9a69b;--bg:#040608;--plate:rgb(4 6 8/.82);--rule:rgb(233 226 208/.24);--track:rgb(233 226 208/.17);
+:root{--amber:#ffb25a;--cyan:#d8cfb8;--me:#ff8a2e;--red:#ff4a26;--ink:#e9e2d0;--dim:#a9a69b;--bg:#040608;--plate:rgb(4 6 8/.82);--rule:rgb(233 226 208/.24);--track:rgb(233 226 208/.17);
   --serif:"LS Serif","Noto Serif SC","Source Han Serif SC","Songti SC",serif;--cond:"LS Cond","Bahnschrift","Arial Narrow",sans-serif;--sans:"PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;--num:var(--cond);--u:clamp(11px,1.3vmin + 5px,18px);
   --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}html,body{height:100%;margin:0;font-family:var(--sans);background:#05080c;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
@@ -189,4 +189,23 @@ body.daylight{--plate:rgb(4 6 8/.86);--dim:#b9b6ab}body.daylight .tag span{backg
 <div id="start"><div class="doc"><div class="hd"><span class="e" id="sh"></span><span class="e" id="sy"></span></div><h1></h1><p></p><div id="where"><i class="plt"></i><div><b></b><span class="e"></span></div><i class="mk"></i><span></span></div><div id="plan"></div><div id="kinds"></div><div id="time" role="radiogroup"></div><div id="go"><input id="nick" maxlength="12" autocomplete="off" spellcheck="false"><button class="btn" id="enter" disabled></button></div><div id="hint"></div></div></div>
 <div id="end"><div class="doc"><div class="hd"><span class="e" id="eh"></span><span class="e" id="ew"></span></div><i class="seal" id="es"></i><div><h2></h2><p></p></div><div class="sum"></div><div class="lm"><canvas id="em" width="226" height="196"></canvas><span class="e" id="el"></span></div><div class="vow" id="ev"></div><button class="btn" id="again"></button></div></div>
 <div id="turn"><svg viewBox="0 0 48 48"><path d="M6 6h14v24H6zM11 27h4" opacity=".45"/><path d="M18 28h24v14H18zM39 33v4"/><path d="M26 8c7 0 11 4 11 11m-4-4l4 4 4-4"/></svg><span></span></div>
-<script async data-pack="models" src="assets/models.js"></script><script src="net.js" onerror="0"></script><script src="lab.js"></script><script src="game.js"></script></body></html>
+<script async data-pack="models" src="assets/models.js"></script>
+<script>
+/* The files of the city, before game.js (C-168, docs/design/TECH.md 10.1). build.mjs writes MAPS; '' = no such file yet, * = the city, e.g. 'assets/city-*.js'. */
+(() => {
+  const MAPS = [/*maps*/'shanghai.1', 'tokyo.1'/*maps*/], DATA = 'assets/city-*.js', HERD = '';
+  const q = new URLSearchParams(location.search), asked = q.get('city'), map = MAPS.find(m => m === asked || m.split('.')[0] === asked), city = map?.split('.')[0];      /* as mapId() does */
+  window.__noCity = () => {      /* the file did not arrive, or game.js finds it is from another build: game.js does not start (tools/city-pack.mjs) */
+    if (window.__cityLost) return; const zh = (q.get('lang') || navigator.language || 'zh').toLowerCase().startsWith('zh'), e = document.createElement('div'); window.__cityLost = true;
+    e.id = 'nocity'; e.style.cssText = 'position:fixed;inset:0;z-index:20;background:var(--bg);color:var(--ink);font:var(--u)/1.35 var(--sans)'; e.innerHTML = '<div class="doc" role="alert" style="background:none"><h2 class="z" style="font-size:clamp(28px,7vmin,64px);line-height:1.1;margin:0"></h2><button class="btn" style="margin-top:1.4em"></button></div>';
+    e.querySelector('h2').textContent = zh ? '城市没有下载完' : 'The city did not finish downloading'; const b = e.querySelector('button'); b.textContent = zh ? '重新载入' : 'Load again'; b.onclick = () => location.reload(); document.body.append(e); b.focus();
+  };
+  if (city && HERD) document.write(`<script async data-pack="models" src="${HERD.replace('*', city)}"><\/script>`);
+  if (city && DATA) {
+    window.__city = city; document.write(`<script src="${DATA.replace('*', city)}" onerror="__noCity()"><\/script>`);      /* written, so that game.js waits */
+    /* A connection can hang without an error (TECH-104). 20 seconds, if by then models.js is here, asked for before and 17 times as large, and has been for 5; while that is still on its way the line is slow, not stuck: 60 at most. Seconds are counted, not read off a clock, so a tablet that slept is not late. What comes after the notice starts nothing: game.js looks at __cityLost. */
+    let s = 0, rest = 0; const count = setInterval(() => { if (window.LSCITY?.[city] || window.__cityLost) return clearInterval(count); s++; if (window.LSPACK?.models) rest++; if (s >= 20 && rest >= 5 || s >= 60) __noCity(); }, 1000);
+  }
+})();
+</script>
+<script src="lab.js"></script><script src="game.js"></script></body></html>

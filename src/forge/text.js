@@ -2,7 +2,7 @@
 // Tone (ls-portal): a bulletin. Short, facts and times. Nothing here may hurry anybody: no "come back", no "you missed", no time left.
 // Strings set in the serif are collected by serif() at the end; after changing one run  node tools/forge-font.mjs .
 const zh = {
-  html: 'zh-CN', page: '末街 · 工厂', back: '返回', head: '工厂', latin: 'Forge',
+  html: 'zh-CN', page: '第九日 · 工厂', back: '返回', head: '工厂', latin: 'Forge',
   now: { idle: ['还没开工', 'Idle'], on: ['正在造', 'Now making'], full: ['仓满，线停了', 'Store full'], to: '送往', none: '选一样东西、一座城，然后开工。之后不用看着。' },
   count: (n, u) => `${n} ${u}`, store: u => `${u} · 这一仓`, also: '仓里还有', each: (n, u) => `${n} ${u}`,
   times: { next: '下一件', full: '仓满' }, now2: '现在', full: '满', any: '什么时候交付都行，不扣东西。',
@@ -16,10 +16,10 @@ const zh = {
   found: { mended: '存档有几处读不出来，能留的都留下了。', broken: '存档读不出来，从头开始。原来那份还在浏览器里。', newer: '存档来自更新的版本，只读了认得的部分。原来那份还在浏览器里。' }, unkept: '这个窗口存不了档，关掉就没有了。',
   day: ['昨天', '', '明天'], nth: n => `第${'一二三四五六七'[n]}天`, dayNo: d => `${d.getDate()}日`, date: d => `${d.getMonth() + 1}月${d.getDate()}日`,
   city: { shanghai: ['上海', '亚洲联邦'], tokyo: ['东京', '亚洲联邦'], newyork: ['纽约', '美洲联邦'], paris: ['巴黎', '欧洲联邦'], london: ['伦敦', '欧洲联邦'], moscow: ['莫斯科', '欧洲联邦'] },
-  item: { anvil: ['铁砧', '坦克', '辆'], owl: ['游隼', '直升机', '架'], rain: ['连枷', '火箭车', '辆'], herd: ['牧犬', '步兵车', '辆'], mule: ['驮马', '吉普车', '辆'], ammo: ['弹药', '弹药箱', '箱'], lamps: ['灯火', '灯和发电机', '套'], barrier: ['路障', '路障件', '组'], medic: ['医疗', '医疗包', '箱'] },
+  item: { anvil: ['铁砧', '坦克', '辆'], owl: ['游隼', '直升机', '架'], rain: ['连枷', '火箭车', '辆'], herd: ['牧犬', '步兵车', '辆'], mule: ['驮马', '越野车', '辆'], ammo: ['弹药', '弹药箱', '箱'], lamps: ['灯火', '灯和发电机', '套'], barrier: ['路障', '路障件', '组'], medic: ['医疗', '医疗包', '箱'] },
 };
 const en = {
-  html: 'en', page: 'LAST STREET · Forge', back: 'Back', head: 'FORGE', latin: '',
+  html: 'en', page: 'THE NINTH DAY · Forge', back: 'Back', head: 'FORGE', latin: '',
   now: { idle: ['IDLE', ''], on: ['NOW MAKING', ''], full: ['STORE FULL', ''], to: 'to', none: 'Choose what to make and a city, then start. It needs no watching.' },
   count: n => `${n}`, store: () => 'in this store', also: 'Also in store', each: n => `× ${n}`,
   times: { next: 'Next one', full: 'Store full' }, now2: 'now', full: 'FULL', any: 'Deliver whenever you like. Nothing is lost.',
@@ -33,7 +33,7 @@ const en = {
   found: { mended: 'Parts of the save could not be read. Everything else was kept.', broken: 'The save could not be read. This is a new start. The old text is still in the browser.', newer: 'This save is from a later version. Only the parts known here were read. The original is still in the browser.' }, unkept: 'This window cannot save. Closing it clears the works.',
   day: ['yesterday', '', 'tomorrow'], nth: n => `Day ${n + 1}`, dayNo: d => `${d.getDate()}`, date: d => `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`,
   city: { shanghai: ['Shanghai', 'Asia'], tokyo: ['Tokyo', 'Asia'], newyork: ['New York', 'Americas'], paris: ['Paris', 'Europe'], london: ['London', 'Europe'], moscow: ['Moscow', 'Europe'] },
-  item: { anvil: ['Anvil', 'tanks', ''], owl: ['Falcon', 'helicopters', ''], rain: ['Flail', 'rocket trucks', ''], herd: ['Shepherd', 'carriers', ''], mule: ['Mule', 'jeeps', ''], ammo: ['Ammunition', 'crates', ''], lamps: ['Lamps', 'with generators', ''], barrier: ['Barricades', 'sets of parts', ''], medic: ['Medicine', 'crates', ''] },
+  item: { anvil: ['Anvil', 'tanks', ''], owl: ['Falcon', 'helicopters', ''], rain: ['Flail', 'rocket trucks', ''], herd: ['Shepherd', 'carriers', ''], mule: ['Mule', 'scout cars', ''], ammo: ['Ammunition', 'crates', ''], lamps: ['Lamps', 'with generators', ''], barrier: ['Barricades', 'sets of parts', ''], medic: ['Medicine', 'crates', ''] },
 };
 export const TEXT = { zh, en };
 /** Everything set in the serif. tools/forge-check.mjs fails if a character is missing from the font. */

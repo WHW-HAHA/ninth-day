@@ -4,7 +4,7 @@
 import { rect } from '../kit.js';
 import { C } from '../tokens.js';
 import { mouth, truck } from './arsenal-truck.js';
-import { armour, cable, patch, quad, shrine, slab, socket, spool, stencil, strap, tally } from './arsenal-kit.js';
+import { armour, cable, patch, quad, shrine, slab, slash, socket, spool, stencil, strap } from './arsenal-kit.js';
 
 export default function makeRainCn(p, v) {
   const lite = !!v.lite, bevel = lite ? 0 : 0.08, skin = [p.hull, p.edge, p.hullDark], red = [p.id, p.id, p.idDark];
@@ -43,11 +43,12 @@ export default function makeRainCn(p, v) {
         for (const [z, f] of [[z1, 1], [z0, -1]]) quad(k, 'dark', p.dark, [s * 0.22, y0 + 0.1, z + f * 0.012], [s * 1.64, y0 + 0.1, z + f * 0.012], [s * 1.64, y1 - 0.12, z + f * 0.012], [s * 0.22, y1 - 0.12, z + f * 0.012], [0, 0, f]);
         for (const x of [0.58, 1.28]) for (const y of [1.89, 2.53]) { tubes.push([s * x, y]); if (!lite) mouth(k, C.pitch, s * x, y, z1 + 0.024, 0.29 * p.tube, 7, 1); }
         for (const z of lite ? [0.1] : [0.1, -3.55]) { slab(k, 'paint', z > 0 ? [p.id, p.idDark] : skin, s * 0.93, y1 - 0.02, z, 1.74, 0.1, 0.36, 'ufb'); slab(k, 'paint', z > 0 ? [p.id, p.idDark] : p.hullDark, s * 1.78, y0 - 0.04, z, 0.12, y1 - y0 + 0.12, 0.36, s < 0 ? 'ulfb' : 'urfb'); }      // 箱子上的粗箍，前面一道识别色
-        if (!lite) { stencil(k, v.no ?? p.no, [s * 1.752, 2.0, -1.64], [0, 0, -s], [0, 1, 0], 0.84 * p.mark, { col: p.bone, cls: 'paint' }); }
+        if (!lite) { stencil(k, v.no ?? p.no, [s * 1.752, 2.0, -1.64], [0, 0, -s], [0, 1, 0], 0.84 * p.mark, { col: p.bone }); }
       }
       // 鞍箍：一块厚甲横跨两只箱子，编号喷在它上面
       armour(k, skin, [[-1.92, y1 + 0.2, -0.62], [1.92, y1 + 0.2, -0.62], [1.92, y1 + 0.2, -2.5], [-1.92, y1 + 0.2, -2.5]], 0.62, { bevel }); if (!lite) { patch(k, p.deep, [[-1.84, -0.98], [1.84, -0.98], [1.84, -1.03], [-1.84, -1.03]], y1 + 0.2); }
-      stencil(k, v.no ?? p.no, [0, y1 + 0.222, -1.77], [-1, 0, 0], [0, 0, 1], 1.36 * p.mark, { col: p.bone, cls: 'paint' }); if (!lite) tally(k, 9, [0, y1 + 0.215, -0.84], [-1, 0, 0], [0, 0, 1], 0.18, p.bone);
+      stencil(k, v.no ?? p.no, [0, y1 + 0.222, -1.77], [-1, 0, 0], [0, 0, 1], 1.36 * p.mark, { col: p.bone });
+      slash(k, p.bone, [0, -0.1], p.slash, [[rect(-1.84, 1.84, -0.98, 0.7), y1 + 0.2, [0.2, p.hullDark]]]);      // 白斜条：箱顶前段斜铺的一块钢板，从鞍箍一直到箱口，跨过两只箱子中间的缝
       for (const s of S) strap(k, team, s < 0 ? [[-1.76, 2.2], [-1.76, y1 - 0.08], [-1.66, y1 + 0.014], [-0.2, y1 + 0.014]] : [[0.2, y1 + 0.014], [1.66, y1 + 0.014], [1.76, y1 - 0.08], [1.76, 2.2]], -3.86 - 0.2 * p.teamArea, -3.86);                  // 识别带
       return { tubes, front: z1, back: z0 };
     },

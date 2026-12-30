@@ -1,8 +1,10 @@
-// The seven places to fill up (docs/design/TECH.md 8.3): crates, a supply truck and a lamp for everybody on the ground, a landing H for the gunships.
-// Works: amber lines with marks going slowly round, a white lamp and a pale column of light (by day also a tethered balloon). Block lost (ART-184; red is for danger): the same ring broken in four, a slash right across it at the angle of the hatch on the lowered roofs, both pale grey; truck and crates lose most of their colour; lamp, column and balloon gone.
-// Strong only for the kind of place the player's own unit can use; brighter still while that unit runs low or is being served. Whoever is being served has a band of light run up and down it.
+// The places to fill up (C-187; spec docs/design/ninth-day/specs/city/depot-v2.md): a numbered armoured hatch in the pavement. With power its lid goes up on a rack of crates and shells under three amber lamps; without power it is a flat lid, its number dull.
+// Every lamp follows the power and nothing else: lamps lit and the rack down means it only makes way for somebody. When it does so is in rack.js, where it stands in the plan of the city (layout.racks).
+// Lines on the ground: an octagon inside the circle of the rules, the slanted sides in the stripe of the city; amber only while the player's own unit runs low. No column of light, no balloon, no arrows going round.
+// Whoever is being served has a band of light run up and down it.
 import * as THREE from 'three';
 import { Kit, rect } from '../art/kit.js';
+import { C } from '../art/tokens.js';
 import { stamp } from './kit.js';
 import { layout as L } from '../shared/layout.js';
 import { loadOf } from '../sim/supply.js';
@@ -11,71 +13,87 @@ import { DAY } from './day.js';
 import { PREMUL } from './pool.js';
 import { RING } from './guides.js';
 import { createOverview } from './overview.js';
+import { blocks, rackStep } from './rack.js';
 
-const S = [-1, 1], WHITE = '#dfeaf2', BLUE = '#3e7fa6', STEEL = '#4a5257', DARK = '#24292c', LAMP = '#eef6ff', TUBE = '#ffd9a6', { sin, cos, hypot, PI, max, min } = Math;
-function crate(k, x, y, z, sx, sy, sz, ry, col) { k.push(x, y, z, ry); k.cbox('paint', col, 0, 0, 0, sx, sy, sz, 0.05); k.cbox('dark', DARK, 0, sy * 0.42, 0, sx + 0.03, sy * 0.12, sz + 0.03, 0); for (const s of S) k.cbox('metal', STEEL, s * sx * 0.32, 0, 0, 0.08, sy + 0.03, sz + 0.04, 0); k.pop(); }
-/** Ground depot. Crates in the middle, truck along the kerb (z), the mast on the side away from the road (+x). */
-const FADED = { WHITE: '#e4e8ec', BLUE: '#5e7888', SHELL: '#817a68' }, FRESH = { WHITE, BLUE, SHELL: '#8b7a4e' };     // faded: 40 % of the saturation, the same brightness
-function ground({ WHITE, BLUE, SHELL } = FRESH) {
-  const k = new Kit(); k.shadow(0, 0, 2.1, 2.1, 0.6); crate(k, -0.55, 0, 0.5, 1.25, 0.85, 0.95, 0.1, WHITE); crate(k, 0.75, 0, 0.55, 1.1, 0.8, 0.9, -0.15, BLUE); crate(k, 0.05, 0, -0.65, 1.5, 0.75, 0.85, 0.06, WHITE); crate(k, -0.35, 0.85, 0.45, 1.05, 0.7, 0.8, 0.45, BLUE); crate(k, 0.3, 0.75, -0.6, 0.8, 0.55, 0.65, -0.3, WHITE);
-  for (let i = 0; i < 4; i++) k.push(-1.05 + i * 0.3, 0, -1.65, 0).tube('metal', SHELL, [0, 0, 0], [0, 1.0, 0], 0.1, 0.1, 7, true, '#3a3224').pop();   // shells standing ready
-  // truck: cab towards +z, box body with an open tail
-  k.push(0, 0, 6.2); k.shadow(0, 0, 1.6, 3.3, 0.62); k.cbox('dark', DARK, 0, 0.55, -0.1, 1.5, 0.35, 5.6, 0.04); for (const z of [-1.7, 1.75]) for (const s of S) k.push(s * 1.0, 0.5, z, 0, 0, PI / 2).lathe('rubber', ['#15181a', '#15181a', STEEL], [[0.5, -0.17], [0.5, 0.17], [0.3, 0.18], [0, 0.18]], 10).pop();
-  k.cbox('paint', WHITE, 0, 0.95, -0.95, 2.2, 1.75, 3.7, 0.08); for (const s of S) k.cbox('paint', BLUE, s * 1.105, 1.45, -0.95, 0.03, 0.42, 3.5, 0); k.cbox('paint', BLUE, 0, 2.7, -0.95, 0.5, 0.03, 3.3, 0); k.cbox('dark', DARK, 0, 1.1, -2.81, 1.8, 1.4, 0.03, 0);
-  k.plan('paint', WHITE, rect(-1.05, 1.05, 1.05, 2.75, 0.12), [[0.85, 0], [1.6, 0], [2.25, 0.16, -0.12]], { cap: BLUE }); k.cbox('glass', '#1b2730', 0, 1.55, 2.62, 1.75, 0.55, 0.14, 0); k.cbox('dark', DARK, 0, 0.6, 2.8, 2.0, 0.28, 0.14, 0); k.pop();
-  k.push(1.35, 0, -2.4); k.tube('metal', STEEL, [0, 0, 0], [0, 6.4, 0], 0.1, 0.07, 6); k.cbox('conc', '#6b6e6c', 0, 0, 0, 0.7, 0.3, 0.7, 0.05); k.tube('metal', STEEL, [0, 6.3, 0], [-1.35, 6.75, 1.5], 0.05, 0.05, 5); k.cbox('dark', DARK, -1.35, 6.68, 1.6, 0.8, 0.14, 0.5, 0.03); k.pop();
+const { sin, cos, max, min, abs } = Math, col = n => C[n], glow = 'glowS', V = (x, y, z) => new THREE.Vector3(x, y, z);
+/** The stripe of the city: its colour, and one wide bar or two narrow ones (ART.md 7). Block 8 wears Tokyo's for now. */
+const LIVERY = { shanghai: { c: 'shStripe', two: false } }[L.city] ?? { c: 'hazard', two: true };
+const PALE = DAY ? 'armorPaleD' : 'armorPaleN', H = 4.65, DOWN = H - 0.195, SC = [1.5, 1.2, 1.4];      // H: height of the rack under its lid; DOWN: how far it travels, so that the lid ends 2 cm proud of the collar and its number stays in sight (ART-392, GD-212). Both before SC. SC: drawn larger than life so that it reads from the playing distance (ART.md 3)
+/** A colour of the table at k of its brightness. */
+const shade = (n, k) => (k === 1 ? C[n] : '#' + new THREE.Color(C[n]).multiplyScalar(k).getHexString());
+/** A flat patch of paint on a face that looks up: four corners [x, z], north-west first, going round by the south. */
+const flat = (k, cls, c, y, p) => { const v = p.map(([x, z]) => V(x, y, z)); return k.emit(cls, [[v[0], v[1], v[2], c], [v[0], v[2], v[3], c]]); };
+/** The same on the south slope of the collar: [x, t], t from the foot (0) to the top edge (1). */
+const slope = (k, cls, c, z0, y1, run, p) => { const v = p.map(([x, t]) => V(x, y1 * t + 0.012, z0 - run * t + 0.016)); return k.emit(cls, [[v[0], v[1], v[2], c], [v[0], v[2], v[3], c]]); };
+const SEG = { a: [-1, 1, -1, -1], d: [-1, 1, 1, 1], g: [-1, 1, 0, 0], f: [-1, -1, -1, 0], b: [1, 1, -1, 0], e: [-1, -1, 0, 1], c: [1, 1, 0, 1] }, DIGIT = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+/** One stencilled digit lying on a face that looks up, its top to the north: the camera reads it upright. */
+function digit(k, n, cx, cz, w, h, t, y, c) { for (const s of DIGIT[n]) { const [x0, x1, z0, z1] = SEG[s], X0 = n === 1 ? -t / 2 : x0 < 0 && x1 < 0 ? -w / 2 : x0 > 0 ? w / 2 - t : -w / 2, X1 = n === 1 ? t / 2 : x1 < 0 ? -w / 2 + t : w / 2, Z0 = z0 === z1 ? z0 * (h / 2 - t / 2) - t / 2 : z0 * h / 2, Z1 = z0 === z1 ? Z0 + t : z1 * h / 2; flat(k, 'paint', c, y, [[cx + X0, cz + Z0], [cx + X0, cz + Z1], [cx + X1, cz + Z1], [cx + X1, cz + Z0]]); } }
+/** Bars of orange and black along x: only on what moves (ART.md 5). dim: as they look without power. */
+function hazard(k, y, x0, x1, z0, z1, n, dim) { const w = (x1 - x0) / n, lean = (z1 - z0) * 0.8; for (let i = 0; i < n; i++) flat(k, 'paint', i % 2 ? col('pitch') : shade('hazard', dim), y, [[x0 + i * w + lean, z0], [x0 + i * w, z1], [x0 + (i + 1) * w, z1], [x0 + (i + 1) * w + lean, z0]]); }
+function crate(k, x, y, z, sx, sy, sz) { k.cbox('paint', col('hullOlive'), x, y, z, sx, sy, sz, 0); k.cbox('paint', col('hazard'), x, y + sy * 0.38, z + sz / 2, sx * 0.2, sy * 0.24, 0.03, 0); }
+
+/** The hatch and its rack. Seen from the south and above: pale collar, dark numbered lid, under the lid three lit shelves. no: 1 to 99. */
+function hatch(no) {
+  const k = new Kit(); k.scaled(0, 0, 0, ...SC, k => { k.shadow(0, 0, 3.1, 2.1, 0.5);
+  const CX = 2.6 / SC[0], CZ = 2.0 / SC[2]; k.plan('conc', col(PALE), rect(-CX, CX, -CZ, CZ, 0.4), [[0, 0], [0.42, 0.3]], { cap: col(PALE) });      // the collar, 5.2 x 4.0 m (GD-210): a low slab with slanted sides, low enough to step on
+  flat(k, 'dark', col('pitch'), 0.435, [[-1.24, -0.99], [-1.24, 0.99], [1.24, 0.99], [1.24, -0.99]]);                          // the shaft
+  for (const x0 of [-1.12, 0.8]) for (const [o, w] of LIVERY.two ? [[0, 0.16], [0.27, 0.16]] : [[0, 0.43]]) { const x = x0 + o; slope(k, 'paint', col(LIVERY.c), CZ, 0.42, 0.3, [[x - 0.1, 0.94], [x + 0.06, 0.06], [x + 0.06 + w, 0.06], [x - 0.1 + w, 0.94]]); }       // the stripe of the city at both ends of the south slope
+  for (const s of [-1, 1]) k.cbox(glow, col('warnAmber'), s * 0.36, 0.13, CZ - 0.13, 0.65, 0.13, 0.1, 0);                      // two lamps of a metre on the south edge: lit while there is power, whatever the rack does (GD-212, ART-482)
+  k.bone('rack', 'root', 0, 0, 0);
+  k.plan('metal', col('gunmetal'), rect(-1.05, 1.05, -0.92, -0.4), [[0, 0], [H, 0.14]], { cap: false });                       // back plate, narrower towards the top
+  for (const s of [-1, 1]) k.plan('metal', col('steel'), rect(s * 0.98 - 0.09, s * 0.98 + 0.09, -0.4, 0.78), [[0, 0], [H, 0]], { cap: false });       // side rails
+  for (let i = 0; i < 3; i++) {
+    const y = 0.5 + i * 1.75 / SC[1], w = 1.84;
+    k.cbox('metal', col('gunmetal'), 0, y - 0.1, 0.2, w, 0.1, 1.2, 0); k.cbox(glow, col('warnAmber'), 0, y + 1.16, 0.74, w - 0.1, 0.12, 0.05, 0);          // shelf, and the strip lamp over its front edge
+    if (i < 2) for (let j = 0; j < 3; j++) crate(k, -0.6 + j * 0.6, y, 0.3, 0.52, 0.86, 0.8);
+    else for (let j = 0; j < 5; j++) k.tube('paint', col('hullOliveDark'), [-0.68 + j * 0.34, y, 0.38], [-0.68 + j * 0.34, y + 1.0, 0.38], 0.13, 0.13, 5, true, col('liveryWhite'));
+  }
+  k.plan('dark', col('gunmetal'), rect(-1.22, 1.22, -0.97, 0.97, 0.22), [[H, 0.06], [H + 0.19, 0], [H + 0.25, 0.05]], { cap: col('gunmetal') });   // the lid: the hatch cover when down, the roof of the rack when up
+  const y = H + 0.262; for (const [bone, d] of [['live', 1], ['dull', 0.16]]) { k.bone(bone, 'rack', 0, H, 0); for (const [n, x] of [[Math.floor(no / 10), -0.5], [no % 10, 0.5]]) digit(k, n, x, -0.18, 0.62, 1.1, 0.17, y, shade('bone', d)); hazard(k, y, -1.0, 1.0, 0.6, 0.9, 8, d); }      // number and bars twice: as they are, and for a point without power at 40 % of that on the screen, a sixth in light (ART-484); one of the two is shown
+  k.on('rack');
+  if (!DAY) k.halo(C.warnAmber, 0.3, 0, H - 0.3, 0.95, 2.2, 0.008);
+  k.on('root'); if (!DAY) k.pool(C.warnAmber, 0.14, 0, 2.3, 3.0, 2.2, 0.07); });
   return k.occlude(0.25).done('hard');
 }
-function air({ WHITE, BLUE } = FRESH) {
-  const k = new Kit(); k.push(0, 0, 0); for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2, x = sin(a) * 8.6, z = cos(a) * 8.6; k.cbox('dark', DARK, x, 0, z, 0.36, 0.22, 0.36, 0.04); }
-  k.push(7.3, 0, -6.3, 0.75); k.shadow(0, 0, 1.6, 1.3, 0.55); crate(k, -0.6, 0, 0, 1.2, 0.8, 0.9, 0.08, WHITE); crate(k, 0.7, 0, 0.1, 1.1, 0.75, 0.85, -0.2, BLUE); crate(k, -0.1, 0.8, 0, 1, 0.6, 0.75, 0.3, WHITE); k.tube('metal', STEEL, [1.7, 0, -0.4], [1.7, 6.2, -0.4], 0.1, 0.07, 6); k.tube('metal', STEEL, [1.7, 6.1, -0.4], [0.5, 6.6, 0.4], 0.05, 0.05, 5); k.cbox('dark', DARK, 0.4, 6.5, 0.5, 0.8, 0.14, 0.5, 0.03); k.pop();
-  k.pop(); return k.occlude(0.25).done('hard');
-}
-/** What goes out with the power: the lamp face and its shaft. */
-function lights(fly) {
-  const k = new Kit(), [x, y, z] = fly ? [7.3 + 0.4 * cos(0.75) + 0.5 * sin(0.75), 6.44, -6.3 - 0.4 * sin(0.75) + 0.5 * cos(0.75)] : [0, 6.62, -0.8]; k.cbox('glowS', DAY ? LAMP : '#6b5f4c', x, y, z, 0.6, 0.07, 0.36, 0);
-  if (!DAY) { k.shaft(TUBE, 0.05, [x, y, z], [x, 0.3, z], 0.35, 3.4, 16); k.pool(TUBE, 0.2, x, z, 4.4, 4.4, 0.09); k.halo(TUBE, 0.22, x, y, z, 1.2, 0.006); }
-  if (fly) for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; k.cbox('glowS', '#ffb25c', sin(a) * 8.6, 0.22, cos(a) * 8.6, 0.2, 0.1, 0.2, 0); if (!DAY) k.halo('#ff9a3c', 0.6, sin(a) * 8.6, 0.35, cos(a) * 8.6, 0.8, 0.003); }
-  // by day a lamp says nothing: a balloon on a cable over the crates, above the sign of the interface
-  if (DAY) { const bx = fly ? 7.3 : 0, bz = fly ? -6.3 : 0, by = 17; k.push(bx, by, bz); k.lathe('paint', [BLUE, WHITE, BLUE, BLUE, WHITE, WHITE], [[0.25, 0], [1.25, 0.75], [1.9, 1.9], [2.0, 2.5], [1.75, 3.4], [1.05, 4.15], [0, 4.4]], 14); k.pop(); k.tube('metal', '#59636a', [bx, 1.2, bz], [bx, by + 0.1, bz], 0.045, 0.045, 4); }
-  return k.done('hard');
-}
-
-/** Streets at any angle: turned with the nearest one, its back (+x) to the houses on that side. */
-function beside(d) { let m = 1e9, a = 0; for (const r of L.roads) r.pts.forEach((p, i) => { const q = r.pts[i + 1]; if (!q) return; const x = q[0] - p[0], z = q[1] - p[1], t = max(0, Math.min(1, ((d.x - p[0]) * x + (d.z - p[1]) * z) / (x * x + z * z || 1))), u = d.x - p[0] - x * t, v = d.z - p[1] - z * t, l = Math.hypot(u, v) - r.half; if (l < m) { m = l; a = Math.atan2(x, z); if (u * Math.cos(a) - v * Math.sin(a) < 0) a += PI; } }); return a; }
+const LAMP = new THREE.Color('#ff9d45');       // the colour of the street lamps (block-world.js)
 
 export function createDepots(scene, { fx }) {
-  const D = L.depots, root = new THREE.Group(), view = createOverview(scene), protos = [ground(), air(), lights(false), lights(true), ground(FADED), air(FADED)]; scene.add(root);
+  const D = L.depots, root = new THREE.Group(), view = createOverview(scene); scene.add(root);
   const sites = D.map((d, i) => {
-    const y = d.air ? max(groundY(d.x, d.z), roofAt(d.x, d.z)) : groundY(d.x, d.z), along = Math.abs(d.x) < 12 ? 0 : i === 0 ? 0.6 : PI / 2, out = along === 0 ? Math.sign(d.x) : Math.sign(d.z);          // out: which side of the street the houses are on
-    const G = stamp(protos[d.air ? 1 : 0]), lit = stamp(protos[d.air ? 3 : 2]), dead = stamp(protos[d.air ? 5 : 4]), o = new THREE.Group(); dead.visible = false; o.add(G, lit, dead); o.position.set(d.x, y, d.z); o.rotation.y = d.air || i === 0 ? along * (d.air ? 0 : 1) : L.free ? beside(d) : along + (out > 0 === (along === 0) ? 0 : PI); o.traverse(q => { q.castShadow = false; }); o.visible = false; root.add(o); return { d, o, G, dead, lit, y, on: true, t: -9, lx: 0, lz: 0 };
+    const y = d.air ? max(groundY(d.x, d.z), roofAt(d.x, d.z)) : groundY(d.x, d.z), [ox, oz] = L.racks[d.id], hx = d.x + ox, hz = d.z + oz, G = stamp(hatch(i + 1)), o = new THREE.Group(); o.add(G); o.position.set(hx, d.air ? y : groundY(hx, hz), hz);
+    o.traverse(q => { q.castShadow = false; }); o.visible = false; root.add(o); return { d, o, G, y, hx, hz, on: true, u: 1, hold: 0 };
   });
-  /* lines on the ground, all seven in one draw */
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); const a = new Float32Array(D.length * 4), b = new Float32Array(D.length * 4), A = new THREE.InstancedBufferAttribute(a, 4), B = new THREE.InstancedBufferAttribute(b, 4); g.setAttribute('p0', A); g.setAttribute('p1', B); const e = new Float32Array(D.length * 4), C = new THREE.InstancedBufferAttribute(e, 4); g.setAttribute('p2', C); g.instanceCount = D.length; sites.forEach((s, i) => { a.set([s.d.x, s.y + 0.04, s.d.z, s.d.r], i * 4); b.set([1, s.d.air ? 1 : 0, 0, s.o.rotation.y], i * 4); });
+  /* lines on the ground, all in one draw. Colours by name from the table, through the same conversion as the models (ART-391) */
+  const glsl = n => { const c = new THREE.Color(C[n]); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, PAINT = { BONE: glsl('bone'), CITY: glsl(LIVERY.c), DIM: glsl('boneDim'), AMBER: glsl('warnAmber') };
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); const a = new Float32Array(D.length * 4), b = new Float32Array(D.length * 4), A = new THREE.InstancedBufferAttribute(a, 4), B = new THREE.InstancedBufferAttribute(b, 4); g.setAttribute('p0', A); g.setAttribute('p1', B); const e = new Float32Array(D.length * 4), E = new THREE.InstancedBufferAttribute(e, 4); g.setAttribute('p2', E); g.instanceCount = D.length; sites.forEach((s, i) => { a.set([s.d.x, s.y + 0.04, s.d.z, s.d.r], i * 4); b.set([1, s.d.air ? 1 : 0, 0, 0], i * 4); });
+  // p1: works, landing pad, somebody is being served. p2: the player's unit can use it, runs low.
   const uT = { value: 0 }, lines = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...PREMUL, uniforms: { uT }, vertexShader: 'attribute vec4 p0,p1,p2;varying vec2 q,st;varying vec4 k;varying float r;void main(){r=p0.w;q=position.xz*r*1.06;k=p1;st=p2.xy;vec4 m=viewMatrix*vec4(p0.x+q.x,p0.y,p0.z+q.y,1.);m.xyz+=normalize(-m.xyz)*.32;gl_Position=projectionMatrix*m;}',
     fragmentShader: `varying vec2 q,st;varying vec4 k;varying float r;uniform float uT;float ln(float d,float w){float f=fwidth(d);return 1.-smoothstep(w-f,w+f,abs(d));}
-      void main(){float d=length(q),an=atan(q.x,q.y),c=cos(k.w),s=sin(k.w);vec2 p=vec2(q.x*c-q.y*s,q.x*s+q.y*c);float m;
-      if(k.y>.5){float H=max(ln(abs(p.x)-1.5,.32)*step(abs(p.y),2.6),ln(p.y,.32)*step(abs(p.x),1.5));m=max(max(ln(d-r+.18,.13),H),ln(d-4.9,.16)*step(.25,fract(an*3.8197)));}
-      else{float e=ln(d-r+.18,.13);vec2 b=abs(p)-vec2(1.75);float box=max(b.x,b.y),corner=ln(box,.1)*step(.9,min(abs(p.x),abs(p.y)));m=max(e,corner);float ch=abs(fract((abs(p.x)*.9+p.y)/1.6)-.5);m=max(m,step(ch,.16)*step(abs(p.x),1.1)*step(abs(abs(p.y)-r*.70),.8)*step(p.y,0.));}
-      float sl=max(ln(d-r+.18,.13)*step(abs(fract(an*.6366)-.5),.37),ln((q.x+q.y)*.7071,.26)*step(d,r-.18));m=mix(sl,m,k.x);
-      float w=.5+.5*sin(uT*2.4),z=fract(an*1.9099-uT*.09*k.x)-.5,g=(d-r+1.05)/.62,ar=step(abs(g),1.)*step(abs(z+.10*abs(g)-.02),.115)*k.x;m=max(m,ar*(.45+.55*st.x));      // twelve arrow heads going round inside the edge
-      vec3 on=vec3(1.,.50,.09)*${DAY ? '.95' : '(.55+.12*w)'}*(.55+.45*st.x+st.y*(.35+.45*w)),off=vec3(.60,.575,.52);vec3 l=mix(off,on,k.x);m*=.6+.4*max(st.x,1.-k.x);m*=mix(${DAY ? '.35' : '.25'},1.,k.x);float ser=k.z*exp(-pow((d-r*fract(uT*.7))*.9,2.))*.35*step(d,r);gl_FragColor=vec4(l*m+on*ser,m*mix(1.,${DAY ? '.92' : '.6'},k.x));}` }));
+      void main(){vec2 p=abs(q);float R=r*.924,dg=(p.x+p.y)*.70711,ax=max(p.x,p.y),oc=max(ax,dg),slant=step(ax,dg),along=slant>.5?(p.x-p.y)*.70711:min(p.x,p.y);
+      float w=.5+.5*sin(uT*2.4),lo=st.y*k.x,edge=${LIVERY.two ? 'ln(oc-R+.14,.14+.08*lo)' : 'ln(oc-R+mix(.14,.39,slant),mix(.14,.39,slant)+.08*lo)'},inner=${LIVERY.two ? 'ln(oc-R+.64,.14)*slant' : '0.'},dash=mix(step(fract(along/1.6),.5),1.,k.x);       // the outline; the slanted sides are the city's stripe: two lines of 0.28 m, 0.22 m between them, or one of 0.78 m (ART-390)
+      float H=0.;if(k.y>.5){H=max(ln(p.x-1.5,.32)*step(p.y,2.6),ln(q.y,.32)*step(p.x,1.5));H=max(H,ln(oc-4.9,.12));}
+      vec3 bone=BONE*${DAY ? '1.' : '.8'},city=CITY*${DAY ? '1.' : '.8'},grey=DIM*${DAY ? '.8' : '.5'},amber=AMBER*${DAY ? '.8' : '(.5+.12*w)'};
+      float can=.55+.45*st.x,m=max(max(edge,inner)*dash,H);vec3 c=mix(grey,mix(mix(bone,city,slant*(1.-step(.5,H))),amber,lo),k.x)*can;float al=m*mix(.7,.95,k.x);
+      float in2=ln(oc-R+1.3+.5*w,.09)*lo;c=mix(c,amber,step(m,in2));al=max(al,in2*.7);                                                                    // running low: all eight sides amber, and a second line breathes inside
+      float ser=k.z*exp(-pow((oc-R*fract(uT*.7))*.9,2.))*.3*step(oc,R);gl_FragColor=vec4(c*al+amber*ser,al);}`.replace(/BONE|CITY|DIM|AMBER/g, n => PAINT[n]) }));
   lines.frustumCulled = false; lines.layers.set(1); lines.renderOrder = 2; lines.name = 'depots'; scene.add(lines);
-  /* a column of light over each, all in one draw: upright quads that turn to the camera, no harder than a lit mist. In the map view they keep a width of a few pixels */
-  const HIGH = 24, uPx = { value: 0.001 }, cg = new THREE.InstancedBufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); cg.setIndex([0, 1, 2, 0, 2, 3]); cg.setAttribute('p0', A); cg.setAttribute('p1', B); cg.setAttribute('p2', C); cg.instanceCount = D.length;
-  const cols = new THREE.Mesh(cg, new THREE.ShaderMaterial({ ...PREMUL, uniforms: { uT, uPx }, vertexShader: `attribute vec4 p0,p1,p2;uniform float uPx;varying vec3 q;varying vec2 st;void main(){float a=p2.z;if(a<.01){gl_Position=vec4(2.,2.,2.,1.);return;}float px=-(viewMatrix*vec4(p0.xyz,1.)).z*uPx;vec4 m=viewMatrix*vec4(p0.x,p0.y+position.y*max(${HIGH}.,px*70.),p0.z,1.);m.x+=position.x*max(4.2,px*13.);q=vec3(position.xy,a);st=p2.xy;gl_Position=projectionMatrix*m;}`,
-    fragmentShader: `varying vec3 q;varying vec2 st;uniform float uT;void main(){float x=q.x*q.x,y=clamp(q.y,0.,1.),e=max(1.-x,0.);float a=(exp(-x*5.)*.7+exp(-x*26.)*.5)*e*pow(1.-y,.8)*smoothstep(0.,.05,y)*(.9+.1*sin(y*22.-uT*1.6))*q.z*(1.+st.y*(.35+.35*sin(uT*2.4)));vec3 c=${DAY ? 'vec3(.62,.82,1.)' : 'vec3(1.,.74,.42)*(.13+.22*st.y)'};gl_FragColor=${DAY ? 'vec4(vec3(.90,.97,1.)*min(a*.95,.8),min(a*.95,.8))' : 'vec4(c*a*.95,a*.3)'};}` }));
-  cols.frustumCulled = false; cols.layers.set(1); cols.renderOrder = 4; cols.name = 'depots'; scene.add(cols);
   return {
     frame(dt, t, state, units, me, focus, R) {
       view.frame(t, state, units, me, fx.far.d);
-      uT.value = t; uPx.value = fx.uPx.value; let any = false, dirty = false; const far = fx.whole(), mine = state.players[me], low = !mine.down && ((mine.kind === 'wick' && loadOf(mine) < 0.5) || mine.hp < mine.maxHp * 0.5 || mine.supply > 0), fly = mine.kind === 'owl'; any = far;
-      sites.forEach((s, i) => { const st = state.depots?.[i], on = st?.on ?? true, near = Math.abs(s.d.x - focus.x) < R * 1.9 + 14 && Math.abs(s.d.z - focus.z) < R * 1.5 + 14; if (on !== s.on) { s.on = on; s.t = t; } const q = t - s.t, lit = on ? q > 0.5 || sin(q * 50) > 0.2 : q < 0.7 && sin(q * 43) > 0; s.o.visible = near && !far; s.lit.visible = lit; s.G.visible = on; s.dead.visible = !on; any ||= near;
-        if (b[i * 4] !== +on || b[i * 4 + 2] !== +(st?.serving > 0)) { b[i * 4] = +on; b[i * 4 + 2] = +(st?.serving > 0); dirty = true; } { const j = i * 4, can = !!s.d.air === fly, k = on ? (q < 1.2 ? max(0, q / 1.2) : 1) : max(0, 1 - q * 2), st = can ? 1 : 0, wa = can && low && on ? 1 : 0; e[j] += (st - e[j]) * min(1, dt * 4); e[j + 1] += (wa - e[j + 1]) * min(1, dt * 4); e[j + 2] = k * (can ? 1 : 0.2); } if (near && lit && !DAY && !far) fx.hold(s.d.x + (s.d.air ? 6 : 0), s.y + 6.2, s.d.z - (s.d.air ? 5 : 0), 15, 42, 1, 0.80, 0.52); });
-      C.needsUpdate = true; if (dirty) B.needsUpdate = true; lines.visible = any;
+      uT.value = t; let any = false, dirty = false; const far = fx.whole(), mine = state.players[me], low = !mine.down && ((mine.kind === 'wick' && loadOf(mine) < 0.5) || mine.hp < mine.maxHp * 0.5 || mine.supply > 0), fly = mine.kind === 'owl'; any = far;
+      sites.forEach((s, i) => {
+        const st = state.depots?.[i], on = st?.on ?? true, near = abs(s.d.x - focus.x) < R * 1.9 + 14 && abs(s.d.z - focus.z) < R * 1.5 + 14; s.on = on; s.o.visible = near && !far; any ||= near;
+        // nobody is lifted or run through (GD-211): asked of the units as they are drawn, with the speed the picture has (actors.js), so it is the same at 45 and at 120 pictures a second and online (ART-480)
+        let inWay = false; for (let k = 0; k < units.length && !inWay; k++) { const u = units[k]; inWay = !state.players[k].down && u.kind !== 'owl' && blocks(u.kind, u.x, u.z, u.ry, u.vx, u.vz, s.hx, s.hz); }
+        rackStep(s, dt, on, inWay);
+        if (s.o.visible) { const p = s.G.userData.parts; p.rack.position.y = -DOWN * SC[1] * (1 - s.u); p.live.scale.setScalar(on ? 1 : 1e-4); p.dull.scale.setScalar(on ? 1e-4 : 1); s.G.userData.par[2] = on ? 1 : 0; }      // every lamp follows the power and nothing else (GD-212); with the rack down its own lamps are under the ground
+        if (b[i * 4] !== +on || b[i * 4 + 2] !== +(st?.serving > 0)) { b[i * 4] = +on; b[i * 4 + 2] = +(st?.serving > 0); dirty = true; } { const j = i * 4, can = !!s.d.air === fly, wa = can && low && on ? 1 : 0; e[j] += ((can ? 1 : 0) - e[j]) * min(1, dt * 4); e[j + 1] += (wa - e[j + 1]) * min(1, dt * 4); }
+        if (near && on && !DAY && !far) fx.hold(s.hx, s.y + 3, s.hz + 2.4, 12, 90, LAMP.r, LAMP.g, LAMP.b);       // the one borrowed light: colour of the street lamps, at the south foot
+      });
+      E.needsUpdate = true; if (dirty) B.needsUpdate = true; lines.visible = any;
       // the band of light: up and down once every one and a half seconds, seen by everybody
       units.forEach((u, i) => { if (state.players[i].supply !== 1 || state.players[i].down || !u.shown || far) return; const w = (t * 0.7 + i * 0.13) % 1, h = u.kind === 'wick' ? 2 : 3.6, r = u.kind === 'wick' ? 3 : u.kind === 'owl' ? 3.6 : 3.4, y = u.y + 0.3 + h * (1 - Math.abs(w * 2 - 1)); fx.guides.show(RING, u.x, u.z, r, 0.2, [1.1, 0.62, 0.16], { k: 0.95, y }); fx.guides.show(RING, u.x, u.z, r, 0.55, [1.1, 0.5, 0.1], { k: 0.16, y: y - 0.25 }); });
     },
-    reset() { for (const s of sites) { s.on = true; s.t = -9; } }, sites, root, view,
+    reset() { for (const s of sites) { s.on = true; s.u = 1; s.hold = 0; } }, sites, root, view,
   };
 }

@@ -17,7 +17,7 @@ const fetchModel = id => coming.get(id) ?? (coming.set(id, new Promise(done => {
 function subject() {
   const [lang, T] = k.words(), W = WORDS[lang], { h, en } = k, N = W.num, fmt = n => n.toLocaleString('en-US'), bar = (name, b) => ({ name: W.bars[name], k: b.k, say: W.said[name](b, at[side]) });
   if (side === 'arsenal') {
-    const kind = at.arsenal, A = T.arsenal[at.sys], id = `${kind}.${at.sys}`, head = { small: [T.nav.arsenal, lang === 'zh' ? en(ENGLISH[kind]) : null], name: T.unit[kind][0], code: `${A.name} · ${W.class[kind]}`, line: W.line[kind] };          // the name we call it by is the title, always one size; the story of this one is only told under 设定
+    const kind = at.arsenal, id = `${kind}.${at.sys}`, head = { small: [T.nav.arsenal, lang === 'zh' ? en(ENGLISH[kind]) : null, W.class[kind]], name: T.unit[kind][0], code: `${T.unit[kind][0]} · ${W.pattern[at.sys]}`, line: W.line[kind] };          // the name we call it by is the title, always one size; the story of this one is only told under 设定
     if (!listed(kind)) return { ...head, id: null, empty: W.emptyLine, bars: ['fire', 'guard', 'move'].map(b => ({ name: W.bars[b], k: 0, say: '—' })), nums: ['range', 'ammo', 'crew', 'price'].map(n => [N[n][0], '—']), trait: [W.trait, W.empty, W.emptyNote] };
     const U = unit(kind), [does, how] = W.does[kind](U);
     return { ...head, id, marks: W.marks[id], bars: ['fire', 'guard', 'move'].map(b => bar(b, U.bars[b])), nums: [

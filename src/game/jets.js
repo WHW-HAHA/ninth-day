@@ -7,7 +7,7 @@ import { DAY, CAST } from './day.js';
 import { roofAt, groundY } from './world.js';
 
 /* Half of each aircraft, mirrored. body: cross-sections from the nose back [z, half width, height, half width on top]; pods: the engines [x, z front, z back, half width, height]; wing, tail, more: flat plates in plan [x, z], the
-   last number how high; fin: [x at the foot, x at the tip, z front, z back at the foot, z front, z back at the tip, height]; id: the plate in the arsenal's own colour; jet: where the flames are; tip: the lamp on the wing. */
+   last number how high; fin: [x at the foot, x at the tip, z front, z back at the foot, z front, z back at the tip, height]; id: the plate on the outer wing; jet: where the flames are; tip: the lamp on the wing. */
 const SHAPES = {
   // twin fins, long tail sting, wing that grows out of the nose: slim
   cn: { body: [[11.2, 0.05, 0.1, 0.02], [8.6, 0.62, 0.9, 0.3], [6, 0.86, 1.75, 0.34], [2.6, 0.95, 1.5, 0.5], [-3, 1.1, 1.1, 0.7], [-8, 0.5, 0.7, 0.2], [-10.9, 0.16, 0.4, 0.05]], pods: [[1.72, 2.6, -8.6, 0.86, 1.1]],
@@ -19,7 +19,7 @@ const SHAPES = {
   ru: { body: [[11.8, 0.5, 0.1, 0.2], [10, 1.35, 0.6, 0.7], [7.2, 1.62, 1.95, 0.8], [3.6, 1.35, 1.7, 0.7], [-3, 1.2, 1.2, 0.8], [-8.4, 0.72, 1, 0.4], [-12.6, 0.42, 0.75, 0.2]], pods: [[1.85, 2.4, -8.8, 0.92, 1.15]],
     wing: [[1.2, 6], [1.95, 3.4], [2.8, 2], [7.4, -3], [7.4, -4.9], [2.7, -4.8], [1.2, -4.8]], more: [[1.4, 6.9], [3.7, 5], [3.7, 4.1], [1.4, 4.7]], tail: [[2.6, -6.2], [5, -8.9], [5, -10.3], [2.6, -9.6]], fin: [2.75, 3.1, -3.8, -8.6, -6.8, -9.4, 3.4], id: [[5.9, -1.37], [7.4, -3], [7.4, -4.9], [5.9, -4.86]], jet: [[1.85, -9]], tip: [7.4, -4] },
 };
-const LOOK = { cn: ['airCn', 'airCnDark', 'arsIdCn', 'arsIdCnDark'], us: ['airUs', 'airUsDark', 'arsIdUs', 'arsIdUsDark'], ru: ['airRu', 'airRuDark', 'arsIdRu', 'arsIdRuDark'] };
+const LOOK = Object.fromEntries([['cn', 'rigCn'], ['us', 'rigUs'], ['ru', 'rigRu']].map(([k, c]) => [k, [c + 'Dark', c + 'Deep', c + 'Dark', c + 'Deep']]));      // top, side, then the plate on the wing and its shaded side: the two dark shades of the vehicles of the same side, so that it stays a dark shape (ART-240, ART-310). support-view.js `unred` looks for the old red and now finds nothing to change
 
 function build(sys) {
   const Q = SHAPES[sys], P = [], N = [], K = [], col = LOOK[sys].map(n => new THREE.Color(C[n])), glass = new THREE.Color('#0b1216'), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();

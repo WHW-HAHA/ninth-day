@@ -60,7 +60,8 @@ const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
 // One for every city: whoever holds another map is turned away as if he had another version.
 const versions = new Map(), versionFor = L => {
   let h = 2166136261; for (const c of 'last-street/15' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES, SUPPORT.kinds, SUPPORT.keep, CRATE, FLEET, [SEA.deep, SEA.gather, SEA.quiet, SEA.slide, SEA.most, SEA.steps]])) h = hash(h, c.charCodeAt(0));
-  for (let c = 0; c < L.grid.walk.length; c++) if (L.grid.walk[c]) h = hash(h, c); for (const b of seaMap(L).blocks) h = hash(h, b.q); return h;       // and where the sea outside can stand: it goes over the wire by the place of a square in that list
+  const { walk } = (L.base ?? L).grid;      // base: before anything fell. The page lets houses fall on the very map layoutOf() gives, the server does not (TECH-100)
+  for (let c = 0; c < walk.length; c++) if (walk[c]) h = hash(h, c); for (const b of seaMap(L).blocks) h = hash(h, b.q); return h;       // and where the sea outside can stand: it goes over the wire by the place of a square in that list
 };
 export const versionOf = city => { const L = layoutOf(city); if (!versions.has(L.id)) versions.set(L.id, versionFor(L)); return versions.get(L.id); };
 
@@ -169,7 +170,7 @@ const maps = new WeakMap();
 /** Walkable cells of a map, grouped into tiles of 8 x 8 (32 m). TILES: where in CELLS a tile begins and ends. */
 function mapOf(L) {
   let m = maps.get(L); if (m) return m; const CELLS = [], TILES = [];
-  const N = L.grid.n; for (let tz = 0; tz < N; tz += 8) for (let tx = 0; tx < N; tx += 8) { const from = CELLS.length; for (let j = tz; j < tz + 8; j++) for (let i = tx; i < tx + 8; i++) if (L.grid.walk[j * N + i]) CELLS.push(j * N + i); if (CELLS.length > from) TILES.push(from, CELLS.length); }
+  const N = L.grid.n, { walk } = (L.base ?? L).grid; for (let tz = 0; tz < N; tz += 8) for (let tx = 0; tx < N; tx += 8) { const from = CELLS.length; for (let j = tz; j < tz + 8; j++) for (let i = tx; i < tx + 8; i++) if (walk[j * N + i]) CELLS.push(j * N + i); if (CELLS.length > from) TILES.push(from, CELLS.length); }
   // and the ground under every house that can fall (C.27), in tiles of its own at the end: they say nothing until somebody walks there
   { const { cellBay, open } = planOf(L), in_ = c => cellBay[c] >= 0 && open[c] && Math.abs(L.cellX(c)) < L.LINE && Math.abs(L.cellZ(c)) < L.LINE; for (let tz = 0; tz < N; tz += 8) for (let tx = 0; tx < N; tx += 8) { const from = CELLS.length; for (let j = tz; j < tz + 8; j++) for (let i = tx; i < tx + 8; i++) if (in_(j * N + i)) CELLS.push(j * N + i); if (CELLS.length > from) TILES.push(from, CELLS.length); } }
   maps.set(L, m = { CELLS, TILES, cells: CELLS.length, tiles: TILES.length / 2 }); return m;

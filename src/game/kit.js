@@ -48,13 +48,13 @@ const FLESH = {
   emissivemap_fragment: RIM + 'float heat=fbm(vOP*HF+vec3(0.,-uT*.9,uT*.2));vec3 gl=mix(uGlow*.35,uGlow*1.15+vec3(.25)*uGlow.g,smoothstep(.3,.62,heat+(vS.w-.86)*COOL));float face=mix(1.,pow(clamp(dot(normal,normalize(vViewPosition)),0.,1.),1.6)*1.1+.08,MEM);face*=mix(1.,.3+.7*smoothstep(.015,.09,abs(fbm(vOP*4.5+2.)-.5)),MEM);totalEmissiveRadiance+=gl*GAIN*face*max(gA,vein*.7)+(diffuseColor.rgb*vS.z+vec3(.35,.5,.7)*rimF*vS.z)*(1.-gA);diffuseColor.rgb*=1.-.85*gA;',
 };
 const flesh = (gain, freq, amp, mem = '0.', heat = '1.3', blot = '0.', cool = '.45') => Object.fromEntries(Object.entries(FLESH).map(([k, v]) => [k, v.replaceAll('GAIN', gain).replaceAll('BF', freq).replaceAll('BA', amp).replaceAll('MEM', mem).replaceAll('HF', heat).replaceAll('BLO', blot).replaceAll('COOL', cool)]));
-/** The brute sinks into the dark like the crowd where no light gives sight (GDD C.28); his eyes (self-light above 1) do not. Boss and spitter glow and are seen in any dark. */
+/** The brute sinks into the dark like the crowd where no light gives sight (GDD C.28), eyes and all: they give no light since C-175. The boss glows and is seen in any dark. The spitter does not glow either; only the shot leaving its mouth lights it (hurl in arms.js). The rules still count it as seen (SIGHT.glow), so squads fire at it by themselves. */
 const UNSEEN = o => ({ ...o, color_fragment: o.color_fragment + 'if(vS.z<1.)diffuseColor.rgb*=mix(.45,1.,SEEN);', emissivemap_fragment: o.emissivemap_fragment + 'totalEmissiveRadiance*=vS.z>1.?mix(2.,1.,SEEN):mix(.12,1.,SEEN);' });
-// in the dark the pair of eyes is all there is of him, so it is drawn large enough to be read as a pair from the playing distance (as modelled in art/make/brute.js: 4 cm wide, 8.5 cm from the middle)
+// only for eyes that give light (self-light above 1), which his no longer do, so nothing in the model asks for this now: the pair is drawn large enough to be read as a pair from the playing distance (as modelled in art/make/brute.js: 4 cm wide, 8.5 cm from the middle)
 const EYES = 'if(aS.z>1.){float e=(1.-SEEN_AT(modelMatrix[3].xz))*smoothstep(14.,60.,distance(cameraPosition,modelMatrix[3].xyz)),sx=position.x<0.?-1.:1.;vec3 c=vec3(sx*.085,1.93,1.1);transformed=c+vec3(sx*.13,.04,.06)*e+(transformed-c)*(1.+3.2*e);}\n';
 export const MAT = {
   hard: derive(M.uMetal, HARD, '#ffffff', 'kit-hard'), clean: derive(M.uMetal, CLEAN, '#ffffff', 'kit-clean'),
-  brute: derive(M.uMetal, UNSEEN(flesh('0.', '3.', '3.', '0.', '1.3', '.55')), '#000000', 'kit-flesh0', SEEN + '#define SEEN SEEN_AT(vWP.xz)\n', EYES),
+  brute: derive(M.uMetal, UNSEEN(flesh('0.', '3.', '3.', '0.', '1.3', '0.')), '#000000', 'kit-flesh0', SEEN + '#define SEEN SEEN_AT(vWP.xz)\n', EYES),
   spitter: derive(M.uMetal, flesh('.8', '5.', '2.', '1.', '4.'), C.acidCore, 'kit-flesh1'),
   boss: derive(M.uMetal, flesh('1.75', '1.1', '4.', '0.', '.8', '0.', '1.5'), C.furnace, 'kit-flesh2'),
 };

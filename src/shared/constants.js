@@ -63,25 +63,29 @@ export const ZONE = {
 };
 export const TOWER_HP = 6000;
 export const RESPAWN = { time: 8, ring: 20, swapR: 32 };
-export const MUSTER = { behind: 22, gap: 8 };  // the match opens with every unit on the road behind its own gate, in file: the slowest could not make it from the lighthouse in time
+export const MUSTER = { behind: 22, gap: 8, idle: 20 };  // the match opens with every computer player on the road behind its own gate, in file; people start at the lighthouse (SPAWN). idle: online, seconds without a sign of life after which the computer plays a seat while the muster lasts: later than that it would not be at the gate in time
+export const SPAWN = { ring: 24, blind: 80 };  // where people start and come back: a ring round the lighthouse, open to the north for so many degrees, where the lighthouse would stand between the camera and the squad
 export const REGEN = { after: 6, rate: 0.05 };  // crews patch up their own machine; a squad has a medic instead (UNITS.wick.medic)
 
 /**
  * main: period seconds between shots, range, n most bodies one hit can take, foe damage to elites, r blast radius, least bodies worth a shot.
  * load: what a full unit carries. ammo rounds for the main gun (rain: rockets in the pod on the rails), spare pods or coax belts in reserve,
  * belt rounds in the coax belt, charges ability uses.
+ * r: the circle a unit stands in. hull: vehicles are longer than that, so the same circle is asked for again so many metres ahead of the middle (behind: less than 0), nose first, tail last.
+ * Nose and tail: from the middle to the end of the longest of the three models (BOX in tools/clip-check.mjs), less r, plus 0.4 for the corners of the hull; one more in between where they are so far apart that a corner of a house would fit in the gap.
+ * sky: how far a flyer keeps from what stands higher than it flies, from its middle: the tail boom of the longest of the three is 8.3 m. Whoever is nearer already (it was called in there) keeps the next one.
  */
 /** What direct fire is stopped by: a cell with more than `blocks` bodies in it (the page draws three people for each). depth: how far into the crowd it still kills. */
 export const BULLET = { blocks: 0.06, depth: 3, light: ['rifle', 'pistol', 'gatling', 'mg', 'drone'] };       // light: what a brute's hide stops most of (FOES.brute.hide)
 export const UNITS = {
-  anvil: { hp: 420, hide: 0.4, speed: 7, run: 1.6, turn: 1.5, aimTurn: 2.4, r: 2.4, y: 0, block: 3.3, repair: 1, relay: 1,
+  anvil: { hp: 420, hide: 0.4, speed: 7, run: 1.6, turn: 1.5, aimTurn: 2.4, r: 2.4, hull: [2.49, -2.17], y: 0, block: 3.3, repair: 1, relay: 1,
     load: { ammo: 16, belt: 100, spare: 5, charges: 3 },
     // direct fire: goes through everything for `pierce` metres after the first body, `half` to each side, then bursts
     main: { w: 'cannon', period: 5, range: 220, pierce: 60, half: 1.5, r: 6, foe: 480, least: 3 },
     side: { w: 'mg', period: 0.5, range: 24, r: 3, n: 0.55, foe: 7, use: 4, change: 4 },
     ability: { w: 'canister', cd: 18, range: 50, half: 0.36, rays: 13, rows: 2, foe: 170 },
     crush: { w: 'crush', speed: 2, period: 0.5, r: 2.5, n: 1.2, foe: 6 } },
-  rain: { hp: 170, speed: 9, run: 1.6, turn: 2.6, aimTurn: 3, r: 2.2, y: 0, block: 0, repair: 1, relay: 1,
+  rain: { hp: 170, speed: 9, run: 1.6, turn: 2.6, aimTurn: 3, r: 2.2, hull: [3.87, 1.94, -2.12], y: 0, block: 0, repair: 1, relay: 1,
     load: { ammo: 8, spare: 0 },
     // indirect: over the roofs, one rocket at a time (the ability is the salvo); a rocket lands within spread + scatter * distance of the aim, flight + distance / velocity seconds later
     main: { w: 'rocket', period: 8, range: 350, min: 60, count: 1, every: 0.2, spread: 4, scatter: 0.035, r: 12, foe: 300, flight: 1.2, velocity: 110, swap: 20, least: 5 },
@@ -100,20 +104,20 @@ export const UNITS = {
     // share of the full hp a second: calm, or hit within the last `after` seconds; help: for other squads within `range` metres, once however many medics are about
     medic: { calm: 0.06, hit: 0.02, after: 3, help: 0.02, range: 10 } },
   // flies above every roof (the tallest house is 28.8 m), and shoots only what the houses do not hide from up there
-  owl: { hp: 150, speed: 17, run: 1.4, turn: 4, aimTurn: 5, r: 2, y: 34, block: 0, repair: 0, relay: 0,
+  owl: { hp: 150, speed: 17, run: 1.4, turn: 4, aimTurn: 5, r: 2, sky: [8, 6, 4, 2], y: 34, block: 0, repair: 0, relay: 0,
     load: { ammo: 300, charges: 3 },
     main: { w: 'gun', period: 0.3, range: 120, r: 4, n: 1.5, foe: 14, heat: 0.05, use: 1.25 }, cool: 0.09, reset: 0.25,
     ability: { w: 'strike', cd: 20, count: 8, draw: 0.1, every: 0.11, min: 22, range: 100, spread: 8, velocity: 95, r: 5.5, foe: 35 } },      // eight rockets from the two pods in turn, to the place aimed at (shared/strike.js)
   // C.36. Both are as wide as one of the older vehicles (r), so that the page's maps of ways (game/nav.js, one for every width) serve them too.
   // The jeep: the quickest on the ground, thin skinned; a machine gun on the roof in belts of `mag` rounds, `change` seconds between two of them; the ability sets down a crate of ammunition (CRATE)
-  mule: { hp: 130, speed: 12.5, run: 1.5, turn: 3, aimTurn: 5, r: 2.2, y: 0, block: 0, repair: 2, relay: 2,
+  mule: { hp: 130, speed: 12.5, run: 1.5, turn: 3, aimTurn: 5, r: 2.2, hull: [1.15, -1.08], y: 0, block: 0, repair: 2, relay: 2,
     load: { ammo: 400, charges: 2 },
     main: { w: 'mg', period: 0.3, range: 80, r: 3, n: 2.4, foe: 6, use: 2, mag: 100, change: 3 },
     ability: { w: 'crate', cd: 10 },
     crush: { w: 'crush', speed: 4, period: 0.5, r: 1.8, n: 0.6, foe: 3 } },
   // The infantry carrier. Autocannon: from the first body on, everybody in a strip `pierce` metres long and `half` to each side, and any elite in it; at least `n` men a shell where they come one by one; magazines like the jeep's belts. guard: squads within `r` metres take that share of all damage.
   // missile: goes for the elite pointed at, else for the nearest one it can see, else for the place pointed at; it follows an elite until it lands
-  herd: { hp: 300, hide: 0.5, speed: 9.5, run: 1.5, turn: 2, aimTurn: 3, r: 2.4, y: 0, block: 0, repair: 1.6, relay: 1.5, guard: { r: 12, k: 0.65 },
+  herd: { hp: 300, hide: 0.5, speed: 9.5, run: 1.5, turn: 2, aimTurn: 3, r: 2.4, hull: [1.51, -1.72], y: 0, block: 0, repair: 1.6, relay: 1.5, guard: { r: 12, k: 0.65 },
     load: { ammo: 240, charges: 3 },
     main: { w: 'chain', period: 0.4, range: 95, pierce: 5, half: 1, n: 3, foe: 24, use: 1, mag: 30, change: 3 },
     ability: { w: 'missile', cd: 14, range: 130, min: 8, r: 3.5, foe: 1400, velocity: 90, cone: 0.35 },
@@ -217,6 +221,19 @@ export const CITY = {
   block8: {},
   'shanghai.1': { flow: 0.97, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 1.12, wave: 60, lull: 20, gates: [1, 1, 1, 1, 1, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 8, siege: true } },
   'tokyo.1': { flow: 0.85, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 0.8, wave: 60, lull: 20, gates: [1, 1, 1, 1, 0.85, 0.85, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 6, siege: true } },
+};
+
+/**
+ * The lesson in Block 8 (src/sim/teach.js; createSim({ teach: true }), off by default, only in a match of one's own). Everything in it that is not here is as in any other match.
+ * city: the only map it is made for. waves: how many; the last one held is the end of it, no boss. wave: seconds each, lull: each pause. They all go for his gate and for no other. runners: share per wave; nobody else comes but walkers.
+ * difficulty: always this one. seat: whose lesson it is until somebody sits down. call: the only thing that can be called in, once step 5 has come, and only by a person: computer players stay on foot, so that the one on the field is his; purse: his merit is made up to this at the end of wave 2.
+ * cut: at the start of wave 2 the fuse of this block blows (3: behind gate 2, his way back from the crates); so many seconds from the moment step 4 is due computer players leave it to him.
+ * steps: gate: metres from his gate that count as there; still: seconds without a move before the line of step 1 is brightened; aim: seconds of pointing at somebody in reach (near: metres, when he fires by hand), least, tired: seconds the line of step 2 stays at least and at most;
+ * low, full: load that brings step 3 up before wave 1 is over (only for who shoots very much: sooner would call him away when they stand thickest, and leave him dry in wave 2) and that ends it; latest: second of wave 2 at which step 3 gives way to step 4; ride: second of wave 3 at which the line of step 5 goes, the call stays.
+ */
+export const TEACH = {
+  city: 'block8', waves: 3, wave: [80, 64, 64], lull: 30, runners: [0, 0, 0.15], difficulty: 1, seat: 4, call: 'anvil', purse: 500, cut: { zone: 3, alone: 25 },
+  steps: { gate: 20, still: 10, aim: 3, near: 70, least: 6, tired: 25, low: 0.1, full: 0.95, latest: 15, ride: 25 },
 };
 
 // row: bodies in the front row beyond which it is all the same to a rifle squad where it aims

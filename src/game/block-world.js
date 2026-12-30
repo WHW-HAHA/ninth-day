@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { Builder, rng } from '../builder.js';
 import { layout as L } from '../shared/layout.js';
 import { C } from '../art/tokens.js';
-import { palette, block8City, block8Cables } from '../art/make/block8.js';
+import { palette, block8City, block8Cables, armorRing } from '../art/make/block8.js';
+import { ND1 } from './b8-dusk.js';
 import { shanghaiPal, tris as sheet } from '../art/make/shanghai.js';
 import { shade } from '../art/make/style-fort.js';
 import { Marks, loadMarkFonts, flat, flatTo, onWall, LAYER } from '../art/make/style-marks.js';
@@ -19,22 +20,23 @@ import { herd, slim } from './strips.js';
 import { bake } from './bank.js';
 
 const { sin, cos, atan2, hypot, abs, min, max } = Math, p2 = n => String(n).padStart(2, '0'), INK = '#14181e', GATE = { N: '北', E: '东', S: '南', W: '西' };
-const S = shanghaiPal(DAY), F = palette(DAY), T = L.TOWER, road = '#' + new THREE.Color(S.asphalt).multiplyScalar(DAY ? 1.2 : 1.35).getHexString();
+const S = shanghaiPal(DAY), F = palette(DAY, ND1), T = L.TOWER, road = ND1 ? C.b8RoadK : '#' + new THREE.Color(S.asphalt).multiplyScalar(DAY ? 1.2 : 1.35).getHexString();      // ND1：黄昏小样（b8-dusk.js），路和地面的颜色在颜色表里带 K 的名字
 /** 名字和 city-world.js 的 K 相同，city-dress.js 认的就是这一套。 */
-const K = { body: S.concrete, dark: S.concreteDark, slot: S.slot, steel: S.steelDark, edge: S.edge, lamp: S.lamp, warn: S.warn, roof: S.roof, road, walk: S.side, plaza: S.paving, lane: S.lane, hazard: S.hazard, win: S.win };
+const K = { body: S.concrete, dark: S.concreteDark, slot: S.slot, steel: S.steelDark, edge: S.edge, lamp: S.lamp, warn: S.warn, roof: S.roof, road, walk: ND1 ? C.b8WalkK : S.side, plaza: ND1 ? C.b8PlazaK : S.paving, lane: S.lane, hazard: S.hazard, win: S.win };
 /** block8.js 画地面、桥、路灯要的几种颜色。 */
 /** 白昼的人行地面压到白楼和深路之间的中灰，略偏暖（ART-092）；夜里不动。 */
 const floor = c => { if (!DAY) return c; const q = new THREE.Color(c); q.setRGB(q.r * 0.578, q.g * 0.568, q.b * 0.560); return '#' + q.getHexString(); };
-const P = { asphalt: road, side: floor(S.side), curb: S.concreteDark, paving: floor(S.paving), concrete: S.concreteDark, trim: S.concrete, water: DAY ? '#20333a' : '#111d28', lamp: S.lamp, pad: road, trunk: C.b8Trunk };
+const P = { asphalt: road, side: ND1 ? C.b8WalkK : floor(S.side), curb: ND1 ? C.b8CurbK : S.concreteDark, paving: ND1 ? C.b8PlazaK : floor(S.paving), concrete: S.concreteDark, trim: S.concrete, water: DAY ? '#20333a' : '#111d28', lamp: S.lamp, pad: road, trunk: C.b8Trunk };
 /** 枯树和树桩的颜色：props.js 靠它认树（world.js 的 TRUNKS）。 */
 export const WOOD = [shade(P.trunk, 0.8), shade(P.trunk, 1.5)];
 
 /** 换成 city-dress.js 看得懂的地图：一条路是一串点，一栋楼有朝向。 */
 const E = L.EDGE, H = q => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, w: q.x1 - q.x0, d: q.z1 - q.z0, h: q.h, f: [0, 1], ry: 0, zone: q.zone });
-const MAP = L.free ? null : { TOWER: T, helipad: L.helipad, depots: L.depots, buildings: L.buildings.map(H), walls: [], water: [], GATES: L.GATES.map(g => ({ ...g, line: 0 })), roads: [...L.RV.map(([c, w]) => ({ half: w, pts: [[c, -E], [c, 114]] })), ...L.RH.map(([c, w]) => ({ half: w, pts: [[-E, c], [E, c]] }))] };
+const MAP = L.free ? null : { TOWER: T, helipad: L.helipad, depots: L.depots, buildings: L.buildings.map(H), walls: [], water: [], GATES: ND1 ? [] : L.GATES.map(g => ({ ...g, line: 0 })), roads: [...L.RV.map(([c, w]) => ({ half: w, pts: [[c, -E], [c, 114]] })), ...L.RH.map(([c, w]) => ({ half: w, pts: [[-E, c], [E, c]] }))] };
 const beyond = (x, z) => max(max(abs(x) - 206, -206 - z), z - 146), wet = (x, z) => z > L.CANAL[0] - 2;
 /** 街区外一半的地块已经烧平了，尸潮在那里站得开（GDD C.37；和以前同一个算法、同一个比例）。 */
-const gone = (x, z) => { const v = sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v) < 0.56; };
+const gone = (x, z, w = 0, z0 = z) => { if (ND1 && x < L.EDGE + 23 && x + w > -L.EDGE - 23 && z > -L.EDGE - 23 && z0 < L.CANAL[1] + 11) return true; const v = sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v) < 0.56; };      // 黄昏：四面墙外 8 米内不留楼（占地 x 到 x + w、z0 到 z 碰到这一圈的都不建），墙前是一片空地
+const barrier = w => X.barricade(w, ND1);      // 黄昏的路障：隔离墩刷双道橙斜条（barricade.js 的 nd，ART-321）
 
 /** 黑电缆：塔 → 塔四周最近的楼角 → 沿楼角 → 每个街坊的配电箱。走线是 block8.js 算的；画成薄片并进素水泥那一批，不多一次绘制。越靠近塔，一束里的线越多。 */
 function cables(b, city) {
@@ -75,13 +77,13 @@ function worn(mk, R) {
 export function* blockSteps(scene, { createCars, addTiles, zoneCirc, groundY }) {
   let fonts = false; loadMarkFonts().then(() => { fonts = true; });
   const b = new Builder(), R = rng(8088), R3 = rng(6161), late = [], outside = [], { GATES } = L, inside = (x, z) => abs(x) < E + 1 && z > -E - 1 && z < 146; yield;
-  const city = block8City(b, L, P, F, R, zoneCirc, { bare: true, low: true, gone, outside }), { lamps, beacon } = city; yield;
+  const city = block8City(b, L, P, F, R, zoneCirc, { bare: true, low: true, gone, outside }), { lamps, beacon } = city, armor = ND1 ? armorRing(b, L, F) : null; yield;      // 黄昏：四面的斜装甲墙和十个闸的闸墩，并进素水泥那一批
 
   /* ---------- 屋顶、墙上、楼与楼之间 ---------- */
   const no = new Map(), code = r => { const n = (no.get(r.zone) ?? 0) + 1; no.set(r.zone, n); return p2(r.zone + 1) + (n > 1 ? '-' + n : ''); };
   let pads = 0; const wide = [...city.roofs].sort((a, c) => a.zone - c.zone || c.w * c.d - a.w * a.d), signed = new Set(city.walls.map(w => w.x + '/' + w.z));
   for (const r of wide) { const [x0, z0, x1, z1] = r.rect, name = code(r); let n = 0; const roll = () => { const v = R3(); return ++n === 2 && v < 1 / 6 && pads++ % 6 ? v + (pads % 2 ? 4 : 5) / 6 : v; };      // 第二次掷的是屋顶样式，头六分之一是停机坪：这里的楼多半够大，六栋里就有两三栋画着 H，只留六分之一，其余写编号
-    dress.roof(b, roll, { x: (x0 + x1) / 2, y: r.y + 0.02, z: (z0 + z1) / 2, w: x1 - x0 - 1.4, d: z1 - z0 - 1.4, a: 0 }, K, T, late, name, r.q.floors > 6); if (r.kind === 'slab' && !signed.has(r.x + '/' + r.z)) dress.front(b, R3, H(r.q), K, late, R3() < 0.5 ? name : null, 0.2); }
+    dress.roof(b, roll, { x: (x0 + x1) / 2, y: r.y + 0.02, z: (z0 + z1) / 2, w: x1 - x0 - 1.4, d: z1 - z0 - 1.4, a: 0 }, K, T, ND1 ? [] /* 黄昏小样：民居屋顶不刷编号、线框和斜条，只留机器 */ : late, name, r.q.floors > 6); if (r.kind === 'slab' && !signed.has(r.x + '/' + r.z)) dress.front(b, R3, H(r.q), K, late, R3() < 0.5 ? name : null, 0.2); }
   cables(b, city); if (DAY) { pyres(b); stains(b, rng(7011)); } yield;
   for (const k of ['far', 'fort']) { const to = k === 'far' ? 'wall' : 'facade', q = b.parts[k]; if (!q) continue; const a = (b.parts[to] ??= { p: [], n: [], c: [] }); for (const v of ['p', 'n', 'c']) a[v] = a[v].concat(q[v]); delete b.parts[k]; }      // 街区外的楼归素水泥，有窗的墙归 M.facade：房子塌了露出的断面、碎块的颜色都从这两种材质认
   const were = scene.children.length, tris = addTiles(scene, b, (cls, x, y, z) => cls === 'tower' ? C_TOWER : hypot(x - T.x, z - T.z) < 8 && y > 30 ? C_TOWER : inside(x, z) ? zoneCirc(x, z) : C_OFF); b.parts = {}; cableAlpha(scene.children.slice(were)); scene.add(apron()); yield;
@@ -92,10 +94,15 @@ export function* blockSteps(scene, { createCars, addTiles, zoneCirc, groundY }) 
   if (DAY) worn(mk, rng(7012)); for (const f of late) f(mk); dress.streets(mk, MAP, K, false, { beyond, yOf: groundY, wet, R: R3 }); yield;
   for (const g of GATES) { const [dx, dz] = g.d, w = g.half, at = (u, v = 0) => [g.x + dx * u - dz * v, 0.09, g.z + dz * u + dx * v], ns = abs(dz) > 0.5;
     mk.text(GATE[g.side] + '闸-' + p2(g.id), at(-17), { ...flatN, h: ns ? min(4, w * 0.5) : 3.4, wear: 0.4 }); for (const r of [20, 40, 60]) mk.text(String(r), at(r, w + 1.6), { ...flatN, h: 2.2, wear: 0.8 }); mk.line(at(20, -w), at(20, w), 0.35, { layer: LAYER.road, wear: 0.8 }); }
+  if (ND1) { // 闸前一道骨白停止线，不留橙黑纹（橙黑只给会动的机械）；射界的字和两侧的虚线照旧。闸号写在东墩朝南的面上
+    for (const g of GATES) { const [dx, dz] = g.d, w = g.half, at = (u, v = 0) => [g.x + dx * u - dz * v, 0.06, g.z + dz * u + dx * v], o = { layer: LAYER.road, wear: 0.7 }; mk.line(at(-4.6, -w + 0.3), at(-4.6, w - 0.3), 0.6, { layer: LAYER.road, wear: 0.15 }); mk.text('射界', at(33), { ...flatN, h: 4.4, wear: 0.75 }); for (const v of [-1, 1]) for (let u = 8; u < 62; u += 9) mk.line(at(u, v * (w + 0.4)), at(u + 6, v * (w + 0.4)), 0.4, o); }
+    for (const { face: p, gate, s } of armor.piers) if (p) mk.text(p2(gate.id), p.at(gate.side === 'E' ? -0.85 : 0, p.len * 0.5, 0.08), { right: [1, 0, 0], up: p.up, n: p.n, h: (gate.side === 'E' ? 2.04 : 2.4) * s, num: 1, layer: LAYER.wall, tint: F.pierInk, wear: 0.1 });      // 每个闸一个墩写闸号，都在朝南的面上。东面的墙从正面接上来，盖住墩的右下角，所以那三个号往街区里侧挪、缩小一成半（ART-500）
+    { const a = Math.cos(Math.PI / 8), z0 = 9.4 * a, back = (9.4 - 6) * a, l = hypot(10.6, back), ny = back / l, nz = 10.6 / l, k = 0.42; mk.text('08', [T.x, 2.4 + 10.6 * k + ny * 0.08, T.z + z0 - back * k + nz * 0.08], { right: [1, 0, 0], up: [0, nz, -ny], n: [0, ny, nz], h: 3.6, num: 1, layer: LAYER.wall, tint: F.pierInk, wear: 0.1 }); }      // 中枢斜收的底座朝南那一面写街区号（block8.js 的 spire：底 9.4、顶 6.0 的八角台，2.4 到 13 米）
+  }
   // 关口两侧山墙上的黑底门牌
   for (const w of city.walls) if (w.h > 3) { const q = L.buildings.find(o => o.x0 < w.x && o.x1 > w.x && o.z0 < w.z && o.z1 + 1 > w.z), W = min((q ? q.x1 - q.x0 : 16) * 0.6, 11), at = e => [w.x, w.y, (q?.z1 ?? w.z) + 0.55 + e], o = { ...onWall(0, 1), layer: LAYER.wall }; mk.bar(at(0), W, W * 0.3, { ...o, tint: INK, wear: 0.05 }).text(GATE[w.gate.side] + '闸-' + p2(w.gate.id), at(0.08), { ...o, h: W * 0.19, wear: 0.2 }); }
   mk.ring('灯亮着的地方是我们的 灯在城在 我守这条街 点灯守街活到天亮 ', [T.x, 0.23, T.z], 20.4, { h: 2.6, gap: 1.4, start: Math.PI * 1.5, layer: LAYER.road, wear: 0.35 });
-  for (const [x, z, side] of L.BLOCKED) { const s = Math.sign(side ? x : z) * -1; mk.hazard(side ? [x + s * 5.4, 0.06, z] : [x, 0.06, z + s * 5.4], 17, 1.3, 1.1, { ...flatTo(side ? 1 : 0, side ? 0 : 1), layer: LAYER.road, tint: K.hazard, wear: 0.25 }); }      // 封死的路口：集装箱前面一道斜纹
+  if (!ND1) for (const [x, z, side] of L.BLOCKED) { const s = Math.sign(side ? x : z) * -1; mk.hazard(side ? [x + s * 5.4, 0.06, z] : [x, 0.06, z + s * 5.4], 17, 1.3, 1.1, { ...flatTo(side ? 1 : 0, side ? 0 : 1), layer: LAYER.road, tint: K.hazard, wear: 0.25 }); }      // 封死的路口：集装箱前面一道斜纹
   for (const z of L.zones) { const [x, zz] = z.relay, sx = x > (z.rect[0] + z.rect[2]) / 2 ? -1 : 1, at = [x + sx * 3.6, groundY(x, zz) + 0.04, zz]; mk.text(p2(z.id + 1), at, { ...flatN, h: 1.9, num: 1, wear: 0.2 }).frame(at, 4.2, 2.9, 0.16, { ...flatN, wear: 0.2 }); }
   { const { x, z, r } = L.helipad, y = 0.3; mk.text('H', [x, y, z], { ...flatN, h: r * 0.9, num: 1, wear: 0.25 }).frame([x, y, z], r * 1.3, r * 1.3, 0.4, { ...flatN, tint: K.hazard, wear: 0.25 }); }
   const marks = mk.build((m, b, o) => surface(m, { ...b, color: b.color + QUIET }, o), DAY ? { glow: [0, 0, 0], k: [0.8, 0.5, 0.9] } : { glow: [0.02, 0.05, 0.10], k: [0.7, 0.8, 0.9] }); M.marks = marks.material; scene.add(marks); yield;
@@ -120,8 +127,8 @@ export function* blockSteps(scene, { createCars, addTiles, zoneCirc, groundY }) 
 
   /* ---------- 会变的东西 ---------- */
   const warmed = new Map(), lampOf = o => o.traverse(q => { if (q.geometry && q === o.userData.fx) q.geometry = warmed.get(q.geometry) ?? (() => { const g = q.geometry.clone(), c = g.attributes.color, f = g.attributes.aF; for (let i = 0; i < c.count; i++) if (f.getZ(i) > 0.5 && c.getZ(i) > c.getX(i) * 0.6) c.setXYZ(i, c.getX(i) * 1.05, c.getY(i) * 0.70, c.getZ(i) * 0.38); warmed.set(q.geometry, g); return g; })(); });
-  const near = o => o.traverse(q => { if (q.isMesh) onlyNear(q); }), states = ['ok', 'hurt', 'broken'], farGate = farBank(scene, GATES.map(g => ({ kind: g.half * 2 + 8, spot: { x: g.x + g.d[0] * 0.7, y: 0, z: g.z + g.d[1] * 0.7, ry: atan2(g.d[0], g.d[1]) } })), states, (w, s) => { const o = X.barricade(+w); o.userData.setState(s); if (!DAY) lampOf(o.children[0]); return o.children[0]; });      // 全图里一次画完（world-far.js）
-  const gates = GATES.map((g, no) => { const o = X.barricade(g.half * 2 + 8), u = o.userData, turn = u.setState; for (const s of ['broken', 'hurt', 'ok']) turn(s); u.setState = s => { turn(s); farGate(no, s); }; near(o); if (!DAY) for (const c of o.children) lampOf(c); o.position.set(g.x + g.d[0] * 0.7, 0, g.z + g.d[1] * 0.7); o.rotation.y = atan2(g.d[0], g.d[1]); scene.add(o); o.traverse(q => { if (q.castShadow = DAY && !!q.isMesh && !q.material.transparent) slim(q, 0.16); }); return o; });
+  const near = o => o.traverse(q => { if (q.isMesh) onlyNear(q); }), states = ['ok', 'hurt', 'broken'], farGate = farBank(scene, GATES.map(g => ({ kind: g.half * 2 + 8, spot: { x: g.x + g.d[0] * 0.7, y: 0, z: g.z + g.d[1] * 0.7, ry: atan2(g.d[0], g.d[1]) } })), states, (w, s) => { const o = barrier(+w); o.userData.setState(s); if (!DAY) lampOf(o.children[0]); return o.children[0]; });      // 全图里一次画完（world-far.js）
+  const gates = GATES.map((g, no) => { const o = barrier(g.half * 2 + 8), u = o.userData, turn = u.setState; for (const s of ['broken', 'hurt', 'ok']) turn(s); u.setState = s => { turn(s); farGate(no, s); }; near(o); if (!DAY) for (const c of o.children) lampOf(c); o.position.set(g.x + g.d[0] * 0.7, 0, g.z + g.d[1] * 0.7); o.rotation.y = atan2(g.d[0], g.d[1]); scene.add(o); o.traverse(q => { if (q.castShadow = DAY && !!q.isMesh && !q.material.transparent) slim(q, 0.16); }); return o; });
   const box3 = (lit, dark) => { const o = X.relay(), p = o.userData.parts; p.lit.scale.setScalar(lit ? 1 : 1e-4); p.dark.scale.setScalar(dark ? 1 : 1e-4); return o; }, poses3 = { lit: box3(1, 0), red: box3(0, 1), out: box3(0, 0) }, farBox = farBank(scene, L.zones.map(q => ({ kind: 'box', spot: { x: q.relay[0], y: groundY(...q.relay), z: q.relay[1], ry: 0 } })), ['lit', 'red', 'out'], (k, s) => poses3[s]);
   const relays = L.zones.map((q, i) => { const o = X.relay(), u = o.userData, { setLit, tick } = u; let on = true; u.setLit = v => { setLit.call(u, v); if (v !== on) { on = v; farBox(i, v ? 'lit' : 'red'); } }; if (tick) u.tick = t => { tick.call(u, t); if (!on) farBox(i, sin(t * Math.PI * 1.25) > -0.3 ? 'red' : 'out'); }; near(o); o.position.set(q.relay[0], groundY(...q.relay), q.relay[1]); scene.add(o); o.traverse(m => { m.castShadow = DAY && !!m.isMesh && !m.material.transparent; }); return o; });
   if (DAY) { // 所有配电箱的影子合成一次绘制，给太阳的小影子图用（day-scene.js 会关掉它们各自的影子）

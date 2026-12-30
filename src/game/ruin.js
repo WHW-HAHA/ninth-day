@@ -59,14 +59,14 @@ export function createRuins({ scene, renderer, fx, rig, world, tier, onMoved = (
     act(e) {
       const { bays, houses } = ground.plan, cues = on.cues(), { audio } = on; if (e.t === 'fall') on.fell?.(bays[e.bay], e.from - e.to); if (!told && (e.t === 'fall' || e.t === 'hurt' && cues.dist(bays[e.bay].mx, bays[e.bay].mz) < NEAR) && on.say?.(HINT)) told = true;
       if (e.t === 'warn') { const b = bays[e.bay]; if (time - (crackT[b.house] ?? -9) < 1.2) return; crackT[b.house] = time; audio.ruin?.('crack', cues.dist(b.mx, b.mz), cues.pan(b.mx, b.mz)); }
-      else if (e.t === 'fall') { const b = bays[e.bay], d = cues.dist(b.mx, b.mz), n = e.from - e.to; if (time - (fallT[b.house] ?? -9) > 0.9) { fallT[b.house] = time; audio.ruin?.('fall', d, cues.pan(b.mx, b.mz), min(1, 0.55 + n * 0.09)); } cues.quake(min(0.55, 0.16 + 0.07 * n) - d / 110); }
+      else if (e.t === 'fall') { const b = bays[e.bay], d = cues.dist(b.mx, b.mz), n = e.from - e.to; if (time - (fallT[b.house] ?? -9) > 0.9) { fallT[b.house] = time; audio.ruin?.('fall', d, cues.pan(b.mx, b.mz), min(1, 0.55 + n * 0.09)); } cues.quake(cues.jolt('bayFall', d, n)); }
       else if (e.t === 'land') {
         const x = L.cellX(e.cell), z = L.cellZ(e.cell), b = bays[e.bay], dx = x - b.mx, dz = z - b.mz; if (!landed) { landT = 0.12; lx = lz = 0; } landed += e.units; lx += x * e.units; lz += z * e.units;
         if (e.units > 1) { on.props.hit(x, z, 2.6, on.clock(), dx, dz); const c = world.market?.crush(x, z, 2.4); if (c) on.sunny()?.crushed(c); }
       }
     },
     /** All that came down within an eighth of a second is one thud, as loud as it was heavy. */
-    thud() { const cues = on.cues(), x = lx / landed, z = lz / landed, d = cues.dist(x, z), k = min(1, 0.35 + landed / 260); on.audio.ruin?.('land', d, cues.pan(x, z), k); cues.quake(min(0.7, landed / 260) - d / 90); landed = 0; },
+    thud() { const cues = on.cues(), x = lx / landed, z = lz / landed, d = cues.dist(x, z), k = min(1, 0.35 + landed / 260); on.audio.ruin?.('land', d, cues.pan(x, z), k); cues.quake(cues.jolt('bayLand', d, landed)); landed = 0; },
     /** Rubble that stops vehicles, for the small map: { all, hard }, outlines in metres. all: a rocket truck does not get across (0.8 m). hard: a tank does not either (2.5 m), with its slope, which is a pixel and a half wide there. Worked out again only when something has changed. */
     get marks() {
       if (!marks) { const { high, heaps } = ground, all = heaps.filter(c => high[c] >= 8), core = c => high[c] > 25; marks = { all: outlines(all), hard: outlines(all.filter(c => core(c) || core(c + 1) || core(c - 1) || core(c + N) || core(c - N))), px: 0, lines: null }; }

@@ -52,8 +52,8 @@ void beast(){
 }`;
 const put = (src, tag, code) => { if (!src.includes(tag)) throw new Error('pack shader: missing ' + tag); return src.replace(tag, code); };
 /** 和尸群同一个底子（base = 游戏里的 M.horde），所以路灯、火、光柱、沙尘、看不见就沉进黑里，都和丧尸一样。seen 是 look.js 的 SEEN；night 夜战时为真。
- *  eyes：眼睛自己发多少光。巨汉的眼是 2.6（暗处再乘 2）；犬只要黑里两点微光，默认 1.1，暗处不加亮。 */
-export function packMaterial(base, uniforms, { seen, night = true, eyes = 1.1 } = {}) {
+ *  eyes：上色码 9 的面自己发多少光。C-175 起眼睛不发光，码 9 只剩背板上那道红线：面的颜色压到近黑、自己发的光是它的 6 倍，灯和太阳照不亮它，红才不会发粉。暗处不加亮。 */
+export function packMaterial(base, uniforms, { seen, night = true, eyes = 6 } = {}) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });       // legs are open on the inside: both faces are drawn
   mat.onBeforeCompile = (sh, r) => {
     base.onBeforeCompile(sh, r); Object.assign(sh.uniforms, uniforms);
@@ -105,7 +105,7 @@ export function createHerd(G, { brute, max = 16, half = false } = {}) {
 }
 /** 巨汉那一套病皮，去掉巨汉专用的「暗处把眼睛放大」（它按巨汉头的位置写死），红斑从 .55 降到 .22（路灯下整只发红）。 */
 function tame(brute, sh, r) { brute.onBeforeCompile(sh, r); const a = sh.vertexShader.indexOf('if(aS.z>1.){float e='); if (a >= 0) sh.vertexShader = sh.vertexShader.slice(0, a) + sh.vertexShader.slice(sh.vertexShader.indexOf('\n', a)); 
-  sh.fragmentShader = sh.fragmentShader.replace('normalize(vViewPosition))),3.)*.26;', 'normalize(vViewPosition))),3.)*.12*step(vS.y,.01);');      // the slabs have no sheen at all: the rim light is for skin
+  const rim = 'float rimF=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);'; if (!sh.fragmentShader.includes(rim)) throw new Error('beast shader: the rim light of the game kit has changed'); sh.fragmentShader = sh.fragmentShader.replace(rim, rim + 'rimF*=step(vS.y,.01);');      // the slabs have no sheen at all: the rim light is for skin. (C-175: the old patch looked for a '*.26' the kit no longer has and did nothing; the cold rim, times the own light of the red line, turned it pink)
   const at = 'diffuseColor.rgb*=mix(.55,1.3,nA)*mix(.75,1.2,nB);', f = sh.fragmentShader; if (!f.includes(at)) throw new Error('beast shader: the flesh of the game kit has changed'); sh.fragmentShader = f.replace(at, 'float grown=step(vS.y,.01);diffuseColor.rgb*=mix(.84,1.12,nA);if(grown<.5)diffuseColor.rgb=vColor.rgb;').replace('fbm(vOP*1.5+9.))*.55', 'fbm(vOP*1.5+9.))*0.').replace('*3.*smoothstep(1.,.4,vS.w)', '*.7*smoothstep(1.,.4,vS.w)').replace('clamp(vS.x*(.55+.8*nB),.05,1.)', '(vS.y>.01?vS.x:clamp(vS.x*(.7+.5*nB),.05,1.))'); if (!sh.fragmentShader.includes('*.7*smoothstep') || !sh.fragmentShader.includes('(vS.y>.01?vS.x')) throw new Error('beast shader: the flesh of the game kit has changed'); }
 /** 大兽的材质：见 tame。brute 传游戏里的 MAT.brute。 */
 let hideMat = null;

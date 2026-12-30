@@ -2,12 +2,12 @@
 // Knows nothing about sockets. A connection is { send(Uint8Array), close(reason), onmessage(Uint8Array), onclose() }.
 import { createSim } from '../sim/index.js';
 import { layoutOf } from '../shared/layout.js';
-import { PLAYERS } from '../shared/constants.js';
+import { PLAYERS, MUSTER } from '../shared/constants.js';
 import { ruinSum, NOTHING } from '../sim/ruin.js';
 import { Model, Reader, Writer, writeEvents, isEffect, readHello, readInput, CLIENT, SERVER, BYE, versionOf, TOKEN, STEP_MS } from './protocol.js';
 
 const SEC = Math.round(1000 / STEP_MS);                                // steps per second; every duration here is in steps
-export const GRACE = 120 * SEC, RESTART = 20 * SEC, SILENT = 10 * SEC, HELLO_WAIT = 5 * SEC, CHECK = 5 * SEC, IDLE = 45 * SEC, CALM = 60 * SEC, HOLD = 90 * SEC, YIELD = 120 * SEC, EVICT = 600 * SEC, MAX_FAULTS = 3;       // a room that breaks down again and again, never a minute apart, is closed the time after MAX_FAULTS
+export const GRACE = 120 * SEC, RESTART = 20 * SEC, SILENT = 10 * SEC, HELLO_WAIT = 5 * SEC, CHECK = 5 * SEC, IDLE = 45 * SEC, EARLY = MUSTER.idle * SEC, CALM = 60 * SEC, HOLD = 90 * SEC, YIELD = 120 * SEC, EVICT = 600 * SEC, MAX_FAULTS = 3;       // a room that breaks down again and again, never a minute apart, is closed the time after MAX_FAULTS
 const BUDGET = 1750;                                                   // bytes per frame to one client, overhead left out: 17.5 KB/s
 const MAX_LAG = 2.5 * SEC, MAX_FLIGHT = 40e3;                          // a client this far behind gets nothing until it has caught up
 const RATE = 3, BURST = 60, MAX_STRIKES = 400, MAX_MESSAGE = 160;      // inputs per step, saved-up inputs, tolerated excess, bytes
@@ -34,7 +34,7 @@ export function pickRoom(rooms, city, asked) {
 export class Room {
   /**
    * city: which map, for as long as the room lives (shared/layout.js); a page that shows another one is turned away. auto: run on own timer while somebody is here (tests step by hand). onchange(room): a seat was taken or freed.
-   * idle: steps without a sign of life after which the computer plays a seat; spare: after which it can be given to somebody else if there is no other; evict: after which he is sent away. day: is this match played by day (GDD, GD-012); the same for everybody, and for the next match too unless nextDay is set.
+   * idle: steps without a sign of life after which the computer plays a seat (during the muster EARLY is enough); spare: after which it can be given to somebody else if there is no other; evict: after which he is sent away. day: is this match played by day (GDD, GD-012); the same for everybody, and for the next match too unless nextDay is set.
    * onfail(room): it broke down once too often and is closed, everybody was sent away; the owner must forget it. log(text): where a breakdown is written down.
    * onidle(room): the last seat went free and the clock stopped; the match is kept in memory until the owner drops the room.
    */
@@ -46,7 +46,7 @@ export class Room {
   }
   begin(seed = newSeed()) {
     this.seed = seed >>> 0; this.day = !!this.nextDay; this.sim = createSim({ seed: this.seed, players: PLAYERS, city: this.city, day: this.day, difficulty: this.difficulty, ...(this.botSkill === undefined ? {} : { botSkill: this.botSkill }) });
-    this.model = new Model(this.sim.state, this.layout); this.model.capture(this.sim.state, true); this.ended = 0; this.matches++; this.kept.clear();
+    this.model = new Model(this.sim.state, this.layout); this.model.capture(this.sim.state, true); this.ended = 0; this.began = this.now; this.matches++; this.kept.clear();
     this.seats.forEach((s, slot) => { if (!s) return; s.purse = 0; if (s.away) this.#mark(s, slot); else this.sim.join(slot, { name: s.name, arsenal: s.arsenal }); });       // a new match: everybody on foot again, nobody keeps a unit or merit
     for (const c of this.clients) { c.full = true; c.vital = []; this.#tell(c.conn, new Writer(16).u8(SERVER.match).u32(this.seed).f32(this.difficulty).u8(this.day ? 1 : 0).done()); }
   }
@@ -106,7 +106,7 @@ export class Room {
     if (resumed) { if (seat.client) { this.#bye(seat.client.conn, BYE.replaced); this.clients.delete(seat.client); } if (name) seat.name = name; seat.arsenal = arsenal; }
     else { slot = this.#pickSlot(); if (slot < 0) slot = this.#yield(); if (slot < 0) { this.#bye(conn, BYE.full); return; } seat = this.seats[slot] = { key: hex(random(TOKEN)), name, arsenal, client: null, until: 0, away: false, purse: 0, touched: this.now, fresh: this.now, keys: '', ax: 0, az: 0 }; this.sim.join(slot, seat); this.#repay(key, slot); }
     const c = { conn, slot, seat, full: true, ack: 0, seq: 0, heard: this.now, allow: BURST, strikes: 0, flight: [], bytes: 0, vital: [], skipped: 0 };
-    seat.client = c; seat.until = 0; this.clients.add(c); if (this.now - seat.touched <= this.idleAfter) this.#back(seat, slot); else this.#mark(seat, slot);       // the unit and the merit are the seat's, whoever sits in it; a page that comes back by itself is no sign of life
+    seat.client = c; seat.until = 0; this.clients.add(c); if (!this.#quiet(seat)) this.#back(seat, slot); else this.#mark(seat, slot);       // the unit and the merit are the seat's, whoever sits in it; a page that comes back by itself is no sign of life
     conn.onmessage = b => this.#message(c, b); conn.onclose = () => this.#safe(() => this.#drop(c, this.grace));
     this.#tell(conn, new Writer(96).u8(SERVER.welcome).u8(slot).u8(resumed ? 1 : 0).u32(this.seed).f32(this.difficulty).raw(Uint8Array.from(seat.key.match(/../g), x => parseInt(x, 16))).str(this.id).u8(this.day ? 1 : 0).done());
   }
@@ -124,6 +124,8 @@ export class Room {
   /* ---- a seat nobody plays is not kept for ever (TECH-017; the rule: GD-029) ---- */
   /** Away for ten minutes: sent away, and the page does not come back by itself. When the last one goes, the clock stops. */
   #evict(c) { if (this.now - c.seat.touched <= this.evictAfter) return false; this.#vacate(c.slot); this.#changed(); return true; }
+  /** Time for the computer to play this seat. In the muster it is sooner: people start in the middle, and the computer has to walk to the gate from there before the first wave does. Those seconds count from the start of the match at the earliest: nobody loses his seat for having read the results. */
+  #quiet(s) { return this.now - s.touched > this.idleAfter || (this.sim.state.phase === 'muster' && this.now - Math.max(s.touched, this.began) > EARLY); }
   /** Two minutes without a sign of life, connected or not. */
   #idle(s) { return !!s?.away && this.now - s.touched > this.spareAfter; }
   /** All thirty seats are somebody's: the one who has been away longest, and long enough, makes way. Gives the seat, or -1. */
@@ -173,7 +175,7 @@ export class Room {
     if (this.ended && this.now >= this.ended + this.restartAfter) this.begin();
     for (const w of this.greeting) if (this.now > w.until) { this.greeting.delete(w); this.#bye(w.conn, BYE.silent); this.#changed(); }
     for (const c of [...this.clients]) { c.allow = Math.min(BURST, c.allow + RATE); if (c.strikes > 0) c.strikes--; if (this.#evict(c)) continue;
-      if (!c.seat.away && this.now - c.seat.touched > this.idleAfter) { this.#lend(c.seat, c.slot); this.#changed(); }
+      if (!c.seat.away && this.#quiet(c.seat)) { this.#lend(c.seat, c.slot); this.#changed(); }
       if (this.now - c.heard === SEC) this.sim.input(c.slot, {}); if (this.now - c.heard > SILENT) { this.#bye(c.conn, BYE.silent); this.#drop(c, this.grace); }      // no word for a second: stop driving into walls
     }
     this.seats.forEach((s, i) => { if (s && !s.client && this.now > s.until) { this.#free(i); this.#changed(); } });

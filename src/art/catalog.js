@@ -3,6 +3,7 @@
 // from：'live' 会活动的模型（src/art/live.js 里登记生成函数，会烘焙）；'parts' 静态形状（make 往 Builder 里加，开局并进街区，不单独烘焙）；'note' 只留说明
 // 状态和版本不写在这里：外观一变就要跟着变，由工具记在 assets/status.json（每个素材一行）
 // site：在真实街区里看它时去哪里。'lighthouse' / 'hospital' / 'floors:N'（最接近 N 层的一栋）/ 'far' 看街区里现成的那一个；不写就摆在路灯下的路面上
+// diff(v)：这个变体和哪一个只差几块；包里只存差别（pack.js 的 encodeLike）
 // budget：单位和敌人按 ls-art-style / ls-unit-design 定；建筑、地标、物件的 skill 里没有单件预算，数字是 12-28 按当时的实际大小留一点余量定的，用来防止变大，不代表理想值
 // look：白昼夜战都有不写；只有一种写 'day' 或 'night'。size：看近景时取多大范围（米）。mid：看的高度（米）
 import { Builder, rng } from '../builder.js';
@@ -50,7 +51,7 @@ export const CATALOG = [
   { id: 'foe.elephant', kind: 'foe', name: '攻城兽 · 象', en: 'Siege Beast (Elephant)', from: 'live', file: 'beast-elephant', params: true, budget: { tris: 2500, bytes: 60000 }, size: 14, mid: 2.7, rules: 'ls-unit-design', note: '上海。真象的 1.75 倍；背上一座方碑，右牙补直；动作：stand walk charge ram rage rear hurt die' },
   { id: 'foe.bear', kind: 'foe', name: '攻城兽 · 棕熊', en: 'Siege Beast (Bear)', from: 'live', file: 'beast-bear', params: true, budget: { tris: 2500, bytes: 60000 }, size: 10, mid: 1.8, rules: 'ls-unit-design', note: '东京。真熊的 2.2 倍；肩峰切平立方碑，右前肢换成方柱；动作同象，暴怒时人立' },
   /* ---------- 路障和配电箱 ---------- */
-  { id: 'prop.barricade', kind: 'prop', name: '关口路障', from: 'live', file: 'barricade', variants: WIDTHS.flatMap(w => STATES.map(st => ({ w, st }))), names: v => `${v.w} 米 · ${['完好', '受损', '破口'][v.st]}`, budget: { tris: 5500, bytes: 215000 }, size: 17, mid: 1.6, turn: 0, rules: 'ls-scene-design', note: '每个路宽三种状态；三角形预算按最大的一个算，大小是六个加起来（占整个模型包的大半，以后重做时应当瘦下来）' },
+  { id: 'prop.barricade', kind: 'prop', name: '关口路障', from: 'live', file: 'barricade', diff: v => (v.nd ? { w: v.w, st: v.st } : null), variants: [0, 1].flatMap(nd => WIDTHS.flatMap(w => STATES.map(st => (nd ? { w, st, nd } : { w, st })))), names: v => `${v.w} 米 · ${['完好', '受损', '破口'][v.st]}${v.nd ? ' · 黄昏' : ''}`, budget: { tris: 5500, bytes: 230000 }, size: 17, mid: 1.6, turn: 0, rules: 'ls-scene-design', note: '每个路宽三种状态；三角形预算按最大的一个算，大小是全部加起来，黄昏版（nd）只存和原版不同的几块（占整个模型包的大半，以后重做时应当瘦下来）' },
   { id: 'prop.roadblock', kind: 'prop', name: '临时路障', from: 'live', file: 'roadblock', variants: [{ st: 0 }, { st: 1 }], names: v => ['完好', '受损'][v.st], budget: { tris: 420, bytes: 14000 }, size: 4, mid: .7, turn: .4, rules: 'ls-scene-design', note: '一节 2.4 米，横过街道一节接一节（src/game/works.js）；小队花战功架的（C-097）' },
   { id: 'prop.relay', kind: 'prop', name: '配电箱', from: 'live', file: 'relay', budget: { tris: 500, bytes: 15000 }, size: 6.5, mid: 2.6, turn: 0.4, rules: 'ls-scene-design' },
   { id: 'landmark.respawn', kind: 'landmark', name: '重生点光圈', from: 'live', file: 'respawn', variants: [{ r: 15.5, y: 0.2 }], budget: { tris: 700, bytes: 15000 }, size: 38, mid: 0, site: 'lighthouse', rules: 'ls-scene-design' },

@@ -12,8 +12,8 @@ export const within = (b, x, z, r) => { const dx = x - b.x, dz = z - b.z, [fx, f
 const killZone = g => ({ gate: g.id - 1, pts: [[2, -1], [2, 1], [72, 1], [72, -1]].map(([f, s]) => { const w = (g.half + 6 + (f - 2) * 0.22) * s; return [g.x + g.d[0] * f - g.d[1] * w, g.z + g.d[1] * f + g.d[0] * w].map(v => Math.round(v * 10) / 10); }) });
 /** Pairs of numbers in base 36, skipped and taken, as a list of cells. */
 const runs = s => { const o = []; let c = 0; for (const r of s ? s.split(' ') : []) { const [skip, n = 1] = r.split('.').map(v => parseInt(v, 36)); c += skip; for (let k = 0; k < n; k++) o.push(c++); } return o; };
-/** May a flyer of radius r be here: what stands higher than it flies is a wall to it. */
-function sky(tall, size) { const { cellOf } = frameOf(size), near = nearby(tall, 4, size); return (x, z, r) => { const list = near[cellOf(x, z)]; if (list) for (let k = 0; k < list.length; k++) if (within(list[k], x, z, r)) return false; return true; }; }
+/** May a flyer of radius r be here: what stands higher than it flies is a wall to it. True up to the r that airField() asks for (sim/field.js), one more than a flyer keeps away; 1.42: within() has square corners, and on a house that stands askew they reach that much further than r from its bounds. */
+function sky(tall, size) { const { cellOf } = frameOf(size), near = nearby(tall, (UNITS.owl.sky[0] + 1) * 1.42, size); return (x, z, r) => { const list = near[cellOf(x, z)]; if (list) for (let k = 0; k < list.length; k++) if (within(list[k], x, z, r)) return false; return true; }; }
 
 export function freePlan(D) {
   const size = D.size ?? 640, { n: N, cellOf } = frameOf(size);
@@ -47,6 +47,7 @@ export function freePlan(D) {
     // Names of Block 8's square plan. A city without one has nothing to put there: who draws a map by them must look at `free` first.
     RV: null, RH: null, BX: null, BZ: null, CANAL: null, BRIDGES: [], BLOCKED: [], HOSPITAL: null, PARK: null,
     depots: D.depots.map(([x, z, r, air, always, line, guard], id) => depot(id, x, z, { r, air: !!air, always: !!always, ...(D.lines ? { line, guard: guard ?? -1 } : {}) })),
+    racks: D.racks,       // where the rack of each supply point stands, from its middle; for the picture only
     props: D.props.map(([t, x, z, ry, s, k], id) => ({ id, type: t ? 'tree' : 'lamp', x, z, ry, s, r: t ? 0.6 * s : 0.4, solid: false, kind: D.propKinds[k] })),
   };
 }

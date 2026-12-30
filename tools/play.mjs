@@ -7,7 +7,7 @@ const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gp
 export async function open(query = '', { w = 1920, h = 1080, dpr = 1, touch = false, lang = 'zh-CN' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch, locale: lang }), page = await ctx.newPage(); page.errors = [];
   page.on('pageerror', e => { page.errors.push(e.message); console.error('pageerror:', e.message, (e.stack ?? '').slice(0, 600)); }); page.on('console', m => ['error', 'warning'].includes(m.type()) && console.error(m.type(), m.text().slice(0, 1500)));
-  const t = Date.now(); await page.goto(`${pathToFileURL(resolve('E:/last-street/docs/play/index.html'))}?${query}`); await page.waitForFunction(() => window.__ready, null, { timeout: 60000 }); page.loadMs = Date.now() - t;
+  const t = Date.now(); await page.goto(`${pathToFileURL(resolve('E:/last-street/docs/play/index.html'))}?${query}${/teach=/.test(query) ? '' : '&teach=0'}`);      /* the full rules; the lesson of Block 8 with teach=1 */ await page.waitForFunction(() => window.__ready, null, { timeout: 60000 }); page.loadMs = Date.now() - t;
   /** Drives the player's unit through way-points with real key presses. */
   page.drive = async (pts, max = 40) => {
     const held = new Set(), key = async (k, on) => { if (on !== held.has(k)) { on ? held.add(k) : held.delete(k); await page.keyboard[on ? 'down' : 'up'](k); } }, t0 = Date.now();

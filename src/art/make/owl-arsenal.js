@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
-import { digits, finish as clean, lamp, quad, soot, stencil } from './arsenal-kit.js';
+import { digits, finish as clean, lamp, occludeKeeping, quad, slash, soot, stencil } from './arsenal-kit.js';
 
 const S = [-1, 1], PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t;
 /* ================= 游隼 · 三个军械体系 · 第二版（STYLE.md §7「军械第二版」）：现役型号的 2050 改型 =================
@@ -44,9 +44,11 @@ function fin(k, p, pts, n, o = {}) {
   return k.loft('paint', [o.side ?? p.hullDark, p.edge], [down, edge, top], { cap: o.top ?? p.hull, base: Math.abs(n[0]) > Math.abs(n[1]) ? p.hullDark : null });
 }
 /** 机背上的机号：三位模板数字，和车辆同一套（arsenal-kit 的 stencil / digits）。stack：竖着排，一位一行，从机头往机尾念。 */
-function number(k, no, y, z, h, p, stack) { const o = { col: p.bone, cls: 'paint' }; if (!stack) return stencil(k, no, [0, y, z], [-1, 0, 0], [0, 0, 1], h, o); [...String(no).padStart(3, '0')].forEach((ch, i) => digits(k, ch, [0, y, z + (1 - i) * h * 1.16], [-1, 0, 0], [0, 0, 1], h, o)); }
+function number(k, no, y, z, h, p, stack) { const o = { col: p.bone }; if (!stack) return stencil(k, no, [0, y, z], [-1, 0, 0], [0, 0, 1], h, o); [...String(no).padStart(3, '0')].forEach((ch, i) => digits(k, ch, [0, y, z + (1 - i) * h * 1.16], [-1, 0, 0], [0, 0, 1], h, o)); }
 /** 识别色块、板缝：贴在一块翼面上的一格。pts 和 fin() 的一样（翼根前、翼尖前、翼尖后、翼根后），u0–u1 沿翼展、v0–v1 沿前后。 */
 function panel(k, col, pts, u0, u1, v0, v1, d = .012) { const L = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t), at = (u, v) => { const q = L(L(pts[0], pts[1], u), L(pts[3], pts[2], u), v); return [q[0], q[1] + d, q[2]]; }; quad(k, 'paint', col, at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1), [0, 1, 0]); }
+/** 白斜条在短翼上的一段：两边各一段、朝同一边斜，中间被机身打断。pts 和 fin() 的一样；c 是中线的 x + z。 */
+const wingSlash = (k, p, pts, c) => { const [a, b] = pts, m = [0, 2].map(i => pts.reduce((s, q) => s + q[i], 0) / 4); slash(k, p.bone, [c, 0], p.slash, [[pts.map(q => [lerp(q[0], m[0], .06), lerp(q[2], m[1], .1)]), x => lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0]))]]); };
 /** 一副旋翼：骨头 name 在 (x, y, z)，n 片桨叶，半径 R。桨根细、桨叶宽、桨尖后掠；尖上一线体系色。 */
 function rotor(k, name, y, R, n, p, band, o = {}) {
   const c = (o.chord ?? .34) / 2, d = o.droop ?? .12, sw = o.sweep ?? .16; k.bone(name, 'body', 0, y, 0); k.push(0, y, 0);
@@ -80,9 +82,9 @@ function lights(k, p, y, sx, sz, zc) {
 /** 机头灯的灯面：一块朝前的亮面加一小圈光晕。中系一道长缝，美系两只方灯，俄系一只大圆灯（步兵的头盔灯同一套）。 */
 const bright = (k, p, a, b, c, d) => { quad(k, 'glow', p.beam, a, b, c, d, [0, 0, 1]); k.halo(p.beam, .3, (a[0] + b[0]) / 2, (a[1] + c[1]) / 2, a[2] + .05, .5, .0018); };
 /** 黄黑警示条：一圈（涵道环的上沿、桅杆根）。每一段一个颜色，不多花三角形。r0,y0 → r1,y1 是那一圈的内外沿，绕当前的竖轴。 */
-function warnRing(k, p, r0, y0, r1, y1, n, lit = j => j % 2) { const P = (r, y, j) => [Math.cos(j / n * 2 * PI) * r, y, Math.sin(j / n * 2 * PI) * r]; for (let j = 0; j < n; j++) { const a = (j + .5) / n * 2 * PI; quad(k, 'paint', lit(j) ? C.airWarn : p.deep, P(r0, y0, j), P(r0, y0, j + 1), P(r1, y1, j + 1), P(r1, y1, j), [Math.cos(a) * (r1 >= r0 ? .4 : 1), 1, Math.sin(a) * (r1 >= r0 ? .4 : 1)]); } }
+function warnRing(k, p, r0, y0, r1, y1, n, lit = j => j % 2) { const P = (r, y, j) => [Math.cos(j / n * 2 * PI) * r, y, Math.sin(j / n * 2 * PI) * r]; for (let j = 0; j < n; j++) { const a = (j + .5) / n * 2 * PI; quad(k, 'paint', lit(j) ? p.edge : p.deep, P(r0, y0, j), P(r0, y0, j + 1), P(r1, y1, j + 1), P(r1, y1, j), [Math.cos(a) * (r1 >= r0 ? .4 : 1), 1, Math.sin(a) * (r1 >= r0 ? .4 : 1)]); } }
 /** 黄黑斜条：贴在朝上的平面上的一段，从 z0 到 z1，半宽 w，n 格。 */
-function warnBar(k, p, x, y, z0, z1, w, n) { const d = (z1 - z0) / n; for (let i = 0; i < n; i++) { const a = z0 + i * d; quad(k, 'paint', i % 2 ? p.deep : C.airWarn, [x - w, y, a], [x + w, y, a + d * .5], [x + w, y, a + d * 1.5], [x - w, y, a + d], [0, 1, 0]); } }
+function warnBar(k, p, x, y, z0, z1, w, n) { const d = (z1 - z0) / n; for (let i = 0; i < n; i++) { const a = z0 + i * d; quad(k, 'paint', i % 2 ? p.deep : p.edge, [x - w, y, a], [x + w, y, a + d * .5], [x + w, y, a + d * 1.5], [x - w, y, a + d], [0, 1, 0]); } }
 /** 战役划记：一场仗一道骨白短杠，排成一行；第五道横着划掉。 */
 function tally(k, p, x, y, z, n, h = .24, gap = .13) { for (let i = 0; i < n; i++) { const u = x - (i - (n - 1) / 2) * gap; quad(k, 'paint', p.bone, [u - .028, y, z - h / 2], [u + .028, y, z - h / 2], [u + .028, y, z + h / 2 - (i * 7 % 3) * .02], [u - .028, y, z + h / 2 - (i * 7 % 3) * .02], [0, 1, 0]); } }
 /** 编队灯条：贴在朝上的面上的一道很暗的冷青光。夜里机身融进黑地面时，靠这几道线看出它有多长多宽。 */
@@ -93,7 +95,7 @@ const amber = (k, p, x, y, z, r = .085) => lamp(k, x, y, z, { r, halo: p.lampHal
 /** 灯桅：垂尾顶上一盏带檐罩的琥珀灯，比翼尖的灯大一号，像供着的一盏灯。 */
 const shrine = (k, p, x, y, z) => { k.cbox('dark', p.metal, x, y - .06, z, .22, .1, .3, 0); lamp(k, x, y + .04, z, { r: .13, halo: p.lampHalo, size: .42 }); };
 const start = () => { const k = new Kit(); k.bone('ground', 'root', 0, 0, 0); k.bone('body', 'root', 0, 0, 0); return k; };
-const finish = (k, p, at) => clean(soot(k, p.soot, .25, -1.15, .8, ['body', 'gun'], [p.ident, p.bone]).occlude(.2), { at });
+const finish = (k, p, at) => clean(occludeKeeping(soot(k, p.soot, .25, -1.15, .8, ['body', 'gun'], [p.bone]), .2, p.bone), { at });
 
 /* ---------- 中系 · 直-10 · 五〇改「长刀」：13 米长、最宽处一米四；菱形截面，一道亮棱从机头拉到尾；后掠翼；尾上斜放的大涵道环；机号竖排在长长的背脊上 ---------- */
 function cn(p, { team }) {
@@ -105,14 +107,14 @@ function cn(p, { team }) {
   shell(k, [[3.0, [.34, .2], [.24, .56]], [3.9, [.36, .0], [.22, .46]], [4.75, [.2, -.1], [.1, .0]]], [slit[0], slit[2]], { cls: 'glass' }); shell(k, [[.9, [.44, .6], [.3, 1.02]], [2.3, [.38, .42], [.25, 1.0]], [3.05, [.28, .4], [.17, .56]]], [slit[0], slit[2]], { cls: 'glass' });
   for (const s of S) {
     shell(k, [[-2.9, [.1, .3], [.17, .4], [.17, .56], [.1, .64]], [-2.2, [.2, .06], [.28, .16], [.28, .62], [.18, .75]], [.7, [.2, .04], [.28, .16], [.28, .62], [.18, .75]], [1.4, [.12, .16], [.2, .24], [.2, .5], [.12, .6]]], [p.deep, p.hullDark, p.edge, p.hull, p.deep], { x: s * .74, front: C.pitch, back: C.pitch, hide: -s });     // slim engine nacelles laid along the spine
-    { const q = [[s * .6, -.1, 2.1], [s * W, -.26, .1], [s * W, -.26, -.95], [s * .6, -.1, -.35]]; fin(k, p, q, [0, .3, 0], { inset: .11 }); panel(k, p.ident, q, .5, .94, .08, .92); panel(k, p.deep, q, .455, .48, .08, .92); }                         // swept wing with a droop
+    { const q = [[s * .6, -.1, 2.1], [s * W, -.26, .1], [s * W, -.26, -.95], [s * .6, -.1, -.35]]; fin(k, p, q, [0, .3, 0], { inset: .11 }); wingSlash(k, p, q, s > 0 ? 1.5 : -1.8); }                         // swept wing with a droop
     shell(k, [[-1.5, [.06, -.44], [.1, -.3], [.06, -.16]], [1.2, [.06, -.44], [.1, -.3], [.06, -.16]]], [p.hullDark, p.edge, p.edge, p.deep], { x: s * (W + .05), front: p.deep, back: p.deep });      // wingtip rail
     rack(k, p, s * 2.36, -.86, -1.0, 1.35, .7, .66, 2, 2); k.cbox('dark', p.metal, s * 1.5, -.5, .2, .18, .3, .9, 0);
     amber(k, p, s * (W + .05), -.16, -.9);
   }
   const podL = barrel(k, p, -1.5, -.86, -.7, 2.65, .36, 7), podR = barrel(k, p, 1.5, -.86, -.7, 2.65, .36, 7);
   // the long spine plate: the number stands on it one digit under the other
-  deck(k, p, mirror([[.4, .7], [.54, .1], [.54, -1.3], [.38, -4.5]]), .68, 1.0, .05); number(k, p.no, 1.012, -2.1, p.numH, p, true); tally(k, p, 0, 1.012, -3.98, 5);
+  deck(k, p, mirror([[.4, .7], [.54, .1], [.54, -1.3], [.38, -4.5]]), .68, 1.0, .05); number(k, p.no, 1.012, -2.1, p.numH, p, true);
   for (const s of S) strip(k, s * .74, .765, -2.0, .5);
   stripe(k, band, body, -4.62, -5.3); stripe(k, team, body, -5.38, -5.5);
   // tail: the ducted fan, a big ring canted towards the sky so that it reads as a ring from above; its hub is the bone the game spins
@@ -139,13 +141,13 @@ function us(p, { team }) {
   for (const s of S) {
     shell(k, [[-1.2, [.3, -.9], [.44, -.76], [.44, -.3], [.32, -.18]], [3.1, [.3, -.98], [.44, -.84], [.44, -.3], [.32, -.18]], [3.8, [.22, -.8], [.3, -.7], [.3, -.5], [.22, -.42]]], H, { x: s * 1.18, front: p.edge, back: p.deep, hide: -s });              // the sponson along the flank: the wide shoulders
     shell(k, [[-3.3, [.3, .16], [.36, .24], [.36, .74], [.3, .82]], [-2.8, [.42, -.02], [.5, .08], [.5, .8], [.42, .9]], [.3, [.42, -.02], [.5, .08], [.5, .8], [.42, .9]]], H, { x: s * 1.2, front: p.edge, back: C.pitch, hide: -s }); quad(k, 'dark', C.pitch, [s * 1.2 - .36, .12, .306], [s * 1.2 + .36, .12, .306], [s * 1.2 + .36, .76, .306], [s * 1.2 - .36, .76, .306], [0, 0, 1]);     // the engine: a box
-    { const q = [[s * .9, -.12, 1.45], [s * W, -.12, 1.45], [s * W, -.12, -.5], [s * .9, -.12, -.5]]; fin(k, p, q, [0, .38, 0], { inset: .12 }); panel(k, p.ident, q, .5, .94, .08, .92); panel(k, p.deep, q, .455, .48, .08, .92); }                                    // the wing: a plank
+    { const q = [[s * .9, -.12, 1.45], [s * W, -.12, 1.45], [s * W, -.12, -.5], [s * .9, -.12, -.5]]; fin(k, p, q, [0, .38, 0], { inset: .12 }); wingSlash(k, p, q, s * 2.2 + .47); }                                    // the wing: a plank
     k.cbox('paint', [p.hullDark, p.edge], s * (W + .1), -.5, .45, .2, .62, 2.7, .05, { cap: p.hull });                                                                 // the end plate
     rack(k, p, s * 2.98, -.94, -.8, 2.2, .84, .78, 2, 2);
     amber(k, p, s * (W + .1), .12, -.65); strip(k, s * (W + .1), .135, .0, 1.6);
   }
   const podL = rack(k, p, -2.02, -.94, -.8, 2.05, .92, .82, 3, 3), podR = rack(k, p, 2.02, -.94, -.8, 2.05, .92, .82, 3, 3);
-  deck(k, p, mirror([[.7, -.1], [1.7, -.4], [1.7, -3.1]]), .82, 1.1, .06); number(k, p.no, 1.112, -1.66, p.numH, p); tally(k, p, .55, 1.112, -2.72, 9);                             // one deck over both engines: the number fills it
+  deck(k, p, mirror([[.7, -.1], [1.7, -.4], [1.7, -3.1]]), .82, 1.1, .06); number(k, p.no, 1.112, -1.66, p.numH, p);                             // one deck over both engines: the number fills it
   for (const s of S) for (let i = 0; i < 4; i++) k.cbox('paint', p.edge, s * 1.64, -.8, 2.5 - i * 1.05, .1, .56, .16, 0);                              // buttress ribs down the sponson
   stripe(k, band, body, -3.6, -4.2); stripe(k, team, body, -4.3, -4.42); { const [, , , t] = cutAt(body, -4.9); warnBar(k, p, 0, t[1] + .02, -5.25, -4.55, t[0] - .02, 4); }
   fin(k, p, [[.09, .44, -5.3], [.09, 2.0, -6.5], [.09, 2.0, -7.15], [.09, .4, -6.9]], [.18, 0, 0], { inset: .1 }); shrine(k, p, 0, 1.97, -6.82);
@@ -169,11 +171,11 @@ function ru(p, { team }) {
   for (const s of S) {
     for (let i = 0; i < 3; i++) k.plan('paint', [p.edge], [[s * .8, 1.25 - i * .62 - .27], [s * 1.2, 1.25 - i * .62 - .27], [s * 1.2, 1.25 - i * .62 + .27], [s * .8, 1.25 - i * .62 + .27]], [[.52, 0], [.96, .05]], { cap: p.brick });                       // big bricks on the shoulders
     k.push(s * 1.05, .52, -2.1, 0, PI / 2).lathe('paint', [C.pitch, p.hullDark, p.hull, p.hullDark], [[.24, .1], [.33, 0], [.36, .6], [.36, 1.6], [.2, 1.95]], 7, { flat: true }).pop(); k.tube('dark', p.steel, [s * 1.15, .62, -1.95], [s * 1.62, .92, -2.5], .24, .3, 6, true, C.pitch);     // round engine, a fat pipe out of its side
-    fin(k, p, [[s * 1.0, -.16, 1.2], [s * W, -.16, .95], [s * W, -.16, -.4], [s * 1.0, -.16, -.6]], [0, .34, 0], { inset: .11 });
+    { const q = [[s * 1.0, -.16, 1.2], [s * W, -.16, .95], [s * W, -.16, -.4], [s * 1.0, -.16, -.6]]; fin(k, p, q, [0, .34, 0], { inset: .11 }); wingSlash(k, p, q, s * 1.95 + .3); }
     barrel(k, p, s * (W + .34), -.24, -1.8, 4.1, .46, 0, 7, 2.1); amber(k, p, s * (W + .34), .19, -.9); strip(k, s * (W + .34), .195, -.6, 1.2);
   }
   const podL = barrel(k, p, -2.0, -.92, -1.0, 2.7, .46, 7), podR = barrel(k, p, 2.0, -.92, -1.0, 2.7, .46, 7); for (const s of S) k.cbox('dark', p.metal, s * 2.0, -.44, .1, .2, .12, 1.0, 0);
-  deck(k, p, mirror([[.8, -.2], [1.36, -.6], [1.3, -2.0], [.5, -3.3]]), .72, 1.14, .06); number(k, p.no, 1.152, -1.6, p.numH, p); tally(k, p, 0, 1.152, -2.44, 7);
+  deck(k, p, mirror([[.8, -.2], [1.36, -.6], [1.3, -2.0], [.5, -3.3]]), .72, 1.14, .06); number(k, p.no, 1.152, -1.6, p.numH, p);
   stripe(k, band, body, -3.32, -4.0); stripe(k, team, body, -4.07, -4.18);
   fin(k, p, [[.09, .5, -4.1], [.09, 1.45, -5.0], [.09, 1.45, -5.6], [.09, .4, -5.6]], [.18, 0, 0], { inset: .09 }); shrine(k, p, 0, 1.42, -5.3);
   for (const s of S) { k.bone(s < 0 ? 'ductL' : 'ductR', 'body', s * .5, .4, -4.9); fin(k, p, [[s * .2, .44, -4.4], [s * 2.0, .44, -4.6], [s * 2.0, .44, -5.5], [s * .2, .44, -5.55]], [0, .14, 0], { inset: .08 }); quad(k, 'paint', team, [s * .45, .455, -5.36], [s * 1.8, .455, -5.32], [s * 1.8, .455, -5.43], [s * .45, .455, -5.48], [0, 1, 0]);

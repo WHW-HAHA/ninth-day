@@ -3,7 +3,7 @@
 // 骨架（履带、骨头、炮管）在 arsenal-tank.js，改装套件在 arsenal-kit.js。v.no：换车号（默认用参数里的）；v.lite：远处用的简化版。
 import { C } from '../tokens.js';
 import { tank } from './arsenal-tank.js';
-import { armour, beam, cable, patch, quad, shrine, slab, socket, spool, stencil, strap, tally } from './arsenal-kit.js';
+import { armour, beam, cable, patch, quad, shrine, slab, slash, socket, spool, stencil, strap } from './arsenal-kit.js';
 
 const PI = Math.PI;
 export default function makeAnvilCn(p, v) {
@@ -22,7 +22,7 @@ export default function makeAnvilCn(p, v) {
         for (let i = 0; i < (lite ? 1 : 3); i++) {                                                                                                                                              // 侧裙：三块一样的厚板，板间留暗缝
           const L = lite ? 6.8 : 2.22, z1 = 2.85 - i * (L + 0.08), z0 = z1 - L, x = s * 2.22, h = 0.84 * p.skirt; armour(k, i || lite ? skin : red, [[x - s * 0.04, 1.36, z0], [x - s * 0.04, 1.36, z1], [x, 1.36 - h * 0.6, z1], [x, 1.36 - h, z1 - (i ? 0 : 0.45)], [x, 1.36 - h, z0]], [-s * 0.28, 0, 0], { bevel, skip: [3] });
         }
-        if (lite) continue; stencil(k, v.no ?? p.no, [s * 2.24, 0.97, 1.72], [0, 0, -s], [0, 1, 0], 0.6 * p.mark, { col: p.bone, cls: 'paint' });
+        if (lite) continue; stencil(k, v.no ?? p.no, [s * 2.24, 0.97, 1.72], [0, 0, -s], [0, 1, 0], 0.6 * p.mark, { col: p.bone });
         quad(k, 'dark', C.pitch, [s * 0.5, 1.435, -3.74], [s * 0.86, 1.435, -3.74], [s * 0.86, 1.435, -2.9], [s * 0.5, 1.435, -2.9], [0, 1, 0]);                                                // 动力舱的两条进气格
         for (const z of [-3.45, -2.7, -2.0, -0.65]) slab(k, 'paint', [p.hull, p.hullDark], s * 2.26, 0.56, z, 0.16, 0.7, 0.2, s < 0 ? 'ulfb' : 'urfb');
       }
@@ -45,8 +45,9 @@ export default function makeAnvilCn(p, v) {
         { const e = (x, z) => [s * x, face(x, z) + 0.02, z]; quad(k, 'glowS', p.strip, e(2.14, 0.24), e(2.21, 0.26), e(2.79, -0.86), e(2.72, -0.88), [0, 1, 0]); } if (lite) continue;
         k.push(s * 1.9, 2.18, -0.3, s * 0.44); slab(k, 'dark', [p.dark, C.pitch], 0, 0, 0, 0.5, 0.26, 0.7, 'ulrfb'); k.pop();                                                                    // 主动防御：两侧各一只低矮的拦截弹箱
       }
-      if (!lite) { k.push(0, 2.34, 0.62).lathe('dark', [p.dark, p.gun], [[0.36, 0], [0.36, 0.22], [0, 0.34]], 7).pop(); patch(k, p.deep, [[-1.3, -0.62], [1.3, -0.62], [1.3, -0.57], [-1.3, -0.57]], roof); patch(k, p.deep, [[-0.03, -0.52], [0.03, -0.52], [0.03, 0.2], [-0.03, 0.2]], roof); }      // 周视镜；两道板缝
-      stencil(k, v.no ?? p.no, [0, 2.522, -1.34], [-1, 0, 0], [0, 0, 1], 1.32 * p.mark, { col: p.bone, cls: 'paint' }); if (!lite) tally(k, 8, [0, 2.512, -0.42], [-1, 0, 0], [0, 0, 1], 0.24, p.bone);              // 编号；上面一行是守过的夜
+      if (!lite) { k.push(0, 2.4, 0.02).lathe('dark', [p.dark, p.gun], [[0.36, 0], [0.36, 0.22], [0, 0.34]], 7).pop(); patch(k, p.deep, [[-1.3, -0.62], [1.3, -0.62], [1.3, -0.57], [-1.3, -0.57]], roof); patch(k, p.deep, [[-0.03, -0.52], [0.03, -0.52], [0.03, -0.3], [-0.03, -0.3]], roof); }      // 周视镜；两道板缝
+      stencil(k, v.no ?? p.no, [0, 2.522, -1.34], [-1, 0, 0], [0, 0, 1], 1.32 * p.mark, { col: p.bone });      // 编号
+      slash(k, p.bone, [0, 1.3], p.slash, [[[[-1.13, -0.4], [1.13, -0.4], [0.37, 2.47], [-0.37, 2.47]], roof], [[[1.23, 0.62], [2.0, 0.62], [2.85, -1.05], [2.55, -1.98], [1.6, -1.2]], face], [[[-0.6, 2.87], [-0.88, 2.87], [-1.78, 1.05], [-1.9, 0.86], [-1.18, 0.86]], face], [[[-0.25, -0.35], [0.25, -0.35], [0.25, 0.35], [-0.25, 0.35]].map(([x, z]) => [1.9 + x * Math.cos(0.44) + z * Math.sin(0.44), -0.3 - x * Math.sin(0.44) + z * Math.cos(0.44)]), 2.44]]);      // 白斜条：炮塔顶，从左后的刃一直到右前的刃
       strap(k, team, [[-1.46, 1.9], [-1.46, 2.43], [-1.36, 2.522], [1.36, 2.522], [1.46, 2.43], [1.46, 1.9]], -2.44 - 0.22 * p.teamArea, -2.44);                                                     // 识别带：绕炮塔尾一圈
       // 尾筐：五只一样的弹筒，排成一把梳子，伸到车尾外面
       quad(k, 'dark', p.deep, [-1.5, 1.7, -3.0], [1.5, 1.7, -3.0], [1.5, 1.7, -4.3], [-1.5, 1.7, -4.3], [0, 1, 0]);

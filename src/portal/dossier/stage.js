@@ -51,13 +51,12 @@ function wall() {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); o.frustumCulled = false; o.renderOrder = -3; return o;
 }
 
-/** Known only by its outline: black, and on a beast that carries a slab the one cold line along the slab's upper edge (its colour is the only cold one on the body; the eyes are red). down: for a second copy of the line, whose front edge hangs this much of half the picture's height lower: on a phone the line itself is thinner than a pixel and breaks into dots. hush: the number of a bone whose cold faces stay black: a short stroke on a head that moves reads as a scratch, not as the edge of a slab (ART-129). */
-function outline(G, down, hush = -1) {
-  if (down && !G.attributes.aLow) { const P = G.attributes.position, I = G.index, n = I ? I.count : P.count, low = new Float32Array(P.count), at = i => I ? I.getX(i) : i; for (let i = 0; i < n; i += 3) { const t = [at(i), at(i + 1), at(i + 2)], z = t.map(j => P.getZ(j)), mid = (Math.max(...z) + Math.min(...z)) / 2; t.forEach((j, k) => { if (z[k] > mid) low[j] = 1; }); } G.setAttribute('aLow', new THREE.BufferAttribute(low, 1)); }
+/** Known only by its outline: black, and on a beast that carries a slab the one red line down the slab's face (C-175): the only thing on the body with light of its own. hush: the number of a bone whose lit faces stay black (ART-129). */
+function outline(G, hush = -1) {
   const m = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, toneMapped: false }), self = G.attributes.aS ? 'aS.z' : 'aE';
-  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute ${G.attributes.aS ? 'vec4 aS' : 'float aE'};varying float vCold;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvCold=step(1.,${self})*step(color.r*1.15,color.b)*step(.6,normal.y)${hush < 0 ? '' : `*step(.5,abs(skinIndex.x-${hush}.))`};`); if (down) sh.vertexShader = sh.vertexShader.replace('varying float vCold;', 'varying float vCold;uniform float uDown;attribute float aLow;').replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.y-=uDown*aLow*gl_Position.w;gl_Position.z-=.003*gl_Position.w;'); if (down) sh.uniforms.uDown = down;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCold;').replace('#include <color_fragment>', (down ? 'if(vCold<.5)discard;' : '') + 'diffuseColor.rgb=mix(vec3(.0006,.0009,.0012),vec3(.62,.79,1.),step(.5,vCold));'); };
-  m.customProgramCacheKey = () => 'outline' + self + !!down + hush; return m;
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute ${G.attributes.aS ? 'vec4 aS' : 'float aE'};varying float vLit;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvLit=step(1.,${self})*step(color.g*2.,color.r)${hush < 0 ? '' : `*step(.5,abs(skinIndex.x-${hush}.))`};`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;').replace('#include <color_fragment>', 'diffuseColor.rgb=mix(vec3(.0006,.0009,.0012),vec3(.782,.051,.030),step(.5,vLit));'); };
+  m.customProgramCacheKey = () => 'outline' + self + hush; return m;
 }
 
 /** hooks.marks(list of { x, y, front }) after every frame drawn; hooks.lost() when the picture cannot be made. */
@@ -67,18 +66,18 @@ export function createStage(canvas, hooks) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, .5, 200), hemi = new THREE.HemisphereLight(), key = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(), ground = floor(), back = slab(), rear = wall(), turn = new THREE.Group(), black = new THREE.MeshBasicMaterial({ color: '#010203', side: THREE.DoubleSide }), envs = {};
   cam.layers.enable(1); key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.normalBias = .03; key.shadow.bias = -.0004; key.shadow.radius = 3; scene.add(hemi, key, key.target, rim, rim.target, fill, fill.target, ground, back, rear, turn);
   let now = null, model = null, spec = null, spots = [], yaw = 0, pitch = 0, raf = 0, last = 0, t = 0, turning = false, dirty = false, drag = null, speed = 0, box = null, on = false, frames = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const v = new THREE.Vector3(), w = new THREE.Vector3(), turned = new THREE.Matrix4(), down = { value: 0 }, white = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false }); let hull = [], wide = 0, flat = false;
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), turned = new THREE.Matrix4(), white = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false }); let hull = [], wide = 0, flat = false;
 
   function clear() { if (!model) return; turn.remove(model); const u = model.userData; u.dark?.forEach(m => m.dispose()); hull = []; wide = 0; if (u.drop) u.drop(); else model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); } }); model = null; spots = []; }
   /** id: a key of MODELS. side: 'arsenal' | 'foes'. dark: only its outline. Returns false when its file is not there yet. */
   function show(id, side, dark, few) {
     const sign = [id, side, dark].join(); if (sign === now) { dirty = true; wake(); return true; } const S = few && MODELS[id].few ? { ...MODELS[id], ...MODELS[id].few, marks: [] } : MODELS[id]; if (!S.files.every(unpack)) return false; clear(); now = sign; spec = S; model = S.make(); const u = model.userData;
-    if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = black; if (S.slab && !few) { const two = u.body.clone(); const hush = S.hush ? u.body.skeleton.bones.findIndex(b => b.name === S.hush) : -1; u.dark = [outline(u.body.geometry, null, hush), outline(u.body.geometry, down, hush)]; [u.body.material, two.material] = u.dark; two.castShadow = false; u.line = two; u.body.parent.add(two); } if (u.fx) u.fx.visible = false; } if (!few) centre();
+    if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = black; if (S.slab && !few) { const hush = S.hush ? u.body.skeleton.bones.findIndex(b => b.name === S.hush) : -1; u.dark = [outline(u.body.geometry, hush)]; u.body.material = u.dark[0]; } if (u.fx) u.fx.visible = false; } if (!few) centre();
     spots = S.marks.map(([bone, x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (u.parts?.[bone] ?? model).add(o); return o; }); turn.add(model); light(side, dark); yaw = S.yaw * RAD; pitch = (S.pitch ?? 15) * RAD; t = 0; speed = 0; turning = !still; dirty = true; place(); wake(); return true;
   }
   /** Stands the model on the middle of its own reach, so that it needs the least room to turn, and notes how far out it goes at each height: hull, [height, distance from the axis]. place() keeps all of that clear of the words, whatever side it is seen from. */
   function centre() {
-    const P = [], light = model.userData.fx; model.updateMatrixWorld(true); model.traverse(o => { if (!o.isMesh || o === light || o === model.userData.line) return; o.skeleton?.update(); const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i++) P.push(o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(turned)); });
+    const P = [], light = model.userData.fx; model.updateMatrixWorld(true); model.traverse(o => { if (!o.isMesh || o === light) return; o.skeleton?.update(); const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i++) P.push(o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(turned)); });
     let x = 0, z = 0; const far = () => P.reduce((a, p) => (Math.hypot(p.x - x, p.z - z) > Math.hypot(a.x - x, a.z - z) ? p : a), P[0]); for (let i = 1; i < 60; i++) { const p = far(); x += (p.x - x) / (i + 1); z += (p.z - z) / (i + 1); }
     model.position.x -= x; model.position.z -= z; const STEP = Math.max(spec.h, .1) / 24, at = new Map(); for (const p of P) { const k = Math.floor(p.y / STEP), d = Math.hypot(p.x - x, p.z - z); if (d > (at.get(k) ?? 0)) at.set(k, d); } hull = [...at].flatMap(([k, d]) => [[k * STEP, d], [(k + 1) * STEP, d]]); wide = Math.max(...hull.map(p => p[1]));
   }
@@ -102,7 +101,7 @@ export function createStage(canvas, hooks) {
     if (flat) { const R = plot(spec) * .86, k = gl.getPixelRatio(), to = (x, y, z) => { v.set(x, y, z).project(cam); return [(v.x * .5 + .5) * box.w * k, (v.y * .5 + .5) * box.h * k]; }, l = (box.fx - box.half) * k, r = (box.fx + box.half) * k, seam = Math.round(k); rear.material.uniforms.uBox.value.set(l, r, to(0, 0, -R)[1], Math.round(to(R * .5, 0, -R)[0]) + (seam % 2) / 2, 0); rear.material.uniforms.uThin.value = seam; ground.userData.own.uClip.value.set(l, r); }
   }
   function draw() {
-    turn.rotation.y = yaw + (turning ? ease(clamp(t / TURN, 0, 1)) * Math.PI * 2 : 0); FX.uniforms.uT.value = 1; down.value = 2.6 / box.h; gl.shadowMap.needsUpdate = true; gl.render(scene, cam); frames++; dirty = false;
+    turn.rotation.y = yaw + (turning ? ease(clamp(t / TURN, 0, 1)) * Math.PI * 2 : 0); FX.uniforms.uT.value = 1; gl.shadowMap.needsUpdate = true; gl.render(scene, cam); frames++; dirty = false;
     hooks.marks(spots.map((o, i) => { o.getWorldPosition(v); w.set(v.x, 0, v.z); const front = spec.marks[i][6] || w.lengthSq() < .04 ? 1 : w.normalize().z; v.project(cam); return { x: (v.x * .5 + .5) * box.w, y: (.5 - v.y * .5) * box.h, front, side: spec.marks[i][4], v: spec.marks[i][5] }; }));
   }
   function frame(ms) {
@@ -125,7 +124,7 @@ export function createStage(canvas, hooks) {
     /** The outline of a model as a small picture, for the row of buttons (shapes.mjs). */
     mask(id, side, w, h, y, p) { show(id, side, true, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h, half: w / 2 }; gl.setPixelRatio(1); gl.setSize(w, h, false); ground.visible = back.visible = rear.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
     /** For tests: the outline painted white, to find its edge in a picture; or gone (null), to see what is behind it. */
-    paint(on) { const u = model.userData; turn.visible = on !== null; if (u.line) u.line.visible = !on; u.body.material = on ? white : u.dark?.[0] ?? black; draw(); },
+    paint(on) { const u = model.userData; turn.visible = on !== null; u.body.material = on ? white : u.dark?.[0] ?? black; draw(); },
     info: () => ({ model: now, frames, moving: !!raf, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, w: canvas.width, h: canvas.height, yaw: turn.rotation.y / RAD }),
     /** For whoever places a leader line: the part of the model at a point of the canvas, and the place on it. */
     probe(x, y) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / box.w * 2 - 1, 1 - y / box.h * 2), cam); const m = model.userData.body, h = r.intersectObject(m, false)[0]; if (!h) return null; const g = m.geometry.attributes, p = h.point.clone(); if (!g.skinIndex) return { bone: '', at: model.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; const b = m.skeleton.bones[g.skinIndex.getX(h.face.a)]; return { bone: b.name, at: b.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; },

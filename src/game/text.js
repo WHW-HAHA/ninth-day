@@ -40,20 +40,20 @@ const en = {
 // 呼叫战机和舰炮（GDD C.30，support-aim.js、support-view.js）。写成调度通报：什么、几秒后、落在哪、从哪来。不喊话，不写国名。who：谁叫的，自己叫的不写。
 const gap = s => (/^\d/.test(s) ? ' ' : '') + s;
 Object.assign(zh, { strike: {
-  name: { jets: '战机', guns: '舰炮' }, role: { jets: '两架低空通场，投弹 120 米长一条街', guns: '港外军舰九发重炮，落在 50 米圆内' }, team: '全队', pick: '选地点', busy: '在路上', later: '等开战', leave: '离开黄黑线', inside: '你在范围内', out: '你在黄黑线里，先离开', outside: '城外',
+  name: { jets: '战机', guns: '舰炮' }, role: { jets: '两架低空通场，投弹 120 米长一条街', guns: '港外军舰九发重炮，落在 50 米圆内' }, team: '全队', pick: '选地点', busy: '在路上', later: '等开战', leave: '离开落弹区', inside: '你在范围内', out: '你在落弹区里，先离开', outside: '城外',
   how: { jets: touch => (touch ? '按住街面，往飞行方向拖，松手投弹；再点一次卡片取消' : '按住起点，往飞行方向拖，松手投弹；右键取消'), guns: touch => (touch ? '点落弹的圆心；再点一次卡片取消' : '左键点落弹的圆心；右键取消') },
   can: (k, key, touch) => (touch ? `可以叫${k}了` : `战功够叫${k}了，按 ${key} 选地点`), at: (g, out) => (out ? `${g} 外` : g), sea: { block8: '从港外打来', shanghai: '从江面打来', tokyo: '从外海打来' },
-  call: { jets: (at, s, who) => `战机：${s} 秒后飞过${gap(at)}，黄黑线内别留人${who ? `（${who}）` : ''}`, guns: (at, s, who, sea) => `舰炮：${s} 秒后落在${gap(at)}，${sea}${who ? `（${who}）` : ''}` },
-  no: { merit: (k, n) => `战功不够，叫${k}还差 ${n}`, wait: (k, n) => `${k}在返程装弹，还要 ${n} 秒`, busy: k => `${k}已经在路上`, phase: k => `开战后才能叫${k}`, edge: () => '那里出了地图', tower: () => '离静默塔太近，不能落弹', depot: () => '离补给点太近，不能落弹', dark: () => '那里没有光，看不见信号烟' },
-  not: { edge: '出了地图', tower: '离静默塔太近', depot: '离补给点太近', dark: '没有光，看不见' },
+  call: { jets: (at, s, who) => `战机：${s} 秒后飞过${gap(at)}，落弹区内别留人${who ? `（${who}）` : ''}`, guns: (at, s, who, sea) => `舰炮：${s} 秒后落在${gap(at)}，${sea}${who ? `（${who}）` : ''}` },
+  no: { merit: (k, n) => `战功不够，叫${k}还差 ${n}`, wait: (k, n) => `${k}在返程装弹，还要 ${n} 秒`, busy: k => `${k}已经在路上`, phase: k => `开战后才能叫${k}`, edge: () => '那里出了地图', tower: () => '离静默塔太近，不能落弹', depot: () => '离补给点太近，不能落弹' },
+  not: { edge: '出了地图', tower: '离静默塔太近', depot: '离补给点太近' },
 } });
 Object.assign(en, { strike: {
   name: { jets: 'Jets', guns: 'Naval guns' }, role: { jets: 'Two jets, low, bombs along 120 m of street', guns: 'Nine heavy shells from the ships, within 50 m' }, team: 'team', pick: 'pick a spot', busy: 'inbound', later: 'not yet', leave: 'get out', inside: 'You are in it', out: 'You are inside the striped line: get out', outside: 'the outskirts',
   how: { jets: touch => (touch ? 'Hold the street, pull the way they should fly, let go; tap the card again to cancel' : 'Press where it starts, pull the way they should fly, let go; right-click cancels'), guns: touch => (touch ? 'Tap the middle of the circle; tap the card again to cancel' : 'Click the middle of the circle; right-click cancels') },
   can: (k, key, touch) => (touch ? `${k}: enough merit` : `Enough merit for ${k.toLowerCase()}: press ${key}`), at: (g, out) => (out ? `outside ${g.toLowerCase()}` : g.toLowerCase()), sea: { block8: 'from the harbour', shanghai: 'from the river', tokyo: 'from the open sea' },
   call: { jets: (at, s, who) => `Jets: over ${at} in ${s} s, clear the striped line${who ? ` (${who})` : ''}`, guns: (at, s, who, sea) => `Naval guns: on ${at} in ${s} s, ${sea}${who ? ` (${who})` : ''}` },
-  no: { merit: (k, n) => `Not enough merit: ${n} short for ${k.toLowerCase()}`, wait: (k, n) => `${k}: rearming, ${n} s more`, busy: k => `${k} already on the way`, phase: k => `${k} from the first wave on`, edge: () => 'That is off the map', tower: () => 'Too close to the spire', depot: () => 'Too close to a supply point', dark: () => 'No light there: nobody can see the smoke' },
-  not: { edge: 'off the map', tower: 'too close to the spire', depot: 'too close to supplies', dark: 'no light, not seen' },
+  no: { merit: (k, n) => `Not enough merit: ${n} short for ${k.toLowerCase()}`, wait: (k, n) => `${k}: rearming, ${n} s more`, busy: k => `${k} already on the way`, phase: k => `${k} from the first wave on`, edge: () => 'That is off the map', tower: () => 'Too close to the spire', depot: () => 'Too close to a supply point' },
+  not: { edge: 'off the map', tower: 'too close to the spire', depot: 'too close to supplies' },
 } });
 // C-087 公报式界面的词。place：从哪座城、哪个街区进来的（地址参数 city=，没有就是第八街区）；mark：军械体系的代号（arsenal=），不写国名，前面配一块识别色。印只盖事实：守、陷。
 // 重封和临时路障（C-097，works.js）。公报口吻：谁、哪里、还差什么。封回来叫「复灯」，不写夺回、胜利。
@@ -75,6 +75,11 @@ Object.assign(en, { works: {
 } });
 Object.assign(zh, { ui: { place: { block8: ['第八街区', '训练', '8'], shanghai: ['上海', '河口', 'I'], tokyo: ['东京', '高架下', 'II'] }, mark: { cn: '持久系', us: '精确系', ru: '量大系' }, pact: '六城公约', enlist: '新兵登记', night: '第', waveNo: '波', seal: { won: '守', lost: '陷' }, vow: { won: '灯在，城在。', lost: n => `${n}的灯灭了。` }, report: '战报', lights: '最后的灯光', callsign: '呼号', map: '全图', sound: '声音', full: '全屏', self: '本队', mate: '同关口', press: '按' } });
 Object.assign(en, { ui: { place: { block8: ['Block 8', 'Training', '8'], shanghai: ['Shanghai', 'River Mouth', 'I'], tokyo: ['Tokyo', 'Under the Tracks', 'II'] }, mark: { cn: 'Endurance arsenal', us: 'Precision arsenal', ru: 'Mass arsenal' }, pact: 'Six Cities Pact', enlist: 'Enlistment', night: '', waveNo: '', seal: { won: '守', lost: '陷' }, vow: { won: 'While the lamp burns, the city stands.', lost: n => `The lamp of ${n} is out.` }, report: 'Bulletin', lights: 'The lamps at the end', callsign: 'Call sign', map: 'Map', sound: 'Sound', full: 'Full screen', self: 'You', mate: 'Your gate', press: '' } });
+// The lesson in Block 8 (GDD C.39, teach-line.js): one line a step, what to do and with what. touch: fingers instead of a mouse; g: his gate; key: the number of the tank. done: for the bulletin at the end.
+Object.assign(zh, { teach: { keys: ['右键点地移动，或 WASD · Shift 加速 · 鼠标瞄准，自动开火 · 空格全队火力', '点街面走过去，连点两下跑过去 · 左摇杆直接走 · 右手瞄准，自动开火'], step: [(touch, g) => `${touch ? '点街面' : '右键点地'}，走到${g}`, touch => `尸潮来了。${touch ? '推右摇杆指方向' : '用鼠标指'}，小队先打那里`, () => '该补子弹了。点这里，回补给点', () => '身后跳闸了。点这里，站到配电箱旁合闸', (touch, g, key) => `战功够了。${touch ? '点两下坦克卡片' : `按 ${key} 叫铁砧`}，小队自己去补给点接车`],
+  back: g => `回${g}`, done: n => `五件事做了 ${n} 件`, none: '队友替你守住了' } });
+Object.assign(en, { teach: { keys: ['Right-click or WASD to move · Shift sprint · mouse aims, fires on its own · Space all fire', 'Tap the street to walk there, twice to run · or steer with the left stick · right thumb aims, fires on its own'], step: [(touch, g) => `${touch ? 'Tap' : 'Right-click'} the street to walk to ${g}`, touch => `Here they come. ${touch ? 'Push the right stick' : 'Point with the mouse'}: the squad fires there first`, () => 'Time for ammunition. Press here to go to the supply point', () => 'A fuse has blown behind you. Press here, stand by the relay box', (touch, g, key) => `Enough merit. ${touch ? 'Tap the tank card twice' : `Press ${key} for the Anvil`}: the squad walks to a supply point for it`],
+  back: g => `Back to ${g}`, done: n => `${n} of 5 things done`, none: 'Your teammates held it for you' } });
 const Q = new URLSearchParams(location.search).get('lang');
 export const ZH = Q ? Q.startsWith('zh') : (navigator.language || 'zh').toLowerCase().startsWith('zh');
 Object.assign(zh, { time: { night: '夜战', day: '白昼' } }); Object.assign(en, { time: { night: 'Night', day: 'Day' } });

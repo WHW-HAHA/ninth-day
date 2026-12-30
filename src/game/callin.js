@@ -26,31 +26,32 @@ export function createCallIn({ input, going, say, click, chime }) {
     e.className = 'c'; e.dataset.k = k; e.setAttribute('aria-label', `${T.kind[k]} · ${T.role[k]}`); wire(e, () => press(k), KEY[k], () => going.key !== 'call:' + k); return { k, e, ring: e.querySelector('.r'), slots: e.querySelector('.s'), note: e.querySelector('.y'), why: 'merit', fresh: -9 };
   });
   const was = new WeakMap(), put = (e, k, v) => { let m = was.get(e); if (!m) was.set(e, m = {}); if (m[k] === v) return; m[k] = v; if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v; else e.style[k] = v; };
-  let s = null, p = null, t = 0, clock = -9, want = '', since = -1, asked = -9, askedFor = '', told = false, warned = 0, out = false, guard = -9, leftAt = 0, leftWas = -1, shown = 0;
+  let s = null, p = null, t = 0, clock = -9, want = '', since = -1, asked = -9, askedFor = '', told = false, warned = 0, out = false, orders = 0, guard = -9, leftAt = 0, leftWas = -1, shown = 0;
+  const has = k => !s?.teach || k === s.teach.call;      // a lesson has one of them, and none before its fifth step (GDD C.39)
   const live = () => s && p && !p.bot && !p.down && s.phase !== 'dawn' && s.phase !== 'lost', name = k => T.kind[k], short = k => fmt(price(k) - Math.floor(p.merit * CROWD_X));
   const refuse = (k, why) => { const f = T.callin.no[why]; if (f) say(f(name(k), why === 'merit' ? short(k) : '')); };
-  const ask = k => { input.tap.kind = k; asked = t; askedFor = k; want = ''; input.nav.stop(); };
+  const ask = k => { input.tap.kind = k; asked = t; askedFor = k; want = ''; input.nav.stop(); orders = input.nav.serial; };      // orders: how many walks have been ordered so far; one more by the time the answer comes is the player's own
 
-  /** To the nearest lit depot, and calls there. False if there is no way to one. */
-  const setOut = k => { const key = 'call:' + k; if (going.key !== key) going.press(key); if (going.key !== key) return false; want = k; since = -1; return true; };
+  /** To the nearest lit depot, and calls there. False if there is no way to one, or while the player steers by hand: the stick would end that walk with the next picture (TECH-082). */
+  const setOut = k => { if (!input.nav.pts && Math.hypot(input.cmd.mx, input.cmd.mz) > 0.05) return false; const key = 'call:' + k; if (going.key !== key) going.press(key); if (going.key !== key) return false; want = k; since = -1; return true; };
   function press(k) {
-    if (!live() || p.kind !== 'wick' || !document.body.classList.contains('play')) return; click(); const key = 'call:' + k; if (going.key === key) { going.press(key); want = ''; say(T.callin.stopped); return; }      // again: stay here
-    if (p.call) { refuse(k, 'busy'); return; } if (askedFor && t - asked < 1) return; const why = callable(s, L, p, k); if (!why) ask(k); else if (why === 'place') setOut(k); else refuse(k, why);
+    if (!live() || !has(k) || p.kind !== 'wick' || !document.body.classList.contains('play')) return; click(); const key = 'call:' + k; if (going.key === key) { if (s.teach) return; going.press(key); want = ''; say(T.callin.stopped); return; }      // again: stay here
+    if (p.call) { refuse(k, 'busy'); return; } if (askedFor && t - asked < 1) return; const why = callable(s, L, p, k); if (!why) ask(k); else if (why !== 'place' || !setOut(k)) refuse(k, why);
   }
   /** On the way to a depot: calls as soon as the squad is well inside; any order of the player's own has taken the key away by then. */
   function walk() {
     if (!want) return; const on = going.key === 'call:' + want, why = callable(s, L, p, want); if (!on) { if (going.arrived && !why) ask(want); want = ''; return; }
-    if (why === 'place') since = -1; else if (why) { const k = want; want = ''; going.press('call:' + k); refuse(k, why); } else if (since < 0) since = t; else if (t - since >= HOLD) ask(want);
+    if (why === 'place') since = -1; else if (why) { const k = want; want = ''; s.teach ? input.nav.stop() : going.press('call:' + k); refuse(k, why); } else if (since < 0) since = t; else if (t - since >= HOLD) ask(want);
   }
   function read() {
-    const foot = p.kind === 'wick' && s.phase !== 'dawn' && s.phase !== 'lost'; put(line, 'display', foot ? '' : 'none'); for (const c of cards) put(c.e, 'display', foot ? '' : 'none'); for (const e of box.children) put(e.querySelector('.m'), 'transform', `scaleX(${Math.min(1, p.merit / COST[e.dataset.k] || 0).toFixed(2)})`);       // the two beside them, jets and guns, are there for everybody (support-aim.js)
+    const foot = p.kind === 'wick' && s.phase !== 'dawn' && s.phase !== 'lost'; put(line, 'display', foot && !(s.teach?.step < 5) ? '' : 'none'); for (const c of cards) put(c.e, 'display', foot && has(c.k) ? '' : 'none'); for (const e of box.children) put(e.querySelector('.m'), 'transform', `scaleX(${Math.min(1, p.merit / COST[e.dataset.k] || 0).toFixed(2)})`);       // the two beside them, jets and guns, are there for everybody (support-aim.js)
     seat(box);
     if (!foot) {
       const load = loadOf(p), dry = p.ammo < 1 && !(p.kind === 'rain' && p.spare > 0); if (p.kind !== 'wick' && !p.call && !p.down) { if (dry && p.charges > 0 && warned < 2) { warned = 2; say(T.callin.rest(T.ability[p.kind]), 'hot'); } else if (load <= 0.25 && warned < 1) { warned = 1; say(T.callin.last, 'hot'); } } return;
     }
-    const now = Math.floor(p.merit * CROWD_X + 1e-6), next = HEAVY.find(k => MERIT.price[k] > p.merit); put(have, 'text', fmt(now)); put(of, 'text', next ? `/ ${fmt(price(next))}` : ''); put(whom, 'text', next ? name(next) : ''); put(fill, 'transform', `scaleX(${next ? Math.min(1, p.merit / MERIT.price[next]).toFixed(3) : 1})`);
+    const now = Math.floor(p.merit * CROWD_X + 1e-6), next = HEAVY.find(k => has(k) && MERIT.price[k] > p.merit); put(have, 'text', fmt(now)); put(of, 'text', next ? `/ ${fmt(price(next))}` : ''); put(whom, 'text', next ? name(next) : ''); put(fill, 'transform', `scaleX(${next ? Math.min(1, p.merit / MERIT.price[next]).toFixed(3) : 1})`);
     for (const c of cards) {
-      const why = callable(s, L, p, c.k), mine = p.call === c.k || askedFor === c.k, going_ = want === c.k, can = !why || why === 'place'; if (can && c.why === 'merit') { c.fresh = t; if (!told) { told = true; say(T.callin.can(name(c.k), KEY[c.k], input.touch), 'ok'); } } if (why !== 'busy' && why !== 'down') c.why = why;
+      if (!has(c.k)) continue; const why = callable(s, L, p, c.k), mine = p.call === c.k || askedFor === c.k, going_ = want === c.k, can = !why || why === 'place'; if (can && c.why === 'merit') { c.fresh = t; if (!told) { told = true; if (!s.teach) say(T.callin.can(name(c.k), KEY[c.k], input.touch), 'ok'); } } if (why !== 'busy' && why !== 'down') c.why = why;
       put(c.e, 'class', 'c' + (can || mine ? ' can' : '') + (mine ? ' on' : going_ ? ' go' : '') + (t - c.fresh < 1.2 ? ' new' : '')); put(c.slots, 'text', T.callin.slots(s.slots[c.k] ?? CAPS[c.k], CAPS[c.k]));
       put(c.note, 'text', mine ? T.callin.sec(Math.max(1, Math.ceil(p.callT || MERIT.board))) : going_ ? T.callin.going : why === 'merit' ? T.callin.short(short(c.k)) : can && chosen(c.e) ? T.callin.twice : T.callin.note[why] ?? '');
     }
@@ -62,7 +63,7 @@ export function createCallIn({ input, going, say, click, chime }) {
       for (const e of list) if (e.slot === me) switch (e.t) {
         case 'call': askedFor = e.kind; asked = 1e9; input.nav.stop(); say(T.callin.wait(name(e.kind)), 'ok'); break;
         case 'callOff': askedFor = ''; say(T.callin.off[e.why] ?? T.callin.off.place); break;
-        case 'refused': { if (CALLS.includes(e.kind)) break; const mine = askedFor === e.kind; askedFor = ''; if (p && !(mine && e.why === 'place' && live() && setOut(e.kind))) refuse(e.kind, e.why); break; }      // on the move it was out of the depot by the time the rules looked (0.65 m a step, more online): the same as a press just outside, it goes back in and calls (C-158)
+        case 'refused': { if (CALLS.includes(e.kind)) break; const mine = askedFor === e.kind; askedFor = ''; if (p && !(mine && e.why === 'place' && live() && input.nav.serial === orders && setOut(e.kind))) refuse(e.kind, e.why); break; }      // on the move it was out of the depot by the time the rules looked (0.65 m a step, more online): the same as a press just outside, it goes back in and calls (C-158); unless the player has sent it somewhere else since (TECH-083)
         case 'bail': out = true; say(e.why === 'dry' ? T.callin.dry : T.callin.leave, 'ok'); break;
         case 'kind': askedFor = ''; want = ''; warned = 0; if (e.kind === 'wick') { if (out) guard = t; } else { say(T.callin.here(name(e.kind)), 'ok'); chime(); } out = false; break;
         case 'playerDown': askedFor = want = ''; out = false; break;

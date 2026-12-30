@@ -7,7 +7,8 @@ import { layout as L } from '../shared/layout.js';
 import { FORT } from '../art/make/style-fort.js';
 import { SURVEY, ashU, ASH_LEAF, ASH_PARS, ASH_GROUND, ASH_WALL, ASH_EMIT } from './ash-map.js';
 import { omenU, OMEN_PARS, OMEN_LIGHT } from './omen-light.js';
-import { DAY, DU, DAY_PARS, DAY_FIRST, DAY_LOST, DAY_FADE, DAY_LIGHT, DAY_AIR, DAY_BODY, DAY_FUNCS, BEAM, OUTSIDE, CITY_STAIN, BLOOD_FAR } from './day.js';
+import { ND1, ND1_OUT } from './b8-dusk.js';
+import { DAY, DU, DAY_PARS, DAY_FIRST, DAY_LOST, DAY_FADE, DAY_LIGHT, DAY_AIR, DAY_BODY, DAY_FUNCS, BEAM, OUTSIDE, CITY_STAIN, BLOOD_FAR, BLOOD_ROOM } from './day.js';
 
 export { N3, vol, VOL };
 /** Which look is on, and colours that effects should take from it (linear-ish 0..1, the scale fx.put uses). */
@@ -29,7 +30,10 @@ const CITY_PARS = L.free ? ASH_PARS + OMEN_PARS : '', CITY_LIGHT = L.free ? '{' 
 export const SEEN = 'uniform sampler2D tSeen;\n#define SEEN_AT(p) textureLod(tSeen,((p)+' + SIZE / 2 + '.)/' + SIZE + '.,0.).r\n';
 const SEEN_ANY = '\n#ifndef SEEN\n#define SEEN 1.\n#endif\n#define DIM .4\n';        // DIM: what is left in the dark of the little that the night sky gives
 // DUSK: what lies far beyond the line at night. The last pass puts a little blue into every black (stage.js), so a colour that is to come out as charcoal starts warm, as the fog of Block 8 does (main.js: NIGHT).
-const DUSK = L.free ? 'vec3(.0035,.0062,.011)' : 'vec3(.0084,.0058,.0012)';
+// ND1 (the dusk of Block 8, b8-dusk.js): blue-black, and sky and sun are taken away from the foot of the wall on, the lamps are not: the pool of light in front of a gate stays.
+// What faces up takes next to none of the low sun (half of it turned the whole street purple, ART-320), and the lamps, baked and moving, are turned down to where their pools sit one step above the street, below the lit armour.
+const DUSK = L.free ? 'vec3(.0035,.0062,.011)' : ND1 ? ND1_OUT.ink : 'vec3(.0084,.0058,.0012)';
+const AMB = crowd => (ND1 ? crowd ? '.085,.25' : ND1_OUT.off + ',1.55' : crowd ? '.34,1.' : '.62,1.55'), AMB_OUT = ND1 ? `amb*=1.-(1.-${ND1_OUT.keep})*smoothstep(${ND1_OUT.from},${ND1_OUT.to},outside(vWP.xz))*(1.-uDay);reflectedLight.directDiffuse*=1.-${ND1_OUT.flat}*smoothstep(.5,.92,wn.y);` : 'amb*=1.-.68*smoothstep(0.,45.,outside(vWP.xz))*(1.-uDay);';
 const PARS = `${BEAM}
 uniform sampler2D tLamp,tDyn,tDynD,tBlood;uniform vec4 uLB,uDB;uniform float uDay,uClk;${SEEN_ANY}${OUTSIDE}${CITY_PARS}`;
 // tDyn.a: how much of the moving light is a lamp carried ahead of the squad. The wet street does not mirror that one: with the lamp pointing at the camera the road in front of the squad would be a white sheet.
@@ -38,17 +42,17 @@ uniform sampler2D tLamp,tDyn,tDynD,tBlood;uniform vec4 uLB,uDB;uniform float uDa
 const AMBER = L.free ? '' : 'vc*=mix(vec3(1.),vec3(.92,1.27,1.),1.-smoothstep(.3,9.,vc.r));';
 const LIGHT = (spec, crowd) => `{
   float sn=max(SEEN,uDay);
-  vec3 wn=normalize(vWN);vec2 pw=texture(tLamp,(vWP.xz-uLB.xy)*uLB.zw).rg*2.;float amb=mix(mix(${crowd ? '.34,1.' : '.62,1.55'},min(pw.g,1.)),1.,uDay);
-  amb*=1.-.68*smoothstep(0.,45.,outside(vWP.xz))*(1.-uDay);
+  vec3 wn=normalize(vWN);vec2 pw=texture(tLamp,(vWP.xz-uLB.xy)*uLB.zw).rg*2.;float amb=mix(mix(${AMB(crowd)},min(pw.g,1.)),1.,uDay);
+  ${AMB_OUT}
   amb=mix(min(amb,${crowd ? '.34' : '.62'})*DIM,amb,sn);reflectedLight.directDiffuse*=amb;reflectedLight.indirectDiffuse*=amb;reflectedLight.directSpecular*=amb;
   vec3 eye=normalize(cameraPosition-vWP);
   vec3 vq=(vWP+wn*.4-vec3(${VOL.min.map(v => v.toFixed(1)).join()}))/vec3(${VOL.size.map(v => v.toFixed(1)).join()});
   if(all(greaterThan(vq.xz,vec2(0.)))&&all(lessThan(vq.xz,vec2(1.)))){
-    vec3 vc=texture(tVC,vq).rgb*(1.-smoothstep(.85,1.1,vq.y))*pw.r*mix(.06,1.,sn),vd=texture(tVD,vq).xyz*2.-1.;${AMBER}
+    vec3 vc=texture(tVC,vq).rgb*(1.-smoothstep(.85,1.1,vq.y))*pw.r*mix(.06,1.,sn)${ND1 ? '*' + ND1_OUT.lamp : ''},vd=texture(tVD,vq).xyz*2.-1.;${AMBER}
     reflectedLight.directDiffuse+=diffuseColor.rgb*vc*RECIPROCAL_PI*max(dot(wn,vd)*.85+.15,0.);
     ${spec ? 'vec3 hv=normalize(eye+normalize(vd+.0001));float gl=1.-roughnessFactor;reflectedLight.directSpecular+=vc*pow(max(dot(wn,hv),0.),mix(6.,90.,gl))*gl*gl*.22;' : ''}
   }
-  vec2 dq=(vWP.xz-uDB.xy)*uDB.zw;vec4 dy=texture(tDyn,dq);vec3 dc=dy.rgb;
+  vec2 dq=(vWP.xz-uDB.xy)*uDB.zw;vec4 dy=texture(tDyn,dq);vec3 dc=dy.rgb${ND1 ? '*' + ND1_OUT.dyn : ''};
   if(dc.r+dc.g>.004){
     vec4 dd=texture(tDynD,dq);dc*=exp(-max(vWP.y-5.,0.)*.09);vec3 ld=normalize(dd.xyz+vec3(0.,.0005-dd.w*max(vWP.y-2.,0.)*.06,0.));
     reflectedLight.directDiffuse+=diffuseColor.rgb*dc*RECIPROCAL_PI*max(dot(wn,ld)*.85+.15,0.);
@@ -167,11 +171,12 @@ const glow = (k, opt) => { const m = new THREE.MeshBasicMaterial({ vertexColors:
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying float vPow;uniform vec2 uTw;' + XR_PARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + XCUT.high).replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb*=max(vPow*${k.toFixed(2)},.03);`).replace('#include <opaque_fragment>', XR_END(m) + '#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'gameglow' + k; return m; };
 // Blood on the wet street (the map is made in gore.js): r what has gathered, g how wet, a single stains. Noise breaks the edges and leaves bare patches, so a street that has seen eight waves is still a street.
-// Only albedo and gloss: it is red where a lamp, a fire or the beam falls on it, and black where nothing does.
+// Only albedo and gloss: a darker, glossier street where a lamp, a fire or the beam falls on it, and black where nothing does. It is a near-black brown and never red (C-171): red that shines belongs to LOGOS and to the alarms of the interface.
+// BLOOD_ROOM (day.js) is the most of a street it may cover, however many have died there.
 const BLOOD_READ = 'vec4 bl=texture(tBlood,(vWP.xz-uLB.xy)*uLB.zw);float bk=0.;';
 const BLOOD = `if(bl.r+bl.a>.012){vec2 bp=vWP.xz;float q=fbm(vec3(bp.x*1.9,dot(bp,vec2(.70,.44))+3.,bp.y*1.9))*.62+fbm(vec3(bp.x*6.1,dot(bp,vec2(2.26,1.42)),bp.y*6.1))*.38,e=fbm(vec3(bp.x*.52,dot(bp,vec2(.19,.12))+9.,bp.y*.52));
   float s=bl.a+(q-.5)*1.05,pool=smoothstep(.30,.62,s),deep=smoothstep(.52,1.02,s),old=smoothstep(.04,.62,bl.r+(e-.5)*.55)*(.30+.70*smoothstep(.36,.62,q))*smoothstep(.02,.10,bl.r);
-  vec3 film=diffuseColor.rgb*vec3(.52,.058,.052)+vec3(.010,.0,.0);bk=max(pool,old*.82);diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(film,vec3(.050,.0032,.0036),max(deep*.92,old*.45)),vec3(.010,.0012,.0013),${BLOOD_FAR}*(1.-smoothstep(.72,.95,bl.g))),bk);}`;
+  vec3 film=diffuseColor.rgb*vec3(.28,.185,.145)+vec3(.002,.001,.0008);bk=max(pool,old*.82)*${BLOOD_ROOM};diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(film,vec3(.014,.0085,.0068),max(deep*.92,old*.45)),vec3(.008,.0055,.005),${BLOOD_FAR}*(1.-smoothstep(.72,.95,bl.g))),bk);}`;
 const NIGHT_M = () => ({
   wall: std({ roughness: 0.92 }, { color: GRIME }, X),
   facade: std({ roughness: 0.9 }, { color: FACADE(0.15), emit: 'totalEmissiveRadiance+=fEm*vPow;' }, { xray: true, power: true }),

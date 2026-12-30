@@ -2,11 +2,12 @@
 import { layout as L } from '../shared/layout.js';
 import { DAY } from './day.js';
 import { UNITS, AUTO, FOES, SIGHT } from '../shared/constants.js';
-import { RING, ARC, LINE, DISC } from './guides.js';
+import { RING, ARC, LINE } from './guides.js';
 import { clear } from './arms.js';
+import { ORANGE } from './support-view.js';
 import * as W from '../sim/weapons.js';
 
-const BAND = DAY ? 0.3 : 0.07, HOT = [1.15, 0.34, 0.035], BAD = [1.5, 0.2, 0.12], { sin, cos, min, max } = Math;
+const BAND = DAY ? 0.3 : 0.07, HOT = [1.15, 0.34, 0.035], BAD = [1.5, 0.2, 0.12], NOT = DAY ? [0.22, 0.24, 0.26] : [0.42, 0.45, 0.48], { sin, cos, min, max } = Math;
 /** Metres a bullet flies on this bearing before the first living body or a wall: the rules' own function, so the line cannot say anything else.
  *  sees, spots: as in src/sim/sim.js (GDD C.28), asked of the light on the page (sight-view.js): nobody in the dark is picked for me, but where I point myself the line ends on whoever stands there. */
 let light = null; const S = { field: null, L, state: { foes: [] }, priv: [{ cmd: { wide: false } }], sees: (p, c) => light.cell(c, DAY), spots: (p, f) => light.foe(f, DAY) || Math.hypot(f.x - p.x, f.z - p.z) - FOES[f.type].r <= SIGHT.near }, body = (x, z, a, far) => { const h = W.stop(S, x, z, a, far); return h.at < 0 ? h.wall : h.at; };
@@ -39,9 +40,9 @@ export function drawAim(guides, u, p, field, aimR, t, foes, sight, wide = false)
     if (p.charges > 0 && !(p.cd > 0) && hit >= 0 && hit < U.ability.range) show(ARC, x, z, U.ability.range, 0.07, HOT, { k: 0.35, dir: a, half: U.ability.half });
   } else if (p.kind === 'rain') {
     const bad = aimR < M.min, d = min(max(aimR, M.min), M.range), r = M.spread + M.scatter * d + M.r * (u.up_r ?? 1), k = dry ? 0.2 : p.reload > 0 ? 0.4 : 1, X = x + dx * d, Z = z + dz * d;
-    show(RING, x, z, M.min, 0.12, bad ? BAD : HOT, { k: bad ? 0.9 : 0.3, over: true }); show(RING, x, z, M.range, 0.3, HOT, { k: 0.35, over: true });
-    show(RING, X, Z, r, 0.16, bad ? BAD : HOT, { k: 0.95 * k, over: true }); show(DISC, X, Z, r, 0, bad ? BAD : HOT, { k: BAND * 0.4 * k, over: true }); show(RING, X, Z, 0.7, 0.12, bad ? BAD : HOT, { k: 0.9 * k, over: true });
-    for (let i = 0; i < 4; i++) { const q = a + i * Math.PI / 2; show(LINE, X + sin(q) * (r - 2.2), Z + cos(q) * (r - 2.2), 2.2, 0.12, HOT, { k: 0.8 * k, dir: q, over: true }); }
+    show(RING, x, z, M.min, 0.12, bad ? NOT : ORANGE, { k: bad ? 0.9 : 0.3, over: true }); show(RING, x, z, M.range, 0.3, ORANGE, { k: 0.35, over: true });
+    show(RING, X, Z, r, 0.16, bad ? NOT : ORANGE, { k: 0.95 * k, over: true }); show(RING, X, Z, 0.7, 0.12, bad ? NOT : ORANGE, { k: 0.9 * k, over: true });
+    for (let i = 0; i < 4; i++) { const q = a + i * Math.PI / 2; show(LINE, X + sin(q) * (r - 2.2), Z + cos(q) * (r - 2.2), 2.2, 0.12, ORANGE, { k: 0.8 * k, dir: q, over: true }); }
   } else if (p.kind === 'wick' || p.kind === 'mule') {
     if (p.gat > 0) { const A = U.ability; for (const s of [-1, 1]) { const q = a + s * A.half, l = body(x, z, q, A.range); if (l > 6) show(LINE, x + sin(q) * 5, z + cos(q) * 5, l - 5, 0.05, HOT, { k: 0.16, dir: q }); } show(ARC, x, z, A.range, 0.1, HOT, { k: 0.6, dir: a, half: A.half }); }
     else {                                                             // one thin line to where the bullets stop. Fainter while the unit picks its own targets, and for pistols

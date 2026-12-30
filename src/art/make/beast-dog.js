@@ -27,14 +27,15 @@ class Pelt {
   }
   // a flat piece seen from both sides (an ear), or from one (an eye)
   flat(a, b, c, bone, col, code = 0, both = true) { const n = V().subVectors(V(...b), V(...a)).cross(V().subVectors(V(...c), V(...a))).normalize(), k = [a, b, c].map(q => this.add(V(...q), n, col, bone, code)); this.i.push(...k); if (both) { const m = n.clone().negate(), j = [a, c, b].map(q => this.add(V(...q), m, col, bone, code)); this.i.push(...j); } return this; }
-  // what has been done to it (C-096): the tail is cut off square and shows red; between the shoulder blades a cut, and in it one black slab, upright, the front of its top face a cold thread
+  // what has been done to it (C-096, C-175): the tail is cut off square and shows dark flesh; between the shoulder blades a cut, and in it one black slab, upright, a needle of red light down the middle of its front and of its back: the only thing on the animal that gives light
   quad(a, b, c, d, bone, col, code) { this.flat(a, b, c, bone, col, code, false); return this.flat(a, c, d, bone, col, code, false); }
-  stump() { const [a, b, c] = this.end, n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(), g = [a, b, c].map(q => q.clone().addScaledVector(n, .004).toArray()); return this.flat(...g, 'tail', C.beastRaw, 0, false); }
+  stump() { const [a, b, c] = this.end, n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(), g = [a, b, c].map(q => q.clone().addScaledVector(n, .004).toArray()); return this.flat(...g, 'tail', C.beastCut, 0, false); }
   // W, D: half width and half depth of the chest it stands in. The flesh is a sharp lozenge lying on the two slopes of the back, not a mat over them; the slab goes down far enough to stand in it
   slab(z, y, [w, h, t], W, D) {
-    const x = w / 2, a = z + t / 2, b = z - t / 2, k = y - x / W * D - .03, q = y + h, B = C.slabBlack, at = this.p.length, r = .72, F = [0, y + .016, z + .15], E = [0, y + .016, z - .3]; for (const s of [1, -1]) this.flat(...(s > 0 ? [F, [r * W + .014, y - r * D + .014, z - .04], E] : [E, [-r * W - .014, y - r * D + .014, z - .04], F]), 'chest', C.beastRaw, 0, false);
+    const x = w / 2, a = z + t / 2, b = z - t / 2, k = y - x / W * D - .03, q = y + h, B = C.slabBlack, at = this.p.length, r = .72, F = [0, y + .016, z + .15], E = [0, y + .016, z - .3]; for (const s of [1, -1]) this.flat(...(s > 0 ? [F, [r * W + .014, y - r * D + .014, z - .04], E] : [E, [-r * W - .014, y - r * D + .014, z - .04], F]), 'chest', C.beastCut, 0, false);
     this.quad([-x, k, a], [x, k, a], [x, q, a], [-x, q, a], 'chest', B, 0).quad([x, k, b], [-x, k, b], [-x, q, b], [x, q, b], 'chest', B, 0).quad([x, k, a], [x, k, b], [x, q, b], [x, q, a], 'chest', B, 0).quad([-x, k, b], [-x, k, a], [-x, q, a], [-x, q, b], 'chest', B, 0);
-    const m = a - t * .36; this.quad([-x, q, a], [x, q, a], [x, q, m], [-x, q, m], 'chest', new THREE.Color(C.steleCold).multiplyScalar(.34), 9).quad([-x, q, m], [x, q, m], [x, q, b], [-x, q, b], 'chest', C.slabTop, 0);
+    this.quad([-x, q, a], [x, q, a], [x, q, b], [-x, q, b], 'chest', C.slabTop, 0); const n = w / 16, y0 = y + h * .42, y1 = y + h * .96, red = new THREE.Color(C.logosRed).multiplyScalar(.8 / 6);      // the top is plain; one triangle a face keeps the count at 119: wide at the top (an eighth of the slab), a point at the bottom
+    this.flat([-n, y1, a + .004], [0, y0, a + .004], [n, y1, a + .004], 'chest', red, 9, false).flat([n, y1, b - .004], [0, y0, b - .004], [-n, y1, b - .004], 'chest', red, 9, false);
     for (let i = at + 18; i < this.p.length; i += 3) this.p[i + 2] -= (this.p[i + 1] - y) * .14; return this;      // it trots and runs with the chest dipped: leaned back by that much, the slab is upright on the move
   }
 }
@@ -55,7 +56,7 @@ function canine(o, c) {
     const e = o.ear, ex = s * hw, ey = yN + hh * .75, ez = zN + .02;                                           // ear: [kind, size]
     if (e[0] === 'lop') f.flat([ex * .5, ey + hh * .25, ez + .05], [ex * .95, ey, ez - .03], [ex * 1.35, ey - e[1], ez + .06], 'head', c.ear ?? c.fur, 0, false);
     else f.flat([ex * .25, ey + hh * .2, ez + .06], [ex * 1.0, ey - hh * .2, ez - .02], [ex * (e[0] === 'round' ? .95 : 1.05), ey + e[1], ez - .02], 'head', c.ear ?? c.fur, 0, false);
-    f.flat([ex * .62, yN + hh * .62, zN + hl * .46], [ex * .95, yN + hh * .34, zN + hl * .42], [ex * .76, yN + hh * .42, zN + hl * .56], 'head', c.eye, 9, false); }
+    f.flat([ex * .62, yN + hh * .62, zN + hl * .46], [ex * .95, yN + hh * .34, zN + hl * .42], [ex * .76, yN + hh * .42, zN + hl * .56], 'head', c.eye, 0, false); }      // the eyes give no light (C-175)
   const T = o.tail.map(([y, z, r]) => [y, z, r]), half = 1; at.tail2 = [0, T[half][0], zH + T[half][1]];
   f.tube(T.map(([y, z, r], i) => ({ at: [0, y, zH + z], r: [r, r], bone: 'tail', col: c.tailCol ?? c.fur, code: i < half ? 1 : 5 })), 3, { turn: .25 });
   f.stump(); f.slab(zS - .02, o.hS, o.slab, o.w, o.d);

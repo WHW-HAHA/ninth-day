@@ -1,5 +1,5 @@
 // The horde: a density field pushed down a distance field. Cost depends on occupied cells, never on head count.
-import { HORDE, LINES, DT } from '../shared/constants.js';
+import { HORDE, LINES, DT, UNITS } from '../shared/constants.js';
 
 const STEP = [[1, 0, 10], [-1, 0, 10], [0, 1, 10], [0, -1, 10], [1, 1, 14], [1, -1, 14], [-1, 1, 14], [-1, -1, 14]];
 export const UNIT = 0.4;                                               // metres per distance unit
@@ -85,7 +85,7 @@ export function navField(layout, x, z, kind = 'anvil') {
 }
 /** The same for flyers, on maps where some houses stand higher than they fly: distance to the nearest open sky to x, z. The latest 48 are kept, for flyers go everywhere. */
 export function airField(layout, x, z) {
-  layout = layout.base ?? layout; const k = keep(layout), C = layout.grid.walk.length, { cellX, cellZ } = layout; if (!k.sky) { k.sky = new Uint8Array(C); for (let c = 0; c < C; c++) k.sky[c] = layout.airFree(cellX(c), cellZ(c), 3) ? 1 : 0; }
+  layout = layout.base ?? layout; const k = keep(layout), C = layout.grid.walk.length, { cellX, cellZ } = layout; if (!k.sky) { k.sky = new Uint8Array(C); for (let c = 0; c < C; c++) k.sky[c] = layout.airFree(cellX(c), cellZ(c), UNITS.owl.sky[0] + 1) ? 1 : 0; }
   let key = layout.cellOf(x, z); if (key < 0) return null; if (!k.sky[key]) { let best = Infinity, at = -1; for (let c = 0; c < C; c++) if (k.sky[c]) { const e = Math.hypot(cellX(c) - x, cellZ(c) - z); if (e < best) { best = e; at = c; } } key = at; }
   let o = k.air.get(key); if (!o) { o = k.air.add(key, C); spread(k.sky, [[key, 0]], o.d); } return o.d;
 }

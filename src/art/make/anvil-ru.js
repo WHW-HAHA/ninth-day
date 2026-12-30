@@ -3,7 +3,7 @@
 // 骨架在 arsenal-tank.js，改装套件在 arsenal-kit.js。v.no：换车号；v.lite：远处用的简化版。
 import { C } from '../tokens.js';
 import { tank } from './arsenal-tank.js';
-import { armour, beam, cable, patch, quad, shrine, slab, socket, spool, stencil, strap, tally } from './arsenal-kit.js';
+import { armour, beam, cable, patch, quad, shrine, slab, slash, socket, spool, stencil, strap } from './arsenal-kit.js';
 
 const PI = Math.PI;
 export default function makeAnvilRu(p, v) {
@@ -18,7 +18,7 @@ export default function makeAnvilRu(p, v) {
       for (const s of S) {
         k.plan('paint', p.hullDark, [[s * 1.02, -3.28], [s * 2.09, -3.28], [s * 2.09, 2.4], [s * 1.02, 2.4]], [[1.12, 0], [1.24, 0]], { cap: p.hullDark });
         const h = 0.76 * p.skirt; if (lite) slab(k, 'paint', [p.hull, p.hullDark], s * 2.19, 1.26 - h, -0.42, 0.34, h, 5.6, s < 0 ? 'ulfb' : 'urfb'); else for (let i = 0; i < 4; i++) slab(k, 'paint', [p.hull, i % 2 ? p.hull : p.hullDark], s * 2.19, 1.26 - h, 1.7 - i * 1.44, 0.34, h, 1.36, s < 0 ? 'ulfb' : 'urfb');      // 侧面：一排又厚又方的砖
-        if (!lite) stencil(k, v.no ?? p.no, [s * 2.372, 0.88, 1.7], [0, 0, -s], [0, 1, 0], 0.56 * p.mark, { col: p.bone, cls: 'paint' });
+        if (!lite) stencil(k, v.no ?? p.no, [s * 2.372, 0.88, 1.7], [0, 0, -s], [0, 1, 0], 0.56 * p.mark, { col: p.bone });
         // 车尾两只横放的油桶
         k.push(s * 0.05, 0.82, -3.82, 0, 0, -s * PI / 2).lathe('paint', [p.id, p.id, p.idDark], [[0.46, 0], [0.46, 1.5], [0, 1.46]], lite ? 6 : 8).pop();
         // 兽栏：每条履带前面一把带齿的铲，中间空着
@@ -44,7 +44,8 @@ export default function makeAnvilRu(p, v) {
       armour(k, skin, [[-X - 0.14, Y + 0.2, -0.42], [X + 0.14, Y + 0.2, -0.42], [X + 0.14, Y + 0.2, -2.52], [-X - 0.14, Y + 0.2, -2.52]], 0.22, { bevel });                                                                 // 笼顶后半压着一块二十厘米厚的顶甲，车号直接喷在甲板上
       if (!lite) { patch(k, p.deep, [[-1.62, -0.9], [1.62, -0.9], [1.62, -0.95], [-1.62, -0.95]], Y + 0.2) }      // 顶甲的板缝
       for (const s of S) quad(k, 'glowS', p.strip, [s * (F + 0.02), E + 0.14, -0.75], [s * (F + 0.1), E + 0.14, -0.75], [s * (F + 0.1), E + 0.14, z0 + 0.95], [s * (F + 0.02), E + 0.14, z0 + 0.95], [0, 1, 0]);      // 示廓灯：笼檐外沿一条冷青
-      stencil(k, v.no ?? p.no, [0, Y + 0.222, -1.69], [-1, 0, 0], [0, 0, 1], 1.4 * p.mark, { col: p.bone, cls: 'paint' }); if (!lite) tally(k, 9, [0, Y + 0.215, -0.72], [-1, 0, 0], [0, 0, 1], 0.22, p.bone);                                                       // 编号；上面一行是守过的夜
+      stencil(k, v.no ?? p.no, [0, Y + 0.222, -1.69], [-1, 0, 0], [0, 0, 1], 1.4 * p.mark, { col: p.bone });      // 编号
+      slash(k, p.bone, [0, 0.72], p.slash, [[[[-X - 0.13, -0.42], [X + 0.13, -0.42], [X + 0.13, z1 + 0.13], [-X - 0.13, z1 + 0.13]], Y + t / 2 + 0.05, [0.06, p.hullDark]]]);      // 白斜条：一条斜铺在笼顶前半的薄钢板，从顶甲搭到最前面那根梁
       { const w = 0.14 * p.teamArea, y = Y + 0.15, e = E + 0.15; strap(k, team, [[-F, e], [-X, y], [X, y], [F, e]], z0 - w / 2 - 0.02, z0 + w / 2 + 0.02); }                                                                                     // 识别带：刷在笼子最后面那根梁上
       shrine(k, F - 0.17, E + 0.08, z0 + 0.5, 0.86, { col: p.amber, halo: p.mastHalo, iron: p.dark, edge: p.gun, lite }); k.pool(p.amber, p.mastPool, F - 0.17, z0, 1.6, 1.6);                                                                   // 灯龛：焊在笼檐的角上
     },

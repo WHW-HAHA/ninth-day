@@ -65,9 +65,11 @@ export function createActors(scene, fx, tier = () => 'high') {
 
   /* The small rings under the soldiers are paint in the baked model, and a baked team colour can only be the colour of the side made darker: too dark, orange turns red and cyan stays cyan. So they are painted here, once for each model. */
   /* What the lamp on his back throws on the ground stays with our own men; under the others the pad is ink at night too, so that the feet alone say which squad is ours (ART-165). */
+  /* The strip of team colour round a vehicle stays with our own, in orange; on everybody else's it takes the colour of the side of the hull, so that the brightest white on it is the slanted stripe and the number (ART-311). Whose it is the ring and the name tell. */
+  const COAT = { cn: C.rigCnDark, us: C.rigUsDark, ru: C.rigRuDark };
   const SMALL = { me: new THREE.Color(C.meRing), mate: new THREE.Color(C.mateRing) }, painted = new Set();
   function make(kind, team, sys) {
-    const m = MAKE[kind](X.TEAM[team], sys), g = m.userData.fx?.geometry; if (!g || painted.has(g)) return m; painted.add(g); const f = g.attributes.aF, c = g.attributes.color, k = SMALL[team]; let hit = false; for (let i = 0; i < f.count; i++) { const z = f.getZ(i); if (k && z > 6.5) { c.setXYZ(i, k.r, k.g, k.b); hit = true; } else if (kind === 'wick' && team !== 'me' && z > 0.5 && z < 1.5) { c.setXYZ(i, 0, 0, 0); hit = true; } } if (hit) c.needsUpdate = true; return m;
+    const m = MAKE[kind](team !== 'me' && kind !== 'wick' ? COAT[sys ?? ARSENALS[0]] : X.TEAM[team], sys), g = m.userData.fx?.geometry; if (!g || painted.has(g)) return m; painted.add(g); const f = g.attributes.aF, c = g.attributes.color, k = SMALL[team]; let hit = false; for (let i = 0; i < f.count; i++) { const z = f.getZ(i); if (k && z > 6.5) { c.setXYZ(i, k.r, k.g, k.b); hit = true; } else if (kind === 'wick' && team !== 'me' && z > 0.5 && z < 1.5) { c.setXYZ(i, 0, 0, 0); hit = true; } } if (hit) c.needsUpdate = true; return m;
   }
   function dress(u, kind, team, sys) {
     const key = kind + team + sys; if (u.key === key) return; if (u.model) u.model.removeFromParent(); u.shown = false; u.key = key;
@@ -90,11 +92,11 @@ export function createActors(scene, fx, tier = () => 'high') {
   function predict(cmd, dt, now) {
     Object.assign(me, moveUnit(me, cmd, dt, L)); trail.push(now, me.x, me.z, me.ry); if (trail.length > 4 * 60) trail.splice(0, 4);
   }
-  // The server lags behind by an unknown time, so compare it with the nearest place we have recently been, not with where we are.
+  // The server lags behind by an unknown time, so compare it with the nearest place we have recently been, not with where we are. A radian off counts like 1.5 m: a vehicle that turns on the spot has been in one place with many headings.
   function correct(p) {
     if (p.down || !me.live || p.kind !== me.kind) { me.x = p.x; me.z = p.z; me.ry = p.ry; me.aim = p.aim; me.aimR = p.aimR; me.kind = p.kind; me.live = !p.down; trail.length = 0; return; }
-    let best = Math.hypot(p.x - me.x, p.z - me.z), ex = p.x - me.x, ez = p.z - me.z, er = wrap(p.ry - me.ry); for (let k = 0; k < trail.length; k += 4) { const a = p.x - trail[k + 1], b = p.z - trail[k + 2], d = Math.hypot(a, b); if (d < best) { best = d; ex = a; ez = b; er = wrap(p.ry - trail[k + 3]); } }
-    if (best > 9) { me.x = p.x; me.z = p.z; me.ry = p.ry; trail.length = 0; } else { const k = best > 0.4 ? 0.3 : 0.08; me.x += ex * k; me.z += ez * k; me.ry += er * 0.1; }
+    let best = Math.hypot(p.x - me.x, p.z - me.z), ex = p.x - me.x, ez = p.z - me.z, er = wrap(p.ry - me.ry), near = best + 1.5 * Math.abs(er); for (let k = 0; k < trail.length; k += 4) { const a = p.x - trail[k + 1], b = p.z - trail[k + 2], d = Math.hypot(a, b), e = wrap(p.ry - trail[k + 3]), v = d + 1.5 * Math.abs(e); if (v < near) { near = v; best = d; ex = a; ez = b; er = e; } }
+    if (best > 9) { me.x = p.x; me.z = p.z; me.ry = p.ry; trail.length = 0; } else { const k = best > 0.4 ? 0.3 : 0.08; me.x += ex * k; me.z += ez * k; me.ry += er * (Math.abs(er) > 0.1 ? 0.3 : 0.1); }       // which way a vehicle points decides where it fits: far off, it must not stay so for long
   }
 
   /* ---------- state in ---------- */
@@ -138,7 +140,6 @@ export function createActors(scene, fx, tier = () => 'high') {
       for (const o of foes.values()) { o.tr.at(play); o.x = o.tr.x; o.z = o.tr.z; const vis = o.type === 'boss' || (Math.abs(o.x - focus.x) < radius * 1.9 && Math.abs(o.z - focus.z) < radius * 1.5); if (vis !== !!o.G.parent) vis ? root.add(o.G) : o.G.removeFromParent(); if (!vis) continue;
         o.G.position.set(o.x, groundY(o.x, o.z) + emerge(o.type, time - o.born), o.z); o.G.rotation.y = o.tr.ry; const s = time - o.since; o.G.userData.pose(o.state === 'walk' ? time + o.off : s / FOES[o.type].period * (o.type === 'brute' ? 1.3 : o.type === 'spitter' ? 1.5 : 3.2) + (o.type === 'boss' ? 1.74 : 0), o.state);
         if (o.type === 'boss') { A.boss = o; const fl = 0.85 + 0.15 * Math.sin(time * 9) * Math.sin(time * 5.3); const heart = o.G.userData.furnace.getWorldPosition(v3), hx = heart.x, hy = heart.y, hz = heart.z; fx.hold(hx, 4, hz, 38, 900 * fl, 1, 0.36, 0.08); if (Math.random() < dt * 14) fx.put(SPARK, hx + (Math.random() - 0.5) * 4, hy + Math.random() * 2, hz + (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 4 + Math.random() * 5, (Math.random() - 0.5) * 4, 1.3, 0.06, 0.06, 2.4, 0.8, 0.15, -3, 0.5); if (Math.random() < dt * 5) fx.put(SMOKE, hx - Math.sin(o.tr.ry) * 8 + (Math.random() - 0.5) * 4, hy + 6, hz - Math.cos(o.tr.ry) * 8 + (Math.random() - 0.5) * 4, 1, 3, 0, 2.4, 1.2, 4, 0, 0, 0, 0, 0.6); }
-        else if (o.type === 'spitter') fx.hold(o.x, 2.4, o.z, 11, 26, 0.42, 1, 0.08);
       }
       for (let k = dying.length - 1; k >= 0; k--) { const o = dying[k], s = time - o.dieT, end = o.type === 'boss' ? 1e9 : 5; if (!o.G.parent && s < 0.2) root.add(o.G); o.G.position.y = s > end - 1.5 ? -(s - end + 1.5) * 1.4 : 0; o.G.userData.pose(clamp(s, 0, 6), 'die'); if (s > end) { o.G.removeFromParent(); pools[o.type].push(o.G); dying.splice(k, 1); } }
       anim.end(); ground.frame(tier() === 'low' ? units : []);

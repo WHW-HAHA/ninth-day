@@ -30,11 +30,12 @@ export function createWorks({ stage, input, fx, say, click, chime, moved, near }
   const heaps = createHeaps(stage.scene); let s = null, p = null, u = null, me = 0, t = 0, clock = -9, what = 'block', why = 'merit', at = -1, over = false, told = new Map(), spark = 0, plan = null;
   const live = () => s && p && !p.bot && !p.down && document.body.classList.contains('play'), short = () => fmt(ceil(price[what] * CROWD_X) - floor(p.merit * CROWD_X)), once = (k, sec) => { if (t - (told.get(k) ?? -99) < sec) return false; told.set(k, t); return true; };
   const refuse = (w, y) => { const f = T.works.no[w][y] ?? T.works.no[y]; if (f) say(f(at >= 0 ? T.gate(at + 1) : '', short())); };
-  function press() { if (!live()) return; click(); read(); if (what === 'seal' && s.gates[at]?.seal === me + 1) { input.tap.fort = 'seal'; return; } if (why) { refuse(what, why); return; } input.tap.fort = what; }
+  function press() { if (!live() || s.teach) return; click(); read(); if (what === 'seal' && s.gates[at]?.seal === me + 1) { input.tap.fort = 'seal'; return; } if (why) { refuse(what, why); return; } input.tap.fort = what; }
   wire(e, press, KEY); e.addEventListener('pointerenter', v => { over = v.pointerType === 'mouse'; }); e.addEventListener('pointerleave', () => { over = false; });
 
   /** Ten times a second: what the card is about, and may he. */
   function read() {
+    if (s.teach) { put(e, 'display', 'none'); plan = null; return; }      // not in a lesson (GDD C.39)
     const end = s.phase === 'dawn' || s.phase === 'lost', here = { ...p, x: u.x, z: u.z }; at = p.kind === 'owl' ? -1 : sealAt(s, L, here, SOON); what = at >= 0 ? 'seal' : 'block'; plan = what === 'block' && p.kind === 'wick' && !p.down ? strip(s, L, here) : null; why = what === 'seal' ? sealWhy(s, L, here, at) : blockWhy(s, L, here, plan); const mine = at >= 0 && s.gates[at].seal === me + 1;
     const label = T.works.name[what]; put(e, 'display', end ? 'none' : ''); put(e, 'class', 'c f' + (!why || mine ? ' can' : '') + (mine ? ' go' : '') + (what === 'seal' && !mine ? ' near' : '')); put(e, 'data-k', what); put(role, 'text', T.works.role[what]); put(e, 'aria-label', `${label} · ${T.works.role[what]}`); put(pic, 'html', PICTURE[what]); put(name, 'text', label); put(cost, 'text', fmt(price[what] * CROWD_X));
     put(note, 'text', mine ? T.works.going : why === 'merit' ? T.callin.short(short()) : T.works.note[why] ?? T.works.note['']);

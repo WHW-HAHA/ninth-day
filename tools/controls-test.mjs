@@ -9,7 +9,7 @@ const check = (ok, what, more = '') => { console.log(ok ? 'ok  ' : 'FAIL', what,
 
 async function open(query, { w = 1920, h = 1080, lang = 'zh-CN', ...ctx } = {}) {
   const page = await (await browser.newContext({ viewport: { width: w, height: h }, locale: lang, ...ctx })).newPage(); page.errors = []; page.on('pageerror', e => { page.errors.push(e.message); console.error('pageerror', e.message); }); page.on('console', m => m.type() === 'error' && !/net\.js|ERR_FILE/.test(m.text()) && page.errors.push(m.text()));
-  await page.goto(`${PAGE}?${query}`); await page.waitForFunction(() => window.__ready, null, { timeout: 90000 });
+  await page.goto(`${PAGE}?${query}&teach=0`); await page.waitForFunction(() => window.__ready, null, { timeout: 90000 });
   page.me = () => page.evaluate(() => { const i = window.__info(), s = window.__sim(), p = s.state.players[i.me], r = window.__view({}); return { x: i.x, z: i.z, kind: p.kind, aim: p.aim, aimR: p.aimR, cd: p.cd, down: p.down, hp: p.hp, sx: p.x, sz: p.z, rx: r.x, rz: r.z, d: r.d, map: r.map, fx: r.focus.x, fz: r.focus.z, ax: i.x + (window.__god?.input.cmd.ax ?? 0), az: i.z + (window.__god?.input.cmd.az ?? 0) }; });
   /** World to screen with the rig's own numbers, and back. */
   page.at = async (x, z) => { const m = await page.me(), T = Math.tan(Math.PI / 12), p = (55 + 9 * (m.map * m.map * (3 - 2 * m.map))) * Math.PI / 180, dx = x - m.fx, dz = z - m.fz, s = Math.sin(p), c = Math.cos(p), depth = m.d - c * dz; return [(dx / depth / T / (w / h) + 1) / 2 * w, (1 + s * dz / depth / T) / 2 * h]; };

@@ -18,6 +18,7 @@ import { seaMap } from '../sim/sea.js';
 import { createGore } from './gore.js';
 import { createKillPops } from './kill-pop.js';
 import { createHud } from './hud.js';
+import { taught } from './teach-line.js';
 import { createAmmo } from './ammo.js';
 import { createInput } from './input.js';
 import { createGoto } from './goto.js';
@@ -30,7 +31,7 @@ import { createSupportAim } from './support-aim.js';
 import { createSupportView } from './support-view.js';
 import { CALLS } from '../sim/index.js';
 import { createAudio } from './audio.js';
-import { LocalSession, openSession } from './session.js';
+import { LocalSession, openSession, lessonFor } from './session.js';
 import { tickModels } from './models.js';
 import { T, ZH } from './text.js';
 import { DAY, SUN } from './day.js';
@@ -45,6 +46,7 @@ import { inWreck } from './wrecks.js';
 import { createOmen } from './omen.js';
 import { createVista } from './vista.js';
 import { createDay, repaintRings } from './day-scene.js';
+import { ND1, ND1_SKY, ND1_SUN } from './b8-dusk.js';
 import { compileAll, enterButton, face, painted, rehearse, unroll, until } from './start.js';
 import { loadModels, stats as modelStats } from '../art/baked.js';
 import { DT } from '../shared/constants.js';
@@ -65,6 +67,7 @@ const NIGHT = { bg: '#110d05', fog: '#171104', sky: '#f6fbff', soil: '#434446', 
 if (L.free) Object.assign(NIGHT, { bg: '#0b0f15', fog: '#10161f', sky: '#a9b6c6', soil: '#252d3a', hemi: L.city === 'tokyo' ? 1.5 : 1.2, sun: '#c6d2e2', sunK: 0.8, ex: 1.4, fogK: 0.0010 });      // the line above keeps its form, NIGHT = { ... } and one number a name, and src/art/view.js keeps the same numbers (art-check compares them): tools/style-build.mjs, ruin-build.mjs, tokyo-build.mjs and art-check.mjs read the night of Block 8 out of it
 scene.background = new THREE.Color(NIGHT.bg); scene.fog = new THREE.FogExp2(NIGHT.fog, NIGHT.fogK); const hemi = new THREE.HemisphereLight(NIGHT.sky, NIGHT.soil, NIGHT.hemi), moon = new THREE.DirectionalLight(NIGHT.sun, NIGHT.sunK); scene.add(hemi, moon);
 const MOON = L.free ? [-190, 230, 90] : [170, 230, -120], aim = (x, y, z) => { if (area) area.aim(x, y, z); else moon.position.set(x, y, z); }; let area = null; moon.position.set(...MOON); moon.castShadow = DAY || stage.tier.moon; Object.assign(moon.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 700 }); moon.shadow.mapSize.setScalar(stage.tier.shadow); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.12; if (L.free && !DAY) area = shadowArea({ scene, stage, light: moon, dir: moon.position }); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+if (ND1) { Object.assign(NIGHT, ND1_SKY); MOON.splice(0, 3, ...ND1_SUN); moon.position.set(...MOON); moon.castShadow = false; }      // 第八街区的黄昏（b8-dusk.js，?look=night 退回夜）：主光不投影
 const col = [new THREE.Color(), new THREE.Color()], blend = (out, a, b, k) => out.copy(col[0].set(a)).lerp(col[1].set(b), k); let sunUp = false, sunny = null, storm = 0;   // sunny: the daylight scene, only in daylight
 function sky(day, gloom) {
   if (vista) gloom *= 1 - 0.75 * vista.k; if (DAY) return sunny.sky(day, gloom, storm);   // from the roof the fires must still show the city
@@ -120,20 +123,20 @@ function react(s, list) {
   if (!menu) { if (!god?.on) pops.take(list, me, time); god?.hear(list, s); } horde.brief(list, s.players); for (const e of list) if (!strikeView.event(e, s) && !actors.beasts.event(e, s) && !cues.event(e, s)) switch (e.t) {   // shots, blasts and their sounds: cues.js
     case 'kills': e.type = 'kills'; feed.events.push(e); sunny?.kill(e); break;
     case 'gateHit': if (inView(L.GATES[e.gate].x, L.GATES[e.gate].z)) { const g = L.GATES[e.gate], q = (Math.random() - 0.5) * (g.half * 2 + 4), x = g.x + g.d[0] * 1.6 + g.d[1] * q, z = g.z + g.d[1] * 1.6 + g.d[0] * q; for (let i = 0; i < 4; i++) fx.put(3, x, 1, z, (Math.random() - 0.5) * 7 + g.d[0] * -3, 3 + Math.random() * 5, (Math.random() - 0.5) * 7 + g.d[1] * -3, 0.5, 0.05, 0.05, 1.6, 1, 0.5, -20); fx.put(SMOKE, x, 0.8, z, 0, 1.2, 0, 1.1, 1, 3, 0.10, 0.09, 0.08, 0, 1); } break;
-    case 'gateBreak': { fallen.add(e.gate); const g = L.GATES[e.gate], w = g.half + 3; rig.shake = Math.max(rig.shake, cues.jolt('gateBreak', dist(g.x, g.z))); for (let i = 0; i < 5; i++) { const q = (i / 4 - 0.5) * 2 * w, x = g.x + Math.abs(g.d[1]) * q + g.d[0], z = g.z + Math.abs(g.d[0]) * q + g.d[1]; fx.later(i * 0.07, () => { if (inView(x, z)) fx.boom(x, 0.4, z, 0.8, 12, 0.7); }); for (let k = 0; k < 5; k++) fx.put(SMOKE, x, 1, z, -g.d[0] * (4 + k * 2) + Math.random(), 1.5, -g.d[1] * (4 + k * 2) + Math.random(), 2.6, 2, 7, 0.10, 0.085, 0.07, 0, 1.2); } break; }
+    case 'gateBreak': { fallen.add(e.gate); const g = L.GATES[e.gate], w = g.half + 3; cues.quake(cues.jolt('gateBreak', dist(g.x, g.z))); for (let i = 0; i < 5; i++) { const q = (i / 4 - 0.5) * 2 * w, x = g.x + Math.abs(g.d[1]) * q + g.d[0], z = g.z + Math.abs(g.d[0]) * q + g.d[1]; fx.later(i * 0.07, () => { if (inView(x, z)) fx.boom(x, 0.4, z, 0.8, 12, 0.7); }); for (let k = 0; k < 5; k++) fx.put(SMOKE, x, 1, z, -g.d[0] * (4 + k * 2) + Math.random(), 1.5, -g.d[1] * (4 + k * 2) + Math.random(), 2.6, 2, 7, 0.10, 0.085, 0.07, 0, 1.2); } break; }
     case 'gateRepaired': if (fallen.delete(e.gate) && e.slot === undefined) hud.call('gateRepaired', e); break; // the simulation also sends this for a last touch on an intact one
-    case 'zoneDark': audio.lightOff(); break;
+    case 'zoneDark': audio.lightOff(e.trip); break;      // trip: only a fuse, in the lesson
     case 'zoneLit': { const o = L.zones[e.zone], [x, z] = o.relay; if (time - (litAt[e.zone] ?? -99) < 9) break; litAt[e.zone] = time; hud.call('zoneLit', e); audio.lightOn(); if (DAY) { sunny.cleared(x, z); fx.wave(x, z, 46, 1.6, 0.9, 0.6, 0.2); break; } fx.wave(x, z, 46, 1.6, 1.5, 0.75, 0.2); fx.wave(x, z, 24, 1.1, 1.8, 1, 0.3); fx.light(x, 8, z, 70, 2600, 1, 0.62, 0.25, 1.3); fx.put(FLASH, x, 5, z, 0, 0, 0, 0.9, 6, 13, 2.6, 1.5, 0.5); for (let i = 0; i < 90; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 30; fx.put(MOTE, x + Math.cos(a) * r, 0.3, z + Math.sin(a) * r, 0, 3 + Math.random() * 6, 0, 1.6 + Math.random() * 1.6, 0.22, 0.32, 2.2, 1.15, 0.35, 0, 0.6, r / 34 + Math.random() * 0.3); } break; }
-    case 'waveStart': seenFoe.clear(); if (!e.boss) audio.alarm(); if (omen) hud.tally(omen.tally(s)); if (!e.boss) hud.assault(e.hot); break;
-    case 'lineLost': { const o = omen?.lost(e.line, s, menu || god?.on ? rig.focus : u); if (o) rig.shake = Math.max(rig.shake, cues.jolt('lineLost', dist(o.x, o.z))); break; }
+    case 'waveStart': seenFoe.clear(); if (!e.boss) audio.alarm(); if (!e.boss) hud.assault(e.hot); break;
+    case 'lineLost': { const o = omen?.lost(e.line, s, menu || god?.on ? rig.focus : u); if (o) cues.quake(cues.jolt('lineLost', dist(o.x, o.z))); break; }
     case 'lineBack': omen?.regained(e.line, s, menu || god?.on ? rig.focus : u); break;
     case 'waveEnd': hud.call('waveEnd', e); break;
-    case 'callout': hud.call(e.code, e); if (e.code === 'boss' || e.code === 'bossPlaza' || e.code === 'siege' || e.code === 'siegePlaza') { audio.roar(); if (e.code === 'siege') rig.shake = Math.max(rig.shake, cues.jolt('siege')); } else if (e.code !== 'hot') audio.alarm(); break;
+    case 'callout': hud.call(e.code, e); if (e.code === 'boss' || e.code === 'bossPlaza' || e.code === 'siege' || e.code === 'siegePlaza') { audio.roar(); if (e.code === 'siege') cues.quake(cues.jolt('siege')); } else if (e.code !== 'hot') audio.alarm(); break;
     case 'foeSpawn': if (e.type !== 'boss' && e.type !== 'siege' && !seenFoe.has(e.type + e.gate)) { seenFoe.add(e.type + e.gate); hud.call(e.type, e); } break;
-    case 'foeDie': if (e.type === 'boss') { for (let i = 0; i < 9; i++) fx.later(i * 0.32, () => fx.boom(e.x + (Math.random() - 0.5) * 9, 3 + Math.random() * 4, e.z + (Math.random() - 0.5) * 9, 1.5, 18)); rig.shake = cues.jolt('bossDie'); } else if (inView(e.x, e.z)) fx.boom(e.x, 1, e.z, 0.5, 6, 0.6); break;
-    case 'playerDown': if (inView(e.x, e.z)) actors.down(e); if (e.slot === me) { audio.crash(); rig.shake = cues.jolt('playerDown'); } break;
+    case 'foeDie': if (e.type === 'boss') { for (let i = 0; i < 9; i++) fx.later(i * 0.32, () => fx.boom(e.x + (Math.random() - 0.5) * 9, 3 + Math.random() * 4, e.z + (Math.random() - 0.5) * 9, 1.5, 18)); cues.quake(cues.jolt('bossDie')); } else if (inView(e.x, e.z)) fx.boom(e.x, 1, e.z, 0.5, 6, 0.6); break;
+    case 'playerDown': if (inView(e.x, e.z)) actors.down(e); if (e.slot === me) { audio.crash(); cues.quake(cues.jolt('playerDown')); } break;
     case 'playerUp': if (inView(e.x, e.z)) actors.up(e); break;
-    case 'ping': { const p = s.players[e.slot]; hud.ping(e, p); if (e.kind < 3) fx.wave(e.x, e.z, 14, 1.4, 1.5, 0.3, 0.2); else fx.wave(e.x, e.z, 10, 1.2, 0.2, 0.9, 1.2); if (e.slot === me || p.gate === s.players[me].gate || !p.bot) audio.ping(e.kind); break; }
+    case 'ping': { const p = s.players[e.slot]; hud.ping(e, p); if (e.kind < 3) fx.wave(e.x, e.z, 14, 1.4, 1.5, 0.3, 0.2); else fx.wave(e.x, e.z, 10, 1.2, 0.82, 0.77, 0.64); if (e.slot === me || p.gate === s.players[me].gate || !p.bot) audio.ping(e.kind); break; }
     case 'offer': if (e.slot === me && !god?.on) audio.click(); break;
     case 'dawn': case 'lost': conclude(e.t, s); break;
     case 'match': reset(); break;
@@ -150,7 +153,7 @@ function conclude(kind, s) {
   if (kind === 'dawn') { gore.still = true; actors.beasts.over(); actors.fall((x, z) => 1 + Math.hypot(x - L.TOWER.x, z - L.TOWER.z) / 60); // whatever still walks falls down as the light reaches it
     gone.on = true; gone.walkers.set(s.field.walkers); gone.runners.set(s.field.runners); for (let c = 0; c < C; c++) { const n = gone.walkers[c] + gone.runners[c]; if (n < 0.3) continue; const x = L.cellX(c), z = L.cellZ(c); fx.later(1 + Math.hypot(x - L.TOWER.x, z - L.TOWER.z) / 45 + Math.random() * 1.5, () => { gone.walkers[c] = gone.runners[c] = 0; late.push({ type: 'kills', x, z, r: 2, n }); }); }
   }
-  if (menu) return; const p = s.players[session.me], e = $('end'); e.className = kind === 'dawn' ? 'won' : 'lost'; e.querySelector('h2').textContent = kind === 'dawn' ? T.won : T.lost; e.querySelector('p').textContent = kind === 'dawn' ? T.wonSub : T.lostSub; const f = n => Math.round(n).toLocaleString('en-US');
+  if (menu) return; const p = s.players[session.me], e = $('end'); e.className = kind === 'dawn' ? 'won' : 'lost'; e.querySelector('h2').textContent = kind === 'dawn' ? T.won : T.lost; e.querySelector('p').textContent = kind === 'dawn' ? T.wonSub : T.lostSub; if (s.teach) { const n = s.teach.did.filter(Boolean).length, q = e.querySelector('p'), o = document.createElement('span'); if (!n && kind === 'dawn') q.textContent = T.teach.none; o.className = 'did'; o.textContent = T.teach.done(n); q.append(o); taught(); } const f = n => Math.round(n).toLocaleString('en-US');
   e.querySelector('.sum').innerHTML = [...(god?.on ? [] : [[f(p.kills * CROWD_X), T.youEnd]]), [f(s.stats.killed * CROWD_X), T.teamEnd], [`${s.zones.filter((z, i) => !z.dark && !s.lines?.[L.zones[i].line]?.lost).length}/${L.zones.length}`, T.litEnd]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join(''); omen?.page(s); const mine = session; setTimeout(() => { if (session === mine && finish >= 0) { document.body.classList.remove('play'); document.body.classList.add('over'); } }, kind === 'dawn' ? 9000 : 4500);
 }
 
@@ -244,15 +247,15 @@ function timeSwitch() {
 }
 async function boot() {
   const marks = window.__load = {}; let t0 = performance.now(); const mark = k => { const n = performance.now(); marks[k] = Math.round(n - t0); t0 = n; };
-  const start = $('start'); start.querySelector('h1').textContent = T.title; start.querySelector('p').textContent = T.sub; $('again').textContent = T.again; $('nick').placeholder = T.name; $('nick').value = savedName() ?? ''; $('hint').textContent = MOBILE ? T.touch : T.keys; if (DIRECT) setBody('play'); timeSwitch();
+  const start = $('start'); start.querySelector('h1').textContent = T.title; start.querySelector('p').textContent = T.sub; $('again').textContent = T.again; $('nick').placeholder = T.name; $('nick').value = savedName() ?? ''; $('hint').textContent = lessonFor({}) ? T.teach.keys[MOBILE ? 1 : 0] : MOBILE ? T.touch : T.keys; if (DIRECT) setBody('play'); timeSwitch();
   // the start screen can be used from here on; everything below happens behind it, in pieces (start.js)
   const faces = Object.fromEntries(KINDS.map(k => [k, face(k, MINE)])), button = enterButton($('enter'), T, () => go()), quick = () => DIRECT || button.wanted;
-  $('plan').textContent = T.plan; $('kinds').innerHTML = HEAVY.map(k => `<figure title="${T.role[k]}"><img alt="" src="${faces[k]}"><figcaption>${T.kind[k]}<span>${T.callin.merit} <b>${fmt(price(k))}</b></span></figcaption></figure>`).join('');
+  $('plan').textContent = T.plan; if (!lessonFor({})) $('kinds').innerHTML = HEAVY.map(k => `<figure title="${T.role[k]}"><img alt="" src="${faces[k]}"><figcaption>${T.kind[k]}<span>${T.callin.merit} <b>${fmt(price(k))}</b></span></figcaption></figure>`).join('');
   $('enter').onclick = button.press; wish = watchButton(); $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') button.press(); }); await painted();
   mark('page'); await loadModels(); button.step(0.05); fx = createFx(scene, { dust: stage.tier.dust }); await breathe(); let part = 0; world = await unroll(worldSteps(scene, renderer), () => button.step(0.05 + 0.05 * ++part)); for (let i = 0; i <= C_TOWER; i++) lamps.push(new Lamp(i)); await breathe();
   mark('city'); ruins = stage.ruins = createRuins({ scene, renderer, fx, rig, world, tier, onMoved: () => { if (DAY) sunny?.moved(); else if (moon.castShadow) renderer.shadowMap.needsUpdate = true; } }); ash = createAsh({ scene, fx, rig, tier, ground: groundY }); omen = createOmen({ scene, fx, ash, audio }); vista = createVista({ scene, camera, stage });      // reads the city's triangles, so before createActors() lets go of them
   actors = createActors(scene, fx, () => (tier === 'pad' ? 'low' : tier)); actors.beasts = createBeastView({ scene, fx, rig, actors, audio, dust: () => stage.tier.dust }); cues = createCues({ fx, audio, actors, rig, camera, late, horde: () => horde }); sights = createSightView(scene); if (Q.get('seen') === '1') sights.show(); actors.props.onFall = () => sunny?.moved(); if (DAY) { repaintRings(scene); sunny = createDay({ scene, stage, fx, world, sun: moon, hemi }); } for (const _ of actors.warm(MINE)) await breathe(); button.step(0.5); newHorde(); mark('models'); marks.live = modelStats.live; if (Q.get('faces')) window.__faces = await portraits();   // tools/art-sheet.mjs --faces
-  hud = createHud({ stage, input: () => input, on: { sight: () => sights.sight, mute: () => audio.toggle(), muted: () => audio.muted, map: () => { mapHeld = !mapHeld; } } }); ammo = createAmmo(stage); input = createInput(stage, { sl: $('sl'), sr: $('sr'), ability: $('ab') }, { hold: () => audio.click?.(), map: v => { mapHeld = v; }, call: i => { if (god?.on) return; const k = HEAVY.find(k => HEAVY_KEY[k] === i + 1), f = CALLS[i - 3]; k ? callin.press(k) : f ? strikes.press(f) : works.press(); } }); holding = createHold(input, $('ab'), () => audio.click?.()); going = createGoto({ nav: input.nav, cam: input.cam, say: k => hud.going(k), shut: () => { mapHeld = false; } }); callin = createCallIn({ faces, input, going, say: (...a) => hud.say(...a), click: () => audio.click(), chime: () => audio.supply?.('done') });
+  hud = createHud({ stage, input: () => input, on: { sight: () => sights.sight, mute: () => audio.toggle(), muted: () => audio.muted, map: () => { mapHeld = !mapHeld; }, call: k => { if (callin.want !== k) callin.press(k); } } }); ammo = createAmmo(stage); input = createInput(stage, { sl: $('sl'), sr: $('sr'), ability: $('ab') }, { hold: () => audio.click?.(), map: v => { mapHeld = v; }, call: i => { if (god?.on) return; const k = HEAVY.find(k => HEAVY_KEY[k] === i + 1), f = CALLS[i - 3]; k ? callin.press(k) : f ? strikes.press(f) : works.press(); } }); holding = createHold(input, $('ab'), () => audio.click?.()); going = createGoto({ nav: input.nav, cam: input.cam, say: k => hud.going(k), shut: () => { mapHeld = false; } }); callin = createCallIn({ faces, input, going, say: (...a) => hud.say(...a), click: () => audio.click(), chime: () => audio.supply?.('done') });
   strikes = createSupportAim({ stage, input, sight: () => sights.sight, say: (...a) => hud.say(...a), click: () => audio.click() }); strikeView = createSupportView({ fx, audio, actors, cues, rig, stage }); window.__strikes = { aim: strikes, view: strikeView }; works = createWorks({ stage, input, fx, near: inView, moved: () => sunny?.moved(), say: (...a) => hud.say(...a), click: () => audio.click(), chime: () => audio.supply?.('done') }); window.__works = works; god = window.__god = createWatchUi({ stage, input, session: () => session, say: (...a) => hud.say(...a), click: () => audio.click() });
   ruins.connect({ sight: () => sights.sight, horde: () => horde, wall: wallMap, nav: () => input.nav, props: actors.props, sunny: () => sunny, audio, cues: () => cues, clock: () => time, fell: (b, n) => god?.fell(b, n), say: t => { if (menu || god?.on) return false; hud.say(input.touch ? t.touch : t.mouse); return true; } }); for (const _ of ruins.rehearse()) await breathe(); mark('ruins');
   // one of every kind of thing stands in the scene while the driver builds the shaders, on its own threads

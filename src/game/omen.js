@@ -7,8 +7,7 @@ import { DAY } from './day.js';
 
 const { sin, hypot, min, floor } = Math, hash = n => { const s = sin(n * 78.233) * 43758.5453; return s - floor(s); };
 
-// .count: main.js still hands the Tally to the list of notices at every wave; the line is not shown
-const CSS = `#feed .count{display:none}
+const CSS = `
 @media (min-height:521px){body.city #end h2{font-size:clamp(26px,5.5vmin,60px)}}
 @media (min-width:1000px) and (min-height:521px){body.city #end{background:linear-gradient(90deg,rgb(4 6 8/.62),rgb(4 6 8/.10) 70%);place-items:center start;padding-left:min(5vw,5em)}body.city #end .doc{width:min(45em,60vw)}}`;
 export function createOmen({ fx, ash, audio }) {
@@ -16,8 +15,6 @@ export function createOmen({ fx, ash, audio }) {
   let now = 0;
   const far = (i, o) => hypot(mids[i][0] - o.x, mids[i][1] - o.z);
   return {
-    /** Asked for by main.js at every wave. */
-    tally: () => ({ n: 0, less: 0 }),
     /** The last page of a city stands aside for the view from the roof (vista.js). */
     page() { document.body.classList.add('city'); },
     /** What is left of the lamps of neighbourhood i, 0..1 (above 1 for a moment when they come back). */

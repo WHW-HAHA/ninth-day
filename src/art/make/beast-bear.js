@@ -19,7 +19,7 @@ export default function makeBear(p) {
     extra: (q, n, b, c) => { const in_ = b === 'jaw' && n.y > .2; if ((b === 'head' || b === 'jaw') && q.z > 1.32 && q.y < .97 && !in_) c.copy(muz); if (b === 'head' && q.z > 1.62 && q.y > .76) c.set(p.paw); /* the pale muzzle and the black nose: which end is the front, from any height */ if (in_) c.set(p.maw); } }) });
   // the hump is cut off level and a stele stands in its place; the right foreleg is cut above the elbow and a square post stands in for it
   slice(k, from, [0, 1.5, 0], [0, 1, 0], { only: (q, b) => b === 'chest' || b === 'hips' || b === 'neck', max: 12 }); slice(k, from, [0, .8, 0], [0, -1, 0], { only: (q, b) => b === 'armR' || b === 'foreR', max: 8 });
-  k.on('chest'); slab(k, [0, 1.42, .3], .74 * p.slabs, 1.15 * p.slabs, .24, { line: .045, down: .032, rx: -.05 }); k.on('foreR'); bar(k, [.47, .88, .43], [.49, .0, .47], .36);
+  k.on('chest'); slab(k, [0, 1.42, .3], .74 * p.slabs, 1.15 * p.slabs, .24, { line: true, rx: -.05 }); k.on('foreR'); bar(k, [.47, .88, .43], [.49, .0, .47], .36);
   for (const s of S) {
     k.on('fore' + AB(s)); if (s < 0) for (const x of [-.11, 0, .11]) k.push(s * .62 + x, .1, .87 - Math.abs(x) * .3 - s * x * .4, s * .42, 1.25, 0).lathe('bone', p.claw, [[.035, 0], [0, .2 * p.claws]], 3).pop();
     k.on('head').push(s * .09, .72, 1.52, 0, Math.PI, 0).lathe('bone', p.tooth, [[.028, 0], [0, .1]], 3).pop(); k.on('jaw').push(s * .075, .7, 1.42).lathe('bone', p.tooth, [[.025, 0], [0, .08]], 3).pop();

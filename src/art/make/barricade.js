@@ -6,11 +6,17 @@ import { C } from '../tokens.js';
 const S = [-1, 1], PI = Math.PI;
 /* ================= barricade: outside is +z, w = road width ================= */
 const FLOOD = C.flood;
-export default function makeBarricade(p, { w, st }) {
+/** nd: the jersey blocks of Block 8 at dusk (ART-321, after the master Tokyo 03): instead of the small band, two slanted orange stripes over both faces and the top, 0.36 + 0.2 + 0.36 m, 60 degrees to the ground. The same block, the same place; without nd nothing changes, so Shanghai, Tokyo and the baked models are what they were. */
+const BANDS = (() => { const prof = [[.34, .22], [.15, .42], [.11, 1.0], [-.11, 1.0], [-.15, .42], [-.34, .22]], lean = y => (y - .6) * .577, e = .014, T = [];
+  for (const x of [-.46, .1]) for (let i = 0; i + 1 < prof.length; i++) { const [z0, y0] = prof[i], [z1, y1] = prof[i + 1], l = Math.hypot(z1 - z0, y1 - y0); let nz = (y1 - y0) / l, ny = -(z1 - z0) / l; if (nz * (z0 + z1) / 2 + ny * ((y0 + y1) / 2 - .5) < 0) { nz = -nz; ny = -ny; }
+    const P = (u, z, y) => new THREE.Vector3(x + u + lean(y), y + ny * e, z + nz * e), q = [P(0, z0, y0), P(.36, z0, y0), P(.36, z1, y1), P(0, z1, y1)], out = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3().subVectors(q[2], q[0])).dot(new THREE.Vector3(0, ny, nz)) > 0;
+    T.push(out ? [q[0], q[1], q[2], C.hazard] : [q[0], q[2], q[1], C.hazard], out ? [q[0], q[2], q[3], C.hazard] : [q[0], q[3], q[2], C.hazard]); }
+  return T; })();
+export default function makeBarricade(p, { w, st, nd }) {
   const k = new Kit(), R = rng(71), h = w / 2, gap = st === 2 ? w * .24 : st === 1 ? 1.5 : 0, gx = st === 1 ? -w * .1 : 0, open = (x, r = .5) => gap && Math.abs(x - gx) < gap + r - .5;
   const sand = [C.sandA, C.sandB, C.sandC], bag = (x, y, z, ry = 0, rx = 0) => k.scaled(x, y, z, .92, .95, .56, q => q.lathe('cloth', R.pick(sand), [[.44, 0], [.5, .12], [.38, .27], [0, .31]], 6), ry + R.range(-.1, .1), rx);
   // concrete blocks: the front line
-  const jersey = (x, z, ry, rx, rz, y = 0) => { k.push(x, y, z, ry, rx, rz).side('conc', C.jersey, [[-.36, 0], [.36, 0], [.34, .22], [.15, .42], [.11, 1.0], [-.11, 1.0], [-.15, .42], [-.34, .22]], -1.15, 1.15, .03); k.cbox('paint', C.hazard, 0, .62, .13, .5, .16, .05, 0); k.cbox('paint', C.hazardPale, .5, .62, .13, .5, .16, .05, 0); k.cbox('paint', C.hazardPale, -.5, .62, .13, .5, .16, .05, 0); k.pop(); };
+  const jersey = (x, z, ry, rx, rz, y = 0) => { k.push(x, y, z, ry, rx, rz).side('conc', C.jersey, [[-.36, 0], [.36, 0], [.34, .22], [.15, .42], [.11, 1.0], [-.11, 1.0], [-.15, .42], [-.34, .22]], -1.15, 1.15, .03); if (nd) k.emit('paint', BANDS); else { k.cbox('paint', C.hazard, 0, .62, .13, .5, .16, .05, 0); k.cbox('paint', C.hazardPale, .5, .62, .13, .5, .16, .05, 0); k.cbox('paint', C.hazardPale, -.5, .62, .13, .5, .16, .05, 0); } k.pop(); };
   const n = Math.floor(w / 2.55); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 2.55, off = open(x, 1.2); if (st === 2 && off) { if (i % 2) jersey(x * 1.1, -1.6 - R() * 1.5, R.range(-1, 1), PI / 2 * .98, 0, .35); continue; } if (st === 1 && off) { jersey(x + .2, .1, .75, .25, 0); continue; } jersey(x, 1.25, st ? R.range(-.16, .16) : R.range(-.03, .03), 0, 0); }
   // sandbags behind, higher at the ends, a firing notch in the middle
   for (let r = 0; r < 4; r++) for (let x = -h + .6 + (r % 2) * .42; x < h - .4; x += .86) { const top = Math.abs(x) > h * .52 ? 4 : Math.abs(x) > h * .2 ? 3 : 2; if (r >= top || (x > h * .22 && x < h * .22 + 4.6)) continue; if (open(x, r * .5)) { if (st === 1 ? R() < .5 : R() < .35) bag(x + R.range(-1, 1), 0, R.range(-2.6, 2.4), R() * 3); continue; } if (st === 1 && r === top - 1 && R() < .45) continue; bag(x, r * .27, .1 + R.range(-.05, .05)); if (r === 0) bag(x + .3, 0, -.5); }

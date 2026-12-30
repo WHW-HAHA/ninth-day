@@ -1,7 +1,7 @@
 // 变异兽共用的建模小件：病皮的上色（秃斑、肋条、背脊）、眼睛、薄片（耳朵、鬃）。规则见 ls-unit-design「动物类敌人」。
 // 注意：烘焙只按每个素材自己的生成文件判断有没有变化；改了这个文件之后要 node tools/bake.mjs foe.buffalo foe.boar foe.elephant foe.bear --force
 import * as THREE from 'three';
-import { C, STELE } from '../tokens.js';
+import { C } from '../tokens.js';
 
 export const S = [-1, 1], AB = s => (s < 0 ? 'L' : 'R');
 const fr = x => x - Math.floor(x), hash = (x, y, z) => fr(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453), sm = t => t * t * (3 - 2 * t), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -23,13 +23,11 @@ export function hide(o) {
     o.extra?.(p, n, b, c); return [c, [.94, 0, .06, 0]];
   };
 }
-/** 一只眼：朝 d 方向的小菱形，两个三角形。大小按游戏镜头定，不按解剖。 */
+/** 一只眼：朝 d 方向的小菱形，两个三角形。不发光（C-175：抄来的东西不带光，ART-243）。大小按游戏镜头定，不按解剖。 */
 export function eye(k, col, x, y, z, r, d) {
   const n = V(...d).normalize(), u = V(0, 1, 0).cross(n).normalize(), v = n.clone().cross(u), P = (a, b) => V(x, y, z).addScaledVector(u, a * r).addScaledVector(v, b * r).addScaledVector(n, .01);
-  return k.emit('eye', [[P(-1, 0), P(0, -.75), P(1, 0), col], [P(-1, 0), P(1, 0), P(0, .75), col]]);
+  return k.emit('hide', [[P(-1, 0), P(0, -.75), P(1, 0), col], [P(-1, 0), P(1, 0), P(0, .75), col]]);
 }
-/** 巨汉和喷吐者的眼（C-138）：换成兽的红以后，同样的自发光只有原来琥珀的一半亮，所以从第 from 个数往后的自发光改成 v（烘焙格式最大约 6.5）。 */
-export const glare = (k, from, v = 5.6) => { for (let i = from + 2; i < k.a.s.length; i += 4) k.a.s[i] = v; };
 /** 一张薄片（象耳、鬃）：poly 是片上的二维轮廓，at 原点，ex/ey 片上两条轴，t 厚度。两面都画得出来。 */
 export function plate(k, cls, col, poly, at, ex, ey, t = .05) {
   const a = V(...ex), b = V(...ey), n = a.clone().cross(b).normalize(), ring = s => poly.map(([x, y]) => V(...at).addScaledVector(a, x).addScaledVector(b, y).addScaledVector(n, s * t / 2).toArray());
@@ -40,29 +38,31 @@ export function horn(k, cls, col, pts, n = 4) {
   const P = pts.map(q => V(q[0], q[1], q[2])); let u = null; return k.loft(cls, col, pts.map((q, i) => { const t = P[Math.min(i + 1, P.length - 1)].clone().sub(P[Math.max(i - 1, 0)]).normalize(); u = u ? u.addScaledVector(t, -u.dot(t)).normalize() : V(0, 1, 0).cross(t).normalize(); const v = t.clone().cross(u), r = Math.max(q[3], 1e-4); return Array.from({ length: n }, (_, j) => { const a = (j + .5) / n * Math.PI * 2; return P[i].clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).toArray(); }); }), { base: false, cap: pts.at(-1)[3] > .001 ? col : false });
 }
 
-/* ---------- 天算加上去的东西（C-096）：切面、黑板、冷白点。规则见 ls-unit-design「动物类敌人」----------
-   动物的部分是软的、圆的、暗红褐；天算的部分是平的、直的、无光的黑。两者之间永远是一刀切出来的平面，露着红肉。 */
+/* ---------- LOGOS 加上去的东西（C-096；C-175 换成新主美的记号）：切面、黑板、一道竖直的红线。规则见 nd-creatures、ART.md 第 6 节 ----------
+   动物的部分是软的、圆的、炭褐；LOGOS 的部分是平的、直的、无光的黑。两者之间永远是一刀切出来的平面，露着压暗的肉。
+   一只兽身上发亮的红只有一处：板的正面、背面正中的一道竖线，从哪边看都只看得见一道。眼、切口、板的侧面和顶面都不亮。 */
 // material rows of the game kit [roughness, metalness, own light, wound]. A metalness above .01 tells the shader "made, not grown": no mottling, no bumps
-const MADE = [.94, .02, .03, 0], RAW = [.75, .02, .05, 0], LEAF = [.9, .02, .05, 0], COLD = [1, .02, 1.1, 0];      // own light above 1: seen in the dark, like the eyes
+const MADE = [.94, .02, .03, 0], RAW = [.75, .02, .05, 0], LEAF = [.9, .02, .05, 0], LIT = [1, .02, 6, 0], GLOW = .8 / 6;      // the red line: nearly black as a surface and six times its colour as light, so lamps and the sun add nothing to it and it stays red (as a bright red surface it came out salmon pink). Own light above 1: seen in the dark
 function put(k, tris, s) { const m = k.top, n = V(0, 0, 0), c = new THREE.Color(); for (const [a, b, d, col, W] of tris) { const P = [a, b, d].map(v => v.clone().applyMatrix4(m)); n.subVectors(P[1], P[0]).cross(V(0, 0, 0).subVectors(P[2], P[0])); if (n.lengthSq() < 1e-14) continue; n.normalize(); P.forEach((p, i) => k.vert(p, n, c.set(Array.isArray(col) ? col[i] : col), s, W?.[i][0], W?.[i][1])); } return k; }
-const OUT = new THREE.Color(0, 0, 0), THREAD = new THREE.Color(C.steleCold).multiplyScalar(.75), FAINT = new THREE.Color(C.steleCold).multiplyScalar(.32);      // many threads side by side: each one dimmer, or they add up to a white block at playing distance
-/** 一块黑板：站在 at（底面中心），宽 w（左右）、高 h、厚 t（前后）；rx 往前倾。五个面，10 个三角形。line: 顶面前沿一线冷白有多粗；down: 右前那条竖棱的上五分之一也亮，多粗，往下淡到零（STYLE 0.7，四种兽同一写法；都从顶边的右端接下来）。faint: 几块板并排时每条暗一档；wrap: 竖线绕到侧面，从旁边也看得见（只给单独一座方碑）。挂在当前的骨头上。 */
-export function slab(k, at, w, h, t, { rx = 0, line = 0, down = line * .7, faint = false, wrap = !faint } = {}) {
-  k.push(at[0], at[1], at[2], 0, rx); const x = w / 2, z = t / 2, cold = faint ? FAINT : THREAD, q = (a, b, c, d, col) => [[a, b, c, col], [a, c, d, col]], B = V(-x, 0, z), D = V(x, 0, z), E = V(x, 0, -z), F = V(-x, 0, -z), up = v => v.clone().setY(h);
+/** 一块黑板：站在 at（底面中心），宽 w（左右）、高 h、厚 t（前后）；rx 往前倾。五个面，10 个三角形。挂在当前的骨头上。
+ *  line：立面正中嵌一道竖直的红线，每面 2 个三角形。true 正面和背面各一道；'front' 只正面，'back' 只背面。宽是板宽的十分之一，从板高的 0.42 到 0.96，顶面和侧面不画（ART-243）。
+ *  几块板排成一列时：最前一块给 'front'、最后一块给 'back'，中间的不给。这样从前从后都只看见一道、不被别的板挡住，远看也不会连成一块红。
+ *  试过四个立面都画：斜着看是并排两道，不再是「一道」，去掉了。代价是兽正侧着走时（左右各 15 度以内）看不见红线。 */
+export function slab(k, at, w, h, t, { rx = 0, line = false } = {}) {
+  k.push(at[0], at[1], at[2], 0, rx); const x = w / 2, z = t / 2, q = (a, b, c, d, col) => [[a, b, c, col], [a, c, d, col]], B = V(-x, 0, z), D = V(x, 0, z), E = V(x, 0, -z), F = V(-x, 0, -z), up = v => v.clone().setY(h);
   put(k, [...q(B, D, up(D), up(B), C.slabBlack), ...q(E, F, up(F), up(E), C.slabBlack), ...q(D, E, up(E), up(D), C.slabBlack), ...q(F, B, up(B), up(F), C.slabBlack), ...q(up(B), up(D), up(E), up(F), C.slabTop)], MADE);
-  const e = .006; if (line) put(k, q(V(-x, h + e, z), V(x, h + e, z), V(x, h + e, z - line), V(-x, h + e, z - line), cold), COLD);
-  if (down) { const y = h * (1 - STELE.lit), fall = (a, b, c, d) => put(k, [[a, b, c, [OUT, OUT, cold]], [a, c, d, [OUT, cold, cold]]], COLD);      // a, b: the lower end, gone dark; c, d: the end at the top
-    fall(V(x - down, y, z + e), V(x, y, z + e), V(x, h, z + e), V(x - down, h, z + e)); if (wrap) fall(V(x + e, y, z), V(x + e, y, z - down), V(x + e, h, z - down), V(x + e, h, z)); }
+  if (line) { const e = .006, y0 = h * .42, y1 = h * .96, a = w / 20, red = (...c) => put(k, q(...c, new THREE.Color(C.logosRed).multiplyScalar(GLOW)), LIT);
+    if (line !== 'back') red(V(-a, y0, z + e), V(a, y0, z + e), V(a, y1, z + e), V(-a, y1, z + e)); if (line !== 'front') red(V(a, y0, -z - e), V(-a, y0, -z - e), V(-a, y1, -z - e), V(a, y1, -z - e)); }
   return k.pop();
 }
-/** 一根直的方条，从 a 到 b，粗 w：接在被切断的牙、腿上。tip: 远端的面是一点冷白。10 个三角形。 */
-export function bar(k, a, b, w, { tip = false } = {}) {
+/** 一根直的方条，从 a 到 b，粗 w：接在被切断的牙、腿上。不发光。10 个三角形。 */
+export function bar(k, a, b, w) {
   const A = V(...a), B = V(...b), d = B.clone().sub(A).normalize(), u = (Math.abs(d.y) > .7 ? V(1, 0, 0) : V(0, 1, 0)), x = u.clone().addScaledVector(d, -u.dot(d)).normalize(), y = d.clone().cross(x), R = (o, i) => { const g = i * Math.PI / 2 + Math.PI / 4; return o.clone().addScaledVector(x, Math.cos(g) * w * .7071).addScaledVector(y, Math.sin(g) * w * .7071); }, T = [];
   for (let i = 0; i < 4; i++) T.push([R(A, i), R(A, i + 1), R(B, i + 1), C.slabBlack], [R(A, i), R(B, i + 1), R(B, i), C.slabBlack]);
-  put(k, T, MADE); const e = tip ? THREAD : C.slabTop; return put(k, [[R(B, 0), R(B, 1), R(B, 2), e], [R(B, 0), R(B, 2), R(B, 3), e]], tip ? COLD : MADE);
+  put(k, T, MADE); return put(k, [[R(B, 0), R(B, 1), R(B, 2), C.slabTop], [R(B, 0), R(B, 2), R(B, 3), C.slabTop]], MADE);
 }
-/** 一刀切平：从第 from 个顶点往后的皮肉里，把平面（过 at 点、朝 n）外侧的全部切掉，断面盖一片红肉。only(p, 骨头名) 限定切哪一段。max：断面最多几条边；lift：断面抬高多少（跨两块骨头的断面走路时会弯，抬一点皮才不会戳出来）。返回断面的角点（局部坐标）。 */
-export function slice(k, from, at, n, { only, max = 10, grow = 1.03, lift = .004, col = C.beastRaw } = {}) {
+/** 一刀切平：从第 from 个顶点往后的皮肉里，把平面（过 at 点、朝 n）外侧的全部切掉，断面盖一片压暗的肉（不发光）。only(p, 骨头名) 限定切哪一段。max：断面最多几条边；lift：断面抬高多少（跨两块骨头的断面走路时会弯，抬一点皮才不会戳出来）。返回断面的角点（局部坐标）。 */
+export function slice(k, from, at, n, { only, max = 10, grow = 1.03, lift = .004, col = C.beastCut } = {}) {
   const a = k.a, inv = k.top.clone().invert(), nl = V(...n).normalize(), d = nl.dot(V(...at)), old = { p: a.p.splice(from * 3), n: a.n.splice(from * 3), c: a.c.splice(from * 3), s: a.s.splice(from * 4), i: a.i.splice(from * 4), w: a.w.splice(from * 4) }, rim = [];
   const get = i => ({ p: V(...old.p.slice(i * 3, i * 3 + 3)), n: V(...old.n.slice(i * 3, i * 3 + 3)), c: old.c.slice(i * 3, i * 3 + 3), s: old.s.slice(i * 4, i * 4 + 4), i: old.i.slice(i * 4, i * 4 + 4), w: old.w.slice(i * 4, i * 4 + 4) });
   const out = v => { a.p.push(v.p.x, v.p.y, v.p.z); a.n.push(v.n.x, v.n.y, v.n.z); a.c.push(...v.c); a.s.push(...v.s); a.i.push(...v.i); a.w.push(...v.w); };

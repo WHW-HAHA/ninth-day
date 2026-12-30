@@ -41,6 +41,19 @@ export function encode(t, twin, out) {
   const o = { mat: t.mat, par: t.par, rest: t.rest, at: t.at, tris: t.tris, fxTris: t.fxTris, bones: t.bones.map(b => [b.name, b.parent, ...b.at.toArray()]) };
   const from = out.at; o.body = encodeMesh(t.g, twin?.g, false, out); if (t.fg) o.fx = encodeMesh(t.fg, twin?.fg, true, out); o.raw = out.at - from; return o;
 }
+/**
+ * 和另一个变体只差几块的变体（登记表里写 diff，例：路障的黄昏版只换隔离墩的色带）：只存差别，包不会翻倍（C-188）。
+ * base：那个变体的 kit.done()；key：它在目录里的名字。位置、法线、材质相同、颜色差不到 3% 的三角形算同一个。贴地光影相同就不再存。不支持队伍色。
+ */
+export function encodeLike(t, base, key, out) {
+  const names = ['position', 'normal', 'color', 'aS', 'skinIndex', 'skinWeight'], tri = (g, i) => { const r = (a, w) => Array.from(a.array.subarray(i * 3 * w, (i * 3 + 3) * w), v => Math.round(v * 2000)).join(); return r(g.attributes.position, 3) + '/' + r(g.attributes.normal, 3) + '/' + r(g.attributes.aS, 4) + '/' + r(g.attributes.skinIndex, 4); };
+  const A = base.g, B = t.g, have = new Map(), near = (i, j) => { for (let k = 0; k < 9; k++) if (Math.abs(Math.sqrt(A.attributes.color.array[i * 9 + k]) - Math.sqrt(B.attributes.color.array[j * 9 + k])) > 0.03) return false; return true; }, drop = new Set(), add = [];
+  for (let i = 0; i < A.attributes.position.count / 3; i++) { const k = tri(A, i); (have.get(k) ?? have.set(k, []).get(k)).push(i); drop.add(i); }
+  for (let j = 0; j < B.attributes.position.count / 3; j++) { const l = have.get(tri(B, j)), at = l ? l.findIndex(i => near(i, j)) : -1; if (at < 0) add.push(j); else drop.delete(l.splice(at, 1)[0]); }
+  const g = new THREE.BufferGeometry(); for (const n of names) { const a = B.attributes[n], w = a.itemSize, o = new a.array.constructor(add.length * 3 * w); add.forEach((j, i) => o.set(a.array.subarray(j * 3 * w, (j * 3 + 3) * w), i * 3 * w)); g.setAttribute(n, new THREE.BufferAttribute(o, w)); }
+  const same = (p, q) => (!p && !q) || (p && q && ['position', 'color', 'aF'].every(n => { const x = p.attributes[n].array, y = q.attributes[n].array; return x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) < 1e-4); })), o = encode({ ...t, g, fg: same(base.fg, t.fg) ? null : t.fg }, null, out); if (base.fg && !t.fg) throw new Error('like: the other one has light on the ground, this one has none');
+  B.computeBoundingSphere(); const b = B.boundingSphere; o.body.ball = [...b.center.toArray(), b.radius].map(v => +v.toFixed(4)); o.like = key; o.body.drop = drop.size; const from = out.at; o.body.at.drop = out.delta([...drop]); o.raw += out.at - from; return o;
+}
 export const newOut = () => new Out();
 export const variantKey = v => { const { team, ...rest } = v; return JSON.stringify(rest); };
 
@@ -67,8 +80,16 @@ const paint = ({ g, col }, o, B, team) => {                      // 三种队伍
   out.setAttribute('color', new THREE.BufferAttribute(c, 3)); return out;
 };
 const shared = new Map();
+/** encodeLike 的反面：另一个变体的网格去掉几个三角形，接上自己的那几块。 */
+function joinMesh(o, from, B) {
+  if (shared.has(o)) return shared.get(o); const n = o.drop, a = o.at.drop, gone = new Set(); for (let i = 0, p = 0; i < n; i++) gone.add(p = (p + zag(B[a + i] | B[a + n + i] << 8)) & 65535);
+  const X = decodeMesh(from, B, false, shared), Y = decodeMesh(o, B, false, new Map());
+  const cat = (p, q) => { const r = new p.constructor(p.length + q.length); r.set(p); r.set(q, p.length); return r; }, g = new THREE.BufferGeometry(); for (const [k, p] of Object.entries(X.g.attributes)) g.setAttribute(k, new THREE.BufferAttribute(cat(p.array, Y.g.attributes[k].array), p.itemSize, p.normalized));
+  const i0 = X.g.index.array, i1 = Y.g.index.array, idx = new Uint16Array(i0.length - n * 3 + i1.length); let m = 0; for (let t = 0; t < i0.length; t += 3) if (!gone.has(t / 3)) { idx[m++] = i0[t]; idx[m++] = i0[t + 1]; idx[m++] = i0[t + 2]; } for (const v of i1) idx[m++] = v + from.n;
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = Y.g.boundingSphere; const r = { g, col: cat(X.col, Y.col) }; shared.set(o, r); return r;
+}
 export function decode(pack, id, v) {
   const o = pack.dir[id]?.[variantKey(v)]; if (!o) return null; const B = pack.bytes, V = b => new THREE.Vector3(b[2], b[3], b[4]);
-  const g = paint(decodeMesh(o.body, B, false, shared), o.body, B, v.team), fg = o.fx ? paint(decodeMesh(o.fx, B, true, shared), o.fx, B, v.team) : null;
+  const like = o.like && pack.dir[id][o.like], fx = o.fx ?? like?.fx, g = paint(like ? joinMesh(o.body, like.body, B) : decodeMesh(o.body, B, false, shared), o.body, B, v.team), fg = fx ? paint(decodeMesh(fx, B, true, shared), fx, B, v.team) : null;
   return { g, fg, mat: o.mat, rest: o.rest, at: o.at, par: o.par, bones: o.bones.map(b => ({ name: b[0], parent: b[1], at: V(b) })), inv: o.bones.map(b => new THREE.Matrix4().makeTranslation(-b[2], -b[3], -b[4])), tris: o.tris, fxTris: o.fxTris };
 }

@@ -134,10 +134,17 @@ sim.drainEvents()                      // 本步产生的事件数组
 - 基本防作弊：输入限速、移动速度校验。杀伤全部由服务器算，客户端说了不算。
 - `tools/netbench.mjs`：起本机服务器，连 30 个模拟客户端，加 200 毫秒延迟，报告流量和服务器每步耗时。
 
+### 5.0 页面怎么联网、怎么关掉（C-168）
+
+- 客户端打在 `game.js` 里（`session.js` 引用 `net/client.js`），规则和地图只有一份（上海、东京的数据又从它里面拿了出来，见 10.1）。`docs/play/net.js` 是同一份客户端单独打的包，只给 `tools/net-test.mjs` 用，页面不下，正式版里也没有。
+- **关掉联网**：在 `game.js` 之前写 `window.LastStreetNet = null`。`client.js` 只在这个名字还没人定过时才填上自己，所以 `null` 不会被盖掉。测试空间（`lab.js`）和 `tools/serve.mjs`（往页面里插这一句）都靠它。双击打开（`file://`）不看这个，本来就不联网。
+- **联网代码算两端必须一样的东西，只读 `base`**（`(L.base ?? L).grid`，TECH-100）：页面让楼直接塌在 `layoutOf()` 给的那张共用地图上，读它就会算进塌楼以后的地面，被服务器当成「版本不同」拒绝。服务器上没有 `base`，照旧读 `L`。
+- 检查：`node tools/heavy.mjs node tools/alone-check.mjs [file|serve|city|online]`；`online` 里有「单机塌过楼再联网」和「在开始页停几分钟再联网」。
+
 ### 5.1 人在不在、切后台、出错（C-106、C-123，以 `src/net/room.js`、`client.js` 为准）
 
 - **怎样算有人**（GD-029）：由页面上报。`session.touch()` 在页面上任何指针、触摸、按键、滚轮事件时调（结算页、地图、拖镜头都算；`event.repeat` 不调），里面限成每秒一次，发 `CLIENT.touch`（1 字节）。电脑正在代打时只有按下、点、推才算，鼠标移过不算；这时页面不发指令，接回那一下只接回、保留走路的意思，不开火、不放技能（C-124，`src/game/takeover.js`）。命令本身有变化（按键、点按、摇杆）也算；鼠标指的地方变了不算。移动键一直按着，从最后一次别的动作起最多算 90 秒（`HOLD`）。
-- **45 秒没人**（`IDLE`）：座位交给电脑开，名字、单位、战功留着；这时只认新的动作，一直按着的旧键不算。
+- **45 秒没人**（`IDLE`；集结时 20 秒，`MUSTER.idle`，从开局或入座算起，C-162）：座位交给电脑开，名字、单位、战功留着；这时只认新的动作，一直按着的旧键不算。
 - **页面看不见时**（`document.hidden`）：客户端当场发一次空命令，以后重发的也是空命令（重发不能停，它兼做收到快照的回执，停了 10 秒会被当成断线）。这段时间 `session.input()` 不起作用。电脑已经在开时什么都不改，免得被当成人回来了。上一条能把「一直按着」算有人，靠的就是这一条，两条不能只留一条。
 - **切回来时的事件**：看不见的时候、以及断档 1 秒以上之后的第一张整图，事件只留 `client.js` 的 `lasting()` 列的那些，每种只留最后一个：新一局、胜负、断线重连、每个关口和防线、谁还在扫射、自己的呼叫和修筑、一条警报。画面要靠某种新事件记住状态时，把它加进那张表。
 - **断线事件**：`{ t: 'net', status, why }`，`why` 是 `BYE` 里的数。`7`（`idle`）= 离开太久，座位已经让出，页面不会自动重连。
@@ -161,7 +168,8 @@ sim.drainEvents()                      // 本步产生的事件数组
 **先读源码和它的测试页，这里只列容易踩的地方。**
 
 ### 逻辑 `src/sim/`（已完成，`node tools/sim-test.mjs` 59 项、`node tools/net-test.mjs` 15 项通过，`node tools/balance.mjs` 出平衡报告）
-- `createSim({ seed, players, difficulty, botSkill = 0.5 })`；另有 `moveUnit`、`buildFlow` 导出。
+- `createSim({ seed, players, difficulty, botSkill = 0.5, city, ruins, sea, teach = false })`；另有 `moveUnit`、`buildFlow` 导出。
+- **教学**：`teach: true` 只在 `block8` 生效，别的图自动忽略；`difficulty` 固定成 `TEACH.difficulty`，`ruins` 固定成 `false`。逻辑都在 `src/sim/teach.js`，别处只有 `S.teach?.` 的挂钩；关着时 `S.teach` 是 `null`，结果逐位一致。进度在 `state.teach`（没开时没有这个字段），不进联网的状态包，联网房间不传 `teach`。被拒的命令照常发 `refused` / `denied`，`why: 'teach'`；跳闸的 `zoneDark` 带 `trip: true`。测试 `node tools/teach-test.mjs`（`SEEDS=10` 多跑种子，`ONLY=词` 只跑几条）。
 - `cmd.ax, cmd.az` 是**相对自己单位的瞄准点（米）**，距离有意义（火箭、齐射、照明弹落点）。`cmd.pick` 是 1 或 2。`cmd.kind` 是呼叫重装备（8.9）。
 - `moveUnit` 不改入参，返回 `{x,z,y,ry,aim,aimR}`；角度一律 `atan2(dx,dz)`。
 - `players[].gate` 是 0..9；`layout.GATES[i].id` 是 1..10。`players[].kills` 和 `kills.n` 是小数，显示时取整。
@@ -425,12 +433,12 @@ sim.drainEvents()                      // 本步产生的事件数组
 ### 8.17 战机和舰炮（C-094，规则见 GDD C.30）
 
 - **叫法**：代码里这一类叫 `support`（`strike` 已经是游隼的火箭巢）。种类 `jets`、`guns`；打出来的武器名 `bomb`、`shell`。数值全在 `SUPPORT`，规则在 `src/sim/support.js`（`S.support`）。
-- **状态** `state.support[种类] = { ready, at, end, x, z, dir, slot, arsenal }`：`ready` 能再叫的那一步，`at` 第一颗落地的那一步（0 = 没有在路上），`end` 最后一颗。画面的黑黄警示条和倒计时只看它，中途进来的人也看得到。
-- **指令** `cmd.support = { kind, x, z, dir }`，按一下。一人一步只算最后一个。被拒时发 `refused { slot, kind, why }`。能不能叫问 `supportReady(state, p, kind)`，这里行不行问 `supportPlace(L, sight, kind, x, z, dir, day)`，离落弹范围多远问 `supportGap`；页面和服务器用同一份。
+- **状态** `state.support[种类] = { ready, at, end, x, z, dir, slot, arsenal }`：`ready` 能再叫的那一步，`at` 第一颗落地的那一步（0 = 没有在路上），`end` 最后一颗。画面的橙黑细线和倒计时只看它，中途进来的人也看得到。
+- **指令** `cmd.support = { kind, x, z, dir }`，按一下。一人一步只算最后一个。被拒时发 `refused { slot, kind, why }`。能不能叫问 `supportReady(state, p, kind)`，这里行不行问 `supportPlace(L, kind, x, z, dir)`，离落弹范围多远问 `supportGap`；页面和服务器用同一份。
 - **事件**：`support { kind, slot, arsenal, x, z, dir }`（叫成了）；每颗炮弹落地前 1.3 秒一个 `shot { w: 'shell', tx, tz, ft }`；每颗落地一个 `blast { w: 'bomb' | 'shell' }`；人和兽照旧走 `wipe`、`hitFoe`，楼照旧走 `S.ruin.blast`（战机当 `strike` 算，舰炮当两枚火箭算）。
 - **没人叫时**：不取随机数、不动任何别的状态。第八街区、上海、东京四个种子整局 9000 步和 C-094 之前逐位一致；`sim-test` 里钉了一个参照值。
 - **网络**：协议号当时是 `last-street/10`。`cmd` 的标志位 128 = 带一次呼叫，多 7 字节；快照头多 14 个整数列，两次呼叫之间不变，不占字节。
-- **画面**：`src/game/support-view.js`（黑黄警示条、倒计时、信号弹、弹道、大爆炸、小地图）、`jets.js`（三个联邦的战机，两架一次画完，影子是一整片，跟着下面的屋顶和街面平滑地升降，两架也是一次；贴着每个屋檐铺会碎成认不出的几块）、`support-aim.js`（两张卡、选地点）。黑黄警示条用 `guides.js` 的 `LINE`、`RING`、`DISC`，和别的瞄准线同一次绘制。
+- **画面**：`src/game/support-view.js`（橙黑细线、倒计时、信号弹、弹道、大爆炸、小地图）、`jets.js`（三个联邦的战机，两架一次画完，影子是一整片，跟着下面的屋顶和街面平滑地升降，两架也是一次；贴着每个屋檐铺会碎成认不出的几块）、`support-aim.js`（两张卡、选地点）。橙黑细线用 `guides.js` 的 `LINE`、`RING`、`DISC`，和别的瞄准线同一次绘制。
 - **上帝视角（C-100）**：`src/game/director.js` 是纯计算（不碰页面和 three），`createWatch(L)` 吃对局事件和状态，吐出镜头该在哪；`src/game/watch-ui.js` 管镜头交接、座位、暗场、文字和入口。`main.js` 只在镜头那一行问 `god.frame()`，返回真就不再跟单位；听音位置、透视中心改用 `rig.focus`。`cam.watching` 为真时左键单击不停火、单指拖动画面。检查：`node tools/director-check.mjs`（`--quick` 每城一局）。
 - **双指缩放**在 `src/game/pinch.js`，范围和滚轮同用 `rig.zmin / zmax`。
 - **选地点时的指针**归 `input.grab`：有人设了它，左键和手指就不再开火、不再拖镜头；右键、Esc 调 `grab.stop()`。
@@ -513,7 +521,23 @@ import { useCity } from '../shared/layout.js';
 useCity(new URLSearchParams(location.search).get('city'));      // 不认识的一律是 block8
 ```
 
-联网时把同一个 id 交给会话：`connect({ …, city: layout.id })`（联网部分是单独打的包，自己不知道页面选了什么）。换城市要重新加载页面。旧的具名导入（`GATES`、`zones`、`grid`、`walkable`……）是活绑定，指向选中的图。
+联网时把同一个 id 交给会话：`connect({ …, city: layout.id })`。换城市要重新加载页面。
+
+**这座城自己的文件**（C-168、C-178）：`docs/play/index.html` 里 `game.js` 前面那一小段脚本按 `?city=` 写出标签。
+
+- **城市名单只有一处**：`layout.js` 的 `CITIES`。页面里的 `MAPS` 由 `build.mjs` 从它写进去，不手改；`block8` 不在里面，什么都不多要。认法和 `mapId()` 一样：`tokyo`、`tokyo.1` 是东京，`tokyo.9` 是第八街区。标签里的名字取自名单，不取地址里的字。
+- **`DATA`、`HERD`**：城市数据和兽包的文件名，`*` 代表城名。`DATA` 是 `'assets/city-*.js'`；`HERD` 还是空的（文件还没有），不写标签，拆兽包的人填 `'assets/models-*.js'`。
+- **数据用 `document.write`**：只有这样后面的 `game.js` 才会等它，双击打开也行。兽包是 `async data-pack="models"`，不挡。
+- **数据怎么拿出来**（`tools/city-pack.mjs`）：只在打包 `game.js` 和 `lab.js` 时，把 `src/shared/city/<城>.js` 换成「从 `window.LSCITY.<城>.data()` 取」；源文件一行不改，规则、服务器、工具、素材台和各种试验页照旧直接引用。`data()` 每次给一份新的，因为测试空间一页里有 `lab.js`、`game.js` 两个包，不能共用一份会被改的数据。门户和工厂不用地图数据。
+- **同一次打包**：城市文件和两个包里写着同一个指纹（由数据内容算出）。`game.js`、`lab.js` 最前面先核对，文件没到、下坏了、或指纹对不上，就调 `__noCity()`，整个包不执行。发布时 `release.mjs` 从提交重新打城市文件，不用提交里现成的，并且每座城各开一次。
+- **连接挂着不动**（TECH-104，`onerror` 管不到）：20 秒还没到就调 `__noCity()`。慢但正常的不误伤：`models.js` 比城市文件先要、大 17 倍，它也还在路上说明是网慢，就继续等，等它到了再给 5 秒；最多等 60 秒。按秒数数，不看时钟，平板睡过一觉不算迟到。提示出来以后才到的文件不会再启动游戏，点「重新载入」即可。
+- **发布时核对**（`pageFits()`，TECH-103）：页面不要 `net.js`，`game.js` 里就必须有联网客户端；页面里的城名单必须和该提交的 `MAP_IDS` 一样。
+- **没下到**：`__noCity()` 盖一页「城市没有下载完 · 重新载入」（中英文），把 `window.__cityLost` 设成 `true`。**不许换成第八街区**。
+- 自己打包 `main.js` 的检查工具不用管这些：没有这个替换，数据就在包里。
+- `docs/play/` 下的新文件被 `.gitignore` 挡着，加一座城时 `git add -f docs/play/assets/city-<城>.js`。
+- 检查：`node tools/heavy.mjs node tools/alone-check.mjs city`；`node tools/heavy.mjs node tools/city-pack.mjs`（用源文件和用城市文件，地图逐项相同、同一局跑两分钟结果相同）。
+
+旧的具名导入（`GATES`、`zones`、`grid`、`walkable`……）是活绑定，指向选中的图。
 
 **规则、服务器、工具**：`layoutOf('tokyo')` 拿布局；`createSim({ city: 'tokyo.1' })`；`new Room({ city })`；`node server/node.mjs` 按 `?city=` 分房间，城市对不上的页面会被拒（协议版本里含地图）。同一个进程可以同时有几张图。`server/worker.js`（Cloudflare 那份）同样按 `?city=` 分房间（C-106；没在真的 Cloudflare 上试过）。
 
@@ -622,3 +646,7 @@ useCity(new URLSearchParams(location.search).get('city'));      // 不认识的�
 ### 10.8 检查
 
 `node tools/city-check.mjs [城市]`（约 25 秒，含逐项证明第八街区布局没变）；`node tools/city-table.mjs` 出街宽、直线、开阔处、高低分布的实测表；`node tools/city-plan.mjs --v v2` 画俯视图到 `docs/play/draft/city/`。
+
+**教学关**：第八街区默认就是教学、只在单机；地址 `teach=0` 走完整规则，`teach=1` 强制打开；页面先设 `window.LastStreetLesson = false` 也能关掉（测试空间用）。判断只有一处：`session.js` 的 `lessonFor(opt)`。步骤条是 `teach-line.js`。
+
+**补给点的架子**：`layout.racks[i]` 是第 i 个补给点的架子相对中心的位置（东、南，米），只供画面用，不进联网校验。上海、东京写在 `tools/city-*.mjs` 每个补给点的 `rack` 里，由 city-make 生成。改 `actors.js` 里单位位置的平滑方式，要同时跑 `tools/depot-check.mjs`。

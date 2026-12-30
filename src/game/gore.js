@@ -1,7 +1,8 @@
 // Blood. Two layers, both worked out on the graphics card from the bodies of crowd-sim.js, so a death costs the CPU nothing:
 //   ground: one map of the district (rgba8, 528 m a side). Ten times a second every body that has just come down prints its own stain into it; kills out of sight are added as blots from
 //           the events. The ground shaders read it (night: look.js, day: day.js), so it takes the light of the street like the asphalt does. It stays for the match and pales slowly.
-//   air:    one draw for everything that flies: the spray out of the back of a body that was shot, and per explosion a red mist and torn pieces.
+//   air:    one draw for everything that flies: the spray out of the back of a body that was shot, and per explosion a dark mist and torn pieces.
+// Colour (C-171): a near-black brown everywhere, in the air a dark red-brown. Nothing of it may read as red: red that shines is LOGOS and the alarms. How much of a street it may cover: BLOOD_ROOM in day.js.
 // Rules, colours and limits: .claude/skills/ls-fx-audio, 血. Everything comes from the `kills` events, which online clients get as well.
 import * as THREE from 'three';
 import { STATE_GLSL } from './crowd-sim.js';
@@ -88,9 +89,9 @@ void main(){
 const AIR_F = `flat varying vec4 ${DD};flat varying vec4 K,M;flat varying vec3 Li;varying vec2 v;${NOISE_LITE}
 float seg(vec4 s){vec2 a=v-s.xy,b=s.zw-s.xy;return length(a-b*clamp(dot(a,b)/max(dot(b,b),1e-5),0.,1.));}
 void main(){float a=0.,w=K.w;vec4 D[${DROPS}];${Array.from({ length: DROPS }, (_, k) => `D[${k}]=d${k}_;`).join('')}vec3 c=vec3(0.);
-  if(M.w>.01){vec2 q=(v-M.xy)/M.z;float r=length(q);if(r<1.){float n=fbm(vec3(q*(K.x>.5?2.1:1.5)+K.y*3.,M.z*1.3+K.y)),m=smoothstep(.25,.62,(1.-r)*.9+(n-.5)*1.5)*M.w;c=Li*vec3(${NIGHT ? '.21,.010,.009' : '.27,.022,.016'})*(.75+.5*smoothstep(-.7,.8,q.y));a=m;c*=m;}}
+  if(M.w>.01){vec2 q=(v-M.xy)/M.z;float r=length(q);if(r<1.){float n=fbm(vec3(q*(K.x>.5?2.1:1.5)+K.y*3.,M.z*1.3+K.y)),m=smoothstep(.25,.62,(1.-r)*.9+(n-.5)*1.5)*M.w;c=Li*vec3(${NIGHT ? '.100,.030,.022' : '.110,.036,.026'})*(.75+.5*smoothstep(-.7,.8,q.y));a=m;c*=m;}}
   if(K.x<.5||K.x>1.5){float b=0.;for(int k=0;k<${DROPS};k++){if(D[k].x>9e4)continue;float t=K.x>1.5?(k==0?K.y:K.y*.45):K.y*(.65+.7*fract(float(k)*.618)),R=max(t,w*(K.x>1.5&&k==0?1.5:.9));b=max(b,1.-smoothstep(R-w*.6,R+w*.6,seg(D[k])));}
-    b*=K.z;float hi=K.x>1.5?.65+.6*smoothstep(-1.,1.,(v.y-(D[0].y+D[0].w)*.5)/max(K.y*1.6,w)):1.;vec3 k=Li*vec3(${NIGHT ? '.17,.007,.007' : '.17,.013,.010'})*hi;c=mix(c,k,b);a=max(a,b);}
+    b*=K.z;float hi=K.x>1.5?.65+.6*smoothstep(-1.,1.,(v.y-(D[0].y+D[0].w)*.5)/max(K.y*1.6,w)):1.;vec3 k=Li*vec3(${NIGHT ? '.075,.022,.017' : '.075,.026,.020'})*hi;c=mix(c,k,b);a=max(a,b);}
   if(a<.01)discard;gl_FragColor=vec4(c,a);}`;
 
 export function createGore({ renderer, scene, fx, tier }) {

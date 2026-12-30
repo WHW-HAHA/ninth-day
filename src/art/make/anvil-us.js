@@ -3,7 +3,7 @@
 // 骨架在 arsenal-tank.js，改装套件在 arsenal-kit.js。v.no：换车号；v.lite：远处用的简化版。
 import { C } from '../tokens.js';
 import { tank } from './arsenal-tank.js';
-import { armour, beam, cable, disc, patch, quad, shrine, slab, socket, spool, stencil, strap, tally } from './arsenal-kit.js';
+import { armour, beam, cable, disc, patch, quad, shrine, slab, slash, socket, spool, stencil, strap } from './arsenal-kit.js';
 
 export default function makeAnvilUs(p, v) {
   const lite = !!v.lite, bevel = lite ? 0 : 0.08, skin = [p.hull, p.edge, p.hullDark], blue = [p.id, p.id, p.idDark];
@@ -19,7 +19,7 @@ export default function makeAnvilUs(p, v) {
       for (const s of S) {
         k.plan('paint', p.hullDark, [[s * 1.16, -3.8], [s * 2.33, -3.8], [s * 2.33, 2.7], [s * 1.16, 2.7]], [[1.18, 0], [1.34, 0]], { cap: p.hullDark });
         for (let i = 0; i < (lite ? 1 : 2); i++) { const L = lite ? 6.6 : 3.26, z1 = 2.8 - i * (L + 0.08), z0 = z1 - L, x = s * 2.59, h = 0.84 * p.skirt; armour(k, skin, [[x - s * 0.08, 1.34, z0], [x - s * 0.08, 1.34, z1], [x, 1.34 - h * 0.55, z1], [x, 1.34 - h, z1 - (i ? 0 : 0.45)], [x, 1.34 - h, z0]], [-s * 0.28, 0, 0], { bevel, skip: [3] }); }      // 侧裙：每边只有两块，又长又厚
-        if (!lite) stencil(k, v.no ?? p.no, [s * 2.61, 0.93, 1.42], [0, 0, -s], [0, 1, 0], 0.64 * p.mark, { col: p.bone, cls: 'paint' });
+        if (!lite) stencil(k, v.no ?? p.no, [s * 2.61, 0.93, 1.42], [0, 0, -s], [0, 1, 0], 0.64 * p.mark, { col: p.bone });
       }
       // 兽栏：一把直的推土铲，两头往前收，把扑上来的东西兜住
       const blade = [[-2.84, 4.72], [-2.1, 4.26], [2.1, 4.26], [2.84, 4.72]]; for (let i = 0; i < 3; i++) { const [ax, az] = blade[i], [bx, bz] = blade[i + 1]; armour(k, [p.dark, p.steel, p.dark], [[ax, 1.24, az - 0.2], [bx, 1.24, bz - 0.2], [bx, 0.12, bz], [ax, 0.12, az]], [0, 0, -0.3], { bevel: lite ? 0 : 0.11, back: true, cls: 'dark', skip: i === 1 ? [] : [i ? 3 : 1] }); }
@@ -35,7 +35,8 @@ export default function makeAnvilUs(p, v) {
       for (let i = -1; i <= 1; i++) armour(k, [p.hullDark, p.hull, p.deep], [[i * 1.24 - 0.55, 2.51, -2.3], [i * 1.24 + 0.55, 2.51, -2.3], [i * 1.24 + 0.55, 2.51, -4.02], [i * 1.24 - 0.55, 2.51, -4.02]], 0.08, { bevel: 0, skip: lite ? [0, 1, 2, 3] : [0] });
       if (!lite) for (const s of S) for (const z of [-2.55, -3.2, -3.85]) slab(k, 'paint', [p.hull, p.hullDark], s * 2.12, 1.62, z, 0.2, 0.74, 0.26, s < 0 ? 'ulfb' : 'urfb');      // 弹舱两侧的扶壁
       strap(k, team, [[-2.06, 1.9], [-2.06, 2.38], [-1.96, 2.456], [1.96, 2.456], [2.06, 2.38], [2.06, 1.9]], -1.92 - 0.24 * p.teamArea, -1.92);                                                                                                                                  // 识别带
-      stencil(k, v.no ?? p.no, [0, 2.538, -0.82], [-1, 0, 0], [0, 0, 1], 1.6 * p.mark, { col: p.bone, cls: 'paint' }); if (!lite) { patch(k, p.deep, [[-0.03, 0.1], [0.03, 0.1], [0.03, 0.48], [-0.03, 0.48]], 2.52); patch(k, p.deep, [[-2.1, 0.02], [2.1, 0.02], [2.1, 0.07], [-2.1, 0.07]], 2.52); } if (!lite) tally(k, 11, [0, 2.538, 0.28], [-1, 0, 0], [0, 0, 1], 0.26, p.bone);                                                                                                      // 编号；上面一行是守过的夜
+      stencil(k, v.no ?? p.no, [0, 2.538, -0.82], [-1, 0, 0], [0, 0, 1], 1.6 * p.mark, { col: p.bone }); if (!lite) { patch(k, p.deep, [[-0.03, 0.1], [0.03, 0.1], [0.03, 0.48], [-0.03, 0.48]], 2.52); patch(k, p.deep, [[-2.1, 0.02], [2.1, 0.02], [2.1, 0.07], [-2.1, 0.07]], 2.52); }      // 编号
+      slash(k, p.bone, [0, 1.4], p.slash, [[[[-2.09, 0.1], [2.09, 0.1], [2.09, 0.47], [-2.09, 0.47]], 2.52], [[[2.07, 0.56], [1.98, 1.5], [0.8, 2.34], [-0.8, 2.34], [-1.98, 1.5], [-2.07, 0.56]], 2.56, [0.15, p.hullDark]]]);      // 白斜条：顶甲前沿（让开编号），接一块斜铺在两片前装甲上、跨过炮盾的薄钢板
       // 两侧挂架：四联装的箱子，挂在炮塔外面，中间留缝
       for (const s of S) {
         armour(k, blue, [[s * 2.28, 2.42, 0.8], [s * 3.0, 2.32, 0.8], [s * 3.0, 2.32, -2.06], [s * 2.28, 2.42, -2.06]], 0.68, { bevel, back: !lite }); quad(k, 'glowS', p.strip, [s * 2.83, 2.362, 0.55], [s * 2.9, 2.352, 0.55], [s * 2.9, 2.352, -1.8], [s * 2.83, 2.362, -1.8], [0, 1, 0]); if (lite) continue;

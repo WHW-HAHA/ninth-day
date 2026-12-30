@@ -186,6 +186,16 @@ export function socket(k, col, x, y, z, r, n = 7) { k.push(x, y, z, 0, -Math.PI 
 export function spool(k, x, y, z, r, w, n = 7) { k.push(x - w / 2, y, z, 0, 0, -Math.PI / 2).lathe('cloth', C.arsReel, [[r * 0.72, 0], [r * 0.72, w]], n).pop(); for (const s of [-1, 1]) { disc(k, 'dark', C.steel, x + s * w / 2, y, z, r, n, 'x', s); disc(k, 'dark', C.arsHood, x + s * (w / 2 - 0.03), y, z, r, n, 'x', -s); } return k; }
 /** 板缝、补丁：贴在朝上的面上的一条或一块（2 个三角形）。四个点按 [x, z] 给，y(x, z) 是那个面的高度函数或一个数。 */
 export function patch(k, col, pts, y, cls = 'paint') { const h = (x, z) => (typeof y === 'function' ? y(x, z) : y) + 0.01; return quad(k, cls, col, ...pts.map(([x, z]) => [x, h(x, z), z]), [0, 1, 0]); }
+/**
+ * 白斜条（nd-human-units 第 8 条）：所有载具同一道，和纵轴成 45 度，从左后往右前斜，刷在朝上的面上。所有车都用这一个函数，不要各写一遍。
+ * at：条的中线经过哪一点 [x, z]；w：条宽（米）；faces：它压过的几块面 [[轮廓 [x, z]…（凸多边形）, 高度 y 或 y(x, z)]…]，每块面各截出自己的一段，两头齐着面的边。
+ * 底下高低不平（一排管子、一架钢梁）时，在面后面再写 [板厚, 边墙色]：这一段是一块斜铺的薄钢板，不是漆。返回用了多少个三角形。
+ */
+export function slash(k, col, at, w, faces, lift = 0.016) {
+  const c = at[0] + at[1], e = w / Math.SQRT2, T = [], cut = (P, f) => P.flatMap((p, i) => { const q = P[(i + 1) % P.length], a = f(p), b = f(q), o = a >= 0 ? [p] : []; if (a >= 0 !== b >= 0) { const t = a / (a - b); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } return o; });
+  for (const [poly, y, plate] of faces) { let P = cut(cut(poly, ([x, z]) => x + z - c + e), ([x, z]) => c + e - x - z); if (P.length < 3) continue; if (area(P) > 0) P = P.reverse(); const V = P.map(([x, z]) => V3(x, (typeof y === 'function' ? y(x, z) : y) + lift, z)); if (plate) armour(k, [col, col, plate[1]], V.map(v => v.toArray()), plate[0], { bevel: 0, cls: 'conc' }); else for (let i = 1; i + 1 < V.length; i++) T.push([V[0], V[i], V[i + 1], col]); }
+  k.emit('conc', T); return T.length;      // 哑光：几乎不自发光，夜里没有光晕
+}
 /** 黑黄警示条纹，贴在朝上的面上：沿 a → b（[x, z]）的一条，宽 w（往 a→b 的左手边），n 格。规矩：炮塔、发射架转起来会扫出车体的边角才刷，不当装饰。 */
 export function sweep(k, a, b, w, n, y, warn, dark = C.arsHood) { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l * w, nz = dx / l * w, sk = 0.5 / n, at = (u, q) => [a[0] + dx * u + nx * q, a[1] + dz * u + nz * q], c = u => Math.min(1, Math.max(0, u)); for (let i = 0; i <= n; i++) { const u0 = (i - 0.5) / n, u1 = (i + 0.5) / n; patch(k, i % 2 ? dark : warn, [at(c(u0 - sk / 2), 0), at(c(u1 - sk / 2), 0), at(c(u1 + sk / 2), 1), at(c(u0 + sk / 2), 1)], y); } return k; }
 /** 一两位的大号编号（步兵的肩甲、背板）：和 stencil() 同一套漏板数字，只是不补零。参数同 stencil()。 */

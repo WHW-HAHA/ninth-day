@@ -120,10 +120,11 @@ export default {
   helipad: { x: -20, z: -95, r: 10 },
   keep: [{ x: -22, z: -95, r: 30 }, { x: -221, z: 162, r: 31.5 }, { x: 84, z: 128, r: 19 }, { x: -4, z: 166, r: 15 }],
   courts: [{ x: -22, z: -95, r: 30 }, { x: -221, z: 162, r: 31.5 }, { x: 84, z: 128, r: 17 }, { x: -4, z: 166, r: 16 }],
+  // rack: where the rack of a supply point stands, from its middle; for the picture only, checked by tools/depot-check.mjs
   depots: [
-    { x: 27, z: 27, line: 2, always: true }, { x: 48, z: -66, line: 1 }, { x: 92, z: 16, line: 1 }, { x: -4, z: 98, line: 1 }, { x: -100, z: -8, line: 1 }, { x: -88, z: 58, line: 1 },
-    { x: -66, z: -212 }, { x: 190, z: -180 }, { x: 232, z: 62 }, { x: 40, z: 252 }, { x: -228, z: 162 }, { x: -250, z: 0 },
-    { x: -27, z: -24, r: 10, air: true, always: true, line: 2 }, { x: -20, z: -95, r: 10, air: true, line: 1 },
+    { x: 27, z: 27, line: 2, always: true, rack: [4.2, 4.2] }, { x: 48, z: -66, line: 1, rack: [-5.1, 3] }, { x: 92, z: 16, line: 1, rack: [-5.2, 1.4] }, { x: -4, z: 98, line: 1, rack: [-3.8, -3.8] }, { x: -100, z: -8, line: 1, rack: [2.7, -4.7] }, { x: -88, z: 58, line: 1, rack: [5.4, 0] },
+    { x: -66, z: -212, rack: [2.7, -4.7] }, { x: 190, z: -180, rack: [-5.4, 0] }, { x: 232, z: 62, rack: [-4.7, 2.7] }, { x: 40, z: 252, rack: [1.4, -5.2] }, { x: -228, z: 162, rack: [3.8, -3.8] }, { x: -250, z: 0, rack: [3.8, -3.8] },
+    { x: -27, z: -24, r: 10, air: true, always: true, line: 2, rack: [7.4, -7.4] }, { x: -20, z: -95, r: 10, air: true, line: 1, rack: [7.4, -7.4] },
   ],
   groves: [{ x: 74, z: 120, r: 30, n: 22, gap: 5, kind: 'camphor' }],
   finish() {},

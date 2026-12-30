@@ -33,8 +33,10 @@ class Figure {
   card(rows) { const b = this.p.length / 3; rows.forEach(([y, w, part]) => { for (const s of [-1, 1]) { this.p.push(s * w, y, 0); this.n.push(0, 1, 0); this.c.push(1, 1, 1); this.l.push(KIND.card, 0, 0, PART[part]); } }); for (let i = 0; i + 1 < rows.length; i++) { const a = b + i * 2; this.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
 }
 
-// Rain-soaked, months-old clothing and dead skin: dark on purpose. Bodies are seen because something lights them, or because they hide what is lit.
-const DEAD = DAY ? DAYDEAD : { skin: ['#575650', '#5d574e', '#50534b', '#605950'], tops: ['#414347', '#4a453f', '#3d4248', '#4c4741', '#43403d', '#4a3f3b', '#40443f', '#524d46'], legs: ['#2c2f34', '#35312d', '#2a2d30', '#38342f'] };
+// Nearly black, three steps that differ in lightness only: legs, tops, heads and hands (ART-241). The horde is always darker than the ground it stands on: it is seen because something lights that ground, or because it hides what is lit.
+const DEAD = DAY ? DAYDEAD : { skin: ['#322d2f', '#373234', '#342f31', '#393436'], tops: ['#242022', '#211d1f', '#282426', '#1e1b1d', '#262224', '#201c1e', '#2a2628', '#221e20'], legs: ['#1a1719', '#1d191b', '#1b181a', '#1f1b1d'] };
+/** Night: how much of the light that falls on it a living body gives back, and how much of the colour of that light. A floodlight stands low and hits a chest squarely and the road at a slant, so without the first a near-black body is as bright as the road behind it; without the second the last pass turns amber on something this dark into brown. The fallen lie flat and keep all of it. */
+const GIVES = '.75', HUE = '.25';
 const W = '#ffffff', SHOE = '#1d1a1a';
 function near() {                                                      // 107 triangles
   const f = new Figure();
@@ -79,7 +81,7 @@ export function walkerGeometry(level) {
 /* One draw holds the living, the freshly dead (instances below uLive, read from the simulation) and the heaps left lying (the rest, read from tHeap). */
 const VERT_PARS = `
 attribute vec4 aL;uniform highp usampler2D s0,s1;uniform highp sampler2D tHeap;uniform sampler2D f0,f2;uniform int uLive;uniform float uT,uGrow;uniform vec3 uSkin[4],uTop[8],uLeg[4];vec3 hP,hN,hC;float hDead;
-#define BLOODY ${DAY ? 'vec3(.115,.016,.012)' : 'vec3(.10,.010,.009)'}
+#define BLOODY ${DAY ? 'vec3(.044,.026,.021)' : 'vec3(.034,.021,.017)'}
 ${STATE_GLSL}${GAIT_GLSL}
 void rX(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.yz=vec2(p.y*c-p.z*s,p.y*s+p.z*c);n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);}
 void rZ(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xy=vec2(p.x*c-p.y*s,p.x*s+p.y*c);n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);}
@@ -98,7 +100,7 @@ void horde(){
     at=a;sd=c.x;fall=c.y;dead=9.;at.y-=.55*(1.-smoothstep(0.,2.5,uT-c.z))+.7*smoothstep(0.,2.5,uT-c.w);
   }
   float h1=hh(sd),h2=hh(sd+1.),h3=hh(sd+2.),h4=hh(sd+3.),h5=hh(sd+4.),sc=(.96+.22*h2)*uGrow;
-  float pt=aL.w;vec3 skin=uSkin[int(h1*3.99)],top=uTop[int(h2*7.99)]*mix(vec3(1.),vec3(1.5,.75,.65),run*.6);
+  float pt=aL.w;vec3 skin=uSkin[int(h1*3.99)],top=uTop[int(h2*7.99)]*(1.+.15*run);
   hC=pt<.5?skin:pt<1.5?top:pt<2.5?uLeg[int(h3*3.99)]:pt<4.5?vec3(1.):pt<5.5?skin*(.25+.5*h4):h5<.5?top:skin;
   hDead=smoothstep(0.,.5,dead);if(dead>0.)hC=mix(hC,BLOODY,hDead*(pt>.5&&pt<1.5?.75:hh(sd+pt)*.65));                      // the dead are bloody, above all the chest
   float limp=smoothstep(0.,.35,dead),k=min(dead/.42,1.);k*=k;k-=step(.42,dead)*.07*abs(sin((dead-.42)*11.))*exp(-(dead-.42)*7.);
@@ -151,11 +153,12 @@ export function walkerMaterial(base, uniforms) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), own = { ...uniforms, ...paint() };
   mat.onBeforeCompile = (sh, r) => {
     base.onBeforeCompile(sh, r); Object.assign(sh.uniforms, own);
-    let v = put(sh.vertexShader, '#include <common>', '#include <common>\nvarying float vSeen;' + SEEN + VERT_PARS); v = put(v, '#include <color_vertex>', '#include <color_vertex>\nhorde();vColor.rgb*=hC;vSeen=mix(SEEN_AT(hP.xz),1.,hDead);'); v = put(v, '#include <beginnormal_vertex>', 'vec3 objectNormal=hN;');
+    let v = put(sh.vertexShader, '#include <common>', '#include <common>\nvarying float vSeen,vLive;' + SEEN + VERT_PARS); v = put(v, '#include <color_vertex>', '#include <color_vertex>\nhorde();vColor.rgb*=hC;vSeen=mix(SEEN_AT(hP.xz),1.,hDead);vLive=1.-hDead;'); v = put(v, '#include <beginnormal_vertex>', 'vec3 objectNormal=hN;');
     sh.vertexShader = put(v, '#include <project_vertex>', 'transformed=hP;vWP=hP;vWN=hN;\n#include <project_vertex>');
-    sh.fragmentShader = put(sh.fragmentShader, '#include <common>', '#include <common>\nvarying float vSeen;\n#define SEEN vSeen\n');       // the living sink into the dark where no light gives sight; the dead lie as they lay
-    // at night the sky gives a body almost nothing: what is left is an outline, and a little on heads and shoulders so that a mass still reads as many, until a lamp, a fire or the beam finds it
-    if (!DAY) sh.fragmentShader = put(put(sh.fragmentShader, '#include <common>', '#include <common>\nuniform float uSky;'), '#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat up=max(normalize(vWN).y,0.);up*=up*up;reflectedLight.directDiffuse*=uSky*(.9+.15*up);reflectedLight.indirectDiffuse*=uSky*(.45+9.*up);totalEmissiveRadiance+=vec3(.0075,.0115,.018)*up*(1.-vSeen)*(1.-uDay);');
+    sh.fragmentShader = put(sh.fragmentShader, '#include <common>', '#include <common>\nvarying float vSeen,vLive;\n#define SEEN vSeen\n');       // the living sink into the dark where no light gives sight; the dead lie as they lay
+    // at night the sky gives a body almost nothing, a trace more on heads and shoulders; it never shines by itself, not even a little (ART-241): where no light falls it may be lost in the dark
+    if (!DAY) sh.fragmentShader = put(put(sh.fragmentShader, '#include <common>', '#include <common>\nuniform float uSky;'), '#include <lights_fragment_end>', `#include <lights_fragment_end>\nfloat up=max(normalize(vWN).y,0.);up*=up*up;reflectedLight.directDiffuse*=uSky*(.9+.15*up);reflectedLight.indirectDiffuse*=uSky*(.45+1.4*up);`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n{vec3 got=reflectedLight.directDiffuse;reflectedLight.directDiffuse=mix(got,mix(vec3(dot(got,vec3(.25,.6,.15))),got,${HUE})*${GIVES},vLive*(1.-uDay));}`);       // after the lamps, which look.js adds behind the lights of three
   };
   mat.customProgramCacheKey = () => 'walker' + base.customProgramCacheKey(); return mat;
 }

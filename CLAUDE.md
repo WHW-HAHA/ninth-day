@@ -130,6 +130,7 @@
 ```
 node build.mjs                      # 打包全部页面
 node tools/lab-check.mjs            # 测试空间的操作测试
+node tools/teach-check.mjs          # 教学关的界面（pc,pad,phone,off,front；--shots 出图）
 node tools/call-check.mjs           # 战功呼叫、下车、开始页（--shots 出图，VER=v3 换文件名）
 node tools/release.mjs <提交> --try  # 试打正式版；去掉 --try 就是发布（只由主会话做）
 node tools/sim-test.mjs             # 游戏逻辑测试

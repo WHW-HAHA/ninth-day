@@ -2,8 +2,8 @@
 // --lab: puts the test ground of that commit into docs/test/ instead, so the user never tests somebody's half-finished files.
 // --out: puts it into that folder instead (inside .tmp/ only), for trying the release itself without touching docs/test or docs/game.
 // Always built from a commit, never from the working tree, so half-finished work cannot slip in. The portal (portal.html) and the works (forge.html) come from the same commit, built by that commit's own tools; a commit without them is released without them, and says so.
-// Everything is built and checked in a folder under .tmp/ first, and only then takes the place of the old one: a failure leaves the old one as it was. A page that does not start (the game by night or by day, the portal, the works) is not released. --try: build and test only.
-import { build } from 'esbuild'; import { execFile, execFileSync } from 'node:child_process'; import { mkdirSync, rmSync, cpSync, writeFileSync, existsSync, readFileSync, readdirSync, renameSync } from 'node:fs'; import { dirname, resolve, relative, isAbsolute } from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { promisify } from 'node:util'; import { launch } from './weapon-lib.mjs';
+// Everything is built and checked in a folder under .tmp/ first, and only then takes the place of the old one: a failure leaves the old one as it was. A page that does not start (the game by night or by day, each city that has a file of its own, the portal, the works) is not released. --try: build and test only.
+import { build } from 'esbuild'; import { execFile, execFileSync } from 'node:child_process'; import { mkdirSync, rmSync, cpSync, writeFileSync, existsSync, readFileSync, readdirSync, renameSync } from 'node:fs'; import { dirname, resolve, relative, isAbsolute } from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { promisify } from 'node:util'; import { launch } from './weapon-lib.mjs'; import { cityFile, cityPack, pageFits } from './city-pack.mjs';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))).replaceAll('\\', '/'), t0 = Date.now(), usage = 'node tools/release.mjs [commit] [--try] [--lab] [--out .tmp/<folder>]';
 const stop = (why, code = 1) => { console.log(why); process.exit(code); };
 const within = (a, b) => { const r = relative(a, b); return !r.startsWith('..') && !isAbsolute(r); };      // b is a, or inside it
@@ -31,10 +31,12 @@ if (existsSync(`${tree}/src/audio/stamp.js`)) {      // the recordings are a bui
   const want = /'(\w+)'/.exec(readFileSync(`${tree}/src/audio/stamp.js`, 'utf8'))?.[1], pack = `${stage}/assets/recordings.js`;
   if (!existsSync(pack) || !readFileSync(pack, 'utf8').slice(0, 400).includes(want)) { console.error('docs/play/assets/recordings.js is missing from the commit or does not belong to src/audio/stamp.js: git add -f it. Nothing was released.'); process.exit(1); }
 }
-const bundle = (a, b) => build({ entryPoints: [`${tree}/${a}`], bundle: true, minify: true, format: 'iife', outfile: `${stage}/${b}`, logLevel: 'error' }), why = e => `打包失败\n${String(e.stderr || e.message || e).slice(0, 2000)}`;
+const bundle = (a, b, more) => build({ entryPoints: [`${tree}/${a}`], bundle: true, minify: true, format: 'iife', outfile: `${stage}/${b}`, logLevel: 'error', ...more }), why = e => `打包失败\n${String(e.stderr || e.message || e).slice(0, 2000)}`;
+let cities = null;      // the files of the cities (C-178): made here from the commit's own numbers together with game.js, never the committed ones. A commit whose page does not ask for them (before C-178) has the cities inside game.js, as it was
 try {
-  await Promise.all([bundle('src/game/main.js', 'game.js'), bundle('src/net/client.js', 'net.js'), ...(lab ? [bundle('src/lab/lab.js', 'lab.js')] : [])]);
-  cpSync(`${play}/index.html`, `${stage}/index.html`);
+  if (/\bDATA = '[^']/.test(readFileSync(`${play}/index.html`, 'utf8'))) { cities = await cityPack(tree); cities.write(`${stage}/assets`); }
+  await Promise.all([bundle('src/game/main.js', 'game.js', cities?.split), ...(readFileSync(`${play}/index.html`, 'utf8').includes('src="net.js"') ? [bundle('src/net/client.js', 'net.js')] : []), ...(lab ? [bundle('src/lab/lab.js', 'lab.js', cities?.split)] : [])]);
+  cpSync(`${play}/index.html`, `${stage}/index.html`);      // net.js above: only for commits before C-168, whose page asks for it
   if (lab) { const page = readFileSync(`${stage}/index.html`, 'utf8'), tag = '<script src="game.js"></script>'; if (!page.includes(tag)) throw new Error('index.html: no game.js tag'); writeFileSync(`${stage}/lab.html`, page.replace(tag, '<script src="lab.js"></script>' + tag).replace(/<title>[^<]*<\/title>/, '<title>末街 · 测试空间</title>')); }
 } catch (e) { stop(`not released: ${why(e)}`); }
 // the portal and the works build in their own processes while the game is being checked
@@ -51,11 +53,11 @@ let bad = 0;
 const fail = (what, why) => { bad++; console.log('FAIL', what, why); };
 const url = f => pathToFileURL(`${stage}/${f}`).href, limit = (p, s) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(`${s} 秒还没起来`)), s * 1000); })]).finally(() => clearTimeout(t)); };
 const { browser, open } = await launch();
-const match = time => async () => {
-  const p = await limit(open(url('index.html'), `go=1&kind=anvil&seed=3&time=${time}`, { w: 1280, h: 720 }), 90);
+const match = (time, city = '') => async () => {
+  const p = await limit(open(url('index.html'), `go=1&kind=anvil&seed=3&time=${time}${city && '&city=' + city}`, { w: 1280, h: 720 }), 90);
   try {
-    const r = await p.evaluate(() => { __hold(true); for (let i = 0; i < 45; i++) __step(0.1, 20, false); __step(1 / 30, 2); const s = __sim().state; return { phase: s.phase, wave: s.wave, killed: Math.round(s.stats.killed), kind: s.players[__info().me].kind }; });
-    await p.screenshot({ path: `${work}/${time}.jpg`, type: 'jpeg', quality: 88 }); const good = !p.errors.length && r.killed > 100; if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', time, JSON.stringify(r), p.errors.slice(0, 2).join(' | ').slice(0, 300));
+    const r = await p.evaluate(() => { __hold(true); for (let i = 0; i < 45; i++) __step(0.1, 20, false); __step(1 / 30, 2); const s = __sim().state; return { city: __sim().city, phase: s.phase, wave: s.wave, killed: Math.round(s.stats.killed), kind: s.players[__info().me].kind }; });
+    await p.screenshot({ path: `${work}/${city || time}.jpg`, type: 'jpeg', quality: 88 }); const good = !p.errors.length && r.killed > 100 && (!city || r.city?.split('.')[0] === city); if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', city || time, JSON.stringify(r), p.errors.slice(0, 2).join(' | ').slice(0, 300));
   } finally { await p.context().close(); }
 };
 const site = ({ page: file, name }) => async () => {
@@ -76,7 +78,7 @@ const site = ({ page: file, name }) => async () => {
     if (errors.length) fail(name, errors.slice(0, 3).join(' | ').slice(0, 400)); else console.log('ok  ', file, `${links.length} 个链接${room}`);
   } finally { await ctx.close(); }
 };
-const jobs = [['night', match('night')], ['day', match('day')], ...pages.map(p => [p.page, site(p)])];
+const jobs = [['night', match('night')], ['day', match('day')], ...(cities?.names ?? []).map((c, i) => [c, match(i % 2 ? 'day' : 'night', c)]), ...pages.map(p => [p.page, site(p)])];
 try {      // two pages at a time, no more
   await Promise.all([0, 1].map(async () => { for (let j; (j = jobs.shift());) try { await j[1](); } catch (e) { fail(j[0], String(e.message ?? e).slice(0, 300)); } }));
 } finally { await browser.close(); }
@@ -86,6 +88,8 @@ for (const f of pages.flatMap(p => [...p.files, ...p.maybe]).filter(f => /\.(htm
   const text = readFileSync(`${stage}/${f}`, 'utf8'), refs = new Set([...text.matchAll(/["'`]((?:\.\/)?(?:[\w-]+\/)?[\w-]+\.html)(?=[?#"'`])/g), ...(f.endsWith('.html') ? text.matchAll(/(?:src|href)="([\w./-]+\.(?:js|css))"/g) : text.matchAll(/["'`](portal-[\w-]+\.js)["'`]/g))].map(m => m[1]));
   for (const r of refs) if (!existsSync(`${stage}/${r}`)) fail(f, `指向 ${r}，目标目录里没有`);
 }
+for (const why of await pageFits(tree, readFileSync(`${stage}/index.html`, 'utf8'), readFileSync(`${stage}/game.js`, 'utf8'))) fail('index.html', why);      // the pages are only opened from file://, where nobody misses the server
+for (const c of cities?.names ?? []) { const f = `${stage}/assets/${cityFile(c)}`; if (!existsSync(f) || !readFileSync(f, 'utf8').includes(cities.stamps[c]) || !readFileSync(`${stage}/game.js`, 'utf8').slice(0, 2000).includes(cities.stamps[c])) fail(cityFile(c), '城市文件不在，或者和 game.js 不是同一次打包'); }
 // ---------------------------------------------------------------- publish: the whole folder at once
 const files = readdirSync(stage, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).length, took = () => `${((Date.now() - t0) / 1000).toFixed(1)} 秒`;
 if (bad) stop(`not released（${home} 没有动）`); if (dry) stop(`${rev} would be fine（${listed.join('、')}，${files} 个文件，${took()}）`, 0);

@@ -3,9 +3,12 @@
 # 光只有两种：dusk 黄昏（乌云压城，一侧低角度的琥珀光）、night 断电的夜（近黑的青蓝，一盏琥珀街灯，车灯）。ART.md 第 11 节。
 # 所有主页模型用同一套光和镜头角度，摆在一起才像一家。要改光改这里的 LIGHT，不在模型文件里另打灯。
 # 输出两种：透明（只有模型和它落在地上的影子）、带背景（路面、装甲墙、云）。
-# 模型文件（同目录 <名字>.py）要有 build(k)；可选 META = {'scale': 整体缩放, 'like': 低面数素材编号, 'view': {...}, 'fine': {精细版比例参数，见 kit.FINE}}。
+# 模型文件（同目录 <名字>.py）要有 build(k)；可选 META = {'scale': 整体缩放, 'like': 低面数素材编号, 'view': {...}, 'fine': {精细版比例参数，见 kit.FINE}, 'rest': {部件名: 静止时转到的角度}}。
 # C-174（ART-280 到 282）：镜头 70 到 85 毫米，主炮和镜头方向至少差 35 度（az 不小于 40）；影子硬边；视图变换 Standard。
 # 黄昏的带背景图：太阳从画面右侧低角度擦过来；墙是米白、后倾 13.5 度、有压顶和栏杆；画面外右侧一座塔的硬边影子把墙切成亮暗两块，地面近处吃到同一道暖光。
+# C-185（ART-440、442）：布景整体绕车后面墙脚上的一点转开 WALL['turn'] 度（右边往远处退），镜头不再正对墙：横线有了透视，竖缝是斜的；墙在画面左侧断开，露出下宽上窄的梯形断面；
+# 压顶顺着墙面的坡收上去，不外挑；太阳角 0.5 度收到 0.1 度，塔影是硬边。车相对镜头和太阳都没动，所以车上的光不变。
+# 墙转向太阳以后吃的光是原来的 1.8 倍，固有色换成表里暗一档的米白（wallSun = armorPaleN），受光面的亮度和转之前一样，墙仍比车顶暗。
 # 天不露暖缝（暖缝贴着地平线，被墙挡住），只有硬边的大块乌云；天光降了四成饱和度，深灰在暖光里是偏暖的深灰。
 import importlib
 import json
@@ -25,11 +28,11 @@ import kit as K                                                                 
 
 VIEW = {'az': 44, 'el': 13, 'lens': 80, 'margin': 1.1, 'lift': 0}                          # 镜头：车头偏左多少度（主炮和镜头方向的夹角不小于它）、俯角、焦距、留边、画面往上抬多少
 SCENE = {'el': 8, 'lens': 75, 'margin': 1.7, 'lift': .11}                                  # 带背景时压低镜头；仍是长焦
-WALL = {'tilt': 13.5, 'h': 4.8, 'far': 16, 'shade': -1}                                  # 布景的墙：后倾几度、垂直高、离车多远、塔影的边在墙脚的哪里（画面右为正，米）
+WALL = {'tilt': 13.5, 'h': 4.8, 'far': 16, 'shade': -1, 'turn': 24, 'end': -9.5, 'deep': 3.0, 'lean': 36}      # 布景的墙：后倾几度、垂直高、离车多远、塔影的边在墙脚的哪里（画面右为正，米）；turn 墙相对镜头转开几度（20 到 30，ART-440）、end 墙在左边哪里断开露出断面、deep 墙顶多厚、lean 塔影的边在墙面上斜几度
 LIGHT = {
-    'dusk': {'sun': ('#ffd8ba', 4.5, 26, -74, .5), 'fill': ('#9194a8', 50, 9), 'rim': ('#afb6ca', 110, 4), 'sky': .85, 'seen': .62, 'sat': .6, 'glow': .5, 'expo': .55, 'head': 60},
-    'night': {'sun': ('#9fc0dc', .4, 42, -120, 1.0), 'fill': ('#3b5d80', 80, 9), 'rim': ('#7fa3c6', 380, 4), 'sky': .8, 'seen': 1.0, 'sat': 1, 'glow': 1.3, 'expo': .35, 'street': ('#ffcf9a', 760), 'head': 1000},
-}                                                                                           # sun：色, 强度, 高度角, 方位角（相对镜头，负 = 右）, 软硬（度，越小影子边越硬）；fill、rim：色, 瓦, 边长；sky 天光照在东西上的强度，seen 镜头直接看到的天有多亮，sat 天光的饱和度。夜的补光比 v3 低：v3 的 Khronos PBR Neutral 自带暗部收黑，换成 Standard 后靠压补光把明暗对回原样
+    'dusk': {'sun': ('#ffd8ba', 4.5, 26, -74, .1), 'fill': ('#9194a8', 50, 9), 'rim': ('#afb6ca', 110, 4), 'sky': .85, 'seen': .62, 'sat': .6, 'glow': .5, 'expo': .55, 'head': 60, 'wall': ('#f5f1ff', .30)},
+    'night': {'sun': ('#9fc0dc', .4, 42, -120, 1.0), 'fill': ('#3b5d80', 80, 9), 'rim': ('#7fa3c6', 380, 4), 'sky': .8, 'seen': 1.0, 'sat': 1, 'glow': 1.3, 'expo': .35, 'street': ('#ffcf9a', 760), 'head': 1000, 'wall': ('#9ecbff', .56)},
+}                                                                                           # sun：色, 强度, 高度角, 方位角（相对镜头，负 = 右）, 软硬（度，越小影子边越硬）；fill、rim：色, 瓦, 边长；wall：只照墙的补光（C-202，ART-650；太阳灯，正对墙面，灯光链接到墙板、墙身、压顶、隔离墩）色, 强度；sky 天光照在东西上的强度，seen 镜头直接看到的天有多亮，sat 天光的饱和度。夜的补光比 v3 低：v3 的 Khronos PBR Neutral 自带暗部收黑，换成 Standard 后靠压补光把明暗对回原样
 job = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
 S = bpy.context.scene
 
@@ -203,7 +206,7 @@ def light(name, cam, center, az):
 
 
 def floor(bg, cam, center, az, name='dusk'):
-    """透明：一块只接影子的地。带背景：路面、白线，后面一段后倾的装甲墙（压顶、栏杆）；黄昏时画面外右侧有一座塔，硬边的影子斜切过墙和远处的地面。"""
+    """透明：一块只接影子的地。带背景：路面、白线，后面一段后倾的装甲墙（压顶、栏杆），相对镜头转开 WALL['turn'] 度，左端露出梯形断面；黄昏时画面外右侧有一座塔，硬边的影子斜切过墙和远处的地面。"""
     for o in [o for o in bpy.data.objects if o.get('floor')]:
         bpy.data.objects.remove(o)
     before = set(bpy.data.objects)
@@ -220,38 +223,67 @@ def floor(bg, cam, center, az, name='dusk'):
         q.fine = {**kit.fine, 'bevel': 1}                                                  # 布景的倒角照写的宽度，不按车的精细参数收
         q.root = bpy.data.objects.new('set', None)
         stage.objects.link(q.root)
-        q.root.rotation_euler = (0, 0, az)
+        turn = math.radians(WALL['turn'])
+        piv = Vector((0, WALL['far'], 0))                                                  # 车正后方墙脚上的一点：布景绕它转，墙上的东西在画面里的左右位置不变
+        q.root.rotation_euler = (0, 0, az + turn)
+        q.root.location = Matrix.Rotation(az, 3, 'Z') @ piv - Matrix.Rotation(az + turn, 3, 'Z') @ piv
         q.part('wall')
-        # 布景坐标：x 画面右，y 上，z 朝镜头
-        L, H, th = 90, WALL['h'], math.tan(math.radians(WALL['tilt']))
+        # 布景坐标：x 沿墙往右，y 上，z 垂直墙面朝外
+        L, H, th, E, deep = 90, WALL['h'], math.tan(math.radians(WALL['tilt'])), WALL['end'], WALL['deep']
         z0 = -WALL['far']
         z1 = z0 - H * th                                                                   # 墙顶比墙脚靠后：后倾
-        cuts = [((x, 0, z0), (x, H, z1)) for x in range(-42, 46, 6)] + [((-L, H * t, z0 - H * t * th), (L, H * t, z0 - H * t * th)) for t in (.5,)]
-        ps = q.plate([(-L, 0, z0), (L, 0, z0), (L, H, z1), (-L, H, z1)], (0, -.4, -1.6), 'wall', .03, cuts, .07, 'greyDark', .25)
-        q.stripes(ps, (-9.6, 0, z0), (1, 0, 0), (0, H, z1 - z0), 8.2, 1.5, .9, 2, .5, 'orange')
-        # 压顶：比墙面挑出一点，看得见厚度；上面是走道和栏杆
-        q.box((0, H + .32, z1 - 1.25), (2 * L, .64, 3.1), 'wall', .03, name='cap')
-        q.box((0, H - .04, z1 - .02), (2 * L, .1, .5), 'greyDark', 0, name='cap.gap')
-        for x in range(-45, 46, 3):
-            q.pipe([(x, H + .64, z1 - .15), (x, H + 1.74, z1 - .15)], .045, 'gun', 0, 8, 'post')
-        for y in (1.2, 1.72):
-            q.pipe([(-L, H + y, z1 - .15), (L, H + y, z1 - .15)], .04, 'gun', 0, 8, 'rail')
+        wm = 'wallSun'                                                                     # 墙只用这一种固有色（ART-650）；背光和夜里不够亮的，靠下面那盏只照墙的补光
+        n0 = len(q.objs)
+        cuts = [((x, 0, z0), (x, H, z1)) for x in range(-42, 91, 6) if x > E + 1] + [((-L, H * t, z0 - H * t * th), (L, H * t, z0 - H * t * th)) for t in (.5,)]
+        ps = q.plate([(E, 0, z0), (L, 0, z0), (L, H, z1), (E, H, z1)], (0, -.4, -1.6), wm, .03, cuts, .07, 'greyDark', .25)
+        q.stripes(ps, (E - 1.1, 0, z0), (1, 0, 0), (0, H, z1 - z0), 8.2, 1.5, .9, 2, .5, 'orangeSun')
+        lit = q.objs[n0:]                                                                  # 只照墙的补光照这些：墙板和橙条、墙身、压顶、隔离墩
+        # 墙身是实心的梯形：前后两面都往里收，下宽上窄；左端一道略大一圈的端框，断面朝着镜头这一侧
+        back = z1 - deep - H * th
+        q.prism([(E, 0, z0 - .3), (E, H + .04, z1 - .3), (E, H + .04, z1 - deep), (E, 0, back)], (L - E, 0, 0), wm, .03, 'body')
+        lit.append(q.objs[-1])
+        q.prism([(E - .5, 0, z0 + .14), (E - .5, H + .69, z1 - .69 * th + .14), (E - .5, H + .69, z1 - deep - .1), (E - .5, 0, back - .24)], (.5, 0, 0), 'greyDark', .03, 'jamb')      # 端框用深灰：断面的梯形在暗天和亮墙之间都读得出，墙的左端也不会比车旁更亮
+        # 压顶：顺着墙面的坡接上去，和墙面齐平不外挑（ART-440），中间留一道 4 厘米的暗缝；上面是走道和栏杆
+        q.prism([(E, H + .05, z1 - .05 * th), (E, H + .69, z1 - .69 * th), (E, H + .69, z1 - deep), (E, H + .05, z1 - deep)], (L - E, 0, 0), wm, .03, 'cap')
+        lit.append(q.objs[-1])
+        for x in range(int(E) + 1, 46, 3):
+            q.pipe([(x, H + .69, z1 - .5), (x, H + 1.79, z1 - .5)], .045, 'gun', 0, 8, 'post')
+        for y in (1.25, 1.77):
+            q.pipe([(E + .2, H + y, z1 - .5), (L, H + y, z1 - .5)], .04, 'gun', 0, 8, 'rail')
+        n1 = len(q.objs)
         for x in range(2, 34, 7):                                                          # 隔离墩只放在塔影里：受光的墩会比车还亮，抢主角
-            q.box((x, .55, z0 + 1.6), (2.4, 1.1, .9), 'wall', .06)
-            q.wedge([(x + i * 1.25, y, z0 + 1.6 + j * d) for i in (-1, 1) for j in (-1, 1) for y, d in ((0, .75), (.35, .7), (.5, .45))], 'wall', .03)
+            q.box((x, .55, z0 + 1.6), (2.4, 1.1, .9), wm, .06)
+            q.wedge([(x + i * 1.25, y, z0 + 1.6 + j * d) for i in (-1, 1) for j in (-1, 1) for y, d in ((0, .75), (.35, .7), (.5, .45))], wm, .03)
+        lit += q.objs[n1:]
         q.part('road')
         flat = [K.Panel([Vector(p) for p in ((-70, 0, 40), (70, 0, 40), (70, 0, z0 + 3), (-70, 0, z0 + 3))], Vector((0, 1, 0)))]
         for x in (-60, -44, -28, -12, 4, 20, 36):
-            q.band(flat, (x, 0, -6.4), (1, 0, 0), (0, 0, -1), 8, .34)
+            q.band(flat, (x, 0, -6.4), (1, 0, 0), (0, 0, -1), 8, .34, 'line')
         if name == 'dusk':
-            # 画面外的塔：它的硬边影子从墙脚的 WALL['shade'] 处切上去（墙后倾，所以影子的边是斜的），右边是暗的。塔本身镜头看不见。
-            sun = Matrix.Rotation(-az, 3, 'Z') @ skyward                                   # 指向太阳的方向，换到布景坐标（x 右、y 上、z 朝镜头）
+            # 画面外的塔：它的硬边影子从墙脚的 WALL['shade'] 处切上去，右边是暗的。塔本身镜头看不见。
+            # 影子的边在墙面上斜 WALL['lean'] 度：墙后倾只给十几度，剩下的靠塔朝墙这一侧的边本身是斜的（a = 每升一米往左多少，由 lean 算出来）。
+            sun = Matrix.Rotation(-(az + turn), 3, 'Z') @ skyward                          # 指向太阳的方向，换到布景坐标（x 右、y 上、z 朝外）
             sx, sy, sz = sun.x, sun.z, -sun.y
-            k = 22 / math.hypot(sx, sz)                                                    # 塔脚离墙脚 22 米（沿光的方向）
-            tx, tz = WALL['shade'] + sx * k, z0 + sz * k
+            a = (th * sx / sz - math.tan(math.radians(WALL['lean']))) / (1 + sy * th / sz)
+            s0 = 22 / math.hypot(sx, sz)                                                   # 塔离墙脚 22 米（沿光的水平方向）
+            tx, tz, top = WALL['shade'] - a * s0 * sy + s0 * sx, z0 + s0 * sz, 46
             q.part('tower')
-            for o in (q.prism([(tx, 0, tz), (tx + 60, 0, tz), (tx + 60, 0, tz - 30), (tx, 0, tz - 30)], (0, 46, 0), 'greyDark', 0, 'tower'),):
-                o.visible_camera = False
+            o = q.wedge([(x, y, z) for y, x in ((0, tx), (top, tx + a * top)) for z in (tz, tz - 30)] + [(tx + 60, y, z) for y in (0, top) for z in (tz, tz - 30)], 'greyDark', 0, 'tower')
+            o.visible_camera = False
+        # C-202（ART-650）：一盏只照墙的补光（灯光链接：只照 lit 里的东西，也只有它们挡它），正对墙面，黄昏和夜各一个强度（LIGHT[…]['wall']）。不照车，不照路面。
+        # 背光的墙和夜里车后的墙回到 v5 的亮度（转开以前墙是正对镜头的），受光面只多一点。
+        col, power = LIGHT[name]['wall']
+        bpy.context.view_layer.update()
+        M = q.root.matrix_world
+        nrm = (M.to_3x3() @ K.P((0, th, 1))).normalized()
+        mid = M @ K.P((0, H / 2, z0))
+        f = lamp('SUN', 'wallfill', col, power, mid + nrm * 60, mid, 20)
+        for c in [c for c in bpy.data.collections if c.name.startswith('wallfill')]:
+            bpy.data.collections.remove(c)
+        grp = bpy.data.collections.new('wallfill')
+        for o in lit:
+            grp.objects.link(o)
+        f.light_linking.receiver_collection, f.light_linking.blocker_collection = grp, grp
     else:
         g.is_shadow_catcher = True
     for o in set(bpy.data.objects) - before:
@@ -364,6 +396,9 @@ S.collection.children.link(stage)
 t0 = time.time()
 mod.build(kit)
 kit.root.scale = (meta.get('scale', 1),) * 3
+for part, rot in meta.get('rest', {}).items():                                              # 静止时的姿势：部件名 → 转角（弧度，游戏坐标的 x、y、z 轴）。比轮廓时不摆：低面数模型是放平了烘的
+    if job['mode'] != 'check':
+        kit.parts[part][0].rotation_euler = (rot[0], -rot[2], rot[1])
 bpy.context.view_layer.update()
 log = {'mode': job['mode'], 'build_s': round(time.time() - t0, 1), 'tris': tris(), 'shots': []}
 W, H = job.get('size', [2400, 1350])

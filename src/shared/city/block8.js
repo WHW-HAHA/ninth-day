@@ -65,6 +65,7 @@ export function plan() {
     depot(1, -10.7, -92), depot(2, 92, 10.7), depot(3, 10.7, 91), depot(4, -104, -10.7),        // north, east, south, west: 75-115 m behind the gates of that side
     depot(5, -24, -26, { air: true, always: true, r: 10 }), depot(6, helipad.x, helipad.z, { air: true, r: 10 }),
   ];
+  const racks = [[1.7, -6.2], [-4.4, -1.2], [-5.1, 3], [1.4, -5.2], [5.1, -3], [7.4, -7.4], [7.4, -7.4]];       // where the rack of each stands, metres east and south of the middle: off the road, clear of the walls, out of the way of those who come (GD-210; tools/depot-check.mjs). For the picture only
   const { props, add } = propMaker(), R = rng(417);
   for (const [c, w] of RV) for (let z = -178, k = 0; z < 112; z += 27, k++) if (clearOf(z, RH, 3)) { const s = k % 2 ? 1 : -1; add('lamp', c + s * (w + 0.8), z, -s * Math.PI / 2, 1); }
   for (const [c, w] of RH) for (let x = -178, k = 0; x < 182; x += 27, k++) if (clearOf(x, RV, 3)) { const s = k % 2 ? 1 : -1; add('lamp', x, c + s * (w + 0.8), s > 0 ? Math.PI : 0, 1); }
@@ -87,7 +88,7 @@ export function plan() {
     },
   };
   return {
-    id: 'block8', name: { zh: '第八街区', en: 'BLOCK 8' }, RV, RH, CANAL, BRIDGES, GATES, MID, BLOCKED, BX, BZ, HOSPITAL, PARK, zones, zoneAt, CORE_ZONE: zones.findIndex(z => z.ring === 2), buildings, lots, helipad, park, depots, props, ground,
+    id: 'block8', name: { zh: '第八街区', en: 'BLOCK 8' }, RV, RH, CANAL, BRIDGES, GATES, MID, BLOCKED, BX, BZ, HOSPITAL, PARK, zones, zoneAt, CORE_ZONE: zones.findIndex(z => z.ring === 2), buildings, lots, helipad, park, depots, racks, props, ground,
     landmarks: [{ type: 'tower', kind: 'silent', x: TOWER.x, z: TOWER.z, r: TOWER.r }, ...BRIDGES.map(b => ({ type: 'bridge', kind: 'flat', ...b })), { type: 'helipad', ...helipad }], bounds: { x0: -EDGE, x1: EDGE, z0: -EDGE, z1: 144 },
   };
 }

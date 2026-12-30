@@ -31,9 +31,10 @@ export function puffs() {
 // SMOKE: r, g, b glow at birth, then lit by the street. DUST: albedo. BALL: fire that turns into smoke; r = share of its life it burns, g = albedo of the smoke, b = heat.
 // HEAL: three short upright strokes, the middle one taller, over a man who is being looked after (never lying still: a line of Tiansuan's does not move, ours do).
 // JET: earth thrown up, a streak from where it started to where its tip flies; r, g, b albedo. SHOCK: ring of dust or spray running out along the ground. EMPTY: the "out of ammunition" sign.
-// ROCKET: a rocket in flight, drawn along its path: nose, body, fins, a short flame at the tail. size at birth = length of the body, at death = half width over the fins; r, g, b = the band that says whose it is.
+// ROCKET, MISSILE, DART, BAZOOKA, BOMB: what flies and is seen flying, drawn along its path, one shape each (C-197): size at birth = length of the body, at death = its thickness, both in metres; r, g, b = the band that says whose it is.
+// The body is a round steel tube of middle grey, never darker than a lit road and never glowing, with a dull bone nose (the dart has none), at night at most 1.6 times as light as the body (ART-691); only the flame at the tail is bright, and a bomb has none. Seen from far it grows as a whole, so that it keeps its proportions.
 // What others blow up keeps off the player's own unit: the billows thin out round it on the screen (uMe). What is written with rank 3 is exempt; it is marked by a quarter added to the kind.
-export const FIRE = 0, SMOKE = 1, FLASH = 2, SPARK = 3, WAVE = 5, HEAD = 6, HEAL = 7, MOTE = 8, DUST = 9, SHOCK = 10, JET = 11, EMPTY = 12, BALL = 13, ROCKET = 14;
+export const FIRE = 0, SMOKE = 1, FLASH = 2, SPARK = 3, WAVE = 5, HEAD = 6, HEAL = 7, MOTE = 8, DUST = 9, SHOCK = 10, JET = 11, EMPTY = 12, BALL = 13, ROCKET = 14, MISSILE = 15, DART = 16, BAZOOKA = 17, BOMB = 18;
 // parts, trac, trail, cols: the limits of the skill. k: how much of an explosion is drawn. bits: flying debris at once (unit-fx.js draws it).
 const LIMIT = { high: { parts: 1500, trac: 256, trail: 600, cols: COLUMNS.high, k: 1, seg: 12, bits: 300 }, mid: { parts: 900, trac: 160, trail: 350, cols: COLUMNS.mid, k: 0.62, seg: 9, bits: 160 }, low: { parts: 400, trac: 96, trail: 160, cols: COLUMNS.low, k: 0.34, seg: 5, bits: 60 } };
 const WIND = [1.5, -0.7], WGL = 'vec2(1.5,-.7)';
@@ -54,8 +55,8 @@ export function createFx(scene, { dust = 1 } = {}) {
       if(T>.5&&T<1.5||T>8.5&&T<11.5||T>12.5){if(T<11.5||T>12.5&&T<13.5)p.xz+=${WGL}*t*u;p.y=max(p.y,.1);L=air(p)*.3183;L/=1.+.22*max(L.r,max(L.g,L.b));}
       if(T>4.5&&T<5.5||T>9.5&&T<10.5){s=mix(a2.x,a2.y,1.-pow(1.-u,2.5));vec2 k=position.xy*s;gl_Position=projectionMatrix*viewMatrix*vec4(p.x+k.x,a0.y,p.z+k.y,1.);return;}
       vec4 m=viewMatrix*vec4(p,1.);
-      if(T>13.5){vec3 w=v;w.y+=a2.w*t;w=normalize(w);float px=-m.z*uPx,B=max(a2.x,px*16.),W=max(a2.y,px*3.2),F=B*(.62+.16*sin(t*71.+sd*6.)),l0=B+F;vec4 a=viewMatrix*vec4(p-w*(B*.5+F),1.),b=viewMatrix*vec4(p+w*B*.5,1.);vec2 d=b.xy-a.xy;float l=length(d);d=l>.01?d/l:vec2(0.,1.);if(l<l0*.5)a.xy=b.xy-d*l0*.5;
-        m=mix(a,b,position.y*.5+.5);m.xy+=vec2(-d.y,d.x)*position.x*W;m.xyz+=normalize(-m.xyz)*3.;u=F/l0;gl_Position=projectionMatrix*m;return;}
+      if(T>13.5){float k=floor(T)-14.;vec3 w=v;w.y+=a2.w*t;w=normalize(w);float px=-m.z*uPx,z=max(1.,px*max(16./a2.x,3./a2.y)),B=a2.x*z,M=k<.5?1.75:k<1.5?2.8:1.3,F=B*(k<.5?.62:k<1.5?.55:k<3.5?.5:0.)*(1.+.22*sin(t*71.+sd*6.)),l0=B+F;vec4 a=viewMatrix*vec4(p-w*(B*.5+F),1.),b=viewMatrix*vec4(p+w*B*.5,1.);vec2 d=b.xy-a.xy;float l=length(d);d=l>.01?d/l:vec2(0.,1.);float lo=l0*(k>3.5?.95:.5);if(l<lo)a.xy=b.xy-d*lo;
+        m=mix(a,b,position.y*.5+.5);vec2 n=vec2(-d.y,d.x);m.xy+=n*position.x*M*a2.y*z*.5;m.xyz+=normalize(-m.xyz)*3.;u=F/l0;q.x*=M;uv2=vec2(dot(n,vec2(-.5,.866)),0.);gl_Position=projectionMatrix*m;return;}
       if(T>10.5&&T<11.5){vec4 b=viewMatrix*vec4(mix(a0.xyz,p,smoothstep(.15,1.,u)*.8),1.);vec2 d=m.xy-b.xy;float l=length(d);d=l>.05?d/l:vec2(0.,1.);float e=position.y*.5+.5,W=a2.x*mix(.45,1.,e)+a2.y*u*e;m=mix(b,m,e);m.xy+=d*position.y*W*.8+vec2(-d.y,d.x)*position.x*W;}
       else if(T>2.5&&T<3.5){vec3 w=v*exp(-drag*t);w.y+=a2.w*t;vec2 d=(viewMatrix*vec4(w,0.)).xy;float l=length(d);d=l>.001?d/l:vec2(0.,1.);float W=max(a2.x,-m.z*uPx*.9);m.xy+=d*position.y*(W+l*.022)+vec2(-d.y,d.x)*position.x*W;}
       else if(T>11.5&&T<12.5)m.xy+=position.xy*max(s,-m.z*uPx*11.);
@@ -65,11 +66,20 @@ export function createFx(scene, { dust = 1 } = {}) {
     fragmentShader: `varying vec2 q,uv2;varying vec3 c,L;varying float u,T;uniform sampler2D map;uniform vec3 uMe;
       vec3 heat(float t){vec3 k=mix(vec3(.11,.008,.0),vec3(1.7,.42,.06),smoothstep(0.,.5,t));return mix(k,vec3(2.1,.92,.2),smoothstep(.72,1.,t));}
       float lit(float d){return .52+.62*smoothstep(-.9,.9,q.y-q.x*.4)+.8*(d-.42);}
-      void rocket(){float y=q.y*.5+.5,X=abs(q.x),e=fwidth(q.x)*1.1;
-        if(y<u){float s=(u-y)/u,w=mix(.40,.04,s*s),k=smoothstep(w,w*.3,X)*(1.-s);gl_FragColor=vec4(mix(vec3(2.6,.62,.08),vec3(4.6,3.3,1.7),smoothstep(.75,.1,s)*smoothstep(w,0.,X))*k,k*${DAY ? '.6' : '.2'});return;}
-        float s=(y-u)/(1.-u),n=clamp((s-.70)/.30,0.,1.),h=.44*(1.-pow(n,1.7)),fin=mix(1.,.40,smoothstep(.0,.26,s)),H=max(h,s<.26?fin:0.),a=1.-smoothstep(H-e,H+e*.3,X);if(a<=.01){gl_FragColor=vec4(0.);return;}
-        float x=clamp(q.x/max(h,.05),-1.,1.),body=1.-smoothstep(h-e,h+e*.3,X),sh=.45+.75*sqrt(max(1.-x*x,0.))-.35*x,band=step(.52,s)*step(s,.63);vec3 al=mix(vec3(.05),mix(vec3(.062,.066,.062),vec3(.02),step(.70,s)),body);
-        vec3 k=al*(L*1.2+${NIGHT ? '.16' : '.6'})*sh+c*band*body*${NIGHT ? '.26' : '.8'}*sh+vec3(.085,.10,.12)*${NIGHT ? '1.' : '.4'}*body*smoothstep(-.35,-.85,x)*(1.-n*.6)+vec3(.7,.2,.03)*smoothstep(.07,0.,s)*step(X,.6);gl_FragColor=vec4(k*a,a);}
+      // q.x: from the axis outwards, in half thicknesses of the body; s: along it, 0 tail, 1 nose; h: half width of the body there; g: how far the fins reach
+      void rocket(){float y=clamp(q.y*.5+.5,0.,1.),X=abs(q.x),e=max(fwidth(q.x)*.8,1e-4),k=floor(T)-14.;
+        if(u>0.&&y<u){float s=(u-y)/u,w=mix(k<.5?.95:.8,.1,s*s),i=smoothstep(w,w*.3,X)*(1.-s);gl_FragColor=vec4(mix(vec3(2.6,.62,.08),vec3(4.6,3.3,1.7),smoothstep(.75,.1,s)*smoothstep(w,0.,X))*i,i*${DAY ? '.6' : '.2'});return;}
+        float s=(y-u)/(1.-u),es=max(fwidth(q.y)*.5/(1.-u),1e-4),h=1.,g=0.,b0=.50,b1=.64,o=k>.5&&k<3.5?.05:0.;
+        if(k<.5){h=(s<.05?.8:1.)*(1.-.50*pow(clamp((s-.80)/.20,0.,1.),2.6));g=s<.03?0.:s<.15?1.6:1.6-(s-.15)*9.;}
+        else if(k<1.5){h=1.-.7*pow(clamp((s-.80)/.20,0.,1.),2.);g=s<.12?1.5:s>.34?min(2.6,1.+(.62-s)*11.):0.;b0=.63;b1=.76;}
+        else if(k<2.5)h=1.-.92*pow(clamp((s-.68)/.32,0.,1.),1.4);
+        else if(k<3.5){h=s<.62?mix(.80,1.,smoothstep(.40,.52,s)):1.-.75*pow(clamp((s-.72)/.28,0.,1.),1.8);g=s<.14?1.15:0.;b0=.56;b1=.70;}
+        else{h=mix(.36,1.,smoothstep(.10,.44,s))*(1.-.62*pow(clamp((s-.78)/.22,0.,1.),2.2));g=s<.18?1.08:0.;}
+        float body=1.-smoothstep(h-e,h+e*.3,X),a=max(body,1.-smoothstep(g-e,g+e*.3,X))*smoothstep(0.,es*1.5,1.-s)*(u>0.?1.:smoothstep(0.,es*1.5,s));if(a<=.01){gl_FragColor=vec4(0.);return;}
+        float x=clamp(q.x/max(h,.05),-1.,1.),sh=.22+1.15*clamp(uv2.x*x*.70+.58*sqrt(max(1.-x*x,0.)),0.,1.),band=step(b0,s)*step(s,b1),nose=k>1.5&&k<2.5?0.:smoothstep(.86-es,.86+es,s),seam=1.-(k<.5||k>3.5?.75:.42)*(1.-smoothstep(.012,.012+es*1.6,abs(s-.845)))-(k<.5?.55*(1.-smoothstep(.008,.008+es*1.4,abs(s-.30))):0.);
+        float fin=(.60+.34*uv2.x*sign(q.x))*(k>3.5?mix(.45,1.,smoothstep(.55,.8,X)):1.);if(g>1.&&k<3.5)sh*=X<.16?1.3:.72;
+        vec3 al=mix(vec3(.150,.156,.155),${BONE}*${NIGHT ? '.30' : '.62'},nose)*seam*(s<.035&&u>0.?.25:1.)*(1.-.75*step(b0-o,s)*step(s,b1+o));
+        vec3 lit=mix(vec3(.105)*fin,al*sh,body)*(L*1.25+${NIGHT ? '.20' : '.6'})+c*band*body*${NIGHT ? '.42' : '1.'}*sh;if(u>0.)lit+=vec3(.7,.2,.03)*smoothstep(.07,0.,s)*step(X,.9);gl_FragColor=vec4(lit*a,a);}
       void paint(){float r=dot(q,q),f=max(1.-u,0.);
       if(T<.5){float d=texture2D(map,uv2).a,ht=clamp(d*1.5+f*.8-.62,0.,1.),a=smoothstep(u*.62,u*.62+.34,d)*smoothstep(0.,.3,f)*min(1.,u*14.+.2);gl_FragColor=vec4(heat(ht)*c*a,a*.45);return;}
       if(T<1.5){float d=texture2D(map,uv2).a,a=d*smoothstep(0.,.10,u)*f*sqrt(f);vec3 s=L*${DAY ? '.17' : '.085'}*lit(d);gl_FragColor=vec4((s+c*(1.-smoothstep(0.,.35,u)))*a,a*.9);return;}

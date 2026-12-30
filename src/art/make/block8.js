@@ -9,11 +9,12 @@ import { flat, flatTo, onWall, LAYER } from './style-marks.js';
 import { planCables } from './style-cables.js';
 
 const PI = Math.PI, SIDE = { N: '北', E: '东', S: '南', W: '西' };
-/** 这一套颜色（都在 tokens.js 的 block8、style 两组里）。day：白昼。 */
-export function palette(day) {
-  const t = n => C[n + (day ? 'D' : 'N')];
+/** 这一套颜色（都在 tokens.js 的 block8、style 两组里）。day：白昼。dusk：黄昏小样（C-169）：有带 K 的名字就用它，没有就用昼的值；day 仍是 false，规则和画法按夜。 */
+export function palette(day, dusk = false) {
+  const t = n => C[dusk && (n + 'K') in C ? n + 'K' : n + (day || dusk ? 'D' : 'N')];
   return { walls: [t('b8WallA'), t('b8WallA'), t('b8WallB'), t('b8WallC'), t('b8WallC'), t('b8WallD'), t('b8WallE')], hospital: t('b8Hospital'), plinthTop: t('b8PlinthTop'), rib: t('b8Rib'), band: t('b8Band'), cap: t('b8Cap'), capIn: t('b8CapIn'), deck: t('b8Deck'), piece: t('b8Piece'),
-    tower: t('b8Tower'), towerDark: t('b8TowerDark'), towerSteel: t('b8TowerSteel'), post: t('b8Post'), leaf: [t('b8Leaf'), t('b8Leaf2')], far: t('b8Far'), cars: [t('b8CarA'), t('b8CarB'), t('b8CarC')], crate: [t('b8Crate'), t('b8Crate2')], hood: C.hoodDark, brick: t('b8Brick'), beacon: C.beacon, bone: C.bone, boneDim: C.boneDim, day };
+    tower: t('b8Tower'), towerDark: t('b8TowerDark'), towerSteel: t('b8TowerSteel'), post: t('b8Post'), leaf: [t('b8Leaf'), t('b8Leaf2')], far: t('b8Far'), cars: [t('b8CarA'), t('b8CarB'), t('b8CarC')], crate: [t('b8Crate'), t('b8Crate2')], hood: C.hoodDark, brick: t('b8Brick'), beacon: C.beacon, bone: C.bone, boneDim: C.boneDim, day, dusk,
+    armor: C.b8ArmorK, armorTop: C.b8ArmorTopK, armorSeam: C.b8ArmorSeamK, pierInk: C.b8PierInkK, hazard: C.hazard };
 }
 
 /* ---------------- 楼 ---------------- */
@@ -50,6 +51,7 @@ export function spire(b, F, T, o = {}) {
     for (const s of [-1, 1]) { face(b, cls, shade(tw, 0.93), low.map(([r, y]) => [s * t, y, r]), [s, 0, 0]); face(b, cls, shade(tw, 0.93), up.map(([r, y]) => [s * t, y, r]), [s, 0, 0]); }
     face(b, cls, tw, [[-t, 2.4, R0], [t, 2.4, R0], [t, Y0, R0], [-t, Y0, R0]], [0, 0, 1]); face(b, cls, shade(tw, 1.08), [[-t, Y0, R0], [t, Y0, R0], [t, Y1, R1], [-t, Y1, R1]], [0, 0.3, 1]); face(b, cls, tw, [[-t, Y1, R1], [t, Y1, R1], [t, 30.5, R1], [-t, 30.5, R1]], [0, 0, 1]);
     for (let k = 0; k < 4; k++) { const y = 8.5 + k * 4.2, r = R0 - (y - Y0) * (R0 - R1) / (Y1 - Y0); face(b, cls, shade(dk, 0.8), [[-t - 0.02, y, r + 0.03], [t + 0.02, y, r + 0.03], [t + 0.02, y + 0.5, r - 0.14], [-t - 0.02, y + 0.5, r - 0.14]], [0, 0.3, 1]); }    // 扶壁上的横缝
+    if (F.dusk) for (const y of [13.5, 15.3]) { const at = (x, v) => [x, v, R0 - (v - Y0) * (R0 - R1) / (Y1 - Y0) + 0.06]; face(b, cls, F.hazard, [at(-t, y), at(t, y + 1.27), at(t, y + 2.47), at(-t, y + 1.2)], [0, 0.3, 1]); }    // 黄昏：每片扶壁朝外的斜面上一组双道橙条（1.2 + 0.6 + 1.2，和地面夹 60 度），夹在第二、三道横缝之间
     b.pop();
   }
   prism(b, cls, dk, oct(6.7), 22.2, 23.4, { top: shade(dk, 1.05) });                                   // 电缆出线的一圈
@@ -58,7 +60,7 @@ export function spire(b, F, T, o = {}) {
     b.push(0, y, 0, i * PI / 2); const P = (x, k, back) => [x, k * h, z0 + (z1 - z0) * k - (back ? th : 0)];
     face(b, cls, st, [P(-w, 0), P(w, 0), P(w, 1), P(-w, 1)], [0, 0, 1]); face(b, cls, shade(st, 0.7), [P(-w, 0, 1), P(w, 0, 1), P(w, 1, 1), P(-w, 1, 1)], [0, 0, -1]); face(b, cls, shade(st, 1.3), [P(-w, 1), P(w, 1), P(w, 1, 1), P(-w, 1, 1)], [0, 1, 0]);
     for (const s of [-1, 1]) face(b, cls, shade(st, 0.85), [P(s * w, 0), P(s * w, 1), P(s * w, 1, 1), P(s * w, 0, 1)], [s, 0, 0]);
-    for (let k = 0; k < slats; k++) { const a = 0.12 + k * 0.84 / slats, c = a + 0.42 / slats, e = w * 0.1, za = z0 + (z1 - z0) * a, zc = z0 + (z1 - z0) * c; face(b, cls, shade(tw, 0.9), [[-w + e, a * h, za + 0.05], [w - e, a * h, za + 0.05], [w - e, c * h, zc + 0.5], [-w + e, c * h, zc + 0.5]], [0, 0.4, 1]); face(b, cls, shade(st, 0.5), [[-w + e, c * h, zc + 0.5], [w - e, c * h, zc + 0.5], [w - e, c * h + 0.25, zc + 0.07], [-w + e, c * h + 0.25, zc + 0.07]], [0, 1, 0.2]); }
+    for (let k = 0; k < slats; k++) { const a = 0.12 + k * 0.84 / slats, c = a + 0.42 / slats, e = w * 0.1, za = z0 + (z1 - z0) * a, zc = z0 + (z1 - z0) * c; face(b, cls, F.dusk ? shade(st, 1.6) : shade(tw, 0.9), [[-w + e, a * h, za + 0.05], [w - e, a * h, za + 0.05], [w - e, c * h, zc + 0.5], [-w + e, c * h, zc + 0.5]], [0, 0.4, 1]); face(b, cls, shade(st, 0.5), [[-w + e, c * h, zc + 0.5], [w - e, c * h, zc + 0.5], [w - e, c * h + 0.25, zc + 0.07], [-w + e, c * h + 0.25, zc + 0.07]], [0, 1, 0.2]); }
     b.pop(); } };
   baffle(32.3, 4.7, 8.6, 6.0, 8.7, 1.2, 4);
   prism(b, cls, tw, rectPoly(5.4, 5.4), 32.3, 37.6, { poly1: rectPoly(4.6, 4.6), top: false }); prism(b, cls, dk, oct(3.9), 37.6, 38.5, { top: shade(dk, 0.9) });
@@ -123,13 +125,15 @@ export function block8City(b, L, P, F, R, zoneOf, o = {}) {
   { const { x, z, r } = L.helipad; b.add('ground', 'cyl', P.pad ?? (F.day ? '#8d8a80' : '#55585a'), x, 0.2, z, r * 2, 0.06, r * 2); }
   { let i = 0; for (const p of L.props) if (p.type === 'tree') { const k = i++ % 7; if (k === 0 || k === 3) tree(b, P, F, R, p.x, p.z, p.s ?? 1, k === 3); } }   // 七棵里留一棵枯树、一个树桩 n = tick('trees', n);
   for (const q of L.lots) for (let k = 0; k * 3 + 3 < q.x1 - q.x0; k++) if (R() < 0.8) cars.push({ x: q.x0 + 2 + k * 3, z: (q.z0 + q.z1) / 2 + (k % 2 ? 5 : -5), ry: k % 2 ? 0 : PI });
+  const parked = cars.length;
   for (let i = 0; i < 150 && cars.length < 100; i++) { const v = R() < 0.5, [c, w] = R.pick(v ? RV : RH), t = R.range(-176, v ? 106 : 176), o = R.pick([-1, 1]) * (w - 1.2); if (nearRoad(t, v ? RH : RV, 7) || GATES.some(g => Math.hypot((v ? c : t) - g.x, (v ? t : c) - g.z) < 34)) continue; const x = v ? c + o : t, z = v ? t : c + o; if (Math.hypot(x - T.x, z - T.z) < 30 || cars.some(q => Math.hypot(q.x - x, q.z - z) < 6)) continue; cars.push({ x, z, ry: (v ? 0 : PI / 2) + R.range(-.1, .1) }); }
+  for (const q of cars.slice(parked)) for (const d of L.depots) { const dx = q.x - d.x, dz = q.z - d.z; if (d.air || Math.hypot(dx, dz) > 11) continue; if (Math.abs(Math.sin(q.ry)) > 0.7) q.x = d.x + Math.sign(dx) * Math.sqrt(121 - dz * dz); else q.z = d.z + Math.sign(dz) * Math.sqrt(121 - dx * dx); }       // 路边的车不压补给点的线，沿着路挪开（ART-486）
   // 街区外：越过防线就是黑的方块，只有顶和四面；留出通向关口的路
   const up3 = v => Math.ceil(v / 3) * 3, dn3 = v => Math.floor(v / 3) * 3, cols = [[-400, -330], [-320, -270], [-260, -211], ...BX.map(([a, c]) => [a + 5, c - 5]), [211, 260], [270, 320], [330, 400]], rows = [[-400, -340], [-330, -275], [-265, -211], ...BZ.slice(0, 4).map(([a, c]) => [a + 5, c - 5]), [84, 111], [152, 205], [215, 270], [280, 340]];
   for (const [x0, x1] of cols) for (const [z0, z1] of rows) {
     if (x0 > -EDGE - 1 && x1 < EDGE + 1 && z0 > -EDGE - 1 && z1 < 116) continue; const side = Math.abs((x0 + x1) / 2) > EDGE && z0 > -200 && z0 < 116;
     for (let x = up3(x0); x < x1 - 9;) { let w = 12 + Math.floor(R() * 6) * 3; if (x1 - x - w < 12) w = dn3(x1) - x; const cut = z1 - z0 > 42 && R() < 0.7 ? up3(z0 + (z1 - z0) * R.range(0.35, 0.65)) : 0;
-      for (const [a, c] of cut ? [[up3(z0), cut - 3], [cut + 3, dn3(z1)]] : [[up3(z0), dn3(z1)]]) if (R() < 0.9) { const back = Math.floor(R() * 3) * 3, floors = F.day ? 1 + (R() < 0.3) : z0 > 140 ? 1 + Math.floor(R() * 2) : side ? 1 + Math.floor(R() * 3) : 2 + Math.floor(R() * R() * 7), a2 = a + (R() < 0.5 ? back : 0); if (w >= 6 && c - a2 >= 6) { if (o.gone?.(x, c)) continue; o.outside?.push({ x0: x, x1: x + w, z0: a2, z1: c }); prism(b, 'far', shade(F.far, 0.8 + R() * 0.4), [[x, a2], [x + w, a2], [x + w, c], [x, c]], 0, floors * 3.2, { top: shade(F.far, 0.7) }); if (F.day) prints.push([x, x + w, a2, c]); } }
+      for (const [a, c] of cut ? [[up3(z0), cut - 3], [cut + 3, dn3(z1)]] : [[up3(z0), dn3(z1)]]) if (R() < 0.9) { const back = Math.floor(R() * 3) * 3, floors = F.day ? 1 + (R() < 0.3) : z0 > 140 ? 1 + Math.floor(R() * 2) : side ? 1 + Math.floor(R() * 3) : 2 + Math.floor(R() * R() * 7), a2 = a + (R() < 0.5 ? back : 0); if (w >= 6 && c - a2 >= 6) { if (o.gone?.(x, c, w, a2)) continue; o.outside?.push({ x0: x, x1: x + w, z0: a2, z1: c }); prism(b, 'far', shade(F.far, 0.8 + R() * 0.4), [[x, a2], [x + w, a2], [x + w, c], [x, c]], 0, floors * 3.2, { top: shade(F.far, 0.7) }); if (F.day) prints.push([x, x + w, a2, c]); } }
       x += w + (R() < 0.35 ? 6 : 3); } }
   n = tick('far', n);
   const tower = spire(b, F, T, o); n = tick('tower', n);
@@ -174,4 +178,73 @@ export function block8Cables(L, city, relayY = 5.3) {
   const plan = planCables({ tower: city.cable, hubs: city.hubs, relays: L.zones.map(z => ({ x: z.relay[0] + 0.95, y: relayY, z: z.relay[1] - 0.05, zone: z.id })), anchors, maxSpan: 34, blocked, weight });
   for (const s of plan.spans) if (s.a[0] === city.cable.x && s.a[2] === city.cable.z) { const dx = s.b[0] - s.a[0], dz = s.b[2] - s.a[2], l = Math.hypot(dx, dz); s.a = [s.a[0] + dx / l * city.cable.r, s.a[1], s.a[2] + dz / l * city.cable.r]; }
   return plan;
+}
+
+/* ---------------- 装甲墙和闸墩（黄昏小样，C-169；尺寸出自 docs/for-review/findings/2026-12-29-art-block8-v1.md 第五节） ---------------- */
+// 对局镜头朝北俯视：只看得见朝南的面和顶面，所以朝北的面一律不做；「斜」做在轮廓上（墩和扶垛四面往里收，墙的断头也收）。
+const LEAN = Math.tan(25 * PI / 180), SLASH = 1 / Math.tan(60 * PI / 180);
+/** 把凸多边形 poly（[[u, v], ...]）切到 A*u + B*v <= C 的一侧。 */
+const clip = (poly, A, B, C0) => { const out = []; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], dp = A * p[0] + B * p[1] - C0, dq = A * q[0] + B * q[1] - C0; if (dp <= 0) out.push(p); if (dp * dq < 0) { const t = dp / (dp - dq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return out; };
+/** 一道斜条：面上的坐标 u（沿墙）、v（从脚往上）。从 (u, v0) 起宽 w，升到 v1，一路往右斜（从朝南那面看是左下到右上，和地面夹 60 度）。at(u, v)：面上一点的世界坐标（已经抬离面一点）。cut：把条切在面里的几条边 [A, B, C]。 */
+function slash(b, col, at, hint, u, w, v0, v1, cut = []) { let poly = [[u + v0 * SLASH, v0], [u + w + v0 * SLASH, v0], [u + w + v1 * SLASH, v1], [u + v1 * SLASH, v1]]; for (const [A, B, C0] of cut) poly = clip(poly, A, B, C0); if (poly.length >= 3) face(b, 'wall', col, poly.map(([p, q]) => at(p, q)), hint); }
+/**
+ * 一段斜装甲墙，沿 x 从 x0 到 x1；zn 是朝北那一面（竖直，不做）。高 5 米，墙顶走道 0.9 米，朝南的一面往后倒 25 度，墙脚宽约 3.2 米。
+ * o.open0 / open1：这一头是断头（路从这里过），也往里收。每 12 米一个四面收的扶垛，比墙高一点；每 o.every 跨（默认 3，就是 36 米）一组双道工业橙斜条（1.2 + 0.6 + 1.2），从墙脚刷到墙顶、翻过走道。o.h：墙高，默认 5 米。
+ */
+export function armorWall(b, F, x0, x1, zn, o = {}) {
+  const h = o.h ?? 5, top = 0.9, run = h * LEAN, zt = zn + top, zf = zt + run, e0 = o.open0 ? run : 0, e1 = o.open1 ? run : 0, sl = Math.hypot(h, run), ny = run / sl, nz = h / sl;
+  for (let i = 0, n = Math.max(1, Math.ceil((x1 - x0) / 48)); i < n; i++) {      // 一面最长 48 米：横跨半张图的三角形在 strips.js 里要单独一次绘制
+    const a = x0 + (x1 - x0) * i / n, c = x0 + (x1 - x0) * (i + 1) / n, a1 = i ? a : a + e0, c1 = i < n - 1 ? c : c - e1;
+    face(b, 'wall', F.armor, [[a, 0, zf], [c, 0, zf], [c1, h, zt], [a1, h, zt]], [0, ny, nz]);
+    face(b, 'wall', F.armorTop, [[a1, h, zt], [c1, h, zt], [c1, h, zn], [a1, h, zn]], [0, 1, 0]);
+  }
+  if (o.open0) face(b, 'wall', F.armor, [[x0, 0, zn], [x0, 0, zf], [x0 + e0, h, zt], [x0 + e0, h, zn]], [-1, 0.4, 0]);
+  if (o.open1) face(b, 'wall', F.armor, [[x1, 0, zf], [x1, 0, zn], [x1 - e1, h, zn], [x1 - e1, h, zt]], [1, 0.4, 0]);
+  const every = o.every ?? 3, hb = h + 0.7, zb = zf + 0.9 * h / 5, zc = zt + 0.45, onSlope = (u, v) => [u, v * nz + ny * 0.05, zf - v * ny + nz * 0.05], onTop = (u, v) => [u, h + 0.05, zt - (v - sl)];
+  let bay = 0; for (let c = x0 + (o.first ?? 6); c < x1 - 3; c += 12, bay++) {
+    face(b, 'wall', F.armor, [[c - 1.5, 0, zb], [c + 1.5, 0, zb], [c + 0.75, hb, zc], [c - 0.75, hb, zc]], [0, 0.3, 1]);
+    face(b, 'wall', F.armor, [[c - 1.5, 0, zn], [c - 1.5, 0, zb], [c - 0.75, hb, zc], [c - 0.75, hb, zn]], [-1, 0.2, 0]); face(b, 'wall', F.armor, [[c + 1.5, 0, zb], [c + 1.5, 0, zn], [c + 0.75, hb, zn], [c + 0.75, hb, zc]], [1, 0.2, 0]);
+    face(b, 'wall', F.armorTop, [[c - 0.75, hb, zc], [c + 0.75, hb, zc], [c + 0.75, hb, zn], [c - 0.75, hb, zn]], [0, 1, 0]);
+    if (bay % every === (o.phase ?? 0) % every && c + 10.5 < x1 - e1) for (const u of [c + 2, c + 3.8]) { slash(b, F.hazard, onSlope, [0, ny, nz], u, 1.2, 0, sl); slash(b, F.hazard, onTop, [0, 1, 0], u, 1.2, sl, sl + top); }
+  }
+}
+/**
+ * 闸墩：四面往里收的台体。底 6.0 × 4.2，顶 3.0 × 1.8，高 6.5 米（o.s 整体缩放，比例不变）。(x, z)：底的中心。朝南的面是顶比底 1 比 2 的梯形，六成高处一道横缝。
+ * o.stripes：朝南的面刷双道橙条（0.9 + 0.45 + 0.9），只给西边那个墩。返回朝南那个面的数据，给编号用：{ at(u, v), up, n, len }。
+ */
+export function gatePier(b, F, x, z, o = {}) {
+  const s = o.s ?? 1, W = 6 * s, D = 4.2 * s, w = 3 * s, d = 1.8 * s, h = 6.5 * s, back = (D - d) / 2, fl = Math.hypot(h, back), ny = back / fl, nz = h / fl, k = (W - w) / 2 / fl, edges = [[1, k, W / 2], [-1, k, W / 2]];
+  prism(b, 'wall', F.armor, rectPoly(W, D, 0, x, z), 0, h, { poly1: rectPoly(w, d, 0, x, z), top: F.armorTop, skip: i => i === 0 });
+  const at = (u, v, lift = 0.05) => [x + u, v * nz + ny * lift, z + D / 2 - v * ny + nz * lift], hint = [0, ny, nz];
+  face(b, 'wall', F.armorSeam, clipAll([[-W, fl * 0.6], [W, fl * 0.6], [W, fl * 0.6 + 0.15 * s], [-W, fl * 0.6 + 0.15 * s]], edges).map(([p, q]) => at(p, q, 0.03)), hint);
+  if (o.stripes) for (const u of [-W / 2 + 0.55 * s, -W / 2 + 1.9 * s]) slash(b, F.hazard, at, hint, u, 0.9 * s, 0, fl, edges);
+  return { at, up: [0, nz, -ny], n: hint, len: fl };
+}
+const clipAll = (poly, cut) => { for (const [A, B, C0] of cut) poly = clip(poly, A, B, C0); return poly; };
+/**
+ * 四面的装甲墙和十个闸的闸墩（C-183；北面那一段是 C-169 的小样）。墙立在街区边缘外 15 米：北、东、西在最外一排楼的外面，南面在运河南岸的桥头（z 从 CANAL[1] + 6 起）。
+ * 那里除了通向关口的路以外没有人能走：按 L.grid.walk 一格一格查，可走的格子留出来，墙和墩一格也不占（返回的 prints 是占地，tools 里查过）。
+ * 北、东、西高 5 米，朝里的一面是斜的；北墙每 36 米一组橙条（C-169 评审过的样子，不动），另外三面每 24 米一组（闸口图里只看得见两三组，36 米时橙色到不了 0.3%）；南墙在小队和镜头之间，高 2.8 米（扶垛 3.5，闸墩 3.25），斜面朝外，也就是朝镜头。东西墙到运河北岸为止，断头往里收；运河从墙的缺口流出去。
+ * 路从墙里穿过的每一处两侧各一个闸墩，都朝南（镜头看得见的那一面）：一个刷双道橙条，一个写闸号。返回 { piers: [{ x, z, gate, s, face? }]（face：写号的那一面，gatePier 的返回值）, prints: [[x0, x1, z0, z1]], tris }。
+ */
+export function armorRing(b, L, F) {
+  const n0 = count(b), E = L.EDGE + 15, ZS = L.CANAL[1] + 6, CELL = L.size / L.grid.n, G = Math.ceil((E + 1) / CELL) * CELL, ZN = Math.floor(L.CANAL[0] / CELL) * CELL, piers = [], prints = [];
+  // 每一面：to(u, w) 把「沿墙 u、从墙的外皮往斜面那边 w」换成世界坐标；ry 是 Builder 里同一个变换的转角
+  const SIDES = [
+    { side: 'N', u0: -G, u1: G, h: 5, s: 1, o: [0, -E], ry: 0, to: (u, w) => [u, -E + w] },
+    { side: 'S', u0: -G, u1: G, h: 2.8, s: 0.5, every: 2, o: [0, ZS], ry: 0, to: (u, w) => [u, ZS + w] },
+    { side: 'E', u0: -G, u1: ZN, h: 5, s: 1, every: 2, o: [E, 0], ry: -PI / 2, to: (u, w) => [E - w, u], end1: true },
+    { side: 'W', u0: -ZN, u1: G, h: 5, s: 1, every: 2, o: [-E, 0], ry: PI / 2, to: (u, w) => [-E + w, -u], end0: true },
+  ];
+  for (const S of SIDES) {
+    const ns = S.ry === 0, deep = 0.9 + S.h * LEAN + 0.9 * S.h / 5, walk = u => [0.5, deep - 0.1].some(w => L.grid.walk[L.cellOf(...S.to(u, w))]), runs = [], along = (ns ? 3.6 : 2.7) * S.s, in_ = (ns ? 2.0 : 2.9) * S.s;
+    let a = null; for (let u = S.u0; u <= S.u1; u += CELL) { const solid = u < S.u1 && !walk(u + CELL / 2); if (solid && a === null) a = u; if (!solid && a !== null) { runs.push([a, u]); a = null; } }
+    for (const [i, [ua, ub]] of runs.entries()) {
+      const gate0 = i > 0, gate1 = i < runs.length - 1, pier = (u, stripes) => { const [x, z] = S.to(u, in_), [gx, gz] = S.to(stripes ? ub + (runs[i + 1][0] - ub) / 2 : ua - (ua - runs[i - 1][1]) / 2, 0), gate = L.GATES.filter(g => g.side === S.side).sort((p, q) => Math.hypot(p.x - gx, p.z - gz) - Math.hypot(q.x - gx, q.z - gz))[0], face = gatePier(b, F, x, z, { s: S.s, stripes }); piers.push({ x, z, gate, s: S.s, face: stripes ? null : face }); prints.push([x - 3 * S.s, x + 3 * S.s, z - 2.1 * S.s, z + 2.1 * S.s]); };
+      if (gate0) pier(ua + along, false); if (gate1) pier(ub - along, true);
+      const w0 = gate0 ? ua + along : ua + (S.end0 ? 0.6 : 0), w1 = gate1 ? ub - along : ub - (S.end1 ? 0.6 : 0), [p, q] = [S.to(w0, 0), S.to(w1, deep)]; prints.push([Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1])]);
+      b.push(S.o[0], 0, S.o[1], S.ry); armorWall(b, F, w0, w1, 0, { h: S.h, every: S.every, open0: !gate0 && !!S.end0, open1: !gate1 && !!S.end1, first: gate0 ? 9.4 : 6, phase: gate0 ? 0 : 1 }); b.pop();
+    }
+  }
+  return { piers, prints, tris: count(b) - n0 };
 }

@@ -2,13 +2,13 @@
 // 每一档在同一页里依次试：丢了又还、切到后台时丢、一分钟内连丢两次、丢了不还（等 8 秒出说明页，迟到也能接回，按钮重新载入）。night 还试显卡进程崩溃；net 起一个本机服务器试联机。
 // pages 只拍图：每一种页面中英文各一张，平板大小（C-149）。
 // 图放 docs/play/draft/c122/，OUT=c149 换文件夹，VER=v2 换文件名。PAGE=网址 用已经打好的页面。WEBKIT=1：换成 Safari 内核（PLAYWRIGHT_BROWSERS_PATH=E:/last-street/.tmp/pw）。「后台」是改 document.hidden 假装的，不是真的 iPad。
-import { pack, launch } from './weapon-lib.mjs'; import { build } from 'esbuild'; import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+import { pack, launch } from './weapon-lib.mjs'; import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const ROOT = 'E:/last-street', OUT = `${ROOT}/docs/play/draft/${process.env.OUT ?? 'c122'}`, VER = process.env.VER ?? 'v1', WEBKIT = process.env.WEBKIT === '1', only = process.argv[2]; mkdirSync(OUT, { recursive: true });
 let bad = 0; const ok = (what, yes, note = '') => { if (!yes) bad++; console.log(yes ? '  ok  ' : '  FAIL', what, note); }, wait = ms => new Promise(r => setTimeout(r, ms));
-const url = process.env.PAGE || await pack('gl-lost'), dir = fileURLToPath(url.replace(/index\.html$/, '')); await build({ entryPoints: [`${ROOT}/src/net/client.js`], bundle: true, format: 'iife', outfile: `${dir}net.js`, logLevel: 'error' });
+const url = process.env.PAGE || await pack('gl-lost'), dir = fileURLToPath(url.replace(/index\.html$/, ''));
 let browser, open; if (!WEBKIT) ({ browser, open } = await launch()); else {
   const { webkit } = createRequire('C:/Users/user1/Desktop/Project/Visit China/mini-shanghai/package.json')('@playwright/test'); browser = await webkit.launch();
-  open = async (u, q, { w = 1280, h = 800, touch = false } = {}) => { const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale: 'zh-CN' }), p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text().slice(0, 300)); }); await p.goto(`${u}?${q}`); await p.waitForFunction(() => window.__ready, null, { timeout: 200000 }); return p; };
+  open = async (u, q, { w = 1280, h = 800, touch = false } = {}) => { const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale: 'zh-CN' }), p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text().slice(0, 300)); }); await p.goto(`${u}?${q}&teach=0`); await p.waitForFunction(() => window.__ready, null, { timeout: 200000 }); return p; };
 }
 /** What three.js says while it throws away handles of the old card: harmless. */
 const real = p => [...new Set(p.errors.filter(e => !/does not belong to this context|CONTEXT_LOST|Context Lost|context lost|ERR_FILE|Failed to load resource/i.test(e)))];

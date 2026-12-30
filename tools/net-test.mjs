@@ -15,11 +15,11 @@ import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { createSim, buildFlow, Hunt, blockWhy, innerDown, landing, SeaFlow, seaMap } from '../src/sim/index.js';
 import { layout as L, layoutOf } from '../src/shared/layout.js';
-import { HORDE, KINDS, PLAYERS, CAPS, MERIT, FOES, LINES } from '../src/shared/constants.js';
+import { HORDE, KINDS, PLAYERS, CAPS, MERIT, FOES, LINES, SPAWN } from '../src/shared/constants.js';
 import * as P from '../src/net/protocol.js';
 import { PRIORS } from '../src/net/priors.js';
 import { Sight } from '../src/shared/sight.js';
-import { Room, GRACE, IDLE, YIELD, HOLD, EVICT, pickRoom } from '../src/net/room.js';
+import { Room, GRACE, IDLE, EARLY, YIELD, HOLD, EVICT, pickRoom } from '../src/net/room.js';
 import { connect, lasting } from '../src/net/client.js';
 import { serve } from '../server/node.mjs';
 import { compare } from './net-compare.mjs';
@@ -197,7 +197,7 @@ await test('a full room: a kept seat is nobody else\'s, its owner comes back to 
 });
 await test('45 seconds without a sign of life: the computer plays the seat, the connection stays; the first key gives it back with name, merit and unit', () => {
   const room = new Room({ seed: 6, auto: false }), a = fake(room, { name: 'Ann', arsenal: 'ru' }), b = fake(room, { name: 'Bo' }), s = room.sim.state, p = s.players[a.slot], still = { ax: 20, az: -30 }, busy = k => b.say({ mx: k % 2 }), safe = () => { for (const q of [p, s.players[b.slot]]) { q.hp = q.maxHp; } };
-  room.sim.debug.refit(p, 'mule'); p.merit = 900; a.cmd = still; a.say(still); run(room, IDLE, k => { safe(); a.say(still); busy(k); }); assert(!p.bot, 'up to 45 seconds it is his'); assert.equal(room.report().away, 0);
+  Object.assign(s, { phase: 'wave', wave: 1, phaseT: 0, phaseLen: 1e6 }); room.sim.debug.refit(p, 'mule'); p.merit = 900; a.cmd = still; a.say(still); run(room, IDLE, k => { safe(); a.say(still); busy(k); }); assert(!p.bot, 'up to 45 seconds it is his'); assert.equal(room.report().away, 0);
   run(room, 2, k => { safe(); a.say(still); busy(k); }); assert(p.bot, 'the same command over and over is no sign of life'); assert(a.open); assert.equal(room.report().away, 1); assert.equal(room.humans, 2); assert.equal(room.taken, 2); assert(!s.players[b.slot].bot, 'the other one plays on');
   assert.deepEqual([p.name, p.arsenal, p.kind], ['Ann', 'ru', 'mule']); assert.deepEqual([b.state.players[a.slot].name, b.state.players[a.slot].bot, b.state.players[a.slot].arsenal], ['Ann', true, 'ru']); const x = p.x, z = p.z, snaps = a.snaps;
   let far = 0; run(room, 100, k => { safe(); a.say({ ...still, ax: 20 + k, az: k % 9 }); busy(k); a.cmd = { ...still, ax: 20 + k, az: k % 9 }; far = Math.max(far, Math.hypot(p.x - x, p.z - z)); }); assert(p.bot, 'the camera goes after the computer, and the point under the mouse with it'); assert.equal(a.snaps, snaps + 100, 'and he still sees it all'); assert(far > 1, 'the computer does play');
@@ -206,6 +206,14 @@ await test('45 seconds without a sign of life: the computer plays the seat, the 
   const wait = (first, then) => { const room = new Room({ seed: 6, auto: false, idle: 20 }), c = fake(room, { ack: false }), q = room.sim.state.players[c.slot]; run(room, 25, () => c.say(first)); assert(q.bot); c.say(then); return !q.bot; };
   for (const t of [{ mx: 1 }, { mz: -0.5 }, { run: true }, { manual: true }, { hold: true }, { ability: true }, { ping: 1 }, { pick: 1 }, { kind: 'owl' }, { fort: 'seal' }, { support: { kind: 'jets', x: 0, z: 0, dir: 0 } }, { ax: 9, wide: true }]) assert(wait({}, t), JSON.stringify(t)); assert(wait({ wide: true }, { wide: true, ax: 5 }), 'the right stick'); assert(!wait({ ax: 5 }, { ax: 60 })); assert(!wait({ hold: true, ax: 5 }, { hold: true, ax: 5 }));
   { const room = new Room({ seed: 6, auto: false, idle: 20 }), c = fake(room, { ack: false }), d = fake(room, { ack: false }), P30 = room.sim.state.players; run(room, 60, k => { c.say({ ax: 30 + (k % 2) * 2 }); d.say({ ax: 30 }); if (k % 15 === 0) d.touch(); }); assert(P30[c.slot].bot, 'a camera that moves'); assert(!P30[d.slot].bot, 'a page that says somebody moves the mouse'); c.touch(); assert(!P30[c.slot].bot, 'and that gives the seat back too'); }
+});
+await test('the muster: twenty seconds without a sign of life are enough, counted from the start of the match; whoever moves has his squad back where it is, and nobody starts in the middle twice (GD-110, GD-111)', () => {
+  const room = new Room({ seed: 6, auto: false, restart: 300 }), a = fake(room, { name: 'Ann' }), b = fake(room, { name: 'Bo' }), S = () => room.sim.state, me = () => S().players[a.slot], T = L.TOWER, far = p => Math.hypot(p.x - T.x, p.z - T.z), busy = k => b.say({ mx: k % 2 }); assert(Math.abs(far(me()) - SPAWN.ring) < 6);
+  run(room, EARLY, busy); assert(!me().bot); run(room, 2, busy); assert(me().bot); assert(!S().players[b.slot].bot); run(room, 60, busy); let at = [me().x, me().z]; assert(far(me()) > SPAWN.ring + 20, 'on its way to the gate'); a.say({ mx: 1 }); assert(!me().bot); assert.deepEqual([me().x, me().z], at);
+  a.drop(); assert(me().bot); const c = fake(room, { name: 'Ann', token: a.token }); c.touch(); assert(c.resumed && !me().bot); assert.deepEqual([me().x, me().z], at, 'the line dropped'); assert.equal(S().phase, 'muster');
+  while (S().phase === 'muster') run(room, 1, k => { busy(room.now); if (room.now % 50 === 0) c.touch(); }); c.touch(); run(room, EARLY + 50, () => busy(room.now)); assert(!me().bot, 'after that it is forty-five');
+  c.touch(); S().tower.hp = 0; const end = room.matches; run(room, 304, () => busy(room.now)); assert.equal(room.matches, end + 1); assert.equal(S().phase, 'muster'); assert(!me().bot, 'reading the results costs nobody his seat'); assert(Math.abs(far(me()) - SPAWN.ring) < 6, 'a new match starts in the middle again');
+  return `after ${EARLY * P.STEP_MS / 1000} s`;
 });
 await test('a seat the computer plays meanwhile: across a drop, across a new match, and given up', () => {
   const room = new Room({ seed: 9, auto: false, idle: 20, restart: 10 }), a = fake(room, { name: 'Ann', arsenal: 'us' }), b = fake(room, { name: 'Bo' }), S = () => room.sim.state, busy = k => b.say({ mx: k % 2 }); S().players[a.slot].merit = 300; run(room, 25, busy); assert(S().players[a.slot].bot);
@@ -233,8 +241,8 @@ await test('the lobby on Cloudflare (worker.js with a stand-in for its runtime):
 });
 
 await test('holding a key down is playing, for ninety seconds; what the page says counts as long as it says so (TECH-019, GD-029)', () => {
-  const room = new Room({ seed: 3, auto: false }), l = [{ mz: -1, az: -30 }, { mx: 0.7, mz: -0.7, wide: true }, { az: -30 }, { mx: 1 }].map((cmd, k) => { const c = fake(room, { name: 'W' + k }); c.cmd = cmd; return c; }), P30 = room.sim.state.players; let last = -1; run(room, 600, k => { if (P30[l[2].slot].bot && last < 0) last = k; }); assert(!P30[l[0].slot].bot, 'W for a minute, the mouse at rest'); assert(!P30[l[1].slot].bot, 'the left stick'); assert(last >= IDLE - 2 && last <= IDLE + 3, `who only points somewhere is taken over: ${last}`);
-  assert.deepEqual([HOLD, IDLE, YIELD, GRACE, EVICT].map(n => n * P.STEP_MS / 1000), [90, 45, 120, 120, 600]); run(room, HOLD + IDLE - 600 - 5, k => { if (k % 50 === 0) l[3].touch(); }); assert(!P30[l[0].slot].bot, 'not yet'); run(room, 12, () => {}); assert(P30[l[0].slot].bot, 'a key weighed down: ninety seconds, and then the forty-five of everybody'); assert(P30[l[1].slot].bot); assert(!P30[l[3].slot].bot, 'the same key, but the page has seen somebody');
+  const room = new Room({ seed: 3, auto: false }), l = [{ mz: -1, az: -30 }, { mx: 0.7, mz: -0.7, wide: true }, { az: -30 }, { mx: 1 }].map((cmd, k) => { const c = fake(room, { name: 'W' + k }); c.cmd = cmd; return c; }), P30 = room.sim.state.players; let last = -1; run(room, 600, k => { if (P30[l[2].slot].bot && last < 0) last = k; }); assert(!P30[l[0].slot].bot, 'W for a minute, the mouse at rest'); assert(!P30[l[1].slot].bot, 'the left stick'); assert(last >= EARLY - 2 && last <= EARLY + 3, `who only points somewhere is taken over, and in the muster early: ${last}`);
+  assert.deepEqual([HOLD, IDLE, EARLY, YIELD, GRACE, EVICT].map(n => n * P.STEP_MS / 1000), [90, 45, 20, 120, 120, 600]); run(room, HOLD + IDLE - 600 - 5, k => { if (k % 50 === 0) l[3].touch(); }); assert(!P30[l[0].slot].bot, 'not yet'); run(room, 12, () => {}); assert(P30[l[0].slot].bot, 'a key weighed down: ninety seconds, and then the forty-five of everybody'); assert(P30[l[1].slot].bot); assert(!P30[l[3].slot].bot, 'the same key, but the page has seen somebody');
   l[0].say({ mz: -1, az: -30 }); assert(P30[l[0].slot].bot, 'the old key says nothing now'); l[0].say({}); assert(!P30[l[0].slot].bot, 'letting go of it does');
 });
 await test('away for ten minutes: sent away for good, and a room where all are goes to rest (TECH-017)', () => {

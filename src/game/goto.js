@@ -32,7 +32,7 @@ export function createGoto({ nav, cam, say, shut }) {
   }
   const send = q => { at = q; nav.go(s.players[me].kind, u.x, u.z, q[0], q[1]); };
   function press(k) {
-    if (k === 'self') { cam.home(); return; } if (!s || !u || s.players[me].down || s.phase === 'dawn' || s.phase === 'lost') return; arrived = false; if (k === key) { nav.stop(); setKey(''); return; }
+    if (k === 'self') { cam.home(); return; } if (!s || !u || s.players[me].down || s.phase === 'dawn' || s.phase === 'lost') return; arrived = false; if (k === key) { if (s.teach) return; /* a newcomer taps twice: that is not "stay here" */ nav.stop(); setKey(''); return; }
     shop = -1; const q = spot(k); if (!q) return; send(q); setKey(k); cam.home(); shut(); say(k);
   }
   document.addEventListener('pointerdown', e => { const o = e.target.closest?.('[data-go]'); if (!o || !document.body.classList.contains('play')) return; e.preventDefault(); e.stopPropagation(); press(o.dataset.go); }, true);

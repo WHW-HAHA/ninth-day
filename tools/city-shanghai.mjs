@@ -125,10 +125,11 @@ export default {
   /* squares: room for a tank platoon, a siege beast, a rocket salvo. One behind every line; the third is the plaza itself */
   keep: [{ x: -231, z: -14, r: 31 }, { x: -36, z: 83, r: 33 }, { x: 51, z: 67, r: 12 }, { x: 38, z: 58, r: 8 }],
   courts: [{ x: -231, z: -14, r: 31 }, { x: 51, z: 67, r: 13 }, { x: 38, z: 58, r: 9 }],
+  // rack: where the rack of a supply point stands, from its middle; for the picture only, checked by tools/depot-check.mjs
   depots: [                                                            // line: behind which one it lies
-    { x: 28, z: 25, line: 2, always: true }, { x: -6, z: -98, line: 1 }, { x: 78, z: 8.5, line: 1 }, { x: 24, z: 122, line: 1 }, { x: -106, z: -1, line: 1 },
-    { x: -62, z: -224 }, { x: 72, z: -233 }, { x: -246, z: -14 }, { x: -236, z: 112 }, { x: -20, z: 230 }, { x: 118, z: 236 },
-    { x: -26, z: -26, r: 10, air: true, always: true, line: 2 }, { x: 51, z: 67, r: 10, air: true, line: 1 },
+    { x: 28, z: 25, line: 2, always: true, rack: [2.7, -4.7] }, { x: -6, z: -98, line: 1, rack: [2.7, -4.7] }, { x: 78, z: 8.5, line: 1, rack: [-2.7, -4.7] }, { x: 24, z: 122, line: 1, rack: [5.4, 0] }, { x: -106, z: -1, line: 1, rack: [0, -5.4] },
+    { x: -62, z: -224, rack: [-5.2, -1.4] }, { x: 72, z: -233, rack: [-5.4, 0] }, { x: -246, z: -14, rack: [4.2, -4.2] }, { x: -236, z: 112, rack: [4.7, 2.7] }, { x: -20, z: 230, rack: [-4.7, -2.7] }, { x: 118, z: 236, rack: [2.7, -4.7] },
+    { x: -26, z: -26, r: 10, air: true, always: true, line: 2, rack: [7.4, -7.4] }, { x: 51, z: 67, r: 10, air: true, line: 1, rack: [-7.4, -7.4] },
   ],
   groves: [],
   finish({ houses }) { const row = houses.filter(h => h.kind === 'bund').sort((a, b) => a.z - b.z); row.forEach((h, i) => { h.top = ['clock', '', 'dome', '', '', 'dome', '', 'clock', ''][i % 9] || undefined; }); if (row[0]) row[0].top = 'clock'; },

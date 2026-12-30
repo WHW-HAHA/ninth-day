@@ -29,6 +29,6 @@ export function truck(p, { team, lite }, D) {
   k.bone('launcher', 'hull', ...PIVOT); k.push(0, 1.02, PIVOT[2]).lathe('dark', [C.pitch, p.dark], [[1.1, 0], [1.1, 0.26], [0, 0.27]], lite ? 7 : 10).pop(); D.cradle(k, q);
   k.bone('box', 'launcher', ...HINGE); k.push(0, HINGE[1] - HINGE[1] * U.box, HINGE[2] - HINGE[2] * U.box, 0, 0, 0, U.box); const B = D.box(k, q); k.pop(); k.pop();
   const rel = (x, y, z) => [x, y - HINGE[1], z - HINGE[2]].map(v => +(v * U.box * U.size).toFixed(3)), ys = B.tubes.map(t => t[1]), my = (Math.min(...ys) + Math.max(...ys)) / 2;
-  level(k, D.ash * U.size); soot(k, U.ash, D.ash * U.size, 0.85 * U.size, U.ashK, ['root', 'hull'], [p.id, p.idDark, p.bone, team]);      // 烟灰只在车身下面一截；识别色、字、转动的部件不染
+  level(k, D.ash * U.size); soot(k, U.ash, D.ash * U.size, 0.85 * U.size, U.ashK, ['root', 'hull'], [p.bone, team]);      // 烟灰只在车身下面一截；白漆、队伍带、转动的部件不染
   return finish(occludeKeeping(k, 0.2 * U.size, p.bone), { rest: { box: [-0.5, 0, 0] }, at: { muzzle: rel(0, my, B.front + 0.25), breech: rel(0, my, B.back - 0.4), tubes: B.tubes.map(([x, y]) => rel(x, y, B.front + 0.1)), vent: mm([0.6, 2.3, D.zf - 3.3].map(v => v * U.size)) } });
 }

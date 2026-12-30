@@ -1,4 +1,4 @@
-// Online, a player who gives no sign of life for 45 seconds has his seat played by the computer (src/net/room.js). This is the way back: when he presses, taps or pushes anything (input.hand) the page tells the
+// Online, a player who gives no sign of life for 45 seconds (20 while the squads still muster, C-162) has his seat played by the computer (src/net/room.js). This is the way back: when he presses, taps or pushes anything (input.hand) the page tells the
 // server that somebody is there (session.touch), and one line at his squad says so meanwhile. No commands go out while the computer drives: a route that ends or a key that stays down must not look like somebody who has come back.
 // What brings him back does only that: no shot, no ability, no call, no switch to holding fire. An order to walk is kept (input.js) and carried out as soon as the seat is his again.
 // While the seat is his, anything that moves on the page (input.here) tells the server that somebody is there, also on the bulletin after a match, on the map and while he drags the picture.

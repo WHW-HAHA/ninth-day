@@ -7,7 +7,7 @@ import { HUE, badge } from '../game/ui-frame.js';
 const Q = new URLSearchParams(location.search), load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 const set = { ...DEFAULTS, ...load('ls.lab.set', {}) }, marks = load('ls.lab.marks', {});
 if (Q.get('go') !== '1') { Q.set('go', '1'); Q.set('kind', 'wick'); Q.set('slot', '3'); Q.set('seed', '3'); Q.set('time', Q.get('time') ?? load('ls.lab.time', 'night')); Q.set('city', Q.get('city') ?? load('ls.lab.city', 'block8')); location.search = Q.toString(); } else {
-  window.LastStreetNet = null;                                           // always a match of my own, also when the page comes from a server
+  window.LastStreetNet = null; window.LastStreetLesson = false;                                           // always a match of my own, also when the page comes from a server
   const wait = setInterval(() => { if (window.__ready) { clearInterval(wait); start(); } }, 100);
 }
 

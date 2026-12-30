@@ -7,7 +7,7 @@ export async function forge() {
   writeFileSync(at('docs/play/forge.css'), `:root{${Object.entries(GROUPS.portal.of).map(([k, [hex]]) => `--${k}:${hex}`).join(';')}}\n${css}${read('src/forge/fonts.css')}`);
   writeFileSync(at('docs/play/forge.html'), `<!doctype html>
 <!-- The works (工厂). Source: src/forge/. Bundle: node tools/forge-build.mjs. Opens by double click; loads nothing from the network. ?city=paris and ?lang=en are read. -->
-<html lang="zh-CN"><head><meta charset="utf-8"><title>末街 · 工厂</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>第九日 · 工厂</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#040608"><meta name="color-scheme" content="dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23040608'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ffb25a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="forge.css"></head>

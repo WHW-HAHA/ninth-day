@@ -2,10 +2,10 @@
 // The same eyes pick the targets of a human unit that is not aimed by hand (auto).
 // Neither picks anybody the lamps do not show (S.sees, GDD C.28); a computer player that sees nobody turns its light to where it stands guard and sweeps it slowly.
 // skill 0.5 is an ordinary player, 1 an expert: it changes reaction time, aim, when abilities are used and how well help is spread.
-import { UNITS, FOES, BOTS, LINES, GATE, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT, CRATE } from '../shared/constants.js';
+import { UNITS, FOES, BOTS, LINES, GATE, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT, CRATE, CARS } from '../shared/constants.js';
 import { navField, airField, UNIT } from './field.js';
 import { clear, sight, stop, reaches, open, below, spot, spies, marks } from './weapons.js';
-import { wrap, behind, landing } from './units.js';
+import { wrap, behind, landing, nosed } from './units.js';
 import { chief } from './beasts.js';
 import { loadOf, isFull, depotWorks, callable } from './supply.js';
 import { toGo } from './lines.js';
@@ -23,7 +23,7 @@ export function createBots(S, skills) {
   const { L, state, field, rand } = S, { n: N } = L.grid, Q = N / 4, half = N * 2 - 8, G = L.GATES, mix = ([a, b]) => a + (b - a) * Math.max(0, Math.min(1, (skill - 0.5) * 2));
   const each = () => new Float32Array(G.length), intel = { out: each(), inn: each(), need: each(), hands: each(), away: each(), zhands: new Float32Array(L.zones.length), core: 0 }, coarse = new Float32Array(Q * Q), claim = new Int32Array(L.zones.length).fill(-1), sos = [];
   const midOf = G.map((g, i) => L.lanes ? L.lanes[i][10] : L.MID.reduce((a, m) => (Math.hypot(m[0] - g.x, m[1] - g.z) < Math.hypot(a[0] - g.x, a[1] - g.z) ? m : a)));
-  const disc = []; for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) { const d = Math.hypot(i, j) * 4; if (d <= 120) disc.push([i, j, d]); } disc.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
+  const disc = []; for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) { const d = Math.hypot(i, j) * 4; if (d <= 120) disc.push([i, j, d]); } disc.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]); const DI = Int8Array.from(disc, o => o[0]), DJ = Int8Array.from(disc, o => o[1]), DD = Float64Array.from(disc, o => o[2]);       // the same as three plain lists: every unit goes through them several times a second
   const fresh = () => ({ task: { type: 'gate', i: 0 }, nextT: 0, cmd: { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 }, tx: 0, tz: 0, rx: 0, rz: 0, tn: 0, hand: null, look: true, back: false, post: 0, want: '', wantT: 0, dryT: 0 });
   const brain = state.players.map(p => { const b = fresh(); b.task.i = b.post = p.gate; b.nextT = Math.floor(rand() * 20); return b; });
   const sector = Int8Array.from({ length: Q * Q }, (_, q) => { let g = -1, m = 75; G.forEach((o, i) => { const d = Math.hypot(o.x - (q % Q * 16 - half), o.z - ((q / Q | 0) * 16 - half)); if (d < m) { m = d; g = i; } }); return g; });       // the gate a patch of ground belongs to
@@ -51,7 +51,7 @@ export function createBots(S, skills) {
   }
   /** The heavy unit this bot saves for: the one of its seat (KIT), else any that is free. Once it can pay it waits a little, so that they do not all go at once. */
   function shop(p, b) {
-    if (p.kind !== 'wick' || p.call) return ''; if (state.wave >= BOTS.hold && state.phase !== 'boss') return ''; const own = KIT[p.gate % KIT.length][p.slot % 3], kinds = BOTS.cars ? Object.keys(MERIT.price) : OLD, first = own !== 'wick' ? own : BOTS.cars && state.wave < BOTS.save && SAVE[p.slot % 9] || OLD[p.slot * 7 % 3];
+    if (S.teach) return ''; if (p.kind !== 'wick' || p.call) return ''; if (state.wave >= BOTS.hold && state.phase !== 'boss') return ''; const own = KIT[p.gate % KIT.length][p.slot % 3], kinds = BOTS.cars ? Object.keys(MERIT.price) : OLD, first = own !== 'wick' ? own : BOTS.cars && state.wave < BOTS.save && SAVE[p.slot % 9] || OLD[p.slot * 7 % 3];
     const free = k => { const why = callable(state, L, p, k); return !why || why === 'place'; }, pick = free(first) ? first : kinds.find(k => free(k) && MERIT.price[k] >= MERIT.price[first] * 0.7) ?? '';
     if (!pick) { b.want = ''; return ''; } if (!b.want) b.wantT = S.tick + rand() * mix(BOTS.pause) / DT; b.want = pick; if (S.tick < b.wantT && state.phase !== 'boss') return '';
     if (b.task.type !== 'call') { let n = 0, near = 0; for (const q of state.players) if (q !== p && q.bot && !q.down && brain[q.slot].task.type === 'call') { n++; near += brain[q.slot].post === b.post; } if (n >= BOTS.away || near) return ''; } return pick;
@@ -111,7 +111,7 @@ export function createBots(S, skills) {
     }
     // A dark block nearby that has gone quiet: go and put the lights back on.
     const most = lull ? ZONE.lullMax * 1.5 : ZONE.relightMax;
-    if (U.relay && (lull || intel.need[pick] < 70)) for (let k = 0, near = lull ? (p.kind === 'wick' ? 190 : 110) : 130 * U.relay * skill; k < L.zones.length; k++) { const z = state.zones[k]; if (!z.dark || z.crowd > most || claim[k] >= 0) continue; const o = L.zones[k].relay; if (boss && Math.hypot(boss.x - o[0], boss.z - o[1]) < 60) continue;      // it would only put the lamp out again
+    if (U.relay && (lull || intel.need[pick] < 70 || S.teach?.help)) for (let k = 0, near = S.teach?.help && !lull ? 60 : lull ? (p.kind === 'wick' ? 190 : 110) : 130 * U.relay * skill; k < L.zones.length; k++) { const z = state.zones[k]; if (!z.dark || z.crowd > most || claim[k] >= 0 || S.teach?.spare === k) continue; const o = L.zones[k].relay; if (boss && Math.hypot(boss.x - o[0], boss.z - o[1]) < 60) continue;      // it would only put the lamp out again
       const d = Math.hypot(p.x - o[0], p.z - o[1]); if (d < near) { near = d; b.task = { type: 'relight', i: k }; claim[k] = p.slot; } if (b.task.type === 'relight' && b.task.i !== k && claim[k] === p.slot) claim[k] = -1; }
     if (b.task.type === 'relight' && claim[b.task.i] === p.slot) return;
     b.task = hold >= 0 ? { type: 'hold', i: hold } : { type: 'gate', i: pick };
@@ -141,7 +141,7 @@ export function createBots(S, skills) {
     if (S.tick < b.sideT) { const c = Math.cos(b.side), s = Math.sin(b.side), { mx, mz } = cmd; cmd.mx = mx * c - mz * s; cmd.mz = mx * s + mz * c; }
   }
   /** Flyers in a city with towers: is the straight line open sky; and if it is not, the way round: { dx, dz }. */
-  const overhead = (p, x, z) => { const d = Math.hypot(x - p.x, z - p.z), n = Math.ceil(d / 4); for (let k = 1; k <= n; k++) if (!L.airFree(p.x + (x - p.x) * k / n, p.z + (z - p.z) * k / n, 2.2)) return false; return true; };
+  const overhead = (p, x, z) => { const d = Math.hypot(x - p.x, z - p.z), n = Math.ceil(d / 4); for (let k = 1; k <= n; k++) if (!L.airFree(p.x + (x - p.x) * k / n, p.z + (z - p.z) * k / n, UNITS.owl.sky[0] + 0.2)) return false; return true; };
   function round(p, x, z) {
     const X = Math.round(x / 16) * 16, Z = Math.round(z / 16) * 16, D = airField(L, X, Z), c = L.cellOf(p.x, p.z); if (!D || c < 0) return [x - p.x, z - p.z]; let at = c; for (let k = 0; k < 6; k++) { let best = D[at], t = -1; for (const [u, v] of STEPS) { const q = at + v * N + u; if (D[q] < best) { best = D[q]; t = q; } } if (t < 0) break; at = t; if (k > 1 && !overhead(p, L.cellX(at), L.cellZ(at))) break; }
     const dx = L.cellX(at) - p.x, dz = L.cellZ(at) - p.z, l = Math.hypot(dx, dz) || 1; return [dx / l * 20, dz / l * 20];
@@ -159,11 +159,12 @@ export function createBots(S, skills) {
       if (b.back) { x = L.depots[L.airbase].x; z = L.depots[L.airbase].z; } else if (s && skill > 0.7) { x = p.x * 2 - s.x; z = p.z * 2 - s.z; }
       let dx = x - p.x, dz = z - p.z; const d = Math.hypot(dx, dz); if (L.airFree && d > 3 && !overhead(p, x, z)) [dx, dz] = round(p, x, z); cmd.run = hurry(d); if (d > (supply ? 5 : 3)) { const q = Math.min(1, d / 10) / Math.hypot(dx, dz); cmd.mx = dx * q; cmd.mz = dz * q; } return;
     }
-    if (L.free && !L.unitFree(x, z, UNITS[p.kind].r)) { if (b.offX !== x || b.offZ !== z) { b.offX = x; b.offZ = z; b.near = landing(L, x, z, UNITS[p.kind].r); } [x, z] = b.near; }       // a post among crooked houses may lie in one of them
-    let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < gap || (p.kind === 'rain' && p.reload > 0 && !b.back && gap && !supply)) return; cmd.run = hurry(d);       // the pod is changed standing still
+    if ((L.free || CARS.includes(p.kind)) && !L.unitFree(x, z, UNITS[p.kind].r)) { if (b.offX !== x || b.offZ !== z) { b.offX = x; b.offZ = z; b.near = landing(L, x, z, UNITS[p.kind].r); } [x, z] = b.near; }       // a post among crooked houses may lie in one of them, and one beside the middle of a narrow road in the houses along it
+    const { hull } = UNITS[p.kind], wall = (X, Z) => nosed(L, p.kind, p.x, p.z, X, Z);
+    let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < gap || (hull && d < gap + hull[0] && wall(x, z)) || (p.kind === 'rain' && p.reload > 0 && !b.back && gap && !supply)) return; cmd.run = hurry(d);       // the pod is changed standing still
     if (d > 14 || !clear(L, p.x, p.z, x, z) || (L.free && !fits(p, x, z))) {                         // follow the streets
-      const D = navField(L, x, z, p.kind), c = L.cellOf(p.x, p.z), i = c % N, j = (c / N) | 0; let best = D[c], t = -1;
-      for (const [u, v] of STEPS) { const k = (j + v) * N + i + u; if (D[k] < best && (!u || !v || (L.grid.nav[c + u] && L.grid.nav[c + v * N]))) { best = D[k]; t = k; } }
+      const D = navField(L, x, z, p.kind), c = L.cellOf(p.x, p.z), next = c => { const i = c % N, j = (c / N) | 0; let best = D[c], t = -1; for (const [u, v] of STEPS) { const k = (j + v) * N + i + u; if (D[k] < best && (!u || !v || (L.grid.nav[c + u] && L.grid.nav[c + v * N]))) { best = D[k]; t = k; } } return t; }; let t = next(c);
+      for (let k = 0, o = t; k < 3 && o >= 0 && wall(L.cellX(o), L.cellZ(o)); k++) if ((o = next(o)) >= 0) t = o;       // the way turns off before a wall and the nose is there already: look round the corner
       if (t >= 0 && L.free && L.grid.nav[c] && Math.hypot(L.cellX(c) - p.x, L.cellZ(c) - p.z) > 0.8 && !fits(p, L.cellX(t), L.cellZ(t))) t = c;       // caught on a corner: back to the middle of the road first
       if (t >= 0) { dx = L.cellX(t) - p.x; dz = L.cellZ(t) - p.z; } else if (!L.grid.nav[c]) { let m = 1e9; field.around(p.x, p.z, 9, (k, e) => { if (L.grid.nav[k] && e < m) { m = e; dx = L.cellX(k) - p.x; dz = L.cellZ(k) - p.z; } }); }
       d = Math.hypot(dx, dz) || 1; cmd.mx = dx / d; cmd.mz = dz / d; return;
@@ -196,8 +197,8 @@ export function createBots(S, skills) {
       for (let k = 0; k < Q * Q; k++) { if (coarse[k] < least) continue; const m = lit(p, k); if (m < least) continue; const X = k % Q * 16 - half, Z = (k / Q | 0) * 16 - half, d = Math.hypot(X - p.x, Z - p.z); if (d < M.min + 6 || d > reach) continue; const g = sector[k], v = m * 0.2 * (due.some(b => Math.hypot(b.x - X, b.z - Z) < 14) ? 0.2 : 1) * (1.15 - d / 600) * (Math.max(Math.abs(X), Math.abs(Z)) < 184 ? 1.5 : 1) * (g < 0 ? 1 : (g === own ? (auto ? AUTO.own : 1.35) : 1) + Math.min(1, intel.need[g] / 200)) * luck(0.8, 0.4) * (auto && had && Math.hypot(X - b.rx, Z - b.rz) < 14 ? AUTO.keep : 1); if (v > best) { best = v; q = k; mass = m; } }       // any gate it can reach, the hard-pressed ones first
       if (q >= 0) { let m = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const c = ((q / Q | 0) * 4 + j) * N + (q % Q) * 4 + i, s = S.sees(p, c) ? W[c] + R[c] : 0; if (s > m) { m = s; x = L.cellX(c); z = L.cellZ(c); } } n = mass; }
     } else {
-      const range = p.kind === 'wick' && p.ammo < 1 ? U.sidearm.range : reach, c0 = L.cellOf(p.x, p.z), i0 = c0 % N, j0 = (c0 / N) | 0;
-      for (const [i, j, d] of disc) { if (d > range) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; let s = W[c] + R[c]; if (s <= (fly ? 0.8 : BULLET.blocks) || !S.sees(p, c)) continue;
+      const range = p.kind === 'wick' && p.ammo < 1 ? U.sidearm.range : reach, c0 = L.cellOf(p.x, p.z), i0 = c0 % N, j0 = (c0 / N) | 0, least = fly ? 0.8 : BULLET.blocks, { seen, sky } = S.sight, day = S.priv[p.slot].cmd.day;
+      for (let q = 0; q < DD.length; q++) { const d = DD[q]; if (d > range) break; const i = DI[q], j = DJ[q], u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; let s = W[c] + R[c]; if (s <= least || !(seen[c] > 0 || (day && sky[c] > 0))) continue;       // S.sees(), written out
         if (!fly) { const t = Math.abs(i) > Math.abs(j) ? c + Math.sign(i) : c + Math.sign(j) * N; s = Math.min(BOTS.row, s + (W[t] ?? 0) + (R[t] ?? 0)); }       // a volley brings down so many and no more, and the first ones to fall uncover the next
         const k = s * (1.5 - d / range) * luck(0.75, 0.5) * like(L.cellX(c), L.cellZ(c), d);      // spread the fire: ten guns on one cell waste most of it. On the ground only what a bullet can get to counts, not the thick of it behind the first row
         if (k > best && (fly ? spies(S, p, L.cellX(c), L.cellZ(c)) : reaches(S, p, c))) { best = k; x = L.cellX(c); z = L.cellZ(c); n = s; } }
@@ -209,7 +210,7 @@ export function createBots(S, skills) {
   /** The nearest body or elite this unit's rifles can get at within r metres and see, or null. Whoever is within SIGHT.near is noticed in any dark. [x, z, metres] */
   function close(p, r) {
     let best = null, bd = r; const c0 = L.cellOf(p.x, p.z), i0 = c0 % N, j0 = (c0 / N) | 0;
-    for (const [i, j, d] of disc) { if (d > r + 3) break; const u = i0 + i, v = j0 + j; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; if (W[c] + R[c] <= BULLET.blocks) continue; const x = L.cellX(c), z = L.cellZ(c); if (Math.hypot(x - p.x, z - p.z) > SIGHT.near && !S.sees(p, c)) continue; const e = Math.max(0, Math.hypot(x - p.x, z - p.z) - 1.5); if (e < bd && reaches(S, p, c)) { bd = e; best = [x, z, e]; } }
+    for (let q = 0; q < DD.length; q++) { if (DD[q] > r + 3) break; const u = i0 + DI[q], v = j0 + DJ[q]; if (u < 0 || v < 0 || u >= N || v >= N) continue; const c = v * N + u; if (W[c] + R[c] <= BULLET.blocks) continue; const x = L.cellX(c), z = L.cellZ(c); if (Math.hypot(x - p.x, z - p.z) > SIGHT.near && !S.sees(p, c)) continue; const e = Math.max(0, Math.hypot(x - p.x, z - p.z) - 1.5); if (e < bd && reaches(S, p, c)) { bd = e; best = [x, z, e]; } }
     for (const f of state.foes) { const e = Math.hypot(f.x - p.x, f.z - p.z) - FOES[f.type].r; if (e < bd && S.spots(p, f) && open(S, p, f)) { bd = e; best = [f.x, f.z, e]; } } return best;
   }
   /** What stands within AUTO.cone of the bearing a, the closest to it first; for rain within 15 m of the place itself. */

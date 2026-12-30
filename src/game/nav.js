@@ -1,6 +1,7 @@
 // Drives the player's own unit to a place on the map. Pure client side: it only fills cmd.mx / cmd.mz, so the simulation and the server see an ordinary stick.
 import { UNITS } from '../shared/constants.js';
 import { layout as MAP } from '../shared/layout.js';
+import { nosed } from '../sim/units.js';
 import { weigh, rough } from './ruin-nav.js';
 
 const S = 1.5, dn = v => Math.floor(v / S) * S, box = MAP.free ? MAP.bounds : null;
@@ -62,11 +63,11 @@ export function createNav(L) {
       let p = nav.pts; if (!p) return false; if (kind !== nav.kind) { nav.go(kind, x, z, nav.want[0], nav.want[1]); p = nav.pts; }
       const r = kind === 'owl' ? 0 : UNITS[kind].r;
       while (nav.i < p.length - 1) {                                // cut to the next way-point as soon as it is in sight, but enter an alley from the middle of its mouth
-        const n = p[nav.i + 1], c = p[nav.i], tight = !clear(c[0], c[1], n[0], n[1], r + ROOM * 0.9); if (Math.hypot(c[0] - x, c[1] - z) > 0.6 && (tight || !clear(x, z, n[0], n[1], r + 0.25))) break; nav.i++; nav.base = tight ? c : [x, z]; nav.tight = tight;
+        const n = p[nav.i + 1], c = p[nav.i], tight = !clear(c[0], c[1], n[0], n[1], r + ROOM * 0.9); const e = Math.hypot(c[0] - x, c[1] - z); if (e > 0.6 && !(e < (UNITS[kind].hull?.[0] ?? 0) + 1 && nosed(L, kind, x, z, c[0], c[1])) && (tight || !clear(x, z, n[0], n[1], r + 0.25))) break; nav.i++; nav.base = tight ? c : [x, z]; nav.tight = tight;
       }
       const e = p[nav.i], last = nav.i === p.length - 1, d = Math.hypot(e[0] - x, e[1] - z); let left = d; for (let k = nav.i; k < p.length - 1; k++) left += Math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1]); nav.left = left;
       let [tx, tz] = e; { const [bx, bz] = nav.base, l = Math.hypot(tx - bx, tz - bz) || 1, u = ((x - bx) * (tx - bx) + (z - bz) * (tz - bz)) / l + (nav.still > 0.6 ? 1.2 : nav.tight ? 2.2 : 6); if (u < l) { tx = bx + (tx - bx) * u / l; tz = bz + (tz - bz) * u / l; } }   // steer for a point just ahead on the centre line: heading for the far end would rub along the wall
-      if (last && (d < 0.6 || (d < 1.2 && nav.still > 1))) { nav.stop(); return false; }
+      if (last && (d < 0.6 || (d < 1.2 + (nosed(L, kind, x, z, e[0], e[1]) ? UNITS[kind].hull[0] : 0) && nav.still > 1))) { nav.stop(); return false; }       // a vehicle whose nose is at the wall gets its middle no nearer
       if (left < nav.best - 0.5) { nav.best = left; nav.still = 0; } else if ((nav.still += dt) > 2.8) {            // a carrier needs 2.1 s to turn right round on the spot
         if (++nav.tries > 3) { nav.stop(); return false; } const t = nav.tries, q = nav.want; nav.go(kind, x, z, q[0], q[1]); nav.tries = t; return true;
       }

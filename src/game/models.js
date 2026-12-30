@@ -217,9 +217,10 @@ export function boss() {
 
 /* ================= barricade: outside is +z, w = road width ================= */
 const STATES = { ok: 0, hurt: 1, broken: 2 };
-export function barricade(w = 18) {
+/** nd：第八街区黄昏的那一版，隔离墩刷双道橙斜条（ART-321）。 */
+export function barricade(w = 18, nd = false) {
   const G = new THREE.Group(), made = {}, u = G.userData; u.parts = {};
-  u.setState = name => { const i = STATES[name]; made[name] ??= (() => { const g = stamp(proto('prop.barricade', { w, st: i })); G.add(g); return g; })(); for (const n in made) made[n].visible = n === name; u.state = name; u.body = made[name].userData.body; u.tris = made[name].userData.tris; u.fxTris = made[name].userData.fxTris; };
+  u.setState = name => { const i = STATES[name]; made[name] ??= (() => { const g = stamp(proto('prop.barricade', nd ? { w, st: i, nd: 1 } : { w, st: i })); G.add(g); return g; })(); for (const n in made) made[n].visible = n === name; u.state = name; u.body = made[name].userData.body; u.tris = made[name].userData.tris; u.fxTris = made[name].userData.fxTris; };
   u.setState('ok'); return G;
 }
 

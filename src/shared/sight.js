@@ -33,10 +33,17 @@ function open(L, x, z, i1, j1, tall = null, y = 0) {
 
 export class Sight {
   /** seen[c]: 1 where some light falls or a unit stands near. sky[c]: 1 where daylight comes through, which is everywhere but in the dust of fallen blocks; it only counts for whoever plays by day. */
-  constructor(L) { this.L = L; this.F = frame(L.grid.n); const { C } = this.F; this.seen = new Uint8Array(C); this.sky = new Uint8Array(C).fill(1); this.version = 0; this.fixed = new Uint8Array(C); this.key = new Int16Array(L.zones.length + L.GATES.length + 3).fill(-1); this.map = bake(L); }
+  constructor(L) { this.L = L; this.F = frame(L.grid.n); const { C } = this.F; this.seen = new Uint8Array(C); this.sky = new Uint8Array(C).fill(1); this.version = 0; this.fixed = new Uint8Array(C); this.key = new Int16Array(L.zones.length + L.GATES.length + 3).fill(-1); this.map = bake(L); this.units = []; this.age = 0; this.log = null; this.blank = new Uint8Array(C); }
   /** state: as in the simulation or as decoded from the wire. players: somewhere else to take the units from, such as the positions a page draws them at; the same fields: kind, x, z, aim, aimR, gat, run, down. */
   update(state, players = state.players) {
-    this.#still(state); const { seen } = this; seen.set(this.fixed); for (const p of players) if (!p.down) this.#carried(p); return this;
+    this.#still(state); const { seen } = this; seen.set(this.fixed); const age = this.L.ground?.changed ?? 0; if (age !== this.age) { this.age = age; this.units.length = 0; } for (let i = 0; i < players.length; i++) if (!players[i].down) this.#unit(players[i], i); return this;
+  }
+  /** Half the units stand still and hold their lamp still from one step to the next. Whoever does so for the second time has the cells he lights written down, all of them, also those somebody else lights; from then on they are only copied, until the rubble (src/sim/ruin.js) changes anywhere: it stops light from a man's height on. */
+  #unit(p, i) {
+    const o = this.units[i] ??= { kind: '', x: 0, z: 0, aim: 0, aimR: 0, gat: false, run: false, cells: null }, gat = p.gat > 0, { seen } = this;
+    if (o.x !== p.x || o.z !== p.z || o.aim !== p.aim || o.aimR !== p.aimR || o.kind !== p.kind || o.gat !== gat || o.run !== p.run) { o.kind = p.kind; o.x = p.x; o.z = p.z; o.aim = p.aim; o.aimR = p.aimR; o.gat = gat; o.run = p.run; o.cells = null; this.#carried(p); return; }
+    if (!o.cells) { const l = this.log = [], b = this.blank; this.seen = b; this.#carried(p); this.seen = seen; this.log = null; for (let k = 0; k < l.length; k++) b[l[k]] = 0; o.cells = Uint16Array.from(l); }
+    const l = o.cells; for (let k = 0; k < l.length; k++) seen[l[k]] = 1;
   }
   /** Can somebody who plays by day or by night see cell c. */
   cell(c, day = false) { return c >= 0 && (this.seen[c] > 0 || (day && this.sky[c] > 0)); }
@@ -54,7 +61,7 @@ export class Sight {
   }
   /** Houses have come down (src/sim/ruin.js): boxes, the ground they stood on; tops, [cell, metres that still stand there]. The street lamps near them reach further now, over the heaps, for they hang high; the searchlight and the falcon look over what is lower. */
   reshape(boxes, tops) {
-    const { L } = this, { N, lo, hi, at } = this.F, { solid } = L.grid, W = { grid: { n: N, solid: solid.map(v => +(v === 1)) } }, M = this.own ? this.map : this.map = { ...this.map, zones: [...this.map.zones], ring: [...this.map.ring], tall: this.map.tall.slice() }, again = new Set(), T = L.TOWER; this.own = true; this.key.fill(-1);
+    const { L } = this, { N, lo, hi, at } = this.F, { solid } = L.grid, W = { grid: { n: N, solid: solid.map(v => +(v === 1)) } }, M = this.own ? this.map : this.map = { ...this.map, zones: [...this.map.zones], ring: [...this.map.ring], tall: this.map.tall.slice() }, again = new Set(), T = L.TOWER; this.own = true; this.key.fill(-1); this.units.length = 0;
     const lights = []; for (const o of L.props) if (o.type === 'lamp') { const z = L.zoneAt(o.x, o.z); if (z < 255) lights.push([z, o.x + sin(o.ry) * SIGHT.arm, o.z + cos(o.ry) * SIGHT.arm, SIGHT.lamp]); } for (const d of L.depots) if (!d.always) lights.push([d.zone, d.x, d.z, SIGHT.depot]);
     for (const b of boxes) for (const [q, x, z, r] of lights) if (hypot(max(b.x0 - x, 0, x - b.x1), max(b.z0 - z, 0, z - b.z1)) < r) again.add(q);
     for (const [c, h] of tops) { M.tall[c] = h; const x = at(c % N) - T.x, z = at((c / N) | 0) - T.z, k = turnOf(Math.atan2(x, z)); if (solid[c] !== 1 && hypot(x, z) < HORDE.beamRange && !M.ring[k].includes(c)) M.ring[k] = [...M.ring[k], c]; }
@@ -73,12 +80,12 @@ export class Sight {
   }
   /** All cells with their middle within r of x, z; from: the unit whose lamp it is, so houses stand in its way, seen from the height y (0: from the street). */
   #round(x, z, r, from, y) {
-    const { seen, L } = this, { N, lo, hi, at } = this.F, rr = r * r, i0 = lo(x - r), i1 = hi(x + r), tall = y ? this.map.tall : null;
-    for (let j = lo(z - r), j1 = hi(z + r); j <= j1; j++) for (let i = i0, dz = (at(j) - z) ** 2; i <= i1; i++) { const c = j * N + i; if (seen[c] || (at(i) - x) ** 2 + dz > rr) continue; if (!from || (L.grid.solid[c] !== 1 && open(L, from.x, from.z, i, j, tall, y))) seen[c] = 1; }
+    const { seen, L, log } = this, { N, lo, hi, at } = this.F, rr = r * r, i0 = lo(x - r), i1 = hi(x + r), tall = y ? this.map.tall : null;
+    for (let j = lo(z - r), j1 = hi(z + r); j <= j1; j++) for (let i = i0, dz = (at(j) - z) ** 2; i <= i1; i++) { const c = j * N + i; if (seen[c] || (at(i) - x) ** 2 + dz > rr) continue; if (!from || (L.grid.solid[c] !== 1 && open(L, from.x, from.z, i, j, tall, y))) { seen[c] = 1; if (log) log.push(c); } }
   }
   /** A lamp that shines along sx, sz. */
   #cone(p, sx, sz, far, half) {
-    const { seen, L } = this, { N, lo, hi, at } = this.F, { x, z } = p, w = far * Math.tan(half), ex = x + sx * far, ez = z + sz * far, a = x + sx * far + sz * w, b = z + sz * far - sx * w, c1 = x + sx * far - sz * w, d1 = z + sz * far + sx * w, q = cos(half) ** 2, i0 = lo(min(x, ex, a, c1)), i1 = hi(max(x, ex, a, c1)), j1 = hi(max(z, ez, b, d1));
-    for (let j = lo(min(z, ez, b, d1)); j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * N + i; if (seen[c]) continue; const u = at(i) - x, v = at(j) - z, f = u * sx + v * sz, dd = u * u + v * v; if (f <= 0 || dd > far * far || f * f < q * dd) continue; if (L.grid.solid[c] !== 1 && open(L, x, z, i, j)) seen[c] = 1; }
+    const { seen, L, log } = this, { N, lo, hi, at } = this.F, { x, z } = p, w = far * Math.tan(half), ex = x + sx * far, ez = z + sz * far, a = x + sx * far + sz * w, b = z + sz * far - sx * w, c1 = x + sx * far - sz * w, d1 = z + sz * far + sx * w, q = cos(half) ** 2, i0 = lo(min(x, ex, a, c1)), i1 = hi(max(x, ex, a, c1)), j1 = hi(max(z, ez, b, d1));
+    for (let j = lo(min(z, ez, b, d1)); j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * N + i; if (seen[c]) continue; const u = at(i) - x, v = at(j) - z, f = u * sx + v * sz, dd = u * u + v * v; if (f <= 0 || dd > far * far || f * f < q * dd) continue; if (L.grid.solid[c] !== 1 && open(L, x, z, i, j)) { seen[c] = 1; if (log) log.push(c); } }
   }
 }

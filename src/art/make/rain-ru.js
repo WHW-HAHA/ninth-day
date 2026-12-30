@@ -4,7 +4,7 @@
 import { rect } from '../kit.js';
 import { C } from '../tokens.js';
 import { mouth, truck } from './arsenal-truck.js';
-import { armour, beam, cable, patch, quad, shrine, slab, socket, spool, stencil, strap, tally } from './arsenal-kit.js';
+import { armour, beam, cable, patch, quad, shrine, slab, slash, socket, spool, stencil, strap } from './arsenal-kit.js';
 
 const PI = Math.PI;
 export default function makeRainRu(p, v) {
@@ -20,7 +20,7 @@ export default function makeRainRu(p, v) {
       if (!lite) for (const x of [-0.3, 0.3]) quad(k, 'dark', C.pitch, [x - 0.18, 1.86, 4.5], [x + 0.18, 1.86, 4.5], [x + 0.18, 1.96, 3.5], [x - 0.18, 1.96, 3.5], [0, 1, 0]);
       for (const s of S) {
         armour(k, skin, [[s * 0.76, 1.5, 4.62], [s * 1.62, 1.44, 4.62], [s * 1.62, 1.44, 2.9], [s * 0.76, 1.5, 2.9]], 0.34, { bevel, skip: [3] });                                                                  // 厚挡泥板
-        if (!lite) stencil(k, v.no ?? p.no, [s * 1.372, 1.68, 2.45], [0, 0, -s], [0, 1, 0], 0.52 * p.mark, { col: p.bone, cls: 'paint' });
+        if (!lite) stencil(k, v.no ?? p.no, [s * 1.372, 1.68, 2.45], [0, 0, -s], [0, 1, 0], 0.52 * p.mark, { col: p.bone });
         armour(k, [p.id, p.edge, p.idDark], [[s * 0.5, 0.98, 5.62], [s * 1.86, 0.98, 5.3], [s * 1.86, 0.2, 5.5], [s * 0.5, 0.2, 5.82]], [0, 0, -0.24], { bevel: lite ? 0 : 0.09, back: true });                      // 兽栏：两把分开的带齿铲
         for (const x of [0.86, 1.5]) armour(k, [p.steel, p.steel, p.dark], [[s * x - 0.2, 0.56, 5.6 - x * 0.12], [s * x + 0.2, 0.56, 5.6 - x * 0.12], [s * x, 0.28, 6.3]], 0.22, { bevel: 0, skip: [0], cls: 'dark' });
         beam(k, p.dark, [s * 0.62, 0.62, 4.9], [s * 0.62, 0.62, 5.6], 0.24, 0.26); slab(k, 'dark', p.dark, s * 1.15, 0.18, -4.0, 0.42, 0.9, 0.3, 'lrb');
@@ -50,7 +50,8 @@ export default function makeRainRu(p, v) {
       // 前后两道箍；后面一块厚甲板压住管子，编号喷在它上面
       slab(k, 'paint', [p.id, p.idDark], 0, y0 - 0.06, -0.08, 2 * w + 0.24, y1 - y0 + 0.16, 0.46, 'ulrfb');      // 前箍：整只识别色
       armour(k, skin, [[-w - 0.16, y1 + 0.2, -1.12], [w + 0.16, y1 + 0.2, -1.12], [w + 0.16, y1 + 0.2, -3.2], [-w - 0.16, y1 + 0.2, -3.2]], 0.7, { bevel });
-      stencil(k, v.no ?? p.no, [0, y1 + 0.222, -2.36], [-1, 0, 0], [0, 0, 1], 1.36 * p.mark, { col: p.bone, cls: 'paint' }); if (!lite) { tally(k, 17, [0, y1 + 0.212, -1.36], [-1, 0, 0], [0, 0, 1], 0.18, p.bone); patch(k, p.deep, [[-1.48, -1.54], [1.48, -1.54], [1.48, -1.59], [-1.48, -1.59]], y1 + 0.2); }
+      stencil(k, v.no ?? p.no, [0, y1 + 0.222, -2.36], [-1, 0, 0], [0, 0, 1], 1.36 * p.mark, { col: p.bone }); slash(k, p.bone, [0, -0.68], p.slash, [[rect(-w - 0.1, w + 0.1, -1.52, 0.15), y1 + 0.2, [0.1, p.hullDark]]]);      // 白斜条：一条斜铺在管子上的薄钢板，从厚甲板搭到前箍
+      if (!lite) { patch(k, p.deep, [[-1.48, -1.54], [1.48, -1.54], [1.48, -1.59], [-1.48, -1.59]], y1 + 0.2); }
       slab(k, 'dark', iron, 0, y0 - 0.06, -3.74, 2 * w + 0.24, y1 - y0 + 0.16, 0.34, 'ulrfb'); strap(k, team, [[-w - 0.13, 2.1], [-w - 0.13, y1 + 0.114], [w + 0.13, y1 + 0.114], [w + 0.13, 2.1]], -3.74 - 0.1 * p.teamArea, -3.74 + 0.1 * p.teamArea);                       // 识别带：刷在后箍上
       return { tubes, front: z1, back: z0 };
     },

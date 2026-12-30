@@ -51,7 +51,7 @@ export function tank(p, { team, lite }, D) {
   k.push(0, gy, gz + 0.5, 0, PI / 2).lathe('metal', D.boreCols(), D.bore.map(([r, y]) => [r * U.gunThick, y * U.gunLength]), lite ? 5 : 7, { off: 0.25 }).pop(); share(k, from, 'barrelL', 'barrelR');
   k.pop(); k.pop();
   const L = Math.max(...D.bore.map(b => b[1])) + 0.1;
-  level(k, D.ash * U.size); soot(k, U.ash, D.ash * U.size, 0.5 * U.size, U.ashK, ['root', 'hull'], [p.id, p.idDark, p.bone, p.band, team]);      // 烟灰只在车体下面一截；识别色、字、转动的部件不染
+  level(k, D.ash * U.size); soot(k, U.ash, D.ash * U.size, 0.5 * U.size, U.ashK, ['root', 'hull'], [p.bone, team]);      // 烟灰只在车体下面一截；白漆、队伍带、转动的部件不染
   // 动画和开火要用的尺寸都跟着模型走（src/game/models.js、unit-anim.js）：muzzle 相对炮管；mg 相对炮塔；links 前后轮的半径，履带按它转；vent 相对整车
   const T = U.turret * U.size, mg = D.mg ?? [0.36, gy + 0.05, gz + 1.1], vent = D.vent ?? [0.5, 2, D.zr + 1.1];
   return finish(occludeKeeping(k, 0.2 * U.size, p.bone), { at: { muzzle: [0, 0, +(L * U.gunLength * T).toFixed(3)], mg: mm([mg[0] * T, (mg[1] - ry) * T, mg[2] * T]), links: mm(D.wheels.map(w => w[2] * U.size)), vent: mm(vent.map(v => v * U.size)) } });
