@@ -85,6 +85,15 @@
 
 ## 记录
 
+### C-327 奔袭者精细版重做，和三只行尸同一档
+- 时间：2026-12-30 18:20　谁做的：Opus agent　状态：待验收（等用户看图；没接页面）
+- 改了：姿势、体型、破损位置不变，重做脸、手、前臂、光脚、裤褶、布条；精细版 11,629 个三角形，平板档 2,471；三只行尸修了翻反的面，存为 husk-v3
+- 文件：src/portal/make/horde/{runner_v4,clay,husk_v2,export_husk}.py、runner-v4.blend、husk-v3.blend；导出在 .tmp/c327/fine/
+- 怎么确认的：leak-check 四只精细和平板档全部合格；六个行尸文件 444 KB
+- 没确认的：网页里的样子、帧时间、iPad、Safari；合影 16 万个三角形，平板要按档减
+- 图：docs/play/draft/horde/c327_v1_runner_old-new_night.jpg、c327_v1_runner-33-husks-night-bg-1920.jpg
+- 提交：
+
 ### C-323 第一批九个技能的画面、瞄准预告、架车动画
 - 时间：2026-12-30 18:15　谁做的：Opus agent　状态：两处返工中（预告圈太乱、重型单弹出膛位置），总开关仍关着
 - 加了：坦克、火箭车、小队各三个技能的发射、命中、收尾画面；架车放腿、下沉、后坐；检查工具 skill-fx-check

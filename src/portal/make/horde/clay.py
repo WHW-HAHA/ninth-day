@@ -240,9 +240,10 @@ def fall(Fs, p, d, ln, n, pull=.35, off=.004, jit=0., seed=0, cling=0.):
     p, d = Vector(p), Vector(d).normalized()
     out = [hug(Fs, p, off)]
     st = ln / n
+    pv = pull if isinstance(pull, Vector) else Vector((0, 0, -pull))                          # pull 是数就往下坠，是向量就往那边飘（跑起来的风）
     for i in range(n):
         j = Vector(noise(A3([(i * .9 + seed * 3.1, k * 5.3 + seed, seed * 1.7) for k in range(3)]), 5).tolist()) * jit
-        d = (d + Vector((0, 0, -pull)) + j).normalized()
+        d = (d + pv + j).normalized()
         q, nn = hug(Fs, out[-1][0] + d * st, off)
         if i < cling * n:
             for _ in range(2):
@@ -380,6 +381,25 @@ def main(me, least=60):
     return me
 
 
+def outward(bm):
+    """每一块连着的面，按体积的正负把法线翻到朝外（recalc_face_normals 碰上缺一面的小盒子会猜反）。"""
+    left = set(bm.faces)
+    while left:
+        q = [left.pop()]
+        isl = list(q)
+        while q:
+            for e in q.pop().edges:
+                for f in e.link_faces:
+                    if f in left:
+                        left.discard(f)
+                        q.append(f)
+                        isl.append(f)
+        c = sum((f.calc_center_median() for f in isl), Vector()) / len(isl)
+        if sum((f.calc_center_median() - c).dot(f.normal) * f.calc_area() for f in isl) < 0:
+            bmesh.ops.reverse_faces(bm, faces=isl)
+    bm.normal_update()
+
+
 EYES = [Vector((math.cos(a) * math.cos(t), math.sin(a) * math.cos(t), math.sin(t))) for t in (math.radians(d) for d in (-25, -5, 12, 32, 58)) for a in (i / 14 * TAU + t * 3 for i in range(14))]
 
 
@@ -428,3 +448,39 @@ def odd(me):
     n = sum(1 for e in bm.edges if len(e.link_faces) != 2)
     bm.free()
     return n
+
+
+def strip(me):
+    """给导出用：三角形重新排队，一片接一片，每片的第一个点就是上一片的最后一个点。平涂的网每个三角形都要存三个点，这样排，相邻两点的差有三成是零，压缩后小两成。形状不变。"""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    key = lambda f: tuple(round(v / .12) for v in f.calc_center_median()[::-1])
+    todo = sorted(bm.faces, key=key)
+    left, order, i, last = set(todo), [], 0, None
+    while left:
+        nxt = None
+        if last:                                                                             # 先走剩下的邻居最少的那一片，少留孤岛
+            c = [f for f in last.link_faces if f in left]
+            if c:
+                nxt = min(c, key=lambda f: (f.material_index != order[-1][1], sum(g in left for e in f.edges for g in e.link_faces)))
+        if nxt is None:
+            while todo[i] not in left:
+                i += 1
+            nxt, last = todo[i], None
+        left.discard(nxt)
+        v = list(nxt.verts)
+        if last:
+            k = v.index(last)
+        else:
+            k = 0
+        v = v[k:] + v[:k]
+        order.append((v, nxt.material_index))
+        last = v[2]
+    out = bpy.data.meshes.new(me.name)
+    out.from_pydata([v.co[:] for v in bm.verts], [], [[q.index for q in v] for v, m in order])
+    out.polygons.foreach_set('material_index', [m for v, m in order])
+    for m in me.materials:
+        out.materials.append(m)
+    bm.free()
+    return out

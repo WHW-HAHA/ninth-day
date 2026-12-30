@@ -5,5 +5,7 @@ import os
 p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'export_fine.py')
 src = open(p, encoding='utf8').read()
 at = src.index('name, ident = sys.argv')
-own = "OWN['husk_v2'] = {'reach': .7, 'look': .02, 'cells': {k: .16 for k in ('thin', 'broad', 'fat')}, 'flesh': True}\n"
+own = '''OWN['runner_v4'] = {'reach': .7, 'grid': .001, 'flesh': True, 'calm': {'runner.fine', 'runner.lite'}}
+OWN['husk_v2'] = {'reach': .7, 'grid': .0025, 'flesh': True, 'calm': {f'{k}.{q}' for k in ('thin', 'broad', 'fat') for q in ('fine', 'lite')}}      # 站在后面的，位置 2.5 毫米一格够了
+'''
 exec(compile(src[:at] + own + src[at:], os.path.abspath(p), 'exec'), {'__name__': '__main__', '__file__': os.path.abspath(p)})

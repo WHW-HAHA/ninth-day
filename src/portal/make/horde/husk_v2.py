@@ -58,6 +58,8 @@ NAMES = {'thin': '甲 瘦高，左前臂没了', 'broad': '乙 宽肩厚背', 'f
 
 # ---------- 骨头 ----------
 def bones(P):
+    if 'bones' in P:                                                                          # 奔袭者有自己的骨头（runner_v4.py）
+        return P['bones'](P)
     b = NS(P=P)
     L, Hn, tl = P['lean'], P['hunch'], P.get('tl', 1.)
     sd, tw = P['side'], P['twist']
@@ -132,7 +134,9 @@ def skull(b):
         e((s * .083, .046, .150), (.017, .034, .034), .02, '-')                               # 太阳穴凹
         c((s * .012, .083, .135), (s * .047, .064, .139), .0085, .0085, .012)                 # 眉骨
         c((s * .032, .070, .098), (s * .066, .022, .107), .012, .010, .012)                   # 颧骨
-        e((s * .033, .092, .118), (.0195, .024, .0155), .009, '-')                            # 眼窝
+        e((s * .033, .092, .118), [v * P.get('socket', 1.) for v in (.0195, .024, .0155)], .009, '-')      # 眼窝
+        if P.get('blind'):                                                                    # 只剩两个窝：没有眼球和眼皮，眼皮留着会像眼镜框
+            continue
         e((s * .032, .062, .118), (.0135, .0135, .0125), .003)                                # 眼球，陷在里面
         c((s * .019, .078, .1265), (s * .046, .066, .1255), .0045, .0045, .005)               # 上眼皮耷拉着
         c((s * .020, .075, .1085), (s * .045, .066, .1095), .0035, .0035, .006)               # 眼袋
@@ -198,8 +202,8 @@ def head_mat(b):
         if abs(x) < .021 and y > .02 and abs(y - mc[1]) < .062 and ((x / .0225) ** 2 + ((z - mc[2]) / (gap + .0065)) ** 2) < 1 and y < .084:
             return 'mouth'
         for s in (-1, 1):
-            if (x - s * .032) ** 2 + (y - .062) ** 2 + (z - .118) ** 2 < .0148 ** 2 and y > .068:
-                return 'eye'
+            if (x - s * .032) ** 2 + (y - .062) ** 2 + (z - .118) ** 2 < (.0148 * b.P.get('socket', 1.)) ** 2 and y > .068 - .02 * (b.P.get('socket', 1.) - 1):
+                return 'mouth' if b.P.get('blind') else 'eye'                                # blind：两个黑窝，没有眼白
         for gx, gy, gz, r in gash:
             if ((x - gx) / .012) ** 2 + ((z - gz) / (r * 1.25)) ** 2 + ((y - gy) / .03) ** 2 < 1:
                 return 'blood'
@@ -220,7 +224,7 @@ def arm(b, s):
     P, q, a = b.P, b.arm[s], b.arm[s].a
     k, hk = a.get('k', 1.) * P.get('thin', 1.), a.get('hk', 1.) * (1.04 if P.get('al', 1) > 1.1 else 1.)
     J = [q.J0, q.J1, q.J2]
-    tip = q.J2 + q.hd * (.05 if a.get('gone') else .23 * hk)
+    tip = q.J2 + q.hd * (.05 if a.get('gone') else a.get('reach', .23 * hk))
     pts = np.array([q.J0 + q.ud * .05, q.J1, q.J2, tip])
     f = K.Field(pts.min(0) - .075, pts.max(0) + .075, .0026)
     ref = -limb_ref(q.ud, q.fd, -F)                                                           # 前：肘窝那一侧
@@ -236,13 +240,13 @@ def arm(b, s):
         q.f = f
         return f
     f.lay(o)
-    f.ell(q.J1 - ref * .030 * k, K.frame(q.fd, ref), (.013, .011, .016), .012)                # 肘尖
+    f.ell(q.J1 - ref * a.get('elbow', .030) * k, K.frame(q.fd, ref), [v * a.get('knob', 1.) for v in (.013, .011, .016)], .012)      # 肘尖
     along = q.hd.normalized()
     pr = a.get('pron', .4)
-    wide = F * s * math.cos(pr) - R * math.sin(pr)
+    wide = a.get('wide') or F * s * math.cos(pr) - R * math.sin(pr)
     wide = (wide - along * wide.dot(along)).normalized()
     nrm = along.cross(wide) * 1.                                                              # 掌心朝哪
-    if nrm.dot(-R * s) < 0 and abs(pr) < .8:
+    if nrm.dot(-R * s) < 0 and abs(pr) < .8 and not a.get('wide'):
         nrm = -nrm
     W = q.J2
     f.ell(W - q.fd * .022 - wide * s * .021 * k - nrm * .012, K.frame(q.fd, nrm), (.009, .009, .010), .008)      # 尺骨头
@@ -250,6 +254,10 @@ def arm(b, s):
     kn = W + along * .092 * t
     o = f.sweep([W - q.fd * .03, W + along * .012, W + along * .05 * t, kn], [(0, .025 * k, .019 * k, .019 * k), (1, .0265 * t, .0185 * t, .0185 * t), (2, .037 * t, .0135 * t, .0155 * t), (3, .039 * t, .0105 * t, .0115 * t)], -nrm, soft=.4, e=2.4, m=.02)
     f.lay(o, .012)
+    if a.get('claw'):
+        a['claw'](f, q, W, kn, along, wide, nrm)
+        q.f, q.nrm = f, nrm
+        return f
     seed = P['seed']
     curl, splay = a.get('curl', .5), a.get('splay', 1.)
     LEN = (.074, .083, .077, .060)
@@ -286,6 +294,8 @@ def arm(b, s):
 # ---------- 躯干：皮、衬衫、外套都是同一个筒，厚薄不同 ----------
 def trunk(b, f, grow=0., hem=1., flare=0., front=0.):
     P = b.P
+    if hasattr(b, 'torso'):
+        return b.torso(f, grow)
     sh, dp, bl, th, hw, be = P['sh'], P.get('dp', 1.), P.get('bl', 1.), P.get('thin', 1.), P.get('hipw', 1.), P.get('belly', 0.)
     g = grow
     sp = [(0., .186 * hw * hem + g, .115 * max(bl * .62, 1) + be * .3 + g + front, .128 + g), (.55, .180 * hw * hem + g, .115 * max(bl * .7, 1) + be * .6 + g + front * .8, .130 + g), (1., .172 * hw + g, .112 * max(bl * .78, 1) + be + g + front * .5, .124 + g),
@@ -391,7 +401,7 @@ def sleeve(b, f, C, s, g, loose=1., seed=1, A=.010, twist=.006):
 
 
 # ---------- 裤子、鞋、脚 ----------
-def trousers(b, g=.012, th=.0085, seed=5, bib=None, waist=1.55):
+def trousers(b, g=.012, th=.0085, seed=5, bib=None, waist=1.55, rag=0.):
     P = b.P
     pts = [b.S0 + v for v in (R * .24, -R * .24, F * .24, -F * .2, U * (.62 if bib else .18))] + [x for s in (-1, 1) for x in (b.leg[s].K, b.leg[s].A)] + ([b.S3 + F * .12, b.S3 - F * .16] if bib else [])
     f = box(b, pts, .115, .0046)
@@ -405,12 +415,14 @@ def trousers(b, g=.012, th=.0085, seed=5, bib=None, waist=1.55):
         snip(C, o, (o.u - top) * o.len, .05)
         b.bib = o
     else:
-        snip(C, o, (o.u - waist) * o.len + .006 * noise(o.p * 14, seed), .05)
+        snip(C, o, (o.u - waist) * o.len + (jag(o, seed, rag) if rag else .006 * noise(o.p * 14, seed)), .05)
     f.lay(o)
-    pr = Matrix.Rotation(P['twist'][0], 3, U)
+    pr = getattr(b, 'pelvis', None)                                                          # 骨盆斜着的（奔袭者），连椭球的轴一起转
+    ax = tuple(pr @ v for v in (R, F, U)) if pr else (R, F, U)
+    pr = pr or Matrix.Rotation(P['twist'][0], 3, U)
     for s in (-1, 1):
-        f.ell(b.S0 + pr @ Vector((s * .078 * hw, .058, -.055)), (R, F, U), (.088 * hw + g, .080 + g, .095), .04)      # 臀
-        f.ell(b.S0 + pr @ Vector((s * .080 * hw, -.01, -.05)), (R, F, U), (.092 * hw + g, .100 + g + be * .5, .100), .045)
+        f.ell(b.S0 + pr @ Vector((s * .078 * hw, .058, -.055)), ax, [v * P.get('seat', 1.) for v in (.088 * hw + g, .080 + g, .095)], .04)      # 臀
+        f.ell(b.S0 + pr @ Vector((s * .080 * hw, -.01, -.05)), ax, [v * P.get('seat', 1.) for v in (.092 * hw + g, .100 + g + be * .5, .100)], .045)
     for s in (-1, 1):
         q, c = b.leg[s], b.leg[s].g
         k = c.get('k', 1.) * P.get('thin', 1.) * (P.get('legk', 1.) ** .6)
@@ -444,8 +456,11 @@ def shoe(b, s):
             y = (.031 - i * .0155) * s * -1
             l = (.036, .034, .030, .026, .021)[i]
             f.cap(at(.128 - .012 * max(i - 1, 0), .014, y * 1.05), at(.134 - .012 * max(i - 1, 0) + l, .008, y * 1.15), .0115 if i == 0 else .0085, .0095 if i == 0 else .0068, .006)
+        if b.P.get('instep'):                                                                 # 绷直的脚：脚背和小腿连成一条，脚踝不是一个箍
+            f.cap(A - q.sd * .07 + up * .0, at(.055, .050), .027, .022, .03)
+            f.cap(A - q.sd * .05 - fw * .012, at(-.045, .040), .020, .024, .025)
         for y in (-1, 1):
-            f.ell(A + sd * y * .031 + up * .002, (sd, fw, up), (.011, .013, .013), .01)
+            f.ell(A + sd * y * .031 + up * .002, (sd, fw, up), (.011, .013, .013), b.P.get('ankle', .018) - .008)
     else:
         W = .004 if boot else 0.
         o = f.sweep([at(-.052, .035), at(.0, .042), at(.07, .036), at(.135, .030), at(.168, .028)], [(0, .032 + W, .040, .036), (1, .036 + W, .050, .042), (2, .043 + W, .034, .037), (3, .047 + W, .020 + W, .031), (4, .040 + W, .013 + W, .029)], up, soft=.4, e=2.5)
@@ -458,7 +473,7 @@ def shoe(b, s):
     c = q.g.get('cut', 1.93)
     if bare or c < 1.8:
         o = f.sweep([q.K, q.A], [(0, .045, .045, .05), (.35, .040, .036, .052), (.7, .030, .030, .036), (1., .030, .034, .036)], q.kf)
-        f.lay(o, .018)
+        f.lay(o, b.P.get('ankle', .018))
     # 鞋底：贴地的一道平边，比鞋帮宽一圈
     X = f.xyz((slice(None),) * 3)
     lv = sum((X[i] - float(A[i])) * float(up[i]) for i in range(3)) + .075
@@ -480,12 +495,13 @@ def shoe(b, s):
 # ---------- 带子、领子、头发 ----------
 def ribbon(bd, pts, w, th, mat, wide=None):
     """贴着表面的一条带子：pts 是 [(点, 外法线)]。"""
-    rs = []
+    rs, up_ = [], None
     for i, (p, n) in enumerate(pts):
         d = (pts[min(i + 1, len(pts) - 1)][0] - pts[max(i - 1, 0)][0]).normalized()
         sd = (wide - d * wide.dot(d)) if wide else d.cross(n)
         sd = sd.normalized() if sd.length > 1e-4 else R
-        n = sd.cross(d).normalized() * (1 if sd.cross(d).dot(n) >= 0 else -1)
+        n = sd.cross(d).normalized() * (1 if sd.cross(d).dot(up_ or n) >= 0 else -1)          # 正反面跟着上一段走：带子离开身子以后外法线会跳，跟着它就拧成麻花，一半露背面
+        up_ = n
         ww = w(i / (len(pts) - 1)) if callable(w) else w
         rs.append([p + sd * ww + n * th, p - sd * ww + n * th, p - sd * ww - n * .004, p + sd * ww - n * .004])
     bd.loft(rs, mat, cap0=True, cap1=True, amp=0.)
@@ -511,19 +527,21 @@ def locks(b, bd, Fs, L):
     for i, (x, y, z, d, ln, w) in enumerate(L):
         p = b.hp(x, y, z)
         dv = b.X * d[0] + b.Y * d[1] + b.Z * d[2]
-        n = max(3, min(5, round(ln / .034)))
-        pts = K.fall(Fs, p, dv, ln, n, pull=.75, off=.0040, jit=.28, seed=i + b.P['seed'], cling=.62)
-        rs = []
+        n = max(3, min(b.P.get('hairseg', 5), round(ln / .034)))
+        pts = K.fall(Fs, p, dv, ln, n, pull=b.P.get('wind', .75), off=.0040, jit=.28, seed=i + b.P['seed'], cling=b.P.get('cling', .62))
+        rs, up_ = [], None
         for j, (q, nn) in enumerate(pts):
             t = j / n
             dd = (pts[min(j + 1, n)][0] - pts[max(j - 1, 0)][0]).normalized()
             sd = dd.cross(nn)
             sd = sd.normalized() if sd.length > 1e-4 else b.X
             nn = sd.cross(dd).normalized()
-            nn = nn if nn.dot(q - b.hp(0, 0, .13)) > 0 else -nn
+            if nn.dot(up_ or q - b.hp(0, 0, .13)) < 0:                                        # 整个翻个身，左右一起换，不然截面反过来
+                nn, sd = -nn, -sd
+            up_ = nn
             ww = w * (.55 if j == 0 else 1.) * (1 - t ** 2.2 * .86)
             q = q - nn * (.006 if j == 0 else 0)
-            rs.append([q + sd * ww - nn * .003, q + nn * ww * .62, q - sd * ww - nn * .003])
+            rs.append([q + sd * ww - nn * .003, q + nn * ww * b.P.get('ridge', .62), q - sd * ww - nn * .003])
         bd.loft(rs, 'hair', cap0=True, cap1=True, amp=0.)
         bd.strands = getattr(bd, 'strands', []) + [([q for q, nn in pts], max(w, .0085))]
 
@@ -781,7 +799,7 @@ def finish(name, scale=1.):
     P = FIG[name]
     b = bones(P)
     bd = h.Body(name, P['seed'])
-    parts = {'thin': thin, 'broad': broad, 'fat': fat}[name](b, bd)
+    parts = PARTS[name](b, bd)
     print(f'[husk] {name} 捏好 {time.time() - t0:.1f}s')
     ms = []
     for i, (f, m, n) in enumerate(parts):
@@ -790,6 +808,7 @@ def finish(name, scale=1.):
         print('[husk]', name, i, K.count(me), '→', K.count(ms[-1]), '要', n * 6, '不规整的边', K.odd(ms[-1]))
     bd.bm.normal_update()
     bmesh.ops.recalc_face_normals(bd.bm, faces=bd.bm.faces)
+    K.outward(bd.bm)
     ex = bpy.data.meshes.new(name + '.bits')
     bd.bm.to_mesh(ex)
     print(f'[husk] {name} 出网格 {time.time() - t0:.1f}s', [K.count(m) for m in ms], K.count(ex))
@@ -817,13 +836,13 @@ def finish(name, scale=1.):
             for t in bm.faces[at:]:
                 t.material_index = mi(bd.mats[t.material_index])
         else:                                                                                 # 后排用的：整个人融成一张封闭的网再减面，颜色照精细版最近的那一面
-            bm.from_mesh(K.thin(K.main(K.nets(K.lump([p_[0] for p_ in parts], bd.strands), 'lump', smooth=2, soft=True), 400), LITE))
+            bm.from_mesh(K.thin(K.main(K.nets(K.lump([p_[0] for p_ in parts], bd.strands, P.get('grain', .0068)), 'lump', smooth=2, soft=True), 400), P.get('lite', LITE)))
             t_, ms_ = out['fine'], [q.name for q in out['fine'].materials]
             tree = BVHTree.FromPolygons([v.co - Vector((0, 0, drop)) for v in t_.vertices], [q.vertices[:] for q in t_.polygons])
             for t in bm.faces:
                 t.material_index = mi(ms_[t_.polygons[tree.find_nearest(t.calc_center_median())[2]].material_index])
         if lod == 'fine':
-            drop = -min(v.co.z for v in bm.verts)
+            drop = 0. if P.get('air') else -min(v.co.z for v in bm.verts)                     # 腾空的不落地
         for v in bm.verts:
             v.co.z = max(v.co.z + drop, 0.)
         bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -837,14 +856,15 @@ def finish(name, scale=1.):
         me.use_fake_user = True
         out[lod] = me
     z = [v.co for v in out['fine'].vertices]
-    flat = {**P, 'lean': 0., 'hunch': 0., 'side': (0, 0, 0), 'neckd': (.1, 1, 0), 'look': 0., 'roll': 0., 'hyaw': 0., 'legs': {s: dict(x=.09, fwd=0.) for s in (-1, 1)}}
+    flat = P if 'bones' in P else {**P, 'lean': 0., 'hunch': 0., 'side': (0, 0, 0), 'neckd': (.1, 1, 0), 'look': 0., 'roll': 0., 'hyaw': 0., 'legs': {s: dict(x=.09, fwd=0.) for s in (-1, 1)}}
     t = bones(flat)
-    MEAS[name] = dict(tris={k: K.count(m) for k, m in out.items()}, height=round(max(v.z for v in z), 2), stand=round((t.hp(0, 0, .234)).z + max(0, .03 + .84 + .075 - P['hip']), 2), wide=round(max(v.x for v in z) - min(v.x for v in z), 2), deep=round(max(v.y for v in z) - min(v.y for v in z), 2), mats=[m.name for m in out['fine'].materials])
+    MEAS[name] = dict(tris={k: K.count(m) for k, m in out.items()}, height=round(max(v.z for v in z), 2), stand=round((t.hp(0, 0, .234)).z + max(0, .03 + .84 + .075 - P.get('hip', 1.)), 2), wide=round(max(v.x for v in z) - min(v.x for v in z), 2), deep=round(max(v.y for v in z) - min(v.y for v in z), 2), mats=[m.name for m in out['fine'].materials])
     print('MEAS ' + name + ' ' + json.dumps(MEAS[name], ensure_ascii=False), f'{time.time() - t0:.1f}s')
     return out
 
 
 LITE = 1500                                                                                 # 减面版每只多少三角形
+PARTS = {'thin': thin, 'broad': broad, 'fat': fat}
 
 
 def paint(b, m, c, n):
@@ -862,7 +882,7 @@ def paint(b, m, c, n):
         q = b.leg[int(m[4:])]
         return 'sole' if (c - q.A).dot(q.up) + .075 < q.sole + .001 else 'shoe'
     if m.startswith('top'):                                                                   # 胸口、断袖口几块近黑的褐，和奔袭者一样
-        if (c - b.sn + b.t3 * .12).length < .17 and hz(11, s) > .22:
+        if (c - getattr(b, 'stain', b.sn - b.t3 * .12)).length < .17 and hz(11, s) > .22:
             return 'blood'
         for q in b.arm.values():
             if q.a.get('gone') and (c - q.J1).length < .13 and hz(16, s) > -.25:
@@ -995,17 +1015,34 @@ def crowd(n=33, near=9):
     return out
 
 
+AIMS = {}                                                                                    # 近景对准哪里：{名字: 点}，runner_v4.py 给
+
+
+def _aim(scene, *a):
+    """近景：aim:名字、zoom=倍数。灯光台摆好的镜头和灯都不动，只是把画面中心挪到那一点再放大，等于从大图里裁一块。"""
+    who = next((o.split(':')[1] for o in OPT if o.startswith('aim:')), None)
+    c = scene.camera
+    if who and not c.get('aimed'):
+        c['aimed'] = 1
+        p = c.matrix_world.inverted() @ AIMS[who]()
+        c.data.lens *= OP('zoom', 4)
+        c.data.shift_x, c.data.shift_y = p.x / -p.z * c.data.lens / c.data.sensor_width, p.y / -p.z * c.data.lens / c.data.sensor_width
+
+
 def build(k):
     """stage.py 调它：选项 trio 三只合影、only=名字 单只、crowd 一群加奔袭者、runner 旁边站奔袭者。"""
     bpy.app.handlers.render_pre.append(r3._pre)
+    bpy.app.handlers.render_pre.append(_aim)
     M = get(os.environ['HUSK'])
     only = next((o.split(':')[1] for o in OPT if o.startswith('only:')), None)
     figs = []
-    if only:
+    if only == 'old':                                                                        # 上一版奔袭者，对比用
+        figs = [(r3.build3('runner', r3.FIG3), (0, 0, 0), 0.)]
+    elif only:
         figs = [(M[only if '.' in only else only + '.fine'], (0, 0, 0), 0.)]
     elif 'crowd' in OPT:
         lay = crowd(int(OP('n', 33)), int(OP('near', 9)))
-        figs = [(variant(M[f'{a}.{l}'], mi, sc, ps), (x, y, 0), rz) for a, l, mi, sc, ps, x, y, rz in lay] + [(r3.build3('runner', r3.FIG3), (0, -.35, 0), 0.)]
+        figs = [(variant(M[f'{a}.{l}'], mi, sc, ps), (x, y, 0), rz) for a, l, mi, sc, ps, x, y, rz in lay] + [(M.get('runner.fine') or r3.build3('runner', r3.FIG3), (OP('rx', 0), OP('ry', -.35), 0), OP('rz', 0))]
         print('CROWD ' + json.dumps({'tris': sum(h.tris(m) for m, _, _ in figs)}))
     else:
         figs = [(M['thin.fine'], (.95, .15, 0), .12), (M['broad.fine'], (-.15, -.15, 0), -.10), (M['fat.fine'], (-1.35, .25, 0), .05)]
@@ -1013,6 +1050,7 @@ def build(k):
             figs = [(m, (x, y + 1.3, z), r) for m, (x, y, z), r in figs] + [(r3.build3('runner', r3.FIG3), (.2, -.9, 0), 0.)]
     obs = []
     for me, loc, rz in figs:
+        me = K.strip(me) if 'strip' in OPT else me                                            # 导出成档案页的文件时排一下队，压得小
         o = bpy.data.objects.new(me.name, me)
         o.location, o.rotation_euler = loc, (0, 0, rz)
         k.col.objects.link(o)
@@ -1037,7 +1075,11 @@ def clay_shot(ob, views, side, SHOT):
     return out
 
 
-if not STAGE:
+r_views = None                                                                              # runner_v4.py 给：奔袭者看哪几个角度
+
+
+def run():
+    global SHOT
     MODE, OUT = ARG[0], ARG[1]
     if os.path.exists(OUT) and MODE not in ('make', 'join'):
         raise SystemExit('已经有这个文件，换个名字：' + OUT)
@@ -1090,14 +1132,16 @@ if not STAGE:
         g.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
         if MODE != 'low':
             bpy.context.scene.collection.objects.link(bpy.data.objects.new('ground', g))
-        for nm in [x for x in ('thin', 'broad', 'fat') if x + '.fine' in M]:
+        for nm in [x for x in FIG if x + '.fine' in M]:
             me = M[nm + ('.lite' if MODE == 'lite' else '.fine')]
             print('TRIS', nm, h.tris(me))
             ob = h.put(me, 0, 0, 0, 0)
             b = bones(FIG[nm])
             hd = b.hp(0, .03, .12)
             c = Vector((0, 0, .9))
-            if MODE in ('gray', 'lite'):
+            if nm == 'runner':
+                vs = r_views(MODE, b)
+            elif MODE in ('gray', 'lite'):
                 vs = [(-8, c, 2.0, 4), (42, c, 2.0, 6), (90, c, 2.0, 2), (205, c, 2.0, 8)]
             elif MODE == 'near':
                 hn = b.arm[-1]
@@ -1107,3 +1151,7 @@ if not STAGE:
             rows.append(np.concatenate(clay_shot(ob, vs, W // len(vs), SHOT), 1))
             bpy.data.objects.remove(ob)
         h.save(np.concatenate(rows, 0), OUT)
+
+
+if not STAGE and __name__ == '__main__':
+    run()
