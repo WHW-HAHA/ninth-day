@@ -85,6 +85,17 @@
 
 ## 记录
 
+### C-303 产线跟着坦克的模型走：线上就是主页那辆，改了模型一条命令更新
+- 时间：2026-12-30 13:50　谁做的：Opus agent　状态：主会话验收，待用户审
+- 改了：产线上的坦克从 v5 换成主页的 anvil_cn_v6，463 个零件都归到工位，新小件跟着各自的大件装。
+- 加了：每种车一张装配顺序表（cars/anvil.json），工位的名字、步数、节奏只写在这里，网页跟着变；没有规则认领的零件报错并列出名字。node tools/works.mjs anvil 重新生成，--check 用内容指纹查过期。
+- 文件：tools/works.mjs、src/portal/make/works/（shop.py 由 line2_parts.py 改名、cars/anvil.json 新，line2.js、line2_page.js、line2_build.mjs 改）、src/forge/（stage、text、forge.css、line-build）、docs/play/assets/works/、nd-works SKILL.md、line-v2.md 第 7 节
+- 怎么确认的：build、forge-test 98、forge-check 101、portal-check words 和 works、操作检查全过；用模型副本加一只箱子走通「报错 → 认领 → 重新生成 → 线上看得到」。模拟 iPad 07 工位平均 26.1 → 24.6 万三角形，11 工位 30.7 → 28.7 万，绘制次数不变；零件文件压缩后 287 → 294 KB。
+- 主会话补：灯落在喷好的漆上时变白、变弱，军绿不再发黄。同几块侧板量：色相 38 → 51 度（展示页 51），饱和度 0.58 → 0.31（展示页 0.27）。改完重跑 forge-check 101、forge-test 98、portal-check words 和 works，全过。
+- 没确认的：真 iPad mini、Safari 内核。加第二种车时 stage.js 还要补「换车换零件文件」。
+- 图：docs/play/draft/works/c303_v2_colour.jpg、c303_v2_long.png；docs/play/draft/works/c303_v1_long-line.jpg、pc-line、last-beside-home、model-changed、pad-v2、fifteen-bays
+- 提交：
+
 ### C-300 军械页的欧洲、美洲小队和美洲坦克换成精细模型，底部小剪影全部重出
 - 时间：2026-12-30　谁做的：Opus agent 导出，主会话接进页面　状态：主会话看过图，待用户审
 - 加了：`wick.ru.js`、`wick.us.js`（各 369 KB，每帧 7 次绘制）、`anvil.us.js`（268 KB，11 次），选到才下载。三个联邦 18 件装备都是精细模型了

@@ -53,6 +53,8 @@ function turn(s, item, city, up = s.up) {
   const had = shelf[item] ?? 0; delete shelf[item];
   return { ...s, up, shelf, runs: [...runs, { item, city, from: s.filled, ms: 0, pct: pace(up), had }] };
 }
+/** The piece in hand while the line runs: { item, done }, done from 0 to 1. Null when nothing is being made: not started, or the store is full and the line stands. */
+export function inHand(state, now) { const s = settle(state, now), r = s.runs.at(-1); return !r || s.filled >= CAP ? null : { item: r.item, done: rest(r) / need(r.item) }; }
 /** What lies in the store: [{ item, city, n }], in the order it was made. */
 export function goods(s) { const out = []; for (const r of s.runs) { const n = made(r); if (!n) continue; const g = out.find(q => q.item === r.item && q.city === r.city); if (g) g.n += n; else out.push({ item: r.item, city: r.city, n }); } return out; }
 

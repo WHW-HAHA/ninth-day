@@ -1,11 +1,21 @@
-# 第九日 · 工厂页 · 长产线（C-290）：把亚洲坦克精细版（anvil.py）按装配顺序拆件，连同车间、机械臂、吊车、喷漆间一起写成网页实时画的一个文件。
-# blender -b --factory-startup -noaudio -t 4 --python-exit-code 9 -P line2_parts.py -- <bridge.json> <输出 parts.js>
+# 第九日 · 工厂页 · 长产线的通用车间（C-290 做的，C-303 拆开）：房子、机械臂、吊车、喷漆间、随车托架、导出。车不写在这里，每种车一张装配顺序表 cars/<车>.json。
+# 平时跑 node tools/works.mjs anvil（它备好颜色和数字，再排队开 Blender）。单独跑：blender -b … -P shop.py -- <bridge.json> <顺序表.json> <输出.js>
+#
+# 顺序表的字段（坐标都是模型文件里的：x 左右、y 上、z 朝车头，没乘 META 的 scale；网页用的 grab、lights 是成品的米）：
+#   model 模型脚本；out 产物。
+#   stations 工位，从头到尾，网页和这里都从它来：name、en 名字；dev 用什么（crane 吊车，a 中臂，b 重臂，paint / mark 喷漆门架，lamp 点灯）；parts 装哪几件，按先后；
+#     far 有它就是两侧各一件：parts 写近侧（…L），远侧（…R）排在随车托架上、离车这么远；side 从侧面装（S 轮子，L 长件）；tall 抬得高一档；whole 触屏上也不减面；wait、rest 到位后等几秒、装完歇几秒；marks 先喷的和后喷的两件
+#   grab 臂吸在哪个高度（侧装的是离中线多远），不写就按最高点；heavy 落位时车身沉得多的件；lights 下线时前灯和警戒灯的光晕在哪。
+#   rules 归件，从上往下第一条对上的算：in 模型里的部位，is 零件名（空格分开，末尾 * 通配），mat 材质，x y z |x| 整个零件的中心在哪个范围，tx ty tz |tx| 单个三角形的中心，near 离哪个数最近（{n}），to 归到哪件（{s} 是 L 或 R）。
+#     没有一条认领的零件：报错，列出名字，不写产物。
+#   inside 模型没有、只在装的时候看得见的里子。plain 不倒角的零件名。fine 细件：触屏上看整条线时、还有影子里不画。
 #
 # 车只有一份顶点；三角形按装配顺序排队，所以「装到第几件」就是画前面多少个三角形，一辆车画一次。
 # 坐标写成网页的：x 沿线、y 上、z 朝镜头（Blender 的 x, z, -y）。毫米格，每点 12 字节：位置和材质、法线和遮挡。
 # 遮挡按「刚装上去的那一刻」算：只看比它早装的件，不然空车体上会先有炮塔的影子。
-# 造型不在这里改：车从 anvil.py 来；为了看得懂步骤只补了两件里子（动力包、动力舱盖板），做好以后看不见或和甲板齐平。
 import base64
+import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -14,17 +24,58 @@ import sys
 import time
 import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
-exec(compile(open(os.path.join(HERE, 'line.py'), encoding='utf-8').read().split('\nsetup()\nt0')[0].replace("JOBS = [j.split(',') for j in ARGS[1].split(';') if j]", ''), 'line.py', 'exec'))
-_a = open(os.path.join(HERE, 'line_anim.py'), encoding='utf-8').read()
-exec(compile('def dress' + _a.split('def dress')[1].split('def mk_arm')[0], 'line_anim.py', 'exec'))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+BRIDGE_FILE, TABLE, OUT = sys.argv[sys.argv.index('--') + 1:][:3]
+CAR = json.load(open(TABLE, encoding='utf-8'))
+FROM = {}                                                            # 来源脚本 → 内容指纹
+
+
+def mark(path):
+    """记下一个来源的内容指纹（换行统一成 \\n，tools/works.mjs 用同一个算法）。"""
+    path = os.path.abspath(path)
+    try:
+        key = os.path.relpath(path, ROOT).replace(os.sep, '/')
+    except ValueError:                                               # 在别的盘上
+        return
+    if not key.startswith('..') and key not in FROM:
+        FROM[key] = hashlib.sha256(open(path, 'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12]
+
+
+def modules():
+    for m in list(sys.modules.values()):
+        f = getattr(m, '__file__', None)
+        if f and f.endswith('.py') and os.path.abspath(f).startswith(ROOT + os.sep):
+            mark(f)
+
+
+def borrow(name, cut, *swap):
+    """借 line.py、line_anim.py 里搭东西的函数，不跑它们的主程序。"""
+    mark(os.path.join(HERE, name))
+    text_ = open(os.path.join(HERE, name), encoding='utf-8').read()
+    for old, new in swap:
+        assert old in text_, f'{name} 里找不到 {old!r}：它改过了，shop.py 要跟着改'
+        text_ = text_.replace(old, new)
+    exec(compile(cut(text_), name, 'exec'), globals())
+
+
+mark(__file__), mark(TABLE)
+borrow('line.py', lambda t: t.split('\nsetup()\nt0')[0], ("JOBS = [j.split(',') for j in ARGS[1].split(';') if j]", ''), ('import anvil  ', 'pass  '), ("SCALE = anvil.META['scale']", 'SCALE = 1'))
+borrow('line_anim.py', lambda t: 'def dress' + t.split('def dress')[1].split('def mk_arm')[0])
+sys.path.insert(0, os.path.dirname(HERE))
+_s = importlib.util.spec_from_file_location(os.path.splitext(os.path.basename(CAR['model']))[0], os.path.join(ROOT, CAR['model']))
+model = importlib.util.module_from_spec(_s)
+sys.modules[_s.name] = model
+_s.loader.exec_module(model)
+SCALE = model.META['scale']
 import numpy as np                                                   # noqa: E402
 from mathutils.bvhtree import BVHTree                                # noqa: E402
-OUT, T0 = ARGS[1], time.time()
+T0 = time.time()
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 GRID, PITCH = .001, 10.8
 MATS = []
-TINY = {'skirt.lip', 'shoe', 'pad', 'clip', 'lamp.bar', 'eye', 'rail', 'port', 'bolts', 'grille', 'slat', 'hinge', 'strap', 'clamp'}
+TINY = set(CAR['plain'].split())
+FINE = set(CAR['fine'].split())
 
 
 class Lean(K.Kit):
@@ -37,50 +88,42 @@ class Lean(K.Kit):
         return o
 
 
-k = Lean(BRIDGE, flat=True, seg=1, fine=anvil.META.get('fine'))
-anvil.build(k)
+k = Lean(BRIDGE, flat=True, seg=1, fine=model.META.get('fine'))
+model.build(k)
+modules()
 bpy.context.view_layer.update()
 
 # ---------- 每个三角形归哪一件 ----------
-WZ = [3.26, 2.35, 1.4, .45, -.5, -1.45, -2.4, -3.44]                 # 一侧八只轮子，从前往后
-ORDER = ['hull']
-for i in range(8):
-    ORDER += [f'w{i}L', f'w{i}R']
-ORDER += ['trLoL', 'trLoR', 'trUpL', 'trUpR', 'engine', 'deck', 'spool', 'ring', 'ramR', 'ramL', 'core', 'sideR', 'sideL', 'roofF', 'roofB', 'tail', 'mantlet', 'barrel',
-          'bladeR', 'bladeL', 'barbR', 'barbL', 'skirt0L', 'skirt0R', 'skirt1L', 'skirt1R', 'skirt2L', 'skirt2R', 'stripes', 'number']
+ORDER, RIGHT = [], lambda n: re.sub('L$', 'R', n)
+for q in CAR['stations']:
+    for n in q['parts']:
+        ORDER += [n, RIGHT(n)] if q.get('far') else [n]
+MARKS = [n for q in CAR['stations'] for n in q.get('marks', [])]
+ORDER += MARKS
+assert len(set(ORDER)) == len(ORDER), '顺序表里同一件写了两次：' + ' '.join(sorted({n for n in ORDER if ORDER.count(n) > 1}))
+RULES = [{**r, 'is': re.compile('|'.join(re.escape(w).replace(r'\*', '.*') for w in r['is'].split())) if 'is' in r else None, 'used': 0} for r in CAR['rules']]
+AXES = {'x': 0, 'y': 1, 'z': 2}
 
 
-def owner(part, base, mat, c, gx, gy, gz):
-    s = 'L' if (c[0] if abs(c[0]) > .05 else gx) < 0 else 'R'
-    if mat == 'mark':
-        return 'number' if base == 'number' else 'stripes'
-    if part == 'tracks':
-        if base in ('track', 'pads'):
-            return ('trUp' if gy > .8 else 'trLo') + s
-        return f'w{min(range(8), key=lambda i: abs(WZ[i] - c[2]))}{s}'
-    if part == 'gun':
-        return 'mantlet' if base in ('mantlet', 'gun.sight') or (base == 'bolts' and gz < 2.9) else 'barrel'
-    if part == 'turret':
-        if base == 'core':
-            return 'core'
-        if base in ('side', 'smoke', 'smoke.rail', 'bin'):
-            return 'side' + s
-        if base in ('blade', 'barb', 'aps', 'aps.tube', 'eye') or (base == 'bolts' and abs(c[0]) > 1.45):
-            return ('blade' if (base == 'blade' or (base in ('bolts', 'eye') and gz > .74)) else 'barb') + s
-        if base in ('tray', 'tube', 'rack.side', 'rack.back', 'rack.strap') or base.startswith('beacon'):
-            return 'tail'
-        return 'roofF' if c[2] > -.4 else 'roofB'
-    if base == 'ring':
-        return 'ring'
-    if base.startswith('ram') or (base == 'bolts' and c[2] > 4.05):
-        return 'ram' + s
-    if abs(c[0]) > 1.98 and base in ('plate', 'skirt.lip', 'strap', 'bolts', 'grille', 'slat'):
-        return f'skirt{0 if c[2] > .59 else 1 if c[2] > -1.71 else 2}{s}'
-    if base in ('grille', 'slat'):
-        return 'deck'
-    if base in ('spool', 'reel', 'socket', 'cable'):
-        return 'spool'
-    return 'hull'
+def owner(part, base, mat, c, t):
+    """这个零件的这一个三角形归哪一件。c 零件中心，t 三角形中心，都是模型的坐标。没有规则认领就给 None。"""
+    for r in RULES:
+        if ('in' in r and r['in'] != part) or ('mat' in r and r['mat'] != mat) or (r['is'] and not r['is'].fullmatch(base)):
+            continue
+        for key, lim in r.items():
+            a = key.strip('|')
+            if a[-1:] in AXES and a in ('x', 'y', 'z', 'tx', 'ty', 'tz'):
+                v = (t if a[0] == 't' else c)[AXES[a[-1]]]
+                if not lim[0] <= (abs(v) if '|' in key else v) < lim[1]:
+                    break
+        else:
+            r['used'] += 1
+            to = r['to'].replace('{s}', 'L' if (c[0] if abs(c[0]) > .05 else t[0]) < 0 else 'R')
+            if 'near' in r:
+                (a, at), = r['near'].items()
+                to = to.replace('{n}', str(min(range(len(at)), key=lambda i: abs(at[i] - c[AXES[a]]))))
+            return to
+    return None
 
 
 G = {}                                                               # 组 → 件 → [(p, n, mat, edge)]
@@ -107,13 +150,14 @@ def tris(o, M):
     return w(p), w(n), mi
 
 
-def add(group, piece, p, n, mat, e):
+def add(group, piece, p, n, mat, e, fine=False):
     if mat not in MATS:
         MATS.append(mat)
-    G.setdefault(group, {}).setdefault(piece, []).append((p, n, np.full(len(p), MATS.index(mat)), e))
+    G.setdefault(group, {}).setdefault(piece, []).append((p, n, np.full(len(p), MATS.index(mat)), e, np.full(len(p), fine)))
 
 
 TURN = Matrix.Rotation(RAD(90), 4, 'Z') @ Matrix.Scale(SCALE, 4)
+LOST, NOWHERE, made, area = {}, {}, 0, lambda p: float(np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1).sum()) / 2
 for o in k.objs:
     base = re.sub(r'\.\d{3}$', '', o.name)
     base = base[:-5] if base.endswith('.core') else base
@@ -131,10 +175,28 @@ for o in k.objs:
     g = p.mean(1) / SCALE                                            # 网页坐标 (gz, gy, -gx)
     lo, hi = p.reshape(-1, 3).min(0) / SCALE, p.reshape(-1, 3).max(0) / SCALE
     c = (-(lo[2] + hi[2]) / 2, (lo[1] + hi[1]) / 2, (lo[0] + hi[0]) / 2)
-    who = np.array([owner(o.parent.name, base, mat, c, -q[2], q[1], q[0]) for q in g])
+    made += area(p)
+    who = np.array([owner(o.parent.name, base, mat, c, (-q[2], q[1], q[0])) or '' for q in g])
     for w in set(who):
         s = who == w
-        add('car', w, p[s], n[s], mat, np.minimum(mi[s], 1))
+        if w not in ORDER:
+            (NOWHERE if w else LOST).setdefault((o.parent.name, base, mat, w), []).append(tuple(round(float(v), 2) for v in c))
+            continue
+        add('car', w, p[s], n[s], mat, np.minimum(mi[s], 1), base in FINE)
+if LOST or NOWHERE:
+    print('\n=== 装配顺序表对不上模型，没有写产物 ===')
+    for (part, base, mat, _), at in LOST.items():
+        print(f'没有规则认领：部位 {part}，零件名 {base}，材质 {mat}，{len(at)} 个，中心 (x, y, z) {" ".join(map(str, at[:4]))}')
+    for (part, base, mat, w), at in NOWHERE.items():
+        print(f'归到了没有工位装的件「{w}」：部位 {part}，零件名 {base}，{len(at)} 个')
+    print(f'改 {TABLE} 的 rules（或 stations），再跑一次。\n')
+    raise SystemExit(4)
+got = sum(area(q[0]) for v in G['car'].values() for q in v)
+assert abs(got - made) < 1e-6 * made, f'零件缺了或重了：模型 {made:.4f} 平方米，归到工位的 {got:.4f}'
+print('MODEL', len(k.objs), 'objects,', round(made, 2), 'm2, all on the stations')
+for r, q in zip(RULES, CAR['rules']):
+    if not r['used']:
+        print('（没用上的规则）', json.dumps(q, ensure_ascii=False))
 for o in list(k.objs):
     bpy.data.objects.remove(o)
 
@@ -166,22 +228,18 @@ def take(group, piece, objs, joint=None, local=False):
 C = lambda gx, gy, gz: Vector((gz, gx, gy)) * SCALE                  # 车的游戏坐标 → 车头朝 +X 的 Blender 坐标
 
 
-def engine():
-    a, b = C(-.8, .75, -3.8), C(.8, 1.36, -2.1)
-    box('e.block', (b.x - a.x, b.y - a.y, b.z - a.z), (a + b) / 2, 'gun', None, .04)
-    for x in (-3.35, -2.55):
-        cyl('e.fan', .27, .1, 'Z', C(-.38, 1.38, x), 'steel', None, 20), cyl('e.hub', .1, .14, 'Z', C(-.38, 1.38, x), 'pitch', None, 10)
-        cyl('e.pipe', .1, 1.3, 'X', C(.45, 1.3, -2.95), 'steel', None, 12)
-    box('e.head', (1.1, .36, .16), C(.42, 1.4, -2.95), 'greyDark', None, .02)
+def inside(q):
+    if 'box' in q:
+        box('in', q['box'], C(*q['at']), q['mat'], None, q.get('bevel', .03))
+    elif 'cyl' in q:
+        r, d, axis, sides = q['cyl']
+        cyl('in', r, d, axis, C(*q['at']), q['mat'], None, sides)
+    else:
+        quad('in', [C(*v) for v in q['flat']], q['mat'])
 
 
-def flat(name, pts, mat):
-    quad(name, pts, mat)
-
-
-put('car', 'engine', engine)
-put('car', 'deck', lambda: box('deck', (1.62, 1.62, .05), C(0, 1.41, -3.0), 'greenDark', None, .012))
-put('car', 'hull', lambda: (flat('pit', [C(x, 1.424, z) for x, z in ((-.88, -3.86), (-.88, -2.14), (.88, -2.14), (.88, -3.86))][::-1], 'pitch'), cyl('hole', 1.1 * SCALE, .012, 'Z', C(0, 1.424, -.1), 'pitch', None, 40)))
+for q in CAR['inside']:
+    put('car', q['piece'], lambda: inside(q))
 
 
 # ---------- 随车的托架、工具头、吊车、料台、喷漆门架 ----------
@@ -319,7 +377,7 @@ def bay(open_):
 put('works', 'bayO', bay(True)), put('works', 'bayC', bay(False))
 put('works', 'slats', lambda: [box('slat', (.84, 5.6, .1), (-5.4 + .9 * i + .45, 0, .03), 'gun', None, 0) for i in range(12)])
 put('works', 'bars', lambda: [quad('bar', [(b + dx, yface(z) - .31, z) for dx, z in ((0, .4), (1.9, .4), (4.2, 5.0), (2.3, 5.0))], 'orange') for b in (-3.6, -.3)])
-for i in range(14):
+for i in range(len(CAR['stations'])):
     put('nos', f'n{i}', lambda: text('no', f'{i + 1:02d}', (i * PITCH - 1.75, -8.0, .014), (1, 0, 0), (0, 1, 0), 2.6))
 
 # ---------- 机械臂：每个关节一件，坐标相对自己的关节 ----------
@@ -353,13 +411,13 @@ print('BUILT', round(time.time() - T0, 1))
 
 
 # ---------- 切小、遮挡、写 ----------
-def split(p, n, m, e, lim):
+def split(p, n, m, e, f, lim):
     for _ in range(8):
         L = np.stack([np.linalg.norm(p[:, (i + 1) % 3] - p[:, i], axis=1) for i in range(3)], 1)
         far = L.max(1) > lim
         if not far.any():
             break
-        P, N, MM, E = [p[~far]], [n[~far]], [m[~far]], [e[~far]]
+        P, N, MM, E, F = [p[~far]], [n[~far]], [m[~far]], [e[~far]], [f[~far]]
         q, r = p[far], n[far]
         for i in range(3):
             pick = L[far].argmax(1) == i
@@ -368,9 +426,9 @@ def split(p, n, m, e, lim):
             mid, mn = (x[:, a] + x[:, b]) / 2, y[:, a] + y[:, b]
             mn /= np.maximum(np.linalg.norm(mn, axis=1, keepdims=True), 1e-9)
             for t, u in ((np.stack([x[:, a], mid, x[:, c]], 1), np.stack([y[:, a], mn, y[:, c]], 1)), (np.stack([mid, x[:, b], x[:, c]], 1), np.stack([mn, y[:, b], y[:, c]], 1))):
-                P.append(t), N.append(u), MM.append(m[far][pick]), E.append(e[far][pick])
-        p, n, m, e = map(np.concatenate, (P, N, MM, E))
-    return p, n, m, e
+                P.append(t), N.append(u), MM.append(m[far][pick]), E.append(e[far][pick]), F.append(f[far][pick])
+        p, n, m, e, f = map(np.concatenate, (P, N, MM, E, F))
+    return p, n, m, e, f
 
 
 RAYS, gold = 40, math.pi * (3 - math.sqrt(5))
@@ -391,27 +449,32 @@ def shade(V, NV, solid, reach):
     return ao
 
 
-head, blob = {'grid': GRID, 'pitch': PITCH, 'scale': SCALE, 'arms': ARMS, 'groups': {}}, b''
+head, blob = {'grid': GRID, 'pitch': PITCH, 'scale': SCALE, 'arms': ARMS, 'line': {q: CAR.get(q) for q in ('stations', 'grab', 'heavy', 'lights')}, 'groups': {}}, b''
 for g, pieces in G.items():
     names = [n for n in ORDER if n in pieces] if g == 'car' else list(pieces)
-    assert g != 'car' or len(names) == len(ORDER), set(ORDER) - set(names)
+    if g == 'car' and len(names) < len(ORDER):
+        raise SystemExit('这些件在工位表里，但模型里一个零件也没归过来：' + ' '.join(n for n in ORDER if n not in names))
     VP, VN, IX, info, nv, ni = [], [], [], [], 0, 0
     acc = []
     for name in names:
-        p, n, m, e = (np.concatenate([q[i] for q in pieces[name]]) for i in range(4))
+        p, n, m, e, f = (np.concatenate([q[i] for q in pieces[name]]) for i in range(5))
         ok = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) > 1e-7
-        p, n, m, e = p[ok], n[ok], m[ok], e[ok]
+        ok = np.flatnonzero(ok)[np.argsort(f[ok], kind='stable')]                 # 细件排在这一件的最后，网页上能整段不画
+        p, n, m, e, f = p[ok], n[ok], m[ok], e[ok], f[ok]
         raw = p.reshape(-1, 3)
         acc = (acc + [raw]) if g == 'car' else [raw]
         every = np.concatenate(acc)
         solid = BVHTree.FromPolygons(every.tolist(), np.arange(len(every)).reshape(-1, 3).tolist())
-        lim = .7 if g == 'car' and name not in ('stripes', 'number') else 99 if g == 'nos' or g == 'car' else 2.7
-        p, n, m, e = split(p, n, m, e, lim)
+        lim = .7 if g == 'car' and name not in MARKS else 99 if g == 'nos' or g == 'car' else 2.7
+        p, n, m, e, f = split(p, n, m, e, f, lim)
+        if f.any():
+            o = np.argsort(f, kind='stable')
+            p, n, m, e, f = p[o], n[o], m[o], e[o], f[o]
         qp = np.round(p.reshape(-1, 3) / GRID).astype(np.int32)
         if g != 'nos':
             assert np.abs(qp).max() < 32767, name
         N = n.reshape(-1, 3)
-        qn = np.clip(np.round(N * 127), -127, 127).astype(np.int32)
+        qn = np.round(N * 42).astype(np.int32) * 3                     # 法线和遮挡不用存满一个字节：差不到一度、一级，看不出，压缩后省一成多
         key = np.concatenate([qp, qn, np.repeat(m * 2 + e, 3)[:, None]], 1)
         _, first, idx = np.unique(key, axis=0, return_index=True, return_inverse=True)
         idx = idx.reshape(-1)
@@ -419,15 +482,15 @@ for g, pieces in G.items():
         new = np.empty(len(first), np.int64)
         new[rank] = np.arange(len(first))
         idx, first = new[idx], first[rank]
-        ao = np.ones(len(first)) if g == 'nos' or name in ('stripes', 'number', 'slats', 'cable', 'bars') else shade(p.reshape(-1, 3)[first], N[first], solid, 1.5 if g == 'car' else 2.2)
+        ao = np.ones(len(first)) if g == 'nos' or name in (*MARKS, 'slats', 'cable', 'bars') else shade(p.reshape(-1, 3)[first], N[first], solid, 1.5 if g == 'car' else 2.2)
         q = qp[first]
         off = [0, 0, 0]
         if g == 'nos':
             off = [int(name[1:]) * int(PITCH / GRID), 0, 0]
             q = q - off
-        VP.append(np.concatenate([q, key[first][:, 6:7]], 1)), VN.append(np.concatenate([qn[first], np.round(ao * 127).astype(np.int32)[:, None]], 1)), IX.append(idx + nv)
+        VP.append(np.concatenate([q, key[first][:, 6:7]], 1)), VN.append(np.concatenate([qn[first], (np.round(ao * 31).astype(np.int32) * 4 + 3)[:, None]], 1)), IX.append(idx + nv)
         lo, hi = raw.min(0), raw.max(0)
-        info.append([name, ni, len(idx), *[round(float(v), 3) for v in (*lo, *hi)]])
+        info.append([name, ni, len(idx), *[round(float(v), 3) for v in (*lo, *hi)], int((~f).sum()) * 3])
         nv, ni = nv + len(first), ni + len(idx)
     P, N, I = np.concatenate(VP).astype(np.int64), np.concatenate(VN), np.concatenate(IX)
     d = lambda a, w: (np.diff(a, prepend=0) & (65535 if w == 2 else 255)).astype(np.uint32)
@@ -443,5 +506,7 @@ head['mats'] = [[m, k.hex(m), K.MAT[m][1], K.MAT[m][2]] for m in MATS]
 hb = json.dumps(head, separators=(',', ':')).encode()
 z = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
 data = z.compress(len(hb).to_bytes(4, 'little') + hb + blob) + z.flush()
-open(OUT, 'w', encoding='ascii', newline='\n').write('window.LINE2="' + base64.b64encode(data).decode() + '";\n')
+modules()
+made_from = {'table': os.path.relpath(os.path.abspath(TABLE), ROOT).replace(os.sep, '/'), 'bridge': hashlib.sha256(open(BRIDGE_FILE, 'rb').read()).hexdigest()[:12], 'from': dict(sorted(FROM.items()))}
+open(OUT, 'w', encoding='ascii', newline='\n').write('window.LINE2="' + base64.b64encode(data).decode() + '";\n//from ' + json.dumps(made_from, separators=(',', ':')) + '\n')
 print('DONE', round(len(data) / 1024), 'KB compressed,', round(os.path.getsize(OUT) / 1024), 'KB file,', round(time.time() - T0, 1), 's')

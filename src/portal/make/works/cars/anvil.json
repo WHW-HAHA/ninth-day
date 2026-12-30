@@ -1,0 +1,79 @@
+{
+  "about": "亚洲坦克的装配顺序表（C-303）。以后加一种车就照着写一张，字段说明在 shop.py 开头。改完跑 node tools/works.mjs anvil。",
+  "model": "src/portal/make/anvil_cn_v6.py",
+  "out": "docs/play/assets/works/parts.js",
+
+  "stations": [
+    { "name": "车体上线", "en": "Hull", "dev": "crane", "parts": ["hull"], "wait": 0, "rest": 0 },
+    { "name": "前负重轮", "en": "Front wheels", "dev": "a", "parts": ["w0L", "w1L", "w2L", "w3L"], "far": 0.8, "whole": 1, "wait": 1, "rest": 1.7, "side": "S" },
+    { "name": "后负重轮", "en": "Rear wheels", "dev": "a", "parts": ["w4L", "w5L", "w6L", "w7L"], "far": 0.8, "whole": 1, "wait": 1.74, "rest": 1.41, "side": "S" },
+    { "name": "履带", "en": "Tracks", "dev": "a", "parts": ["trLoL", "trUpL"], "far": 1.45, "wait": 2.4, "rest": 0, "side": "L" },
+    { "name": "动力", "en": "Power pack", "dev": "crane", "parts": ["engine", "deck", "spool"], "wait": 2.09, "rest": 2.36 },
+    { "name": "座圈和推铲", "en": "Ring, blades", "dev": "b", "parts": ["ring", "ramR", "ramL"], "wait": 0.14, "rest": 2.58 },
+    { "name": "炮塔底座和侧块", "en": "Turret base", "dev": "b", "parts": ["core", "sideR", "sideL"], "tall": 1, "wait": 1.77, "rest": 0 },
+    { "name": "炮塔顶和尾舱", "en": "Turret roof", "dev": "b", "parts": ["roofF", "roofB", "tail"], "tall": 1, "wait": 1.65, "rest": 3 },
+    { "name": "炮管", "en": "Barrel", "dev": "crane", "parts": ["mantlet", "barrel"], "tall": 1, "wait": 0.86, "rest": 3.4 },
+    { "name": "外挂装甲", "en": "Add-on armour", "dev": "b", "parts": ["bladeR", "bladeL", "barbR", "barbL"], "tall": 1, "wait": 0, "rest": 2.17 },
+    { "name": "侧裙", "en": "Side skirts", "dev": "a", "parts": ["skirt0L", "skirt1L", "skirt2L"], "far": 2.05, "tall": 1, "wait": 0.28, "rest": 0.72, "side": "L" },
+    { "name": "涂装", "en": "Paint", "dev": "paint", "parts": [] },
+    { "name": "白条和编号", "en": "Markings", "dev": "mark", "parts": [], "marks": ["stripes", "number"] },
+    { "name": "点灯下线", "en": "Lamps on", "dev": "lamp", "parts": [] }
+  ],
+  "grab": { "roofF": 2.09, "roofB": 2.19, "tail": 2.03, "skirt0L": 1.99, "skirt1L": 1.99, "skirt2L": 1.99 },
+  "heavy": ["hull", "core", "tail", "engine", "barrel"],
+  "lights": { "head": [3.45, 1.16, 1.18], "beacon": [-2.94, 2.02, -1.52] },
+
+  "rules": [
+    { "mat": "mark", "is": "number", "to": "number" },
+    { "mat": "mark", "to": "stripes" },
+
+    { "in": "tracks", "is": "track pads", "ty": [0.8, 9], "to": "trUp{s}" },
+    { "in": "tracks", "is": "track pads", "to": "trLo{s}" },
+    { "in": "tracks", "is": "wheel tyre bolts", "near": { "z": [3.26, 2.35, 1.4, 0.45, -0.5, -1.45, -2.4, -3.44] }, "to": "w{n}{s}" },
+
+    { "in": "gun", "is": "mantlet gun.sight cover eye coax", "to": "mantlet" },
+    { "in": "gun", "is": "bolts", "tz": [-9, 2.9], "to": "mantlet" },
+    { "in": "gun", "is": "bolts sleeve barrel brake gun.band clamp bore port", "to": "barrel" },
+
+    { "in": "turret", "is": "core", "to": "core" },
+    { "in": "turret", "is": "side smoke smoke.rail bin latch", "to": "side{s}" },
+    { "in": "turret", "is": "bolts", "|x|": [1.45, 1.56], "z": [-2.6, -1.2], "to": "side{s}" },
+    { "in": "turret", "is": "tray tube rack.side rack.back rack.strap beacon beacon.*", "to": "tail" },
+    { "in": "turret", "is": "bolts bar", "z": [-9, -3.2], "to": "tail" },
+    { "in": "turret", "is": "blade well", "to": "blade{s}" },
+    { "in": "turret", "is": "bolts", "|x|": [0.85, 9], "z": [1, 9], "to": "blade{s}" },
+    { "in": "turret", "is": "bolts eye", "|x|": [1.45, 9], "tz": [0.74, 9], "to": "blade{s}" },
+    { "in": "turret", "is": "eye", "tz": [0.74, 9], "to": "blade{s}" },
+    { "in": "turret", "is": "bar", "z": [0.74, 9], "to": "blade{s}" },
+    { "in": "turret", "is": "bolts", "|x|": [1.45, 9], "to": "barb{s}" },
+    { "in": "turret", "is": "barb aps aps.tube eye pad bar hose", "to": "barb{s}" },
+    { "in": "turret", "is": "plate bolts sight sight.* hatch.* hinge handle", "z": [-0.4, 9], "to": "roofF" },
+    { "in": "turret", "is": "plate bolts antenna antenna.base rail", "to": "roofB" },
+
+    { "in": "hull", "is": "ring", "to": "ring" },
+    { "in": "hull", "is": "ram ram.*", "to": "ram{s}" },
+    { "in": "hull", "is": "bolts step step.bar", "z": [4.05, 9], "to": "ram{s}" },
+    { "in": "hull", "is": "plate skirt.lip strap bolts grille slat eye step step.bar bar door latch", "|x|": [1.98, 9], "z": [0.59, 9], "to": "skirt0{s}" },
+    { "in": "hull", "is": "plate skirt.lip strap bolts grille slat eye step step.bar bar door latch", "|x|": [1.98, 9], "z": [-1.71, 0.59], "to": "skirt1{s}" },
+    { "in": "hull", "is": "plate skirt.lip strap bolts grille slat eye step step.bar bar door latch", "|x|": [1.98, 9], "to": "skirt2{s}" },
+    { "in": "hull", "is": "grille slat", "to": "deck" },
+    { "in": "hull", "is": "spool reel socket cable", "to": "spool" },
+    { "in": "hull", "is": "tub plate bolts fender mud tow clip lamp lamp.* tail tail.box hatch.* hinge handle rear splash mudflap tow.ring", "to": "hull" }
+  ],
+
+  "inside": [
+    { "piece": "engine", "box": [1.4722, 1.3856, 0.52826], "at": [0, 1.055, -2.95], "mat": "gun", "bevel": 0.04 },
+    { "piece": "engine", "cyl": [0.27, 0.1, "Z", 20], "at": [-0.38, 1.38, -3.35], "mat": "steel" },
+    { "piece": "engine", "cyl": [0.1, 0.14, "Z", 10], "at": [-0.38, 1.38, -3.35], "mat": "pitch" },
+    { "piece": "engine", "cyl": [0.1, 1.3, "X", 12], "at": [0.45, 1.3, -2.95], "mat": "steel" },
+    { "piece": "engine", "cyl": [0.27, 0.1, "Z", 20], "at": [-0.38, 1.38, -2.55], "mat": "steel" },
+    { "piece": "engine", "cyl": [0.1, 0.14, "Z", 10], "at": [-0.38, 1.38, -2.55], "mat": "pitch" },
+    { "piece": "engine", "box": [1.1, 0.36, 0.16], "at": [0.42, 1.4, -2.95], "mat": "greyDark", "bevel": 0.02 },
+    { "piece": "deck", "box": [1.62, 1.62, 0.05], "at": [0, 1.41, -3.0], "mat": "greenDark", "bevel": 0.012 },
+    { "piece": "hull", "flat": [[0.88, 1.424, -3.86], [0.88, 1.424, -2.14], [-0.88, 1.424, -2.14], [-0.88, 1.424, -3.86]], "mat": "pitch" },
+    { "piece": "hull", "cyl": [0.9526, 0.012, "Z", 40], "at": [0, 1.424, -0.1], "mat": "pitch" }
+  ],
+
+  "plain": "skirt.lip shoe pad clip lamp.bar eye rail port bolts grille slat hinge strap clamp door splash",
+  "fine": "bolts eye bar step.bar lamp.bar lamp.guard tow.ring latch hose well antenna rail handle hinge beacon.bar clip"
+}

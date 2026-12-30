@@ -1,5 +1,6 @@
 // 长产线小样的页面（C-290）：画布、复位和加减、下面一条工位条。只给小样用，接进工厂页时换成那边的排版。
-import { mount, ST, T } from './line2.js';
+import { mount, T } from './line2.js';
+// C-303 起工位表在零件文件里；c290_mock 里打好的那份留作素材，不再重打（line2_build.mjs 已停用）。
 const q = new URLSearchParams(location.search), $ = s => document.querySelector(s), bar = $('#bar'), P = 10.8, on = []; let shown = -1;
 const line = window.Line2 = mount($('#line'), { p: q.get('p'), t: q.get('t'), speed: q.get('speed'), keep: q.has('keep'), hold: q.has('hold'), long: q.has('long'), onDraw: () => { const s = Math.max(0, Math.min(ST.length - 1, Math.round(line2().look.x / P))); if (s !== shown) { on[shown]?.removeAttribute('aria-current'); shown = s; on[s]?.setAttribute('aria-current', 'true'); $('#now').textContent = `工位 ${String(s + 1).padStart(2, '0')}　${ST[s].name}`; } } });
 function line2() { return window.Line2 ?? { look: { x: 0 } }; }

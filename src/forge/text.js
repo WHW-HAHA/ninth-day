@@ -11,6 +11,9 @@ const zh = {
   line: { assembly: ['总装线', 'Assembly'], crates: ['装箱线', 'Crates'] }, dest: ['送哪座城', 'Destination'], stock: '库存 · 演示', supply: '后勤 · 演示', per: '一仓能造', shelf: '架上有半件',
   build: ['工段', 'Stations'], station: ['备料', '成形', '装配', '调试', '检验'], gain: '每建一段，产量加一成，一直有效。', bay: s => `${s}工段`, stands: (n, have) => `满 ${n} 工时建成 · 现有 ${have}`, all: '五段都建好了。', pace: p => `产量 ${p}%`, hour: '线开一小时记一工时，工时到了自己建，人不用在场。',
   count2: ['', '一', '两', '三', '四', '五'], built: n => `建成${n}段`, seen: '看过了', raised: (s, n, p) => (s.length > 1 ? [`连建${n}段：${s.join('、')}。`, `产量 ${p}%。`] : [`${s[0]}工段建成。`, `产量 ${p}%。`]),
+  floor: { name: ['产线', 'The line'], hint: '坦克产线。左右拖动，滚轮或双指缩放，方向键走一格。', wait: '产线画面载入中', failed: '产线画面没载入。不影响开工和交付。', reset: '复位', into: '放大', out: '缩小', at: (n, s) => `${n} 工位 · ${s}`, mine: n => `你的车在 ${n} 工位`,
+    note: { on: '线一直转。地上亮着的编号，是你的车装到哪一步。', idle: '线一直转。开工以后，你的车装到哪一步，哪个编号就亮。', full: '仓满，线上没有你的车。编号都不亮。' } },
+  unseen: s => `${s}的产线画面还没装好。不影响开工和交付。`,
   log: ['记录', 'Record'], crew: n => `${n}班组`, nobody: '守街人', sum: n => `累计送出 ${n} 件`, empty: '还没有交付过。', honest: '产出只进库存和记录。不换战功，不影响对局强弱。',
   demo: ['库存是演示数据，还没接真实战局', '库存是演示数据'], oath: '灯在，城在。',
   found: { mended: '存档有几处读不出来，能留的都留下了。', broken: '存档读不出来，从头开始。原来那份还在浏览器里。', newer: '存档来自更新的版本，只读了认得的部分。原来那份还在浏览器里。' }, unkept: '这个窗口存不了档，关掉就没有了。',
@@ -28,6 +31,9 @@ const en = {
   line: { assembly: ['ASSEMBLY LINE', ''], crates: ['CRATE LINE', ''] }, dest: ['DESTINATION', ''], stock: 'Stock · demo', supply: 'Supply · demo', per: 'a store holds', shelf: 'one begun',
   build: ['STATIONS', ''], station: ['Cutting', 'Forming', 'Fitting', 'Tuning', 'Checks'], gain: 'Each station adds a tenth to output, for good.', bay: s => `${s.toUpperCase()} STATION`, stands: (n, have) => `Stands at ${n} hours · now ${have}`, all: 'All five are built.', pace: p => `Output ${p}%`, hour: 'The line counts its own hours; when they are full the station stands, with or without you.',
   count2: ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'], built: n => `${n} BUILT`, seen: 'Noted', raised: (s, n, p) => (s.length > 1 ? [`${n[0]}${n.slice(1).toLowerCase()} stations built: ${s.join(', ')}.`, ` Output ${p}%.`] : [`${s[0]} station built.`, ` Output ${p}%.`]),
+  floor: { name: ['THE LINE', ''], hint: 'The tank line. Drag sideways, zoom with the wheel or two fingers, arrow keys go one bay.', wait: 'Opening the line', failed: 'The view did not load. Work and deliveries go on as usual.', reset: 'Reset', into: 'Closer', out: 'Further', at: (n, s) => `Bay ${n} · ${s}`, mine: n => `Your tank: bay ${n}`,
+    note: { on: 'The line goes round and round. The number lit on the floor is where your tank stands.', idle: 'The line goes round and round. Once you start, the number of the bay your tank has reached is lit.', full: 'Store full. No tank of yours is on the line, so no number is lit.' } },
+  unseen: s => `${s}: the view of this line is not up yet. Work and deliveries go on as usual.`,
   log: ['RECORD', ''], crew: n => `Crew: ${n}`, nobody: 'no name', sum: n => `${n} sent in all`, empty: 'Nothing delivered yet.', honest: 'Output goes into stock and into the record. It earns no merit and changes nothing in a battle.',
   demo: ['Stock is demo data. Not yet the live war.', 'Stock: demo data'], oath: 'While the lamp burns, the city stands.',
   found: { mended: 'Parts of the save could not be read. Everything else was kept.', broken: 'The save could not be read. This is a new start. The old text is still in the browser.', newer: 'This save is from a later version. Only the parts known here were read. The original is still in the browser.' }, unkept: 'This window cannot save. Closing it clears the works.',
@@ -38,6 +44,6 @@ const en = {
 export const TEXT = { zh, en };
 /** Everything set in the serif. tools/forge-check.mjs fails if a character is missing from the font. */
 export function serif() {
-  const all = [zh, en].flatMap(t => [t.head, Object.values(t.now).slice(0, 3).map(a => a[0]), t.full, t.go, t.deliver, t.whole, t.nothing, Object.values(t.line).map(a => a[0]), t.dest[0], t.build[0], t.station, t.station.map(t.bay), t.count2.map(t.built), t.log[0], t.oath, Object.values(t.city).map(a => a[0]), Object.values(t.item).map(a => a[0])]).flat(9).join('');
+  const all = [zh, en].flatMap(t => [t.head, Object.values(t.now).slice(0, 3).map(a => a[0]), t.full, t.go, t.deliver, t.whole, t.nothing, Object.values(t.line).map(a => a[0]), t.dest[0], t.build[0], t.station, t.station.map(t.bay), t.count2.map(t.built), t.log[0], t.floor.name[0], t.oath, Object.values(t.city).map(a => a[0]), Object.values(t.item).map(a => a[0])]).flat(9).join('');
   let ascii = ''; for (let c = 32; c < 127; c++) ascii += String.fromCharCode(c); return [...new Set(all + ascii)].sort().join('');
 }

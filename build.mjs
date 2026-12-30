@@ -15,6 +15,7 @@ await build({ entryPoints: ['src/lab/lab.js'], bundle: true, minify: true, forma
   const page = was.replace(list, `/*maps*/${MAP_IDS.filter(m => m !== 'block8').map(m => `'${m}'`).join(', ')}/*maps*/`); if (page !== was) writeFileSync('docs/play/index.html', page);      // the one list of cities is CITIES in src/shared/layout.js (C-168)
   writeFileSync('docs/play/lab.html', page.replace(tag, '<script src="lab.js"></script>' + tag).replace(/<title>[^<]*<\/title>/, '<title>第九日 · 测试空间</title>')); }       // the test ground: the same page with a panel (src/lab)
 await import('./tools/portal-build.mjs');                                  // the portal page (src/portal), also on its own: node tools/portal-build.mjs
+await import('./src/forge/line-build.mjs');                                // the picture of the line on the works page (C-299): assets/works/three.js and line.js, asked for only by that page
 await import('./tools/forge-build.mjs');                                   // the works page (src/forge), also on its own: node tools/forge-build.mjs
 await import('./tools/style-build.mjs');                                   // the style kit preview (src/style-test, C-084), also on its own: node tools/style-build.mjs
 console.log('built');

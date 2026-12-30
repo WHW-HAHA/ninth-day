@@ -1,13 +1,13 @@
 // The works page (工厂): what is being made, when the store is full, where it goes. Rules in rules.js, the save in desk.js, words in text.js, the look in forge.css. Bundle: node tools/forge-build.mjs
 // The page never counts anything itself: it shows rules.view() of the last state the desk gave, and sends orders. It writes nothing while it is open, only when an order is given or the page is left.
-import { TEXT } from './text.js'; import { CITIES, HOUR, DAY, CAP, LINES, RENAMED, apply, lineOf, need, perStore, view } from './rules.js'; import { localDesk } from './desk.js'; import { scarce, stock } from './war-demo.js';
+import { TEXT } from './text.js'; import { CITIES, HOUR, DAY, CAP, LINES, RENAMED, apply, inHand, lineOf, need, perStore, view } from './rules.js'; import { localDesk } from './desk.js'; import { scarce, stock } from './war-demo.js'; import { PICTURED, stage } from './stage.js';
 
 const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const h = (tag, a = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(a)) if (v === undefined || v === false || v === null) continue; else if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v === true ? '' : v); e.append(...kids.flat(9).filter(k => k !== null && k !== undefined && k !== false && k !== '')); return e; };
 const Q = new URLSearchParams(location.search), page = document.getElementById('page'), desk = localDesk(), ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'], phone = matchMedia('(max-width: 700px)'), broad = matchMedia('(min-width: 1241px)'), LOTS = [1, 2, 5, 10, 20, 50, 100, 1000], MOST = 84;
 let lang = [Q.get('lang'), keep('ls.lang'), navigator.language].find(Boolean).toLowerCase().startsWith('zh') ? 'zh' : 'en', T = TEXT[lang];
 let state = null, ahead = 0, draft = null, sent = null, note = '', kept = true, shown = '';                                 // ahead: the desk's clock minus this device's
-const time = () => Date.now() + ahead;
+const time = () => Date.now() + ahead, floor = stage(h);
 
 // ---------------------------------------------------------------- pieces
 const en = s => (s ? h('span', { class: 'en' }, s) : null), head = ([a, b], ...more) => h('div', { class: 'k' }, h('h2', { class: 'zh' }, a), en(b), ...more), num = (s, cls = '') => h('span', { class: 'num ' + cls }, s), many = n => n.toLocaleString('en-US');
@@ -64,7 +64,7 @@ function build(now) {
       h('p', { class: 'after', role: 'status' }, [note || (sent ? [T.gave, ' ', hm(sent.at), ' · ', crew()] : kinds < 2 && others.length ? [T.also, ' ', lots(others)] : null), kinds > 1 && lots([...v.goods.filter(mine), ...others]), raised && [raised[0], h('i', {}, raised[1])]].filter(Boolean).map((s, i) => h('span', { class: s[0] === raised?.[0] ? 'raised' : '' }, s)))));
   // Room kept for the pictures of the items (C-125): return an element here and give .row one more column in forge.css.
   const picture = () => null;
-  const makes = line => h('div', { class: 'col ' + line }, head(T.line[line], h('small', {}, T.per)), h('div', { class: 'rows' }, LINES[line].map(k => { const on = k === job.item, n = perStore(k, state.worked); return h('button', { type: 'button', class: 'row' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-key': k, onclick: () => pick({ item: k }) }, picture(k), h('b', { class: 'zh' }, T.item[k][0]), h('span', { class: 'sub' }, state.shelf[k] ? [lang === 'zh' ? [T.item[k][1], ' · '] : null, h('em', {}, T.shelf)] : T.item[k][1]), num(String(n))); })));
+  const makes = line => h('div', { class: 'col ' + line }, head(T.line[line], h('small', {}, T.per)), h('div', { class: 'rows' }, LINES[line].map(k => { const on = k === job.item, n = perStore(k, state.worked); return h('button', { type: 'button', class: 'row' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-key': k, onclick: () => pick({ item: k }) }, picture(k), h('b', { class: 'zh' }, T.item[k][0]), h('span', { class: 'sub' }, state.shelf[k] ? [lang === 'zh' ? [T.item[k][1], ' · '] : null, h('em', {}, T.shelf)] : T.item[k][1]), num(String(n))); })), line === 'crates' && !PICTURED.includes(job.item) ? h('p', { class: 'unseen' }, T.unseen(it[0])) : null);
   const cities = h('div', { class: 'col cities' }, head(T.dest, h('small', {}, crates ? T.supply : T.stock)), h('div', { class: 'rows' }, CITIES.map((c, i) => h('button', { type: 'button', class: 'row' + (c === job.city ? ' on' : ''), 'aria-pressed': String(c === job.city), 'data-key': c, onclick: () => pick({ city: c }) }, h('i', { class: 'rn' }, ROMAN[i]), h('b', { class: 'zh' }, T.city[c][0]), h('span', { class: 'sub' }, T.city[c][1]), h('span', { class: 'bar' }, h('i', { style: `width:${held[c]}%` })), num(String(held[c]))))));
   // The stations come up by themselves (rules.js, settle). The button is there only when there is something new to see, and pressing it changes no output; otherwise the place says which hours the next one stands at: a total, never "still to go".
   const stations = h('div', { class: 'stations' }, head(T.build, h('small', {}, T.pace(v.pct))), h('div', { class: 'chain' }, T.station.map((s, i) => h('div', { class: i < v.up ? 'up' : '' }, h('i', {}, String(i + 1)), h('span', { class: 'zh' }, s)))),
@@ -72,13 +72,22 @@ function build(now) {
     v.news ? h('button', { type: 'button', class: 'pick', 'data-key': 'build', onclick: () => order({ do: 'build' }) }, h('b', { class: 'zh' }, T.built(T.count2[v.news])), h('small', {}, T.seen)) : v.hours.next !== null ? h('div', { class: 'pick next' }, h('b', { class: 'zh' }, T.bay(T.station[v.up])), h('small', {}, T.stands(v.hours.next / HOUR, Math.floor(v.hours.all / HOUR)))) : null);
   const sum = Object.values(state.sent).flatMap(o => Object.values(o)).reduce((a, b) => a + b, 0);
   const record = h('div', { class: 'record' }, head(T.log, h('small', {}, crew())), state.log.length ? [h('ul', {}, state.log.slice(0, 3).map(l => h('li', {}, h('span', { class: 't' }, dayOf(l.at) === dayOf(now) ? hm(l.at) : [T.day[dayOf(l.at) - dayOf(now) + 1] || T.date(new Date(l.at))]), h('span', {}, l.goods.slice(0, 3).map((g, i) => [i ? ' · ' : '', amount(g), ' → ', T.city[g.city][0]]), l.goods.length > 3 ? ' …' : '')))), h('p', {}, T.sum(many(sum)))] : h('p', {}, T.empty));
-  return [top, h('main', { tabindex: '-1' }, main, ruler(v, now, boxes), h('div', { class: 'rule' }, h('p', {}, T.rule, size(job.item) > 1 ? [' ', h('span', {}, T.block(it[0], size(job.item), it[2]))] : null), h('p', { class: 'honest' }, T.honest)), h('div', { class: 'choose' }, makes('assembly'), makes('crates'), cities, h('div', { class: 'col own' }, stations, record), h('p', { class: 'oath zh' }, T.oath)))];
+  return [top, h('main', { tabindex: '-1' }, main, ruler(v, now, boxes), h('div', { class: 'rule' }, h('p', {}, T.rule, size(job.item) > 1 ? [' ', h('span', {}, T.block(it[0], size(job.item), it[2]))] : null), h('p', { class: 'honest' }, T.honest)), h('div', { class: 'choose' }, makes('assembly'), makes('crates'), cities, PICTURED.includes(job.item) ? h('i', { class: 'floor-here', 'data-mood': mood }) : null, h('div', { class: 'col own' }, stations, record), h('p', { class: 'oath zh' }, T.oath)))];
+}
+/** How far the tank in hand is, for the number lit on the floor of the line. Null for anything without a picture. */
+const reached = now => { const w = inHand(state, now); return w && PICTURED.includes(w.item) ? w.done : null; };
+/** Puts the new page in place of the old one. The line stays where it is and is never taken out while it is shown: a drag across it goes on, and it does not start again. */
+function lay([top, main]) {
+  const here = main.querySelector('.floor-here'), old = page.querySelector('main'), box = floor.host.parentElement; if (here) floor.say(T.floor, here.dataset.mood);
+  if (!here || !box?.isConnected) { here?.replaceWith(floor.host); page.replaceChildren(top, main); return; }
+  const near = (root, keep) => { const all = [...root.childNodes], i = all.indexOf(keep); return [all.slice(0, i), all.slice(i + 1)]; }, swap = (was, is, a, b) => { const [before, after] = near(is, b); for (const e of [...was.childNodes]) if (e !== a) e.remove(); a.before(...before); a.after(...after); };
+  page.firstChild.replaceWith(top); const row = here.parentElement; swap(box, row, floor.host, here); swap(old, main, box, row);
 }
 /** Draws the page again when a minute, a piece or a choice has changed; keeps the place it was scrolled to and the button that had the focus. */
 function show(force) {
-  if (!state) return; const now = time(); if (now < state.at) return open(); const v = view(state, now), sign = JSON.stringify([lang, innerWidth, state.runs.length, Math.floor(now / 6e4), v.goods, v.item, v.city, v.full, v.up, v.news, draft, sent, note, state.log[0]?.at]); if (!force && sign === shown) return; shown = sign;
+  if (!state) return; const now = time(); if (now < state.at) return open(); floor.follow(reached(now)); const v = view(state, now), sign = JSON.stringify([lang, innerWidth, state.runs.length, Math.floor(now / 6e4), v.goods, v.item, v.city, v.full, v.up, v.news, draft, sent, note, state.log[0]?.at]); if (!force && sign === shown) return; shown = sign;
   const old = page.querySelector('main'), y = old?.scrollTop ?? 0, key = page.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-  page.replaceChildren(...build(now)); trim(); page.querySelector('main').scrollTop = y; if (key) page.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true });
+  lay(build(now)); trim(); page.querySelector('main').scrollTop = y; if (key) page.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true });
 }
 const heard = r => { state = r.state; ahead = r.now - Date.now(); if (Math.abs(ahead) < 1500) ahead = 0; kept = r.kept; note = kept ? note : T.unkept; };
 async function order(o) { const r = await desk.send(o); note = ''; heard(r); if (o.do === 'deliver' && r.did) sent = { at: r.now, built: r.did.built }; else sent = null; show(true); }
@@ -93,4 +102,4 @@ desk.watch(open); for (const q of [phone, broad]) q.addEventListener('change', (
 document.addEventListener('visibilitychange', () => { if (document.hidden) desk.open(); else open(); }); setInterval(() => { if (!document.hidden) show(); }, 1000);
 addEventListener('keydown', e => { if (e.key === 'Escape') location.href = 'portal.html'; });
 open().then(() => { window.__ready = true; }); document.fonts?.ready.then(() => show(true));
-window.__forge = { info: () => ({ lang, now: time(), state, kept, note, ...view(state, time()) }), show: () => show(true) };
+window.__forge = { info: () => ({ lang, now: time(), state, kept, note, ...view(state, time()), floor: floor.info() }), show: () => show(true), get line() { return floor.line; } };
