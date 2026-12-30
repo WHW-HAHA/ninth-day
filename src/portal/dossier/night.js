@@ -58,16 +58,16 @@ export function createNight(scene, turn) {
   return {
     own, glow, on: false,
     show(on) { this.on = on; for (const o of all) o.visible = on; for (const l of heads) l.visible = on; glow.visible = on && !!glow.geometry.attributes.position; },
-    /** r: half the width of the exhibit, y: its middle. The lamps stand back from a larger one and burn brighter, as in stage.py. */
-    size(r, y) {
+    /** r: half the width of the exhibit, y: its middle, front: the light from the front times this (D-100: under a wide rotor the nose is black). The lamps stand back from a larger one and burn brighter, as in stage.py. */
+    size(r, y, front = 1) {
       const k = (r / 4) ** 2, put = (l, a, e, d, w, up = 0) => { l.position.copy(toward(a, e)).multiplyScalar(d * r); l.position.y += y + up * r; l.target.position.set(0, y, 0); l.intensity = w; };
-      put(sun, -120, 42, 8, .4); put(fill, 50, 32, 3.2, 80 * 6 * k / Math.PI); put(rim, 150, 38, 3, 380 * 4 * k / Math.PI); put(street, -62, 0, 1.25, 760 * 4 * k / (4 * Math.PI), 2.1);
+      put(sun, -120, 42, 8, .4); put(fill, 50, 32, 3.2, 80 * 6 * k * front / Math.PI); put(rim, 150, 38, 3, 380 * 4 * k / Math.PI); put(street, -62, 0, 1.25, 760 * 4 * k / (4 * Math.PI), 2.1);
       for (const l of [street, rim]) { const c = l.shadow.camera; c.near = r; c.far = r * 7; c.updateProjectionMatrix(); }
     },
     /** What the machine brings along: where it stands, its lamps (halos) and its headlamps (beams on the ground). off: x, z it was moved by to stand in the middle. */
     dress(u, [ox, oz], r) {
       const f = u.foot ?? [0, 0, 1, 1]; own.uFoot.value.set(f[0] + ox, f[1] + oz, f[2], f[3]); const L = u.lamps ?? [], g = glow.geometry; g.dispose(); glow.geometry = new THREE.BufferGeometry();
-      if (L.length) { glow.geometry.setAttribute('position', new THREE.Float32BufferAttribute(L.flatMap(l => [l.at[0] + ox, l.at[1], l.at[2] + oz]), 3)); glow.geometry.setAttribute('aC', new THREE.Float32BufferAttribute(L.flatMap(l => [...l.c, l.mat === 'lamp' ? 1.5 : 2.2 * Math.max(.4, Math.min(1, l.size * 3))]), 4)); } glow.visible = L.length > 0;
+      if (L.length) { glow.geometry.setAttribute('position', new THREE.Float32BufferAttribute(L.flatMap(l => [l.at[0] + ox, l.at[1], l.at[2] + oz]), 3)); glow.geometry.setAttribute('aC', new THREE.Float32BufferAttribute(L.flatMap(l => [...(l.mat === 'lamp' ? l.c : [1, .55, .16]), l.mat === 'lamp' ? 1.5 : 2.2 * Math.max(.4, Math.min(1, l.size * 3))]), 4)); } glow.visible = L.length > 0;
       heads.forEach((l, i) => { const h = u.heads?.[i]; l.intensity = h ? 1000 * (r / 4) ** 2 / (4 * Math.PI) : 0; if (h) { const [p, d] = h; l.position.set(p[0] + ox, p[1], p[2] + oz); l.target.position.set(p[0] + ox + d[0], p[1] + d[1], p[2] + oz + d[2]); } });
     },
     frame(yaw, px) { own.uYaw.value = yaw; glow.material.uniforms.uPx.value = px; },

@@ -89,7 +89,7 @@ export function createStage(canvas, hooks) {
   function hide(side) { clear(); now = [null, side].join(); spec = BARE; light(side, false); pitch = eye(BARE); turning = false; speed = 0; dirty = true; place(); wake(); }
   function light(side, dark) {
     const L = LOOK[side], S = spec, dim = S.dim ?? [], street = !!L.night && !dark; flat = !!dark; for (const o of [hemi, key, rim, fill, ground]) o.visible = !street; night.show(street); gl.toneMapping = street ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping; back.visible = side === 'foes' && !dark; rear.visible = flat;
-    if (street) { night.size(S.r, S.y); night.dress(model?.userData ?? { foot: [0, 0, 0, 0] }, off, S.r); scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; return; }
+    if (street) { night.size(S.r, S.y, S.fill); night.dress(model?.userData ?? { foot: [0, 0, 0, 0] }, off, S.r); scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; return; }
     if (L.night) return;                                                     // an outline of ours (shapes.mjs): black needs no light
     hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * (dim[3] ?? 1); const R = S.r; for (const [i, [l, q]] of [[key, L.key], [rim, L.rim], [fill, L.fill]].entries()) { l.color.set(q[0]); l.intensity = q[1] * (dim[i] ?? 1); l.position.set(...q[2]).multiplyScalar(R / 4); l.position.y += S.y; l.target.position.set(0, S.y, 0); }
     const c = key.shadow.camera, e = Math.max(R, S.h, wide) * 1.15; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: .1, far: R * 7 }); c.updateProjectionMatrix();

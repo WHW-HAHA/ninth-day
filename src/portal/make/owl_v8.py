@@ -125,7 +125,6 @@ def body(k, d):
         wall = k.plate([(s * hw, yw0, Z0), (s * hw, yw0, Z1), (s * hw, yw1, Z1), (s * hw, yw1, Z0)], (-s * .24, 0, 0), 'green', .045, [((s * hw, yw0, z), (s * hw, yw1, z)) for z in (-.6, 1.4)], .03, 'greyDark', .1, 'wall')
         k.number(wall, NO, (s * hw, (yw0 + yw1) / 2, 3.03), (0, 0, -s), (0, 1, 0), .38)      # 翼前那块，和 v7 同一处
         k.bolts([(s * (hw + .004), y, z) for y in (yw0 + .1, yw1 - .1) for z in (Z0 + .14, Z1 - .1)], (s, 0, 0), .036, .026)
-        door(k, (s * hw, yw0 + .09, -2.3), (0, 0, .9), (0, .34, 0), (s, 0, 0))
         n = Vector((s * (yt - yw1), hw - xb, 0)).normalized()                    # 肩上的斜甲
         sh[s] = k.plate([(s * hw, yw1, Z0), (s * hw, yw1, Z1), (s * xb, yt, Z1), (s * xb, yt, Z0)], tuple(-n * .2), 'green', .045, [((s * hw, yw1, z), (s * xb, yt, z)) for z in (-.6, 1.4)], .03, 'greyDark', .1, 'shoulder')
     k.plate([(-xb, yt, Z0), (xb, yt, Z0), (xb, yt, Z1), (-xb, yt, Z1)], (0, -.12, 0), 'green', .03, name='roof')
@@ -258,6 +257,10 @@ def tail(k, d):
     k.wedge(d.sec(out, Z0 - .13) + d.sec(root, -3.9, fb), 'green', .045, 'rear')
     k.wedge(d.sec(root, -3.93, fb) + d.sec(end, -5.8, 1), 'green', .045, 'boom')
     for s in S:
+        # 检修口（D-098，C-265）：原来在侧甲后段，被翼根板切掉一角；挪到后面这段收窄的侧面上，那里是一整块平面，什么都不压着它
+        A, B0, B1 = (Vector((s * x * f, Y(y), z)) for x, y, z, f in ((1.5, 1.9, Z0 - .13, d.fx), (.7, 1.55, -3.9, fb), (.7, 2.2, -3.9, fb)))
+        q, n = (lambda t, h: A.lerp((B0 + B1) / 2, t) + Vector((0, h, 0))), (B1 - A).cross(B0 - A)
+        door(k, q(.88, -.1), q(.5, -.1) - q(.88, -.1), (0, .2, 0), n if n.x * s > 0 else -n, name='rear.door')
         k.bolts([(s * (.7 * fb + .002), y, -4.02) for y in (Y(1.7), Y(2.08))], (s, 0, 0), .036, .026)
         k.plate([(s * .3, Y(2.2), -4.3), (s * 1.75, Y(2.14), -5.05), (s * 1.75, Y(2.14), -5.55), (s * .3, Y(2.2), -5.3)], (0, -.16, 0), 'green', .04, [((s * .3, Y(2.2), -5.02), (s * 1.75, Y(2.14), -5.36))], .022, 'greyDark', .05, 'stab')
     fb_, ft = Y(2.3), d.FT

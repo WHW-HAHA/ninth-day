@@ -9,20 +9,20 @@
 用户在审查页同意五件（91、弹药、游戏五种车、残血红、五件精细装甲），直升机要减薄或加大旋翼。
 - 改 `tools/crew/review.html` 后必跑 `node .tmp/crew/peek.mjs`，看真页面开得出来再提交
 - C-244 精细士兵：已交，等用户点（94）。`kit.py` 等建模的几件交完再改（D-097）
-- 欧、美地面车：C-259 两型炮塔白模：用户都同意（105），C-269、C-270 精做欧、美坦克（Opus），11:0x 已派，占 `anvil_eu.py`、`anvil_us.py`；C-257 欧洲步兵车精细版：用户同意（106）；C-258 欧洲火箭车和吉普精做（Opus）：占 `rain_eu.py`、`mule_eu.py`；C-260 美洲步兵车和火箭车精做（Opus）：占 `herd_us.py`、`rain_us.py`；C-264 美洲吉普精做（Opus）：占 `mule_us.py`
+- 欧、美地面车：等用户看 116（欧洲火箭车、吉普）、117（欧洲坦克）、119（美洲坦克）；美洲步兵车、火箭车造型同意（114）。美洲色选定后五件一起换色重渲
 - C-247 直升机白模：用户都同意，不对换。C-255 欧洲型精细版：用户同意（103），接主页前 glb 要从 469 KB 减；C-256 美洲型精做（Fable）：占 `owl_us_v1.py`
 - C-249 墙和闸门照片：已收 40 张
-- C-248 奔袭者：用户选甲；C-254 主页精做（Fable）：占 `horde/runner_v3.py`
+- C-254 奔袭者主页精细版：用户同意（113）。C-273 游戏低面数版（Opus）：占 `src/art/make/` 里的奔袭者
 - C-244 精细士兵：用户同意，等 C-253 做通后接进主页
-- C-253 精细坦克接进主页军械页：用户同意（104）。C-265 接亚洲的四件：火箭车、步兵车、吉普、直升机（Opus，在副本里做；欧洲的等改完底色）：占 `src/portal/dossier/`、`export_fine.py`、`docs/play/assets/fine/`；C-266 士兵小队接进去，等 C-265 交了再派
+- C-265 亚洲四件接进军械页：已合并，等用户看（118）。C-275 接士兵小队、欧洲步兵车和直升机（Opus）：占 `src/portal/dossier/`、`tools/portal-check.mjs`
 - C-250 直升机 C 案主页精细版：用户同意（100），等 C-253 做通后接主页。C-251 游戏低面数版：用户同意（101）；C-253 交了以后一起跑整套检查，再更新测试版
 - C-252 首领：用户说怪兽不做，刚开工就停了，没留下文件
-- C-261（用户要更疏、更透，正在改 v2）各阶段的警报小样（用户 12-30：参考 EVA 使徒来袭的作战室警报）（Fable）：只出图和录像，占 `docs/design/ninth-day/specs/ui/alarm-v1.md`、`docs/play/draft/alarm/`
-- C-262 收总装线的现实照片（Sonnet）：占 `E:\last-street-ref\real\works\`
-- C-263 武器装配产线第一张图（Fable，Blender 建模）：占 `src/portal/make/works/`、`docs/play/draft/works/`
-- C-267 三个联邦的底色小样（Opus）：占 `livery.py`、`herd_eu.py`、`owl_eu.py`、`wick_types.py`；C-268 预留：游戏里的底色和士兵衣服（`src/art/tokens.js`），等小样点头
-- C-271 欧洲旗帜简化（主会话）：等用户选 110
-- 下一个 CHANGELOG 编号 C-272。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
+- C-261 警报小样：用户选 25%（108）。C-272 做进游戏（Opus）：占 `src/game/alarm.js` 和规格单 v1 列的文件
+- C-262 总装线现实照片：已收 30 张，只在本机
+- C-263 产线第一张图：用户同意（112）。C-274 做会动的坦克线（Opus）：占 `src/portal/make/works/`、`src/forge/`
+- C-267 底色小样：已交，欧洲定了，美洲等用户选（115）；C-268 预留：游戏里的底色和士兵衣服（`src/art/tokens.js`，士兵衣服要按联邦拆开）
+- C-271 欧洲旗：用户选丙，已换
+- 下一个 CHANGELOG 编号 C-276。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 

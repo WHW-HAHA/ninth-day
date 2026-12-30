@@ -1,5 +1,146 @@
 [
   {
+    "id": "anvil-us-fine",
+    "title": "美洲型坦克精细版（只看造型）",
+    "what": "炮塔本体宽 3.96 米，比车身（4.4 米）窄；宽出去的是外挂装甲：正面两块厚盾，两侧各四只装甲箱，用挂臂吊着，图里标了。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/anvil-us-v1-with-anvil-v5.jpg",
+        "cap": "左：你喜欢的亚洲型；右：美洲型"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v1-addon-armour.jpg",
+        "cap": "标注：哪些是本体，哪些是外挂装甲"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-us-v1-vs-white.jpg",
+        "cap": "白模对精做"
+      }
+    ],
+    "choices": [
+      "造型同意，侧面装甲箱加厚",
+      "造型同意，就这样"
+    ],
+    "state": "精细版，颜色还没定",
+    "note": "推荐「侧面装甲箱加厚」：正面两块盾够重，侧面那一排只有半米高，站在亚洲型旁边显薄。换颜色反正要重出图，一起改。颜色先不用管。",
+    "pend": "119",
+    "model": true
+  },
+  {
+    "id": "us-colour",
+    "title": "美洲的颜色，选一个",
+    "what": "每一行是一种，左边亚洲、中间欧洲、右边美洲，车和士兵同色。\n甲 沙黄、乙 深海军蓝、丙 炭黑、丁 深棕。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/livery-v1-us-options-night-2896.jpg",
+        "cap": "主页的夜景"
+      },
+      {
+        "f": "docs/play/draft/blender/livery-v1-us-options-day-2896.jpg",
+        "cap": "白天，漆的本来颜色"
+      },
+      {
+        "f": "docs/play/draft/blender/livery-v1-us-options-64px.png",
+        "cap": "游戏里的大小（左边原大，右边放大）"
+      }
+    ],
+    "choices": [
+      "甲 沙黄",
+      "乙 深海军蓝",
+      "丙 炭黑",
+      "丁 深棕"
+    ],
+    "state": "颜色小样",
+    "note": "推荐「乙 深海军蓝」：夜里只有它一眼就和另外两家分开，也是你最早说的颜色。白天看着有点艳，选它的话我会压灰一点。\n甲不建议：夜里和亚洲的军绿太近。\n顺便看一眼中间那列：欧洲的蓝灰在白天比你照片里显得更蓝。要更灰就写一句。",
+    "pend": "115",
+    "model": false
+  },
+  {
+    "id": "anvil-eu-fine",
+    "title": "欧洲型坦克精细版",
+    "what": "照你说的改了：炮塔本体宽 3.7 米，比车身（4.4 米）窄；宽出去的是外挂装甲，和本体之间留了缝，用挂臂吊着，标注图里写明了。\n外挂装甲加高了将近一倍，不再显薄。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/anvil-eu-v1-with-anvil-v5.jpg",
+        "cap": "左：你喜欢的亚洲型；右：欧洲型"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-eu-v1-annotated-b.jpg",
+        "cap": "标注：哪些是本体，哪些是外挂装甲"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-eu-v1-vs-white.jpg",
+        "cap": "白模对精做"
+      },
+      {
+        "f": "docs/play/draft/blender/anvil-eu-v1-rear.jpg",
+        "cap": "左后方，挂臂和缝看得最清楚"
+      }
+    ],
+    "state": "精细版，还没接进主页",
+    "note": "推荐同意。为了加厚，外挂装甲的上沿比炮塔顶高出 16 厘米，这是白模里没有的。可替换装甲先没做。",
+    "pend": "117",
+    "model": true
+  },
+  {
+    "id": "eu-rain-mule",
+    "title": "欧洲型火箭车、吉普精细版",
+    "what": "照你同意的白模精做，换上了欧洲的蓝灰。\n火箭车：八只大轮全露，单独的驾驶室，一只大发射箱。\n吉普：方正的分块门板，车顶机枪带挡板，车尾背一只备胎。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/rain-eu-fine-vs-asia-night-v3.jpg",
+        "cap": "火箭车。左：欧洲型；右：亚洲型"
+      },
+      {
+        "f": "docs/play/draft/blender/mule-eu-fine-vs-asia-night-v3.jpg",
+        "cap": "吉普。左：欧洲型；右：亚洲型"
+      },
+      {
+        "f": "docs/play/draft/blender/rain-eu-fine-vs-clay-v3.jpg",
+        "cap": "火箭车：白模对精做"
+      },
+      {
+        "f": "docs/play/draft/blender/mule-eu-fine-vs-clay-v3.jpg",
+        "cap": "吉普：白模对精做"
+      }
+    ],
+    "state": "精细版，还没接进主页",
+    "note": "推荐同意。和白模只有一处不同：吉普的格栅收窄了。夜里暖灯下，蓝灰看着更接近灰。",
+    "pend": "116",
+    "model": true
+  },
+  {
+    "id": "page-asia4",
+    "title": "主页军械页：亚洲型四件换成精细模型",
+    "what": "火箭车、步兵车、吉普、直升机都站进你选的夜景了，能用手转着看，和坦克同一个场景。\n直升机停在地上。各件只在点到它时才下载，主页打开没有变慢。",
+    "pics": [
+      {
+        "f": "docs/play/draft/portal-fine/c265_rain_1920.jpg",
+        "cap": "火箭车"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c265_herd_1920.jpg",
+        "cap": "步兵车"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c265_mule_1920.jpg",
+        "cap": "吉普"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c265_owl_1920.jpg",
+        "cap": "直升机"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c265_compare_standard_night.jpg",
+        "cap": "上：你选的夜景标准图；下：网页里的四件"
+      }
+    ],
+    "state": "已合并，测试版还没更新",
+    "note": "推荐同意。直升机的机腹和火箭筒口还偏暗。真的 iPad 没试过。",
+    "pend": "118",
+    "model": true
+  },
+  {
     "id": "alarm2",
     "title": "作战室警报第二版：放疏、半透明",
     "what": "照你说的改了：警告块从 74 块减到 20 块，只留顶上和两边，中间和下半屏全让开；红色从占画面四成多降到一成半。\n警告块半透明，底下的街道、楼和尸潮都看得见；字压在一小块实红上，看得清。\n图上从左到右三档，越往右越透。",
@@ -33,7 +174,8 @@
     "state": "小样，还没进游戏",
     "note": "推荐「中间」：深的那档夜里接近实心，最透的那档警告块几乎看不见了。\n你选了我就做进游戏，并且按上次的推荐：只在第一波、最后一波、首领现身、中枢告急、失守时这样全屏，其余只用顶上一条。不想这样就写一句。",
     "pend": "108",
-    "model": false
+    "model": false,
+    "reply": "收到：选最透的 25%。开始做进游戏，只在第一波、最后一波、首领现身、中枢告急、失守时全屏，其余只用顶上一条。"
   },
   {
     "id": "us-herd-rain",
@@ -60,7 +202,8 @@
     "state": "精细版，颜色还没定",
     "note": "推荐同意造型。颜色先不用管：图里是上一版的漆，你选了美洲的新底色，这两辆和直升机、吉普一起换。",
     "pend": "114",
-    "model": true
+    "model": true,
+    "reply": "收到：两辆的造型都同意。等你选好美洲的颜色一起换。"
   },
   {
     "id": "runner-fine",
@@ -87,7 +230,8 @@
     "state": "精细版，还没接进主页，游戏里也没换",
     "note": "推荐同意，主页用迎面那张：最凶，也最清楚。弱点是侧前方那张腿被压短了，扑的劲头不如迎面。你同意后，我照它做游戏里的简化版。",
     "pend": "113",
-    "model": true
+    "model": true,
+    "reply": "收到：同意。开始照它做游戏里的低面数版，主页用迎面那张。"
   },
   {
     "id": "works-line1",
@@ -114,7 +258,8 @@
     "state": "小样，还不会动，没接进网页",
     "note": "推荐同意，下一步做成会动的：传送带往前走，机械臂吊装，车一辆辆下线。\n动画我打算先渲好再放进网页，画面和这张图一样，iPad 也不卡；代价是不能用手转视角。每种车大约多下载 1.3 MB，只在打开工厂页时才下载。\n同意的话，另外四种车和三个联邦照这条线换车就行。",
     "pend": "112",
-    "model": false
+    "model": false,
+    "reply": "收到：同意。开始做会动的坦克总装线。"
   },
   {
     "id": "flag-eu2",

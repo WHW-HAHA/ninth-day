@@ -9,7 +9,7 @@
 #   4. 顶面大块：首上板右半整块深色百叶，左半是驾驶员舱盖和白斜条。
 # 行走部分：主动轮抬高、往后让 0.24，给切掉的车头角；负重轮仍是六对，白模里后两对的胶圈是叠着的，这里排开了。
 #
-# 漆：欧洲型底色 tokens.rigRu / rigRuDark。kit.MAT 里现在只有亚洲型的两种绿，coat() 在内存里加两种材质并把 green、greenDark 换过去，不改 kit.py。
+# 漆：欧洲型底色蓝灰（用户 12-30 给照片定的），色值只写在 livery.py；coat() 把 green、greenDark 换过去。v3 以前的图是深军绿。
 # 文件前半是欧洲型几辆车共用的件（coat、slope、shackle、scope、smokes、rail、latch），铁砧欧洲型做的时候直接 import，不要再写一份。
 import math
 import os
@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Matrix, Vector                                             # noqa: E402
 
 import kit as K                                                                  # noqa: E402
+import livery                                                                    # noqa: E402  三个联邦的底色只写在那里
 import types_eu_v3 as E                                                          # noqa: E402  只读：箭头炮塔、切角板这些白模通用件
 
 META = {'scale': 1.0, 'like': 'unit.herd.ru', 'fine': {'dust': (.3, .66)}}
@@ -30,14 +31,8 @@ W = 4.1
 
 # ---------- 欧洲型共用 ----------
 def coat(k):
-    """换上欧洲型的底色：之后 build 里写的 green、greenDark 都是深军绿。"""
-    for a, tok, hx, r in (('eu.green', 'rigRu', '#4a5038', .78), ('eu.greenDark', 'rigRuDark', '#363b29', .8)):
-        K.MAT[a] = (k.tokens.get(tok, hx), r, .0, 'paint', 'tokens.' + tok + '（载具底色·欧洲）')
-        if a not in K.DUSTY:
-            K.DUSTY = K.DUSTY + (a,)
-    own = type(k).mat
-    k.mat = lambda n: own(k, {'green': 'eu.green', 'greenDark': 'eu.greenDark'}.get(n, n))
-    return k
+    """换上欧洲型的底色（蓝灰，色值只在 livery.py）：之后 build 里写的 green、greenDark 都是它。留着这个名字，别的欧洲型车在引用。"""
+    return livery.coat(k, 'eu')
 
 
 def slope(at, a):

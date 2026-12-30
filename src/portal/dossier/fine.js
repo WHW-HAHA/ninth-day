@@ -5,9 +5,13 @@ import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { NOISE_LITE } from '../../lite.js';
 import { N3 } from './stand-ins.js';
 
-/** The exhibits that have one. To add a car: export it, add its id here. The value goes over what models.js says of the same exhibit (r, h, y, marks), where the fine one differs from the game's. */
+/** The exhibits that have one. To add a car: export it, add its id here. The value goes over what models.js says of the same exhibit (r, h, y, marks), where the fine one differs from the game's. A mark with no part ('') is measured from the middle of the machine on the ground, as it stands there: a part that rests at an angle (the raised box of 连枷) does not turn its marks along. fill: how much stronger the weak blue light from the front is (night.js). */
 export const FINE = {
   'anvil.cn': { marks: [['turret', -0.1, 0.92, -1.2, 1, 0.06, 1], ['turret', 1.2, 0.5, 1.5, -1, 0.2], ['hull', 1.0, 0.45, 4.05, -1, 0.84]] },
+  'rain.cn': { marks: [['', 1.1, 4.32, -.55, 1, .02, 1], ['', .5, 2.36, 2.8, -1, .3], ['', 1.33, .75, .45, 1, .78]] },
+  'herd.cn': { marks: [['turret', -1.3, .7, .4, -1, .06, 1], ['gun', 0, .02, 2.2, -1, .3], ['', 2.02, 1.0, .5, 1, .84]] },
+  'mule.cn': { marks: [['gun', 0, 0, 1.2, -1, .12, 1], ['crate1', .2, .55, 0, 1, .06, 1], ['', 1.3, .95, .3, 1, .8]] },
+  'owl.cn': { fly: 0, r: 6, h: 4.6, y: 1.9, fill: 2.4, marks: [['', 2.4, 1.64, 0, 1, .7], ['', .9, 1.75, -6.1, 1, .04, 1], ['', 0, .62, 5.4, -1, .8]] },      // it stands on its wheels, as in its picture: on the ground the blades and their shadow are whole
 };
 const FORMAT = 1, asked = new Map(), kept = new Map(), vec = a => new THREE.Vector3(...a);
 /** One script tag per model; resolves true when it can be shown. A failure is asked for again the next time, and never stands in the way of anything. */
@@ -36,8 +40,8 @@ function paint(head) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDust;uniform vec2 uAt;varying vec3 vC,vP;varying vec4 vQ;varying float vS;' + NOISE_LITE)
       .replace('#include <color_fragment>', 'float dust=clamp((uAt.y-vP.y-(fbm(vP*5.)-.5)*.3)/(uAt.y-uAt.x),0.,1.)*mix(.72,1.,vn(vP*11.))*vQ.z;diffuseColor.rgb=mix(vC*(.97+.06*vn(vP*1.7)),uDust,dust);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(vQ.x,.95,dust);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vQ.y*(1.-dust);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vC*min(vQ.w,4.);')
-      .replace('#include <aomap_fragment>', 'float sky=vS*vS;reflectedLight.indirectDiffuse*=sky;reflectedLight.indirectSpecular*=sky;reflectedLight.directDiffuse*=mix(.4,1.,vS);reflectedLight.directSpecular*=vS;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vQ.w>10.?vC*4.:vQ.w>0.?vec3(.62,.15,.05):vec3(0.);')
+      .replace('#include <aomap_fragment>', 'float sky=vS*vS;reflectedLight.indirectDiffuse*=sky;reflectedLight.indirectSpecular*=sky;reflectedLight.directDiffuse*=mix(.22,1.,vS);reflectedLight.directSpecular*=vS;');
   };
   m.customProgramCacheKey = () => 'fine' + M.length + head.grid; return m;
 }

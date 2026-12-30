@@ -14,6 +14,7 @@ import os
 import bmesh
 from mathutils import Vector
 
+import livery
 import owl_types_v3 as T
 
 META = {'scale': 1.0, 'fine': {'dust': (.12, .5)}}
@@ -443,6 +444,7 @@ def build(k):
         T.build_eu(k, FLY)
         k.clay()
     else:
+        livery.coat(k, 'eu')                                                     # 蓝灰，色值只在 livery.py；下面写的 green、greenDark 都换成它
         for f in (body, cockpit, engines, wings, tail, rotor, gun, gear):
             f(k)
     if FLY:

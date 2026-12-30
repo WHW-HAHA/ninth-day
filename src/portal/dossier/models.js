@@ -50,6 +50,6 @@ export const MODELS = {
 // 牧犬 and 驮马 stand here only when they are in service (../service.js); their shapes are stand-ins (src/art/make/cars.js), alike in all three federations but for the colours
 if (FILES['herd.cn']) for (const s of ['cn', 'us', 'ru']) {
   MODELS['herd.' + s] = { make: () => X.herd(TEAM.me, s), r: 4.4, h: 3.6, y: 1.3, yaw: -38, marks: [['turret', -1.3, .7, .4, -1, .06, 1], ['gun', 0, .1, 2.4, -1, .3], ['hull', 1.8, 0, .4, 1, .84]] };
-  MODELS['mule.' + s] = { make: () => X.mule(TEAM.me, s), r: 3.6, h: 3.2, y: 1.2, yaw: -38, marks: [['gun', 0, .06, 1.2, -1, .12, 1], ['crate1', .2, .5, 0, 1, .06, 1], ['hull', 0, .5, -3.1, 1, .8]] };
+  MODELS['mule.' + s] = { make: () => X.mule(TEAM.me, s), r: 3.6, h: 3.2, y: 1.2, yaw: -38, marks: [['gun', 0, .06, 1.2, -1, .12, 1], ['crate1', .2, .5, 0, 1, .06, 1], s === 'cn' ? ['hull', 1.2, 0, .4, 1, .8] : ['hull', 0, .5, -3.1, 1, .8]] };
 }
 for (const [k, m] of Object.entries(MODELS)) m.files = FILES[k].files;
