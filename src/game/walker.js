@@ -6,7 +6,7 @@ import { SEEN } from './look.js';
 import { layout as L } from '../shared/layout.js';
 import { STATE_GLSL, GAIT_GLSL } from './crowd-sim.js';
 
-const KIND = { leg: 0, torso: 1, head: 2, arm: 3, card: 4 }, PART = { skin: 0, top: 1, legs: 2, raw: 4, hair: 5, sleeve: 6 };
+const KIND = { leg: 0, torso: 1, head: 2, arm: 3, card: 4, stump: 1.2 }, PART = { skin: 0, top: 1, legs: 2, raw: 4, hair: 5, sleeve: 6 };
 
 class Figure {
   constructor() { this.p = []; this.n = []; this.c = []; this.l = []; this.i = []; }
@@ -71,9 +71,9 @@ function mid() {                                                       // 33 tri
 }
 // When the street is packed (ART-742). Two figures: from 10 pixels a metre on one with legs and no arms, the corners of the shoulders pulled .08 m out and down instead; below that a column that stands on the ground, which sways with its step (side = 1 says so to the shader).
 const sag = p => { p[9] += 0.057; p[10] -= 0.117; p[15] -= 0.057; p[16] -= 0.117; p[13] += 0.06; p[14] += 0.03; };      // the two corners in front out and down, the one behind up: the back is the highest
-function packed() {                                                    // 22 triangles, 24 vertices
+function packed() {                                                    // 22 triangles, 24 vertices. stump: a trunk whose two front corners stand for the arms; a runner throws them forward (C-273)
   const f = new Figure();
-  f.loft('torso', 0, 'top', W, 3, [[0.7, 0.33, 0.29], [1.48, 0.38, 0.33]], { cap: true, turn: 0.5, warp: sag });
+  f.loft('stump', 0, 'top', W, 3, [[0.7, 0.33, 0.29], [1.48, 0.38, 0.33]], { cap: true, turn: 0.5, warp: sag });
   f.loft('head', 0, 'skin', W, 3, [HEAD[0], [...HEAD[1], 0, 0, 'hair']], { cap: true });
   for (const s of [-1, 1]) LEGS(f, s);
   return f;
@@ -120,7 +120,7 @@ void rY(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xz=vec2(p.x
 // x: foot position -1..1, linear while planted so the sole does not slide; y: lift while swinging forward
 vec2 step1(float u,float d){if(u<d)return vec2(1.-2.*u/d,0.);float w=(u-d)/(1.-d);return vec2(-1.+2.*w*w*(3.-2.*w),sin(w*PI));}
 struct Build{float sc,sh,tl,dp,bl,hd,al,lean,hunch,neck,tilt,fore;vec2 gone;float h1,h2,h3,h4,h5;};
-Build build(float sd){
+Build build(float sd,float run){
   float h1=hh(sd),h2=hh(sd+1.),h3=hh(sd+2.),h4=hh(sd+3.),h5=hh(sd+4.),t=hh(sd+6.),m=hh(sd+7.),q=hh(sd+8.);
   Build b=Build(.94+.26*h2,1.,1.,1.,1.,1.,1.,.16+.16*h1,.12+.2*q,.1+.08*h5,(h5-.5)*.3,h3<.5?-1.:1.,vec2(0.),h1,h2,h3,h4,h5);
   if(t<.2){b.sh=.85;b.tl=1.12;b.al=1.15;}
@@ -128,6 +128,8 @@ Build build(float sd){
   else if(t<.55){b.bl=1.45;b.sh=1.1;b.al=.9;b.lean*=.5;b.hunch*=.6;}
   else if(t<.65){b.sc*=.9;b.hd=1.03;}
   if(m<.1)b.lean=.5+.25*q;
+  // The runner (C-273, the owner's «lunge»): one build of its own, lean and long in the arm, about to fall on its face. Same figure, same triangles: everything it has of its own is here and in the lines marked run or r below.
+  if(run>.5){b.sh=.72+.1*q;b.tl=1.1;b.dp=1.;b.bl=.5;b.hd=.95;b.al=1.25;b.lean=.9+.12*h1;b.hunch=.16+.08*q;b.neck=.13;b.tilt=b.fore*.16;}
   if(m>.9)b.gone=m<.93?vec2(2.,0.):m<.96?vec2(0.,2.):m<.98?vec2(1.,0.):vec2(0.,1.);
   return b;
 }
@@ -170,7 +172,7 @@ void horde(){
     int k=(id-uLive)*2;vec4 a=texelFetch(tHeap,ivec2(k&127,k>>7),0),c=texelFetch(tHeap,ivec2((k&127)+1,k>>7),0);
     at=a;sd=c.x;fall=c.y;dead=9.;flat_=-1.;at.y-=.55*(1.-smoothstep(0.,2.5,uT-c.z))+.7*smoothstep(0.,2.5,uT-c.w);
   }
-  Build B=build(sd);float h1=B.h1,h2=B.h2,h3=B.h3,h4=B.h4,h5=B.h5,sc=B.sc*uGrow;
+  Build B=build(sd,run);float h1=B.h1,h2=B.h2,h3=B.h3,h4=B.h4,h5=B.h5,sc=B.sc*uGrow;
   float pt=aL.w;vec3 skin=uSkin[int(h1*3.99)],top=uTop[int(h2*7.99)]*(1.+.15*run);
   hC=pt<.5?skin:pt<1.5?top:pt<2.5?uLeg[int(h3*3.99)]:pt<4.5?vec3(1.):pt<5.5?skin*(.25+.5*h4):h5<.5?top:skin;
   hDead=smoothstep(0.,.5,dead);if(dead>0.)hC=mix(hC,BLOODY,hDead*(pt>.5&&pt<1.5?.75:hh(sd+pt)*.65));                      // the dead are bloody, above all the chest
@@ -179,13 +181,14 @@ void horde(){
   if(aL.x>3.5){                                                                                          // a flat outline, turned to the camera
     vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);vec2 F=vec2(sin(fall),cos(fall));float w=sin(ph*PI2)*.08*p.y;if(own)r=mix(r,vec3(-F.y,0.,F.x),k);      // lying down its width goes across the way it fell: with the camera's own sideways it shrank to a line, or turned its back, half of the time
    
-    float ln=mix(B.lean,.5,run)+B.hunch*.4,top=max(p.y-.81,0.)*B.tl,fw=(top*sin(ln)+step(1.7,p.y)*B.neck)*sc*(1.-k);if(p.y>1.&&p.y<1.7)p.x*=B.sh;p.y=min(p.y,.81)+top*mix(cos(ln),1.,k);      // the outline carries height, shoulders and the lean: its upper rows are pushed the way it walks
+    float ln=B.lean+B.hunch*.4,top=max(p.y-.81,0.)*B.tl,fw=(top*sin(ln)+step(1.7,p.y)*(B.neck+.3*run))*sc*(1.-k);if(p.y>1.&&p.y<1.7)p.x*=B.sh;p.y=min(p.y,.81)+top*mix(cos(ln),1.,k);      // the outline carries height, shoulders and the lean: its upper rows are pushed the way it walks
     p.x+=w;if(flat_<0.)p*=vec3(1.3,.7,1.);p*=sc;hP=at.xyz+r*p.x*mix(1.,1.35,k)+mix(vec3(0.,p.y,0.),vec3(F.x*p.y,.2+off*.4,F.y*p.y),k)+vec3(sin(at.w),0.,cos(at.w))*fw;hN=normalize(vec3(r.z*-.4+sin(at.w)*.3,1.,.5+cos(at.w)*.3));return;}
   float sA=sin(A),d=mix(STANCE_W,STANCE_R,run),side=aL.y,w=aL.z;
   vec2 L=step1(ph,d),Rr=step1(fract(ph+.5),d);float sl=L.x*sA,sr=Rr.x*sA,cA=cos(A);
   float drop=LEG*(1.-max(L.y>0.?cA:sqrt(1.-sl*sl),Rr.y>0.?cA:sqrt(1.-sr*sr)))*(1.-limp);
   float wob=sin(uT*(1.1+h1)+sd*40.),beat=sin(ph*PI2),tq=uT*(4.2+2.6*h2)+sd*50.;
-  float lean=mix(mix(B.lean,.5+.12*h1,run),.3+.12*sin(tq*.5),cl)+wob*.04+up1*.75;lean=lean*(1.-limp)+D.fold;      // up1: on top of the others, crawling forward
+  float r=run*(1.-limp)*(1.-cl)*(1.-up1);                                                                                  // r: a runner on its way, not one that falls, climbs or stands at a barricade
+  float lean=mix(B.lean,.3+.12*sin(tq*.5),cl)+wob*.04+up1*.75;lean=lean*(1.-mix(limp,smoothstep(0.,.3,dead),run))*(run>.5&&side>.5&&aL.x<2.5&&aL.x>.5?.6:1.)+D.fold;      // up1: on top of the others, crawling forward. A runner that is shot keeps its lean on the way down, or it would stand up first; the one without legs (side) leans less, or it is a lump
   float hn=B.hunch*(1.-limp)+D.back,CH=.81+.34*B.tl;                                                             // the back bends above the chest; shoulders, arms and head ride on it
   if(aL.x<.5){
     vec2 g=side<0.?L:Rr;float lame=abs(side-(h3<.5?-1.:1.))<.5&&h4<.6?mix(.3,1.,run):1.;                 // most drag one foot
@@ -199,21 +202,26 @@ void horde(){
     if(aL.x>2.5){
       // Walking, the arms hang: away from the trunk, elbows a little bent, one in front and one behind, and they do not follow the trunk as it leans (keep: a trunk bent forward would swing a stiff arm back). Held out level they are only on top of the others and at a barricade (cl). Away from the trunk by 6 to 14 degrees, no more: wider and they are the legs of a crab (ART-740).
       float s=side<0.?-beat:beat,fr=step(0.,side*B.fore),keep=(lean-up1*.75+hn)*.8,miss=side<0.?B.gone.x:B.gone.y;
-      float a=mix(.16+.3*h5,-(.3+.25*h4),fr)+.2*s*A-keep;a=mix(a,-(1.12+.45*h3+.12*side*(h4-.5))+.13*s,up1);a=mix(a,-1.15+.75*s,run);
-      float el=-mix(.15+.2*h3,.25+.25*h5,fr);el=mix(el,-(.3+.3*h5),up1);el=mix(el,-1.+.3*s,run);
+      float a=mix(.16+.3*h5,-(.3+.25*h4),fr)+.2*s*A-keep;a=mix(a,-(1.12+.45*h3+.12*side*(h4-.5))+.13*s,up1);
+      float el=-mix(.15+.2*h3,.25+.25*h5,fr);el=mix(el,-(.3+.3*h5),up1);
+      // The lunge: angles against the ground, not the trunk. One claw (B.fore) reaches ahead at the height of the chest and shoots out with the step, the other is held up beside the head and rakes down.
+      a=mix(a,mix(-1.02+.28*s,-1.36-.14*s,fr)-lean-hn,run);el=mix(el,mix(-1.6-.4*s,-.22+.3*s,fr),run);
       float ck=sin(tq+side*(1.2+h4));a=mix(a,-(1.75+.35*h3)-.55*ck,cl);el=mix(el,-(.55-.5*ck),cl);
       float dk=side<0.?h3:h4;vec2 to=own?armOf(D,dk,side):vec2(dk<.55?-.7*dk:-3.5+.9*dk,-.5*h2);a=mix(a,to.x,limp);el=mix(el,to.y,limp);
-      vec3 j=vec3(side*.33,1.41,0.);p-=j;p.y*=B.al;float eb=.36*B.al;
+      vec3 j=vec3(side*.33,1.41,0.);p-=j;if(run>.5){if(w<.1){bool m=position.y<1.42;p.xz=normalize(p.xz)*(m?.19:.145);p.y-=m?.04:.05*fr;}else if(w>.9)p=p.z>.05?vec3(p.x,p.y-.24,mix(.12,-.05,fr)):p.z<-.02?vec3(p.x*2.3,p.y,p.z):p-vec3(0.,.3,.05);}      // m: the middle figure, 5 to 27 pixels a metre, has it thicker and longer still. A thick root, set a little outside the shoulder, or from the height of a match nothing of the arm is left but two pixels; the end of the arm is a claw: wide at the knuckles, then one point that hooks down; the raised arm is turned about, so that its point hooks forward
+      if(run>.5){if(fr<.5){p.xz=-p.xz;n.xz=-n.xz;}if(w<.1)p.x-=side*.08;}p.y*=B.al;float eb=.36*B.al;
       if(miss>1.5)p=vec3(0.);else if(miss>.5&&w>.01)p=vec3(0.,-eb,0.);                                   // a missing arm ends at the shoulder, a missing forearm at the elbow: no area, no triangle more
       if(w>.01){p.y+=eb;rX(p,n,el*min(w,1.));p.y-=eb;}
-      rX(p,n,a);rZ(p,n,side*(mix(.105+.14*h5,-.12,step(a+keep,-.6))+limp*(own?D.wide*(.2+.9*dk)-.1:.25+1.1*dk)));p+=j;p.x+=side*.26*(B.sh-1.);p.y+=.6*(B.tl-1.);
+      rX(p,n,a);rZ(p,n,side*(mix(mix(.105+.14*h5,-.12,step(a+keep,-.6)),mix(-.58,.12,fr),r)+limp*(own?D.wide*(.2+.9*dk)-.1:.25+1.1*dk)));p+=j;p.x+=side*.26*(B.sh-1.);p.y+=.6*(B.tl-1.);
     }else if(aL.x>1.5){
-      vec3 j=vec3(0.,1.47,.02);p-=j;p*=B.hd;rZ(p,n,(h4-.5)*.75+beat*.05);rX(p,n,-(lean+hn)*.3+(h5-.5)*.3+cl*.12*sin(tq*.7)-(own?0.:limp*.3)+D.nod.x);rZ(p,n,D.nod.y);rY(p,n,(h3-.5)*.7+wob*.12+D.nod.z);p+=j;p.z+=B.neck*(own?1.-(.8+.4*gHeap)*limp:1.);p.y+=.66*(B.tl-1.)-(own?(.07+.1*gHeap)*limp:0.)+side*.03*beat*beat;p.x-=side*.05*beat;      // the head is carried in front of the shoulders, and lower the more the back is bent
-    }else{float t=smoothstep(.8,1.4,p.y);p.x*=mix(.5+.5*B.bl,B.sh,t);p.z=p.z*mix(B.bl,B.dp,t)+(B.bl-1.)*.12*(1.-t);p.y+=max(p.y-.81,0.)*(B.tl-1.)+step(1.5,position.y)*.04*smoothstep(.15,.4,B.hunch);p.x-=side*(1.-w)*.05*beat;}      // the point of the back stands .12 to .16 m over the shoulders; side: only the column without legs has it, and sways .05 m with its step, its head .03 m up and down
+      vec3 j=vec3(0.,1.47,.02);p-=j;p*=B.hd;rZ(p,n,(h4-.5)*.75+beat*.05);if(r>0.&&aL.w>4.5&&p.z<.02){p.z-=r*.3;p.x*=1.-.6*r;p.y-=r*(.24+.04*sin(uT*17.+sd*50.+p.x*9.));}rX(p,n,-(lean+hn)*mix(.3,.85,r)+(h5-.5)*.3+cl*.12*sin(tq*.7)-(own?0.:limp*.3)+D.nod.x);rZ(p,n,D.nod.y);rY(p,n,(h3-.5)*.7+wob*.12+D.nod.z);p+=j;p.z+=B.neck*(own?1.-(.8+.4*gHeap)*limp:1.);p.y+=.66*(B.tl-1.)-(own?(.07+.1*gHeap)*limp:0.)+side*.03*beat*beat;p.x-=side*.05*beat;p.y-=r*.1;      // the head is carried in front of the shoulders, and lower the more the back is bent
+    }else{float t=smoothstep(.8,1.4,p.y);p.x*=mix(.5+.5*B.bl,B.sh,t);p.z=p.z*mix(B.bl,B.dp,t)+(B.bl-1.)*.12*(1.-t);p.y+=max(p.y-.81,0.)*(B.tl-1.)+step(1.5,position.y)*.04*smoothstep(.15,.4,B.hunch);p.x-=side*(1.-w)*.05*beat;if(p.y<.8&&p.z<0.&&w<.5)p.z-=r*.12;}      // the point of the back stands .12 to .16 m over the shoulders; side: only the column without legs has it, and sways .05 m with its step, its head .03 m up and down
     {float hw=aL.x>1.5?.5:smoothstep(1.,1.4,position.y);p.y-=CH;rX(p,n,hn*hw);p.y+=CH;}
-    float st=aL.x<1.5?1.-w:1.;p.y-=.81;rX(p,n,lean*st);rZ(p,n,(beat*.09*(.4+A)+B.tilt+wob*.02)*st);rY(p,n,((sl-sr)*.22+cl*.18*sin(tq*.5))*st);p.y+=.81;      // st: the foot of a figure without legs stays on the ground
+    float st=aL.x<1.5?1.-w:1.;p.y-=.81;rX(p,n,lean*st);rZ(p,n,(beat*.09*(.4+A)+B.tilt+wob*.02)*st);rY(p,n,((sl-sr)*.22+cl*.18*sin(tq*.5))*st);p.y+=.81;
+    if(aL.x>1.1&&aL.x<1.3&&position.y>1.&&position.z>0.)p+=r*(p.x*B.fore>0.?vec3(0.,-.08,.5):vec3(0.,.16,.22));      // no arms to reach with: the corners of the shoulders do it
+    // st: the foot of a figure without legs stays on the ground
   }
-  p.y-=drop;p.xz+=vec2(wob,sin(uT*1.3+sd*70.))*.02*p.y*(1.-limp);p*=sc;
+  p.y+=min(L.y,Rr.y)*.35*r-drop;p.xz+=vec2(wob,sin(uT*1.3+sd*70.))*.02*p.y*(1.-limp);p*=sc;
   if(own){
     // tipped about the hips, which come down on their own way; a thrown one turns about them, each about another axis. A bent body is set back by half its bend, so that its middle stays on the line. Nothing goes through the ground it lies on
     float hip=.84*sc,q=fall-at.w-D.yaw,lift=min(off,1.);if(aL.x>.5){float up=clamp((p.y-hip)/hip,0.,1.6);p.xz+=D.whip*.1*up;}p.y-=hip;p.z-=.42*sin(max(D.fold,0.))*D.k*sc;rY(p,n,gRoll);q+=gSkew;vec2 F=vec2(sin(q),cos(q));float an=D.an+gSpin,c=cos(an),s=sin(an),a=dot(p.xz,F),na=dot(n.xz,F);

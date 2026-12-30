@@ -1,5 +1,59 @@
 [
   {
+    "id": "eu-game-279",
+    "title": "游戏里的欧洲坦克和步兵车",
+    "what": "换成和主页同一辆，颜色是你选的更灰。对比图左边是改前，中间是改后，右边是主页精细版（精细版那几格是换色前拍的）。",
+    "pics": [
+      {
+        "f": "docs/play/draft/horde-armour/c279_v1_gray-before-after-fine.jpg",
+        "cap": "改前、改后、主页精细版"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c279_v1_gray-game-night-1080p.png",
+        "cap": "对局镜头，夜"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c279_v1_gray-game-day-1080p.png",
+        "cap": "对局镜头，昼"
+      },
+      {
+        "f": "docs/play/draft/horde-armour/c279_v1_gray-64px-three-types.png",
+        "cap": "三家俯视对比"
+      }
+    ],
+    "state": "推荐同意。面数比以前少，绘制次数不变；帧时间还没单独量。",
+    "note": "",
+    "pend": "126",
+    "model": false
+  },
+  {
+    "id": "runner-game-273",
+    "title": "游戏里的奔袭者",
+    "what": "换成你选的「扑」的姿势：身子前倾，一爪探前，一爪举在头边。推近看得出来；默认镜头下一只只有约 22 像素高，和旧版差别不大，主要靠跑得快来认。",
+    "pics": [
+      {
+        "f": "docs/play/draft/horde/c273_beside_fine_v3.jpg",
+        "cap": "主页精细版和游戏版并排"
+      },
+      {
+        "f": "docs/play/draft/horde/c273_near_night_old-new_v3.jpg",
+        "cap": "推近：改前、改后"
+      },
+      {
+        "f": "docs/play/draft/horde/c273_game_night_old-new_v3.jpg",
+        "cap": "默认镜头：改前、改后"
+      },
+      {
+        "f": "docs/play/draft/horde/c273_run_night_v3.mp4",
+        "cap": "跑动录像"
+      }
+    ],
+    "state": "推荐就用这版。想在远处更显眼，可以整体放大一点，点「方向对再改一版」写一句就行。",
+    "note": "",
+    "pend": "127",
+    "model": false
+  },
+  {
     "id": "page-c275",
     "title": "主页军械页：亚洲小队、欧洲步兵车、欧洲直升机",
     "what": "三件精细模型接进网页了，这是页面实际的样子。造型你都同意过，这次看放在页面里对不对。",
@@ -27,7 +81,8 @@
     ],
     "state": "已进开发版，等你看",
     "note": "推荐同意。选到哪件才下载哪件，主页打开速度没变。小队那挺机枪是三根管，页面文字从「六管机枪」改成了「转管机枪」。欧洲三辆和美洲四件正在接。",
-    "pend": "124"
+    "pend": "124",
+    "reply": "收到，同意。这三件留在军械页；下次更新测试版时一起放进去。"
   },
   {
     "id": "us-turret5",

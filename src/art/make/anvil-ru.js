@@ -1,54 +1,60 @@
-// 铁砧 · 欧洲型。一只笼子：车短而低，小圆炮塔围着一圈楔形砖，头上顶着一座焊死的钢梁大笼，檐口斜着伸到车体外面。
-// 超大的东西：顶笼，还有那根 152 毫米的长炮。俯视：两边是梯子一样透空的笼檐，中间露出圆炮塔；车尾两只横放的油桶，再横一根比车宽的原木。识别色：油桶、铲和笼子最前面的一整道檐（连同两个斜角），都是「横着的一道黄」。五〇改：无人炮塔、反无人机顶笼、152 炮、两把带齿的分离铲。
-// 骨架在 arsenal-tank.js，改装套件在 arsenal-kit.js。v.no：换车号；v.lite：远处用的简化版。
+// 铁砧 · 欧洲型（C-279）：主页精细版（src/portal/make/anvil_eu.py）的低面数版本。一只箭头：炮塔本体比车身窄，两边隔着一道暗缝各挂两块厚装甲（前楔、肩块），前端两只尖夹着深色炮盾；后面一只长尾舱，车号在尾舱顶，尾筐里一卷篷布一盏灯龛。
+// 车体低平，首上一整块斜板切掉两角，车首件跟着切；侧裙前三分之一是更厚更高的外挂模块。和精细版有意不同的，都是为了往下看 55 度的对局镜头：甲板每侧往里收 0.45，履带顶从甲板和侧裙中间露出来；挂装甲的缝从 0.14 放到 0.2；炮管粗一成半；前后收进规则的外廓。
+// 三层台阶，越低越暗：履带近黑，甲板深蓝灰，炮塔顶和外挂装甲蓝灰；立面一律最深。炮塔本体半宽 1.72 小于车体 2.19，宽出去的只有外挂装甲。骨架在 arsenal-tank.js，通用件在 arsenal-kit.js。v.no：换车号；v.lite：远处用的简化版。
 import { C } from '../tokens.js';
 import { tank } from './arsenal-tank.js';
-import { armour, beam, cable, patch, quad, shrine, slab, slash, socket, spool, stencil, strap } from './arsenal-kit.js';
+import { armour, block, livery, mantlet, offset, patch, quad, ram, shrine, skirt, slab, strap } from './arsenal-kit.js';
 
-const PI = Math.PI;
+const DECK = 1.38, HW = 1.48, Z0 = 2.2, BODY = 1.72, OUT = 2.54, LOW = 1.5, ROOF = 2.2, SIDE = 2.19;      // 甲板高、甲板半宽、首上板从哪开始、炮塔本体半宽、外挂装甲外沿、炮塔和外挂装甲的下沿、本体的顶、车体半宽
+const glacis = (_, z) => DECK - Math.max(0, z - Z0) * 0.14, roof = (_, z) => ROOF - Math.max(0, z - 0.25) * 0.057, top = (_, z) => 2.38 - Math.max(0, z - 0.3) * 0.045;
 export default function makeAnvilRu(p, v) {
-  const lite = !!v.lite, bevel = lite ? 0 : 0.06, brick = [p.hull, p.edge, p.hullDark], skin = brick, iron = [p.rebar, p.dark], yellow = [p.id, p.edge, p.idDark];
+  const lite = !!v.lite, skin = [p.hull, p.hull, p.deep], bevel = lite ? 0 : 0.1;
   return tank(p, v, {
     use: { lamp: p.lamp, lampThrow: p.lampThrow, lampHalo: p.lampHalo, tail: p.tail, tailPool: p.tailPool, turret: p.turret, gunLength: p.gunLength, gunThick: p.gunThick, size: p.size, ash: p.ash, ashK: p.ashK },
-    half: 2.27, ash: 1.2, track: [1.02, 2.05], zf: 3.35, zr: -3.35, run: [[-3.24, 0.58], [-2.85, 0.08], [2.45, 0.08], [3.24, 0.58], [3.3, 0.94], [2.85, 1.16], [-2.95, 1.14], [-3.28, 0.9]], wheels: [[2.65, 0.68, 0.62], [-2.74, 0.68, 0.6]], road: [[1.75, 0.88, 0, -0.88, -1.75], 0.44, 0.38],
-    ring: [1.34, 0.35], ringR: 1.24, gun: [1.95, 1.05], lamps: [0.78, 1.08, 3.24], tails: [1.5, 0.96, -3.3],
-    bore: [[0.34, 0], [0.34, 0.34], [0.46, 0.42], [0.46, 1.2], [0.31, 1.3], [0.3, 2.6], [0.3, 2.86], [0.27, 4.5], [0.34, 4.54], [0.34, 4.9], [0.18, 4.92], [0, 4.65]], boreCols: () => [p.hullDark, p.gun, p.hull, p.gun, p.gun, p.band, p.gun, p.dark, p.dark, p.dark, C.pitch],
+    name: '铁砧·欧洲型', limit: { small: 12 + 4 /* 4 片是灯壳和灯龛，规格单说不算 */, show: lite ? 0.36 : 0.44 /* 远档外挂装甲不倒角，多盖住一点履带 */ }, half: 2.22, ash: 1.14, track: [1.15, 2.06], zf: 3.7, zr: -3.75, run: [[-3.68, 0.6], [-3.24, 0.08], [2.75, 0.08], [3.42, 0.6], [3.48, 0.88], [3.14, 1.05], [-3.36, 1.05], [-3.7, 0.88]], wheels: [[2.94, 0.61, 0.53], [-3.2, 0.61, 0.53]], road: [[2.1, 1.16, 0.22, -0.72, -1.66, -2.5], 0.47, 0.38], wheelCol: p.wheel, wheelN: 7, shoeCol: p.steel, flatCol: p.deck,
+    ring: [1.4, 0], ringR: 1.3, gun: [1.92, 1.25], mg: [-0.45, 2.41, 0.42], lamps: [1.16, 1.27, 3.52], twin: p.hullDark, tails: [1.36, 1.16, -3.76], vent: [0.6, 1.6, -3.2], barrel: 0.265,
+    // 炮：炮根套筒、中段抽烟筒、炮口一道粗箍，都是同色台阶，不画色箍（ART-810）
+    bore: [[0.33, 0], [0.33, 1.05], [0.265, 1.15], ...(lite ? [] : [[0.265, 1.85], [0.325, 1.98], [0.325, 2.8], [0.265, 2.92]]), [0.265, 3.95], [0.33, 4.0], ...(lite ? [[0.33, 4.65], [0, 4.65]] : [[0.33, 4.62], [0.17, 4.65], [0, 4.4]])], boreCols: () => [...Array(lite ? 5 : 10).fill(p.gun), C.pitch],
     hull(k, { S }) {
-      k.side('paint', p.hullDark, [[-3.25, 0.5], [2.45, 0.42], [3.3, 0.76], [3.16, 0.92], [1.8, 1.28], [-3.08, 1.24], [-3.3, 1.08]], -1.08, 1.08, 0, { cap: false, base: false });
+      slab(k, 'paint', p.deep, 0, 0.45, -0.15, 2.32, 0.6, 7.1, 'fb');                                                                                                                        // 车底封死
+      quad(k, 'paint', p.deck, [-HW, DECK, -3.72], [HW, DECK, -3.72], [HW, DECK, Z0], [-HW, DECK, Z0], [0, 1, 0]); quad(k, 'paint', p.deep, [-HW, 0.98, -3.72], [HW, 0.98, -3.72], [HW, DECK, -3.72], [-HW, DECK, -3.72], [0, 0, -1]);
+      const g = (x, z) => [x, glacis(x, z), z]; armour(k, [p.deck, p.deck, p.deep], [g(-HW, Z0), g(HW, Z0), g(HW, 3.5), g(0.98, 3.95), g(-0.98, 3.95), g(-HW, 3.5)], 0.28, { bevel: lite ? 0 : 0.05, skip: [0] });      // 首上：一整块平板，前面切掉两只角
       for (const s of S) {
-        k.plan('paint', p.hullDark, [[s * 1.02, -3.28], [s * 2.09, -3.28], [s * 2.09, 2.4], [s * 1.02, 2.4]], [[1.12, 0], [1.24, 0]], { cap: p.hullDark });
-        const h = 0.76 * p.skirt; if (lite) slab(k, 'paint', [p.hull, p.hullDark], s * 2.19, 1.26 - h, -0.42, 0.34, h, 5.6, s < 0 ? 'ulfb' : 'urfb'); else for (let i = 0; i < 4; i++) slab(k, 'paint', [p.hull, i % 2 ? p.hull : p.hullDark], s * 2.19, 1.26 - h, 1.7 - i * 1.44, 0.34, h, 1.36, s < 0 ? 'ulfb' : 'urfb');      // 侧面：一排又厚又方的砖
-        if (!lite) stencil(k, v.no ?? p.no, [s * 2.372, 0.88, 1.7], [0, 0, -s], [0, 1, 0], 0.56 * p.mark, { col: p.bone });
-        // 车尾两只横放的油桶
-        k.push(s * 0.05, 0.82, -3.82, 0, 0, -s * PI / 2).lathe('paint', [p.id, p.id, p.idDark], [[0.46, 0], [0.46, 1.5], [0, 1.46]], lite ? 6 : 8).pop();
-        // 兽栏：每条履带前面一把带齿的铲，中间空着
-        armour(k, yellow, [[s * 0.66, 1.02, 3.84], [s * 2.4, 1.02, 3.84], [s * 2.4, 0.14, 4.08], [s * 0.66, 0.14, 4.08]], [0, 0, -0.24], { bevel: lite ? 0 : 0.09, back: true, cls: 'dark' }); beam(k, p.dark, [s * 0.9, 0.6, 3.1], [s * 0.9, 0.6, 3.85], 0.26, 0.28);
-        if (!lite) for (let i = 0; i < 2; i++) { const x = s * (1.05 + i * 0.92); armour(k, [p.steel, p.steel, p.dark], [[x - 0.24, 0.56, 4.02], [x + 0.24, 0.56, 4.02], [x, 0.24, 4.86]], 0.24, { bevel: 0, skip: [0], cls: 'dark' }); }
+        quad(k, 'paint', p.deep, [s * HW, 1.0, -3.72], [s * HW, 1.0, Z0], [s * HW, DECK, Z0], [s * HW, DECK, -3.72], [s, 0, 0]);
+        skirt(k, [p.deck, p.deck, p.deep], s, SIDE, 0.49, 1.17, 0.86, 3.4, 0.28, { n: 2, gap: 0.08, cut: 0.42, lite });                                                                      // 侧裙：前三分之一是更厚更高的外挂模块，后面两块矮一截、窄一截
+        skirt(k, [p.deck, p.deck, p.deep], s, SIDE - 0.07, 0.49, 1.08, -3.6, 0.78, 0.22, { n: 2, gap: 0.08, lite });
+        if (!lite) patch(k, C.pitch, [[s * 0.3, -3.5], [s * 1.36, -3.5], [s * 1.36, -2.0], [s * 0.3, -2.0]], DECK);                                                                         // 动力舱百叶：炮塔转开才看见
       }
-      // 首上两排厚砖
-      const g = (x, z) => [x, 1.06 + (3.16 - z) * 0.265, z]; if (lite) armour(k, brick, [g(-1.05, 3.16), g(1.05, 3.16), g(1.05, 1.8), g(-1.05, 1.8)], 0.22, { bevel: 0, skip: [2] }); else for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { const x = -1.06 + c * 0.72, z = 3.16 - r * 0.72; armour(k, brick, [g(x, z), g(x + 0.66, z), g(x + 0.66, z - 0.66), g(x, z - 0.66)], 0.2, { bevel: 0, skip: [2] }); }
-      // 横在最后面的原木，比车还宽；两道铁箍
-      k.tube('cloth', p.log, [-2.5, 0.76, -4.52], [2.5, 0.76, -4.52], 0.27, 0.23, lite ? 4 : 6, true, p.edge); k.push(-2.5, 0.76, -4.52, 0, 0, PI / 2).lathe('cloth', p.edge, [[0.27, 0], [0, 0.01]], lite ? 4 : 6).pop();
-      for (const s of S) { beam(k, p.dark, [s * 0.75, 0.84, -3.2], [s * 0.75, 0.84, -4.74], 0.2, 0.34); }
-      spool(k, -1.4, 1.62, -2.7, 0.42, 0.62, lite ? 4 : 6); socket(k, p.dark, 1.44, 1.4, -3.2, 0.3, lite ? 5 : 7); if (!lite) cable(k, C.rubber, [[1.44, 1.44, -3.4], [1.3, 1.8, -3.2], [0.5, 1.42, -1.9]]);
+      if (!lite) patch(k, p.deep, [[-0.025, Z0 + 0.1], [0.025, Z0 + 0.1], [0.025, 3.86], [-0.025, 3.86]], glacis);
+      slab(k, 'paint', [p.hullDark, p.deep], 0, 0.7, -3.93, 1.9, 0.54, 0.4, 'ulrb');                                                                                                         // 车尾横着的储物箱
+      livery(k, v.no ?? p.no, p.bone, { side: { x: SIDE - 0.055, y: 0.79, z: -2.5, h: 0.46 * p.mark } }, lite);
+      ram(k, [[-SIDE, 3.88], [-1.12, 4.42], [1.12, 4.42], [SIDE, 3.88]], 0.24, 0.94, 3.5, { body: SIDE * 2, cols: { top: p.dark, face: p.dark, seam: C.pitch, worn: p.steel }, seams: 5, lite });      // 车首件：两头跟着首上板往后切
     },
     turret(k, { team, S }) {
-      // 炮塔：小而圆，顶是平的；前面大半圈是往外张的楔形砖
-      const n = lite ? 7 : 11; k.lathe('paint', [p.hullDark, p.hull, p.edge, p.hull], [[1.26, 1.4], [1.4, 1.62], [1.3, 1.98], [1.16, 2.08], [0, 2.12]], n, { off: 0.5, flat: true });
-      const N = 4; for (let i = 0; i < N; i++) { const a = (i - (N - 1) / 2) * (lite ? 1.15 : 1.02), w = 1.6, dir = a + Math.sign(a) * (lite ? 0.12 : 0.06); k.push(0, 0, 0, dir); armour(k, brick, [[-0.3 * w, 2.06, 1.28], [0.3 * w, 2.06, 1.28], [0.49 * w, 1.72, 2.06], [-0.49 * w, 1.72, 2.06]], 0.42, { bevel, skip: [0] }); k.pop(); }
-      k.cbox('paint', p.hullDark, 0, 1.5, -1.62, 1.9, 0.52, 1.1, 0);
-      // 顶笼：中间平、两边斜着往下伸出去的钢梁架，立在四根柱子上
-      const Y = 3.02, E = 2.56, X = 1.62, F = 2.84, z0 = -2.75, z1 = 1.85, t = 0.26, xs = lite ? [-X, X] : [-X, -0.56, 0.56, X];
-      for (const x of xs) beam(k, iron, [x, Y, x * x < 1 ? -0.7 : z0], [x, Y, z1], t, t); for (const z of [z0, -0.62, z1]) beam(k, z === z1 ? [p.id, p.idDark] : iron, [-X, Y, z], [X, Y, z], t, t, { cls: z === z1 ? 'paint' : 'dark' });
-      for (const s of S) { beam(k, iron, [s * F, E, z0], [s * F, E, z1], t, t); for (const z of lite ? [z0, z1] : [z0, -0.45, z1]) beam(k, z === z1 ? [p.id, p.idDark] : iron, [s * X, Y, z], [s * F, E, z], t, t, { cls: z === z1 ? 'paint' : 'dark' }); if (!lite) for (const z of [-2.05, 0.1]) beam(k, p.dark, [s * 0.98, 1.7, z], [s * X, Y, z], 0.22, 0.22); }
-      armour(k, skin, [[-X - 0.14, Y + 0.2, -0.42], [X + 0.14, Y + 0.2, -0.42], [X + 0.14, Y + 0.2, -2.52], [-X - 0.14, Y + 0.2, -2.52]], 0.22, { bevel });                                                                 // 笼顶后半压着一块二十厘米厚的顶甲，车号直接喷在甲板上
-      if (!lite) { patch(k, p.deep, [[-1.62, -0.9], [1.62, -0.9], [1.62, -0.95], [-1.62, -0.95]], Y + 0.2) }      // 顶甲的板缝
-      for (const s of S) quad(k, 'glowS', p.strip, [s * (F + 0.02), E + 0.14, -0.75], [s * (F + 0.1), E + 0.14, -0.75], [s * (F + 0.1), E + 0.14, z0 + 0.95], [s * (F + 0.02), E + 0.14, z0 + 0.95], [0, 1, 0]);      // 示廓灯：笼檐外沿一条冷青
-      stencil(k, v.no ?? p.no, [0, Y + 0.222, -1.69], [-1, 0, 0], [0, 0, 1], 1.4 * p.mark, { col: p.bone });      // 编号
-      slash(k, p.bone, [0, 0.72], p.slash, [[[[-X - 0.13, -0.42], [X + 0.13, -0.42], [X + 0.13, z1 + 0.13], [-X - 0.13, z1 + 0.13]], Y + t / 2 + 0.05, [0.06, p.hullDark]]]);      // 白斜条：一条斜铺在笼顶前半的薄钢板，从顶甲搭到最前面那根梁
-      { const w = 0.14 * p.teamArea, y = Y + 0.15, e = E + 0.15; strap(k, team, [[-F, e], [-X, y], [X, y], [F, e]], z0 - w / 2 - 0.02, z0 + w / 2 + 0.02); }                                                                                     // 识别带：刷在笼子最后面那根梁上
-      shrine(k, F - 0.17, E + 0.08, z0 + 0.5, 0.86, { col: p.amber, halo: p.mastHalo, iron: p.dark, edge: p.gun, lite }); k.pool(p.amber, p.mastPool, F - 0.17, z0, 1.6, 1.6);                                                                   // 灯龛：焊在笼檐的角上
+      // 本体：中间一块平顶，两边各一片颊，往前伸成两只夹着炮盾的尖
+      const cheek = [[0.7, 1.3], [0.7, 3.0], [0.98, 3.0], [BODY, 0.25], [BODY, -1.3], [0.7, -1.3]], wedge = [[1.28, 2.76], [2.06, 2.18], [OUT, 0.34], [1.91, 0.34]], shoulder = [[1.92, 0.12], [OUT, 0.12], [OUT, -0.82], [2.24, -1.16], [1.92, -1.16]], m = (P, s) => P.map(([x, z]) => [s * x, z]), inner = P => (bevel ? offset(P, bevel) : P);
+      quad(k, 'paint', p.hull, [-0.7, ROOF, -1.3], [0.7, ROOF, -1.3], [0.7, ROOF, 1.3], [-0.7, ROOF, 1.3], [0, 1, 0]);
+      for (const s of S) {
+        block(k, skin, m(cheek, s), roof, LOW, { skip: [5] });
+        block(k, skin, m(wedge, s), top, LOW, { bevel }); block(k, skin, m(shoulder, s), top, LOW, { bevel });      // 外挂装甲：都比本体的顶高，和本体之间空一道 0.2 的缝
+        if (!lite) for (const [x, z, a] of [[1.52, 1.32, 0.25], [1.82, -0.5, 0]]) { k.push(s * x, ROOF - 0.03, z, s * (PI2 - a)); slab(k, 'dark', p.dark, 0, 0, 0, 0.17, 0.12, 0.62, 'ulr'); k.pop(); }      // 挂臂：根在本体顶上，跨过缝吊着装甲
+      }
+      // 尾舱：两边一道切角，和本体之间一道暗缝；后面的尾筐里横一卷篷布
+      const A = -1.5, B = -3.74; quad(k, 'paint', C.pitch, [-1.1, 2.02, -1.28], [1.1, 2.02, -1.28], [1.1, 2.02, A], [-1.1, 2.02, A], [0, 1, 0]);
+      quad(k, 'paint', p.hull, [-1.2, ROOF, B], [1.2, ROOF, B], [1.2, ROOF, A], [-1.2, ROOF, A], [0, 1, 0]);
+      for (const s of S) { quad(k, 'paint', p.hullDark, [s * 1.2, ROOF, B], [s * 1.2, ROOF, A], [s * 1.42, 1.98, A], [s * 1.42, 1.98, B], [s, 1, 0]); quad(k, 'paint', p.deep, [s * 1.42, 1.98, B], [s * 1.42, 1.98, A], [s * 1.42, 1.68, A], [s * 1.42, 1.8, B], [s, 0, 0]); }
+      quad(k, 'paint', p.deep, [-1.42, 1.8, B], [1.42, 1.8, B], [1.2, ROOF, B], [-1.2, ROOF, B], [0, 0, -1]); quad(k, 'paint', p.deep, [-1.42, 1.68, A], [1.42, 1.68, A], [1.2, ROOF, A], [-1.2, ROOF, A], [0, 0, 1]);
+      if (!lite) patch(k, p.deep, [[-0.025, -3.45], [0.025, -3.45], [0.025, -1.55], [-0.025, -1.55]], ROOF);
+      slab(k, 'dark', p.dark, 0, 1.76, -3.94, 2.68, 0.12, 0.42, 'ulrb'); k.tube('cloth', p.log, [-1.26, 2.0, -3.94], [0.6, 2.0, -3.94], 0.18, 0.18, lite ? 4 : 6, true, p.log);
+      shrine(k, 1.02, 1.88, -3.93, 0.62, { col: p.amber, halo: p.mastHalo, iron: p.dark, edge: p.gun, lite }); k.pool(p.amber, p.mastPool, 1.02, -3.93, 1.6, 1.6);
+      // 顶上三件：炮长镜、车长周视镜、遥控武器站
+      slab(k, 'dark', [p.hullDark, p.dark], 1.1, ROOF - 0.02, 0.02, 0.54, 0.28, 0.86, lite ? 'uf' : 'ulrf');
+      if (!lite) { slab(k, 'dark', [p.hullDark, p.dark], -0.45, ROOF, 0.62, 0.42, 0.33, 0.44, 'ulrf'); slab(k, 'dark', [p.hullDark, p.dark], -0.45, ROOF, -0.75, 0.56, 0.32, 0.6, 'ulrf'); k.tube('dark', p.gun, [-0.45, 2.41, -0.45], [-0.45, 2.41, 0.4], 0.055, 0.05, 4); }
+      // 白漆：斜条压过本体和外挂装甲，车号在尾舱顶；识别带绕尾舱后沿一圈
+      livery(k, v.no ?? p.no, p.bone, { slash: { at: [0, 1.1], w: p.slash, faces: [[[[-0.7, -1.3], [0.7, -1.3], [0.7, 1.3], [-0.7, 1.3]], ROOF], ...S.flatMap(s => [[m(cheek, s), roof], [m(inner(wedge), s), top], [m(inner(shoulder), s), top]])] }, top: { at: [0, ROOF + 0.022, -2.46], h: 1.2 * p.mark } }, lite);
+      strap(k, team, [[-1.435, 1.8], [-1.435, 1.985], [-1.205, 2.215], [1.205, 2.215], [1.435, 1.985], [1.435, 1.8]], -3.48 - 0.22 * p.teamArea, -3.48);
     },
-    mantlet(k) { k.cbox('dark', p.dark, 0, 1.54, 1.3, 0.8, 0.8, 0.7, lite ? 0 : 0.07); },
+    mantlet(k) { mantlet(k, p.dark, 1.92, 1.2, 1.3, 0.62, 1.2, { lite }); },
   });
 }
+const PI2 = Math.PI / 2;

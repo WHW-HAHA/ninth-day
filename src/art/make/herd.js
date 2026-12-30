@@ -1,7 +1,8 @@
-// 第九日 · 牧犬（步兵车）三个军械体系。亚洲型是 C-224 重做的，和主页精细版同一辆；美洲型、欧洲型还是 C-099 的临时形体，只换颜色。参数文件 unit.herd.*。
+// 第九日 · 牧犬（步兵车）三个军械体系。亚洲型是 C-224 重做的，和主页精细版同一辆；欧洲型在 herd-ru.js（C-279）；美洲型还是 C-099 的临时形体。参数文件 unit.herd.*。
 // 借坦克的骨架 arsenal-tank.js，骨头完全一样（hull、turret、gun、barrelL、barrelR、linkFL/RL/FR/RR）；at.mg 是导弹筒口，游戏里当 tube 用。v.no：换车号（默认用参数里的）；v.lite：远处用的简化版。
 import { C } from '../tokens.js';
 import { tank } from './arsenal-tank.js';
+import { herdRu } from './herd-ru.js';
 import { armour, block, disc, livery, mantlet, patch, quad, ram, shrine, skirt, slab, slash, socket, stencil, strap } from './arsenal-kit.js';
 
 /**
@@ -53,10 +54,10 @@ function herdCn(p, v) {
   });
 }
 
-/** 三型的入口：参数里有甲板色 deck 的（现在只有亚洲型）用新形体，其余还是 C-099 的旧形体，等用户点头再换。 */
-export const makeHerd = (p, v) => (p.deck ? herdCn(p, v) : herdOld(p, v));
+/** 三型的入口：参数里有车尾凹口 notch 的是欧洲型（herd-ru.js，C-279），有甲板色 deck 的是亚洲型，其余还是 C-099 的旧形体。 */
+export const makeHerd = (p, v) => (p.notch ? herdRu(p, v) : p.deck ? herdCn(p, v) : herdOld(p, v));
 
-/** 旧形体，美洲型和欧洲型还在用：长 7 米、宽 3.5 米。比坦克窄而高：车体是一只装人的高箱子，车尾一整块跳板；炮塔小而低，一根细长的机炮，左边挂一只双联导弹箱。 */
+/** 旧形体，美洲型还在用：长 7 米、宽 3.5 米。比坦克窄而高：车体是一只装人的高箱子，车尾一整块跳板；炮塔小而低，一根细长的机炮，左边挂一只双联导弹箱。 */
 function herdOld(p, v) {
   const lite = !!v.lite, bevel = lite ? 0 : 0.07, skin = [p.hull, p.edge, p.hullDark];
   return tank(p, v, {

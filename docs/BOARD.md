@@ -24,11 +24,12 @@
 - C-275 已交，在审查页（PENDING 124）。C-283 欧洲坦克、火箭车、吉普和美洲四件接进军械页，欧洲直升机换号（Opus，12:00 起，限 1 小时）：占 `src/portal/dossier/`、`export_fine.py`、`owl_eu.py`、`docs/play/assets/fine/`、`tools/portal-check.mjs`
 - C-284 三个联邦的全家福（用户 12-30：「展示页 每个地区 都做一张 全家福的」），先出构图小样（Fable，12:00 起，限 1 小时）：占新文件 `src/portal/make/family.py`、`docs/play/draft/family/`。精渲染要等 C-280 炮塔选定、C-281 和 C-282 细节做完；接网页要等 C-283
 - C-281 亚洲步兵车和吉普、C-282 亚洲火箭车和坦克，主页精细版加细节（都 Opus，11:55 起，限 1 小时）：占新文件 `herd_cn_v4.py`、`mule_cn_v5.py`；`rain_cn_v6.py`、`anvil_cn_v6.py`
-- C-279 欧洲坦克、步兵车的游戏低面数版（Opus，11:45 起，限 1 小时）：占 `src/art/make/` 里这两辆车的欧洲型文件和它们的参数
+- C-279、C-273 已交，在审查页。C-286 欧洲火箭车、吉普的游戏低面数版（Opus，12:12 起，限 1 小时）：占 `src/art/make/` 里这两辆的欧洲型和参数
+- C-285 展示页能缩放、有标尺（用户 12-30：「展示页要可以缩放 要有标尺 便于展示单位尺寸」），先出能操作的小样、两种标尺（Opus，12:12 起，限 1 小时）：占新文件 `src/portal/dossier/ruler.js`、`zoom.js`、`.tmp/c285/`、`docs/play/draft/portal-ruler/`。选定后等 C-283 交了再接进展示页
 - C-267 底色小样：欧洲蓝灰、美洲沙黄都定了。C-268 游戏里的底色已交，欧洲用户选了更灰的乙，已换（头像和验收图等 C-279 交了一起重出）
 - C-271 欧洲旗：用户选丙，已换
 - C-278 背景音效（用户 12-30：「做所有的背景音效 主页 产线页 游戏内各阶段」）：先做试听小样（Opus），甲「只有环境」、乙「环境加低音」，只建新文件；用户听了选定再接进主页、`src/forge`、`src/audio/director.js`
-- 下一个 CHANGELOG 编号 C-279。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
+- 下一个 CHANGELOG 编号 C-287。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 
