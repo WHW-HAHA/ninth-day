@@ -13,6 +13,7 @@
 | C-310 | 三只精细行尸，照奔袭者的精细程度；之后接进档案收录页，身后 33 只（用户选甲） | `src/portal/make/horde/husk_v2.py`（新）、`docs/play/draft/horde/` |
 | C-311 | 第八街区教学五步做完当场全部解锁（用户选乙），所有载具都能叫 | `src/portal/main.js` 和它的文案、`src/game/{session,callin,support-aim,works,start,text}.js`、`src/sim/{sim,teach}.js` |
 | C-312 | 地面补给点平时闭合，进圈升起，升好才补给 | `src/game/{depots,rack,ammo}.js`、`src/sim/{supply,bots}.js`、`src/shared/constants.js`、`tools/depot-check.mjs` |
+| C-314 | 装备模型漏面、能看穿：查 18 件，从导出处修，全部重导（15:30 起） | `src/portal/make/{export_fine,kit}.py` 和各装备脚本、`src/portal/dossier/fine.js`、`docs/play/assets/{fine,works}/`、`src/art/make/`、`src/art/kit.js`、`tools/leak-check.mjs` |
 | C-313 | 去掉背景嗡嗡声；载具换真实录音 | `src/audio/`、`src/game/{audio,cues}.js`、`assets/samples/`、`assets/params/sound.*`、`tools/make-samples.py`、`audio-check.mjs` |
 
 ## 12-30 09:45 现状
