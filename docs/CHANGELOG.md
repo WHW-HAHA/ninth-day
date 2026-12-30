@@ -85,6 +85,42 @@
 
 ## 记录
 
+### C-300 军械页的欧洲、美洲小队和美洲坦克换成精细模型，底部小剪影全部重出
+- 时间：2026-12-30　谁做的：Opus agent 导出，主会话接进页面　状态：主会话看过图，待用户审
+- 加了：`wick.ru.js`、`wick.us.js`（各 369 KB，每帧 7 次绘制）、`anvil.us.js`（268 KB，11 次），选到才下载。三个联邦 18 件装备都是精细模型了
+- 改了：美洲坦克引线「导弹箱架」改「外挂装甲」；美洲小队设定改成「每顶头盔上都有一盏灯」（枪下没有灯）；亚洲小队发射筒背面的四道黑缝补上（394 → 397 KB）；28 个小剪影按新的游戏模型重拍
+- 文件：`src/portal/make/export_fine.py`、`src/portal/dossier/`（fine.js、text.js、shapes.json）、`src/portal/silhouettes.json`、`docs/play/assets/fine/`
+- 怎么确认的：portal-check 18 段全跑；「同一时刻重载后战况一样」第一次差 1 度没过，单独重跑三次都过（D-116）；首屏 gzip 250.3 KB
+- 没确认的：真 iPad、Safari 内核、帧时间
+- 图：docs/play/draft/portal-fine/c300_v1_*、c300_v2_page_*
+
+### C-299 工厂页接上坦克长产线：地上亮着的编号是你的车装到哪一步
+- 时间：2026-12-30 13:35　谁做的：Opus agent　状态：主会话看过图，待用户审
+- 加了：选坦克时工厂页有一条一直循环的产线，14 个工位，能拖、缩放、复位、点工位条；真实进度每秒传过去，对应的地面编号亮。没开工、仓满时不亮。别的车种写一句「画面还没装好」，不下载产线文件。
+- 改了：产线能随时更新进度；触屏上远侧件不画、小三角形不画、影子隔帧更新；滚页面路过产线不再误缩放；修了产线偶尔一直不画。
+- 文件：src/forge/（stage、line、three、line-build 新，main、rules、text、forge.css、fonts.css 改）、src/portal/make/works/line2.js、line2_parts.py（注释）、build.mjs、docs/play/assets/works/、specs/works/line-v2.md 第 6 节
+- 怎么确认的：forge-test 98 项、portal-check words 和 works、Safari 内核两种尺寸、操作检查 34 项全过；forge-check 101 项过 100。模拟 iPad mini 降速 2 倍平均 59.1 到 60 帧、最低一秒 53；4 倍 58.1 到 60、最低一秒 45。07 工位平均 77 次绘制、26.1 万三角形（砍前 123 次、42.2 万）。选坦克才多下载 444 KB，主页首屏不变。
+- 没确认的：真 iPad mini；forge-check「电脑整页一屏放下」不过，等主会话定；three.js 还没和军械页共用；三角形仍略超平板预算。
+- 图：docs/play/draft/works/c299_v1_pc-making.jpg、pc-idle、pc-other、pad、phone、wheels、use.mp4
+
+### C-301 美洲型坦克换成和主页同一辆
+- 时间：2026-12-30　谁做的：Opus agent　状态：主会话看过图，待用户审
+- 改了：铁砧美洲型去掉和车体同宽的方炮塔、伸出车尾的弹舱、两侧挂架和宽铲，换成前低后高的直边炮塔：正面一整块后仰的斜板，两侧各三只外挂装甲箱，后舱切角；炮塔本体比车身窄。车号 012 → 746，车顶一个数字一块泄压板。机枪改从炮塔顶的武器站开火
+- 数字：近档 1080 → 886、远档 516 → 420；半宽 2.41 → 2.21；模型包 575401 → 567561 字节；绘制次数没增加
+- 文件：src/art/make/anvil-us.js、assets/params/unit.anvil.us.json、src/art/catalog.js（预算 1491 → 1250）、tools/clip-check.mjs、src/lab/items.js
+- 怎么确认的：build、models-check、muzzle-check（这一辆）、clip-check --sizes、art-check 过
+- 没确认的：穿楼对局、帧时间、真 iPad、炮塔转一圈和压低炮管的间隙；近档小件 28 超过规格单，等技术评审
+- 图：docs/play/draft/horde-armour/c301_v1_before-after-fine.jpg
+
+### C-298 军械页能放大缩小、带米制标尺，三个联邦各有一张全家福
+- 时间：2026-12-30　谁做的：Opus agent　状态：主会话看过图，待用户审
+- 加了：滚轮、按钮、键盘、双指缩放，双击复位；标尺用「图纸标线」，默认打开，尺寸从模型量，旁边站一个 1.8 米的人；联邦标签旁的「全家福」卡片，点开大图顶替模型，切联邦跟着换，只下载当前那张，没有图时卡片不出现
+- 改了：小样里没选中的「地面标尺」从代码里删掉；portal-check 多了 close、family 两段
+- 文件：src/portal/dossier/（main、stage、fine、ruler、family、text、dossier.css、fonts）、tools/portal-check.mjs、docs/play/assets/family-v1-{cn,us,eu}-1920.webp
+- 怎么确认的：portal-check 除 cover、works 外都过；首屏字节不变（gzip 251.1 KB），军械页脚本 gzip 多 11.7 KB，全家福每张 95 到 110 KB；每帧最多 12 次绘制（上限 12）
+- 没确认的：真 iPad 和 Safari 内核；iPad 帧时间；欧洲、美洲小队的精细模型还没登记，现在没有标尺
+- 图：docs/play/draft/portal-fine/c298_v1_*
+
 ### C-302 美洲全家福成品
 - 时间：2026-12-30　谁做的：主会话　状态：待用户审
 - 改了：`family.py` 美洲坦克换成 `anvil_us_v8`，按 C-293 定稿的摆位和光精渲

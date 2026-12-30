@@ -33,7 +33,7 @@ const PART = { anvil: TANK, herd: TANK, rain: TRUCK, mule: TRUCK, owl: [['body',
 /** [x0, x1, z0, z1, y0] of each part in metres, the model facing +z. Source: the resting pose of the baked models in docs/play/assets/models.js (made by src/art/make/), read out with --sizes on 2026-12-29. */
 const BOX = {
   'unit.anvil.cn': [[-2.17, 2.17, -3.55, 4.46, 0.07]],
-  'unit.anvil.us': [[-2.41, 2.41, -3.26, 3.95, 0.05]],
+  'unit.anvil.us': [[-2.21, 2.21, -3.97, 4.51, 0.08]],
   'unit.anvil.ru': [[-2.19, 2.19, -4.13, 4.45, 0.08]],
   'unit.herd.cn': [[-2.05, 2.05, -3.69, 3.54, 0.08]],
   'unit.herd.us': [[-2.05, 2.05, -3.69, 3.46, 0.08]],

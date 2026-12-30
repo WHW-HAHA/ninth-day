@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FX } from '../../game/kit.js';
 import { C } from '../../art/tokens.js';
 import { unpack } from './stand-ins.js';
-import { MODELS } from './models.js'; import { FINE, fine } from './fine.js'; import { createNight, EXPOSURE } from './night.js';
+import { MODELS } from './models.js'; import { FINE, fine } from './fine.js'; import { createNight, EXPOSURE } from './night.js'; import { createLens } from './zoom.js'; import { createRuler } from './ruler.js';
 
 const BARE = { r: 5.2, h: 3.4, y: 1.3, yaw: 0, marks: [] }, TURN = 20, PIXELS = 1.6e6, FOV = 26, RAD = Math.PI / 180, ease = x => x * x * (3 - 2 * x), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const LOOK = {                                                       // two rooms, told apart at a glance: ours is the night street of night.js, the wall behind it and one amber lamp (C-253); theirs lit from straight above by something cold, with the war at its back
@@ -67,6 +67,8 @@ export function createStage(canvas, hooks) {
   cam.layers.enable(1); key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.normalBias = .03; key.shadow.bias = -.0004; key.shadow.radius = 3; scene.add(hemi, key, key.target, rim, rim.target, fill, fill.target, ground, back, rear, turn); night.show(false);
   let now = null, model = null, spec = null, spots = [], yaw = 0, pitch = 0, raf = 0, last = 0, t = 0, turning = false, dirty = false, drag = null, speed = 0, box = null, on = false, frames = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const v = new THREE.Vector3(), w = new THREE.Vector3(), turned = new THREE.Matrix4(), white = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false }); let hull = [], wide = 0, flat = false, off = [0, 0];
+  /** Closer and farther (zoom.js), and how big it is (ruler.js). Made before the listeners below: the second finger is kept from them. */
+  const lens = createLens(canvas, { wake: () => wake(), moved() { place(); dirty = true; wake(); }, hold() { stopTurn(); drag = null; speed = 0; }, settle: () => stopTurn(), turning: () => turning, live: () => on, rest: () => [spec.yaw * RAD, eye(spec)], pose(y, p) { if (y === undefined) return [yaw, pitch]; yaw = y; pitch = p; } }, () => still), ruler = createRuler(turn, { wake() { dirty = true; wake(); } });
 
   function clear() { if (!model) return; turn.remove(model); const u = model.userData; u.dark?.forEach(m => m.dispose()); hull = []; wide = 0; if (u.drop) u.drop(); else model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); } }); model = null; spots = []; }
   /** id: a key of MODELS. side: 'arsenal' | 'foes'. dark: only its outline. Returns false when its file is not there yet. */
@@ -74,7 +76,7 @@ export function createStage(canvas, hooks) {
     const sign = [id, side, dark].join(), best = !dark && !few && primed.has(id); if (sign === now && best === !!model?.userData.fine) { dirty = true; wake(); return true; } const S = few && MODELS[id].few ? { ...MODELS[id], ...MODELS[id].few, marks: [] } : best ? { ...MODELS[id], ...FINE[id] } : FINE[id]?.was ? { ...MODELS[id], marks: FINE[id].was } : MODELS[id]; if (!best && !S.files.every(unpack)) return false;
     const same = sign === now && { yaw, pitch, t, speed, turning }; clear(); now = sign; spec = S; model = best ? warmed.get(id) ?? fine(id) : S.make(); warmed.delete(id); const u = model.userData; u.fine = best;      // same: the fine one takes the place of the game's own, in the middle of whatever it was doing
     if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = black; if (S.slab && !few) { const hush = S.hush ? u.body.skeleton.bones.findIndex(b => b.name === S.hush) : -1; u.dark = [outline(u.body.geometry, hush)]; u.body.material = u.dark[0]; } if (u.fx) u.fx.visible = false; } if (!few) centre();
-    spots = S.marks.map(([bone, x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (u.parts?.[bone] ?? model).add(o); return o; }); turn.add(model); light(side, dark); yaw = S.yaw * RAD; pitch = eye(S); t = 0; speed = 0; turning = !still; if (same) ({ yaw, pitch, t, speed, turning } = same); dirty = true; place(); wake(); return true;
+    spots = S.marks.map(([bone, x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (u.parts?.[bone] ?? model).add(o); return o; }); turn.add(model); light(side, dark); yaw = S.yaw * RAD; pitch = eye(S); t = 0; speed = 0; turning = !still; if (same) ({ yaw, pitch, t, speed, turning } = same); else lens.home(true); dark || few ? ruler.strip() : ruler.dress(model, id, off, S); dirty = true; place(); wake(); return true;
   }
   /** The height of the eye at rest: low in our street, so that the wall stands behind the machine. */
   const eye = S => (S.pitch ?? (now?.split(',')[1] === 'arsenal' ? 7 : 15)) * RAD;
@@ -86,7 +88,7 @@ export function createStage(canvas, hooks) {
     model.position.x -= x; model.position.z -= z; off = [-x, -z]; { const low = P.filter(p => p.y < 1), span = k => { const a = low.reduce((m, p) => Math.min(m, p[k]), 1e9), b = low.reduce((m, p) => Math.max(m, p[k]), -1e9); return [(a + b) / 2, (b - a) / 2]; }; if (low.length) { const [a, b] = span('x'), [c, d] = span('z'); u.foot = [a, c, b, d]; } } const STEP = Math.max(spec.h, .1) / 24, at = new Map(); for (const p of P) { const k = Math.floor(p.y / STEP), d = Math.hypot(p.x - x, p.z - z); if (d > (at.get(k) ?? 0)) at.set(k, d); } hull = [...at].flatMap(([k, d]) => [[k * STEP, d], [(k + 1) * STEP, d]]); wide = Math.max(...hull.map(p => p[1]));
   }
   /** Nothing to show: the floor alone. */
-  function hide(side) { clear(); now = [null, side].join(); spec = BARE; light(side, false); pitch = eye(BARE); turning = false; speed = 0; dirty = true; place(); wake(); }
+  function hide(side) { clear(); lens.home(true); ruler.strip(); now = [null, side].join(); spec = BARE; light(side, false); pitch = eye(BARE); turning = false; speed = 0; dirty = true; place(); wake(); }
   function light(side, dark) {
     const L = LOOK[side], S = spec, dim = S.dim ?? [], street = !!L.night && !dark; flat = !!dark; for (const o of [hemi, key, rim, fill, ground]) o.visible = !street; night.show(street); gl.toneMapping = street ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping; back.visible = side === 'foes' && !dark; rear.visible = flat;
     if (street) { night.size(S.r, S.y, S.fill); night.dress(model?.userData ?? { foot: [0, 0, 0, 0] }, off, S.r); scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; return; }
@@ -103,39 +105,39 @@ export function createStage(canvas, hooks) {
   const plot = S => Math.max(S.r, flat ? wide / .72 : 0);
   function place() {
     if (!box || !spec) return; const px = Math.min(box.fw / (2 * spec.r), box.fh / spec.h), f = box.h / 2 / Math.tan(FOV / 2 * RAD), s = Math.sin(pitch), k = Math.cos(pitch), dist = hull.reduce((d, [y, o]) => Math.max(d, s * (y - spec.y) + Math.hypot(o * f / ((box.reach ?? box.half) - 6), o * k)), f / px); cam.aspect = box.w / box.h; cam.near = Math.max(.1, dist * .2); cam.far = Math.max(dist * 4, dist + 120);
-    cam.setViewOffset(box.w, box.h, box.w / 2 - box.fx, box.h / 2 - box.fy, box.w, box.h); const aim = spec.y + (night.on && !box.scrolls ? spec.h * .14 : 0); cam.position.set(0, aim + Math.sin(pitch) * dist, Math.cos(pitch) * dist); cam.lookAt(0, aim, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    lens.fit(box, px); lens.view(cam); const aim = spec.y + (night.on && !box.scrolls ? spec.h * .14 : 0); cam.position.set(0, aim + Math.sin(pitch) * dist, Math.cos(pitch) * dist); cam.lookAt(0, aim, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const q = Math.max(spec.h, spec.r * .8); back.position.set(spec.r * .1, q * .85, -spec.r * 1.9); back.scale.set(q * 5, q * 2.6, 1);
     if (flat) { const R = plot(spec) * .86, k = gl.getPixelRatio(), to = (x, y, z) => { v.set(x, y, z).project(cam); return [(v.x * .5 + .5) * box.w * k, (v.y * .5 + .5) * box.h * k]; }, l = (box.fx - box.half) * k, r = (box.fx + box.half) * k, seam = Math.round(k); rear.material.uniforms.uBox.value.set(l, r, to(0, 0, -R)[1], Math.round(to(R * .5, 0, -R)[0]) + (seam % 2) / 2, 0); rear.material.uniforms.uThin.value = seam; ground.userData.own.uClip.value.set(l, r); }
   }
   function draw() {
-    turn.rotation.y = yaw + (turning ? ease(clamp(t / TURN, 0, 1)) * Math.PI * 2 : 0); FX.uniforms.uT.value = 1; night.frame(turn.rotation.y, canvas.height / 2 / Math.tan(FOV / 2 * RAD)); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); frames++; dirty = false;
-    hooks.marks(spots.map((o, i) => { o.getWorldPosition(v); w.set(v.x, 0, v.z); const front = spec.marks[i][6] || w.lengthSq() < .04 ? 1 : w.normalize().z; v.project(cam); return { x: (v.x * .5 + .5) * box.w, y: (.5 - v.y * .5) * box.h, front, side: spec.marks[i][4], v: spec.marks[i][5] }; }));
+    turn.rotation.y = yaw + (turning ? ease(clamp(t / TURN, 0, 1)) * Math.PI * 2 : 0); FX.uniforms.uT.value = 1; night.frame(turn.rotation.y, canvas.height / 2 / Math.tan(FOV / 2 * RAD) * lens.z); ruler.aim(turn.rotation.y, box, lens.ppm); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); frames++; dirty = false;
+    hooks.marks(spots.map((o, i) => { o.getWorldPosition(v); w.set(v.x, 0, v.z); const front = spec.marks[i][6] || w.lengthSq() < .04 ? 1 : w.normalize().z; v.project(cam); return { x: (v.x * .5 + .5) * box.w, y: (.5 - v.y * .5) * box.h, front, side: spec.marks[i][4], v: spec.marks[i][5] }; }), lens.plain); ruler.frame(cam, turn.rotation.y, box, hooks.words?.() ?? []);
   }
   function frame(ms) {
     raf = 0; if (!on || document.hidden || !spec || !box) { last = 0; return; } const dt = last ? Math.min(.05, (ms - last) / 1000) : .016; last = ms;
     if (turning) { t += dt; if (t >= TURN) turning = false; dirty = true; } if (!drag && Math.abs(speed) > .02) { yaw += speed * dt; speed *= Math.exp(-dt * 4); dirty = true; }
-    if (dirty) draw(); if (turning || drag || Math.abs(speed) > .02) raf = requestAnimationFrame(frame); else last = 0;
+    if (lens.step(dt)) { place(); dirty = true; } if (dirty) draw(); if (turning || drag || lens.moving || Math.abs(speed) > .02) raf = requestAnimationFrame(frame); else last = 0;
   }
   function wake() { if (on && !raf) raf = requestAnimationFrame(frame); }
   const stopTurn = () => { if (turning) { yaw += ease(clamp(t / TURN, 0, 1)) * Math.PI * 2; turning = false; } };
   canvas.addEventListener('pointerdown', e => { if (e.button) return; stopTurn(); drag = { x: e.clientX, y: e.clientY, at: e.timeStamp }; speed = 0; try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ } wake(); });
-  canvas.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(1, e.timeStamp - drag.at) / 1000; yaw += dx * .009; speed = clamp(dx * .009 / dt, -5, 5); if (e.pointerType === 'mouse' || !box.scrolls) { pitch = clamp(pitch + dy * .005, 4 * RAD, 60 * RAD); place(); } drag = { x: e.clientX, y: e.clientY, at: e.timeStamp }; dirty = true; wake(); });
+  canvas.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(1, e.timeStamp - drag.at) / 1000; yaw += dx * .009 / lens.slow; speed = clamp(dx * .009 / dt, -5, 5) / lens.slow; if (e.pointerType === 'mouse' || !box.scrolls) { pitch = clamp(pitch + dy * .005 / lens.slow, 4 * RAD, 60 * RAD); place(); } drag = { x: e.clientX, y: e.clientY, at: e.timeStamp }; dirty = true; wake(); });
   const up = e => { if (!drag) return; if (e.timeStamp - drag.at > 90 || still) speed = 0; drag = null; wake(); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); stopTurn(); yaw += d * .2; dirty = true; wake(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { dirty = true; wake(); } });
   canvas.addEventListener('webglcontextlost', () => hooks.lost(true)); canvas.addEventListener('webglcontextrestored', () => { hooks.lost(false); for (const k in envs) delete envs[k]; const s = now?.split(','); now = null; if (s) s[0] ? show(s[0], s[1], s[2] === 'true') : hide(s[1]); });
   return {
-    show, hide, layout,
+    show, hide, layout, lens, ruler,
     /** Gets the fine model ready while the picture stays as it is: the street first, if nothing of this room is there yet, then its shaders, which the browser may build beside the page. */
     async warm(id, side) { if (now?.split(',')[1] !== side) hide(side); if (primed.has(id)) return; const G = warmed.get(id) ?? fine(id); warmed.set(id, G); await gl.compileAsync(G, cam, scene); primed.add(id); }, primed: id => primed.has(id), start() { on = true; dirty = true; wake(); }, stop() { on = false; cancelAnimationFrame(raf); raf = 0; last = 0; },
     /** For pictures and tests: rest where the model comes to rest, or at a yaw and pitch in degrees. */
-    rest(y, p) { stopTurn(); speed = 0; if (spec) { yaw = (y ?? spec.yaw) * RAD; pitch = p === undefined ? eye(spec) : p * RAD; place(); } dirty = true; if (on && spec && box) draw(); }, spin() { t = 0; turning = true; wake(); },
+    rest(y, p) { stopTurn(); speed = 0; lens.home(true); if (spec) { yaw = (y ?? spec.yaw) * RAD; pitch = p === undefined ? eye(spec) : p * RAD; place(); } dirty = true; if (on && spec && box) draw(); }, spin() { t = 0; turning = true; wake(); },
     /** The outline of a model as a small picture, for the row of buttons (shapes.mjs). */
     mask(id, side, w, h, y, p) { show(id, side, true, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h, half: w / 2 }; gl.setPixelRatio(1); gl.setSize(w, h, false); night.show(false); ground.visible = back.visible = rear.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
     /** For tests: the outline painted white, to find its edge in a picture; or gone (null), to see what is behind it. */
-    paint(on) { const u = model.userData; turn.visible = on !== null; night.glow.visible = false; night.beams(on === false);      // a white line on the road in the beam of a headlamp is as white as the painted body
+    paint(on) { const u = model.userData; turn.visible = on !== null; night.glow.visible = ruler.mesh.visible = false; night.beams(on === false);      // a white line on the road in the beam of a headlamp is as white as the painted body
       for (const o of u.extra ?? []) o.visible = !on; u.body.material = on ? white : u.dark?.[0] ?? black; draw(); },
-    info: () => ({ model: now, fine: !!model?.userData.fine, frames, moving: !!raf, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, w: canvas.width, h: canvas.height, yaw: turn.rotation.y / RAD }),
+    info: () => ({ model: now, fine: !!model?.userData.fine, frames, moving: !!raf, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, w: canvas.width, h: canvas.height, yaw: turn.rotation.y / RAD, pitch: pitch / RAD, zoom: lens.z, sizes: ruler.sizes }),
     /** For whoever places a leader line: the part of the model at a point of the canvas, and the place on it. */
     probe(x, y) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / box.w * 2 - 1, 1 - y / box.h * 2), cam); const m = model.userData.body, h = r.intersectObject(m, false)[0]; if (!h) return null; const g = m.geometry.attributes, p = h.point.clone(); if (!g.skinIndex) return { bone: '', at: model.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; const b = m.skeleton.bones[g.skinIndex.getX(h.face.a)]; return { bone: b.name, at: b.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; },
   };

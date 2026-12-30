@@ -1,6 +1,7 @@
 // What waits for the user's verdict in the test ground. One line per thing that can be seen or felt; put new ones on top.
 // id: change-log number (C-0xx); while it is still being made, the section of the GDD (C.xx). v: raise it after a rework, the old verdict then no longer counts. ready: false = still being made, shown grey. scene: what the "摆好场景" button sets.
 export const ITEMS = [
+  { id: 'C-301', v: 1, ready: false, title: '美洲坦克换成和主页同一辆', look: '用美洲型进一局，夜战和白昼各看一遍，再把镜头拉到最远。看：一，默认镜头下压不压得住街面，和亚洲、欧洲型分不分得开；二，车顶的 746 和白斜条读不读得出；三，炮塔转一圈，两侧的装甲箱有没有碰到车身；四，开火时火光是不是从炮口出来，炮管往后缩得自不自然；五，拉远以后换成简版看不看得出跳变。' },
   { id: 'C-286', v: 1, ready: false, title: '欧洲火箭车和吉普换成和主页同一辆', look: '用欧洲型进一局，夜战和白昼各看一遍。看：一，默认镜头下两辆和亚洲、美洲型分不分得开；二，火箭车齐射时火箭是不是从管口出来；三，吉普的机枪跟不跟着瞄准的方向转。' },
   { id: 'C-292', v: 1, ready: false, title: '美洲火箭车和吉普换成和主页同一辆', look: '用美洲型进一局，夜战和白昼各看一遍。看：一，沙黄色压暗后在街上看不看得清；二，火箭车齐射时火箭是不是从八个管口出来，放平时箱子碰不碰车；三，吉普卸弹药箱的动作对不对。' },
   { id: 'C-294', v: 1, ready: false, title: '欧洲直升机换成和主页同一件', look: '用欧洲型进一局，夜战和白昼各看一遍。看：一，上下两层旋翼是不是反着转、挡不挡下面的街；二，开火时炮弹和火箭是不是从炮口、箱口出来（炮在机身左侧）；三，被打下来时怎么坠；四，拉远以后换成简版看不看得出跳变。' },

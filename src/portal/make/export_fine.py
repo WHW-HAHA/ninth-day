@@ -37,21 +37,26 @@ REACH = 1.6                     # 多远以内的东西算遮挡（米）
 RAYS = 72
 TINY = {'skirt.lip', 'shoe', 'pad', 'clip', 'lamp.bar', 'eye', 'rail', 'port', 'bolt', 'bolts'}      # 这些件不倒角：倒角不到 3 毫米，屏幕上不到一个像素；裙板的上唇和裙板齐平，倒角会变成一条虚线
 
-# 个别模型要的不一样，写在这里（C-275）。reach：代替 REACH；cells：{件名: 代替 CELL}，又长又匀的件（桨叶、筒）不用切那么密；less：{件名: 留下几成三角形}，布的褶子这类放样出来的密网用；tiny：另外哪些件不倒角；bolts：螺栓头不做第二道棱（2 到 3 个像素大，看不出）；fine：模型自己给材质的浮土参数（模型文件的 META 里没写的）；look：判断看不看得见时，每隔多少米看一个点（C-295，不写就只看四个点：大板子只从一条缝里露出来时会被当成看不见，那里就漏了）
+# 个别模型要的不一样，写在这里（C-275）。reach：代替 REACH；cells：{件名: 代替 CELL}，又长又匀的件（桨叶、筒）不用切那么密；less：{件名: 留下几成三角形}，布的褶子这类放样出来的密网用；tiny：另外哪些件不倒角；bolts：螺栓头不做第二道棱（2 到 3 个像素大，看不出）；fine：模型自己给材质的浮土参数（模型文件的 META 里没写的）；look：判断看不看得见时，每隔多少米看一个点（C-295，不写就只看四个点：大板子只从一条缝里露出来时会被当成看不见，那里就漏了）；grid：代替 GRID（C-300）；calm：{件名}，遮挡和相邻的点匀两遍，减过面的布不会有硬边的暗三角（C-300）
 OWN = {
     'anvil_cn_v6': {'look': .1, 'cells': {'ram.face': .2}},      # 铲面、侧墙、尾门上加了小件，遮挡算密一点，不然小件周围是一团黑
     'rain_cn_v6': {'look': .1},
     'herd_cn_v4': {'look': .1, 'cells': {'wall': .25, 'ramp': .2}},
     'mule_cn_v5': {'look': .1},
     'owl_eu': {'bolts': True, 'cells': {'blade': 1.2, 'blade.edge': 1.2, 'tube': 1, 'nacelle': .8, 'nacelle.core': 1.2, 'pod': .8}},
-    'wick': {'reach': .7, 'cells': {'case': .2, 'case.lid': .2}, 'tiny': {'link', 'finger', 'palm', 'knuckle', 'pouch.flap', 'belt.tab', 'latch', 'case.buckle', 'roll.buckle', 'board.rib', 'mag.foot', 'slot', 'sole', 'sole.heel', 'elbow', 'belt.flap', 'yoke', 'mag.rib'},
+    'wick': {'reach': .7, 'look': .02, 'cells': {'case': .2, 'case.lid': .2}, 'tiny': {'link', 'finger', 'palm', 'knuckle', 'pouch.flap', 'belt.tab', 'latch', 'case.buckle', 'roll.buckle', 'board.rib', 'mag.foot', 'slot', 'sole', 'sole.heel', 'elbow', 'belt.flap', 'yoke', 'mag.rib'},
              'less': {'trouser': .17, 'sleeve': .17, 'jacket': .2, 'skirt': .25, 'collar': .35, 'gaiter': .4, 'number': .35, 'helmet': .6, 'helmet.rim': .5, 'helmet.band': .5, 'round': .5, 'duct': .5, 'knee.strap': .4, 'elbow.strap': .4, 'shoulder.strap': .4, 'boot.strap': .4, 'cuff.strap': .4,
                       'boot.shaft': .4, 'cuff': .4, 'boot': .55, 'boot.toe': .4, 'canteen': .4, 'canteen.strap': .4, 'vest': .6, 'drum': .6, 'drum.lid': .6, 'belt': .4, 'roll.edge': .4, 'helm.lamp.ring': .5, 'pack.strap': .6},
              'fine': {'dust': (.03, .36), 'dust_k': .2}},      # 人比车小，遮挡只看近处；布褶、带子、靴子、弹链减面，脸、枪、背具的大形不动；浮土同 wick.py 的 skins()
 }
+OWN['anvil_us_v8'] = {'look': .1}                              # 美洲坦克（C-300）
+OWN['wick_types'] = {**OWN['wick'], 'look': .02, 'grid': .001, 'cells': {'case': .13, 'case.lid': .13}, 'less': {**OWN['wick']['less'], 'sole': .5, 'sole.heel': .5, 'round': .35, 'boot': .4}, 'calm': {'trouser', 'sleeve', 'jacket', 'skirt', 'collar', 'gaiter'}}      # 欧洲、美洲小队（C-300）：同一套造型换布料和护甲的颜色，减面照亚洲型，只有鞋和弹链再少一点；发射筒背面和裤子的漏面、箱扣周围的暗斑、布上的硬三角在这里补，亚洲型的设置不动
 name, ident = sys.argv[sys.argv.index('--') + 1:][:2]
+if name == 'wick_types':                                         # 穿哪一家的颜色看编号：wick.ru 欧洲，wick.us 美洲
+    os.environ['WICK_COAT'] = {'ru': 'eu', 'us': 'us'}[ident.split('.')[1]]
 own = OWN.get(name, {})
 REACH, LESS, CELLS, LOOK = own.get('reach', REACH), own.get('less', {}), own.get('cells', {}), own.get('look')
+GRID, CALM = own.get('grid', GRID), own.get('calm', set())
 TINY |= own.get('tiny', set())
 T0 = time.time()
 
@@ -285,6 +290,16 @@ for i in range(len(V)):
         if r is not None:
             hid += 1 - (r / REACH) ** 2
     ao[i] = 1 - hid / RAYS
+if CALM:                                                        # 同一个位置的点算一个，沿着边匀
+    soft = np.array([k in CALM for k in spent])[owner[first]]
+    _, spot = np.unique(qp[first], axis=0, return_inverse=True)
+    spot = spot.reshape(-1)
+    tri = spot[idx].reshape(-1, 3)[soft[idx].reshape(-1, 3).all(1)]
+    a, b = np.concatenate([tri[:, i] for i in (0, 1, 2)] * 2), np.concatenate([tri[:, i] for i in (1, 2, 0, 2, 0, 1)])
+    mean = np.bincount(spot[soft], ao[soft], spot.max() + 1) / np.maximum(np.bincount(spot[soft], minlength=spot.max() + 1), 1)
+    for _ in range(2):
+        mean = (mean + np.bincount(a, mean[b], len(mean))) / (1 + np.bincount(a, minlength=len(mean)))
+    ao[soft] = mean[spot[soft]]
 print(f'[export] 遮挡算完，{len(V)} 个点，{time.time() - T0:.1f} 秒')
 
 # ---------- 展台要用的：站在哪、每个高度伸出多远（stage.js 的 centre() 在网页上算这个太慢） ----------
@@ -330,7 +345,7 @@ hb = json.dumps(head, separators=(',', ':')).encode()
 hb += b' ' * (-len(hb) % 4)
 z_ = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
 data = z_.compress(struct.pack('<I', len(hb)) + hb + body) + z_.flush()
-folder = os.path.join(ROOT, 'docs', 'play', 'assets', 'fine')
+folder = os.environ.get('FINE_OUT') or os.path.join(ROOT, 'docs', 'play', 'assets', 'fine')      # FINE_OUT：先导到别处看，不动网页正在用的
 os.makedirs(folder, exist_ok=True)
 file = os.path.join(folder, ident + '.js')
 with open(file, 'w', encoding='ascii', newline='\n') as f:

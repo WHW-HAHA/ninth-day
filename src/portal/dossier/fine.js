@@ -22,6 +22,9 @@ export const FINE = {
   'mule.us': { was: [['gun', 0, .06, 1.2, -1, .12, 1], ['crate1', .2, .5, 0, 1, .06, 1], ['hull', 1.2, 0, .4, 1, .8]], marks: [['gun', 0, 0, 1.1, -1, .12, 1], ['', .7, 1.92, -2.2, 1, .06, 1], ['', 1.35, 1.2, .3, 1, .8]] },
   'owl.us': { fly: 0, r: 6.6, h: 5, y: 2, fill: 2.4, was: [['body', .5, .4, -6.6, 1, .04, 1], ['body', 2.6, -.78, 2.2, 1, .72], ['gun', .09, -.35, 1.7, -1, .8]], marks: [['', -.55, 2.58, -7.49, 1, .04, 1], ['', 1.45, .75, .98, 1, .72], ['', 0, .66, 4.4, -1, .8]] },
   'wick.cn': { r: 2.5, h: 3, y: 1.2, yaw: -44, marks: [['', -3.25, .84, 4.85, -1, .72], ['drone', 0, .06, 0, 1, 0, 1], ['', -4.07, 1.76, 3.32, -1, .08, 1]] },      // the four stand off the middle of their file: these places are measured from its own zero
+  'wick.ru': { r: 2.5, h: 3, y: 1.2, yaw: -44, marks: [['', -3.25, .84, 4.85, -1, .72], ['drone', 0, .06, 0, 1, 0, 1], ['', -4.07, 1.76, 3.32, -1, .08, 1]] },
+  'wick.us': { r: 2.5, h: 3, y: 1.2, yaw: -44, marks: [['', -3.25, .84, 4.85, -1, .72], ['drone', 0, .06, 0, 1, 0, 1], ['', -4.07, 1.76, 3.32, -1, .08, 1]] },
+  'anvil.us': { marks: [['', 1.2, 2.36, -2.6, 1, .06, 1], ['', 2.17, 1.9, -.9, 1, .56], ['hull', .02, .19, 3.52, -1, .84]] },
 };
 const FORMAT = 1, asked = new Map(), kept = new Map(), vec = a => new THREE.Vector3(...a);
 /** One script tag per model; resolves true when it can be shown. A failure is asked for again the next time, and never stands in the way of anything. */
@@ -71,5 +74,5 @@ export function fine(id) {
   const body = new THREE.Mesh(g, K.paint ??= paint(head)), extra = head.marks.map((q, i) => { const o = stain(q); (K.stains ??= [])[i] ? o.material = K.stains[i] : K.stains[i] = o.material; return o; });      // the paints are kept: a shader is made once, not every time somebody comes back to this exhibit
   body.scale.setScalar(head.grid); body.frustumCulled = false; body.castShadow = body.receiveShadow = true;
   const parts = Object.fromEntries(Object.entries(head.parts).map(([k, at]) => { const o = new THREE.Object3D(); o.position.set(...at); G.add(o); return [k, o]; }));
-  G.add(body, ...extra); G.userData = { body, extra, parts, tris: head.tris, mid: head.mid, hull: head.hull, foot: head.foot, heads: head.heads, lamps: head.glow.map(q => ({ ...q, c: head.mats.find(m => m.name === q.mat).c })), drop: () => { for (const o of [body, ...extra]) o.geometry.dispose(); } }; return G;
+  G.add(body, ...extra); G.userData = { body, extra, parts, mats: head.mats.map(m => m.name), tris: head.tris, mid: head.mid, hull: head.hull, foot: head.foot, heads: head.heads, lamps: head.glow.map(q => ({ ...q, c: head.mats.find(m => m.name === q.mat).c })), drop: () => { for (const o of [body, ...extra]) o.geometry.dispose(); } }; return G;
 }

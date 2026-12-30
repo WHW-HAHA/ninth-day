@@ -22,7 +22,7 @@ const zh = {
   },
   weak: { anvil: u => `一发要装 ${u.period} 秒，转身也慢。`, rain: u => `${u.least} 米以内是空档，要有人替它看着脚下。`, wick: () => '重装备打光弹药就开走，人还在，又是一支小队。', owl: () => '皮薄。不能修路障，也不能点灯。', herd: u => `一匣 ${u.mag} 发，换一次 ${u.change} 秒。离它 ${u.guard.r} 米以内的小队，少挨 ${Math.round((1 - u.guard.k) * 100)}% 的伤害。`, mule: () => '皮薄，机枪打不动大家伙。' },
   marks: {
-    'anvil.cn': ['无人炮塔', '可换刃甲', '船艏铲'], 'anvil.us': ['泄压弹舱', '导弹箱架', '直推铲'], 'anvil.ru': ['外挂装甲', '长身管主炮', '车首厚梁'],
+    'anvil.cn': ['无人炮塔', '可换刃甲', '船艏铲'], 'anvil.us': ['泄压弹舱', '外挂装甲', '直推铲'], 'anvil.ru': ['外挂装甲', '长身管主炮', '车首厚梁'],
     'rain.cn': ['四联发射箱', '装甲驾驶室', '弹药舱段'], 'rain.us': ['八管方箱', '吊装梁', '观察缝'], 'rain.ru': ['发射箱', '装甲驾驶室', '油箱'],
     'owl.cn': ['后掠短翼', '涵道尾桨', '机头炮'], 'owl.us': ['双尾翼', '方形弹巢', '下置机炮'], 'owl.ru': ['上下双旋翼', '翼尖长筒', '侧置机炮'],
     'wick.cn': ['转管机枪', '无人机', '发射筒'], 'wick.us': ['转管机枪', '无人机', '发射筒'], 'wick.ru': ['转管机枪', '无人机', '发射筒'],
@@ -34,7 +34,7 @@ const zh = {
     'anvil.cn': '上海总装。140 毫米炮，炮塔里没有人，乘员都坐在车体里。', 'anvil.us': '纽约总装。弹药全在车尾，被打中时朝外泄压。', 'anvil.ru': '莫斯科总装。152 毫米炮，炮塔外面再挂一层装甲，中间隔一道缝。',
     'rain.cn': '四轴八轮，两只四联箱，驾驶室也包了装甲。', 'rain.us': '一口八管方箱，打空了自己吊装，不等吊车。', 'rain.ru': '四轴八轮，八根粗管装在一只厚钢箱里，外面两道铁箍。',
     'owl.cn': '尾桨收进一只大环里，贴着楼飞也不怕刮。', 'owl.us': '没有尾桨，两片斜尾板里嵌着四只风扇。不联网，看到的只送给自己这一架。', 'owl.ru': '两层旋翼，没有尾桨，窄街里也转得开。',
-    'wick.cn': '机枪手背一挺转管机枪。无人机拖着光纤飞，离小队不出 30 米。', 'wick.us': '机枪手背一挺转管机枪。每支步枪下面都挂一盏灯。', 'wick.ru': '机枪手背一挺转管机枪。命令靠哨子和信号灯。',
+    'wick.cn': '机枪手背一挺转管机枪。无人机拖着光纤飞，离小队不出 30 米。', 'wick.us': '机枪手背一挺转管机枪。每顶头盔上都有一盏灯。', 'wick.ru': '机枪手背一挺转管机枪。命令靠哨子和信号灯。',
   },
 
   no: (n, all) => `${n} / ${all}`, kinds: { infected: '转录体', weapon: '抄坏的', fused: '试笔', mutant: '初稿', machine: '战争机器', chief: '来历不明' }, unseen: '未证实', pickKind: '敌人的六个类别', blank: '未收录', blankLine: '还没有人带回它的样子。', unknown: '未知',
@@ -50,7 +50,7 @@ const zh = {
     charger: { name: '冲阵兽', also: { shanghai: '水牛', tokyo: '野猪' }, line: '在关口外排成一线，蓄力，直线冲锋。', unit: '一排', do: n => `它刨地的时候，让开正前方。冲完要停 ${n.halt} 秒喘气，这时打它，伤害多 ${Math.round((n.weak - 1) * 100)}%。` },
     siege: { name: '攻城兽', also: { shanghai: '象', tokyo: '棕熊' }, line: '只来一头，很硬，直奔中枢。', unit: '只来一头', do: n => `受创会发狂，朝前猛冲，避开它的路。进了广场，伤害只剩 ${Math.round(n.shell * 100)}%，要在街上打倒它。` },
   },
-  lost: '画不出模型', lostLine: '这台设备画不出图形。数字和说明照常可用。', drag: '拖动，转着看', model: n => `${n} 的三维模型，左右方向键转动`, pickClass: '选一类装备', pickFoe: '选一种敌人', pickTown: '哪座城的',
+  lost: '画不出模型', lostLine: '这台设备画不出图形。数字和说明照常可用。', drag: '拖动，转着看', model: n => `${n} 的三维模型，左右方向键转动`, pickClass: '选一类装备', family: '全家福', familyLine: '六样装备，同一道墙下。', familyOf: n => `${n}的全家福：坦克、直升机、火箭车、步兵小队、步兵车和越野车`, pickFoe: '选一种敌人', pickTown: '哪座城的',
 };
 
 const en = {
@@ -75,7 +75,7 @@ const en = {
   },
   weak: { anvil: u => `${u.period} seconds to load, and slow to turn.`, rain: u => `Nothing it can do within ${u.least} m. Somebody has to watch its feet.`, wick: () => 'A heavy unit leaves when it runs dry. Its crew stays, a squad again.', owl: () => 'Thin skin. Cannot repair or relight.', herd: u => `${u.mag} rounds a magazine, ${u.change} seconds to change it. Squads within ${u.guard.r} m of it take ${Math.round((1 - u.guard.k) * 100)}% less damage.`, mule: () => 'Thin skin, and its gun is too light for the big ones.' },
   marks: {
-    'anvil.cn': ['Unmanned turret', 'Blade armour', 'Bow plough'], 'anvil.us': ['Blow-out magazine', 'Missile racks', 'Straight blade'], 'anvil.ru': ['Add-on armour', 'Long gun', 'Bow beam'],
+    'anvil.cn': ['Unmanned turret', 'Blade armour', 'Bow plough'], 'anvil.us': ['Blow-out magazine', 'Add-on armour', 'Straight blade'], 'anvil.ru': ['Add-on armour', 'Long gun', 'Bow beam'],
     'rain.cn': ['Four-round pods', 'Armoured cab', 'Magazine section'], 'rain.us': ['Eight-tube pod', 'Loading beams', 'Vision slit'], 'rain.ru': ['Launch box', 'Armoured cab', 'Fuel tank'],
     'owl.cn': ['Swept stub wing', 'Ducted tail rotor', 'Nose gun'], 'owl.us': ['Twin tail', 'Square pods', 'Belly gun'], 'owl.ru': ['Two rotors', 'Wingtip tubes', 'Side gun'],
     'wick.cn': ['Rotary gun', 'Drone', 'Launcher'], 'wick.us': ['Rotary gun', 'Drone', 'Launcher'], 'wick.ru': ['Rotary gun', 'Drone', 'Launcher'],
@@ -87,7 +87,7 @@ const en = {
     'anvil.cn': 'Assembled in Shanghai. 140 mm gun, nobody in the turret. The crew sits in the hull.', 'anvil.us': 'Assembled in New York. All ammunition in the tail, vented outward when it is hit.', 'anvil.ru': 'Assembled in Moscow. 152 mm gun. A second layer of armour hangs outside the turret, with a gap between.',
     'rain.cn': 'Eight wheels, two four-round pods, armour round the cab.', 'rain.us': 'One eight-tube pod. It lifts its own reloads and waits for no crane.', 'rain.ru': 'Eight wheels, eight wide tubes in one thick steel box, two iron hoops round it.',
     'owl.cn': 'The tail rotor sits inside a ring, so it can fly close to walls.', 'owl.us': 'No tail rotor: four fans sit in two slanted tail plates. It is on no network. What it sees goes to this one machine.', 'owl.ru': 'Two rotors and no tail rotor. It can turn in a narrow street.',
-    'wick.cn': 'The gunner carries a rotary gun. The drone trails a fibre and stays within 30 m.', 'wick.us': 'The gunner carries a rotary gun. A lamp hangs under every rifle.', 'wick.ru': 'The gunner carries a rotary gun. Orders go by whistle and signal lamp.',
+    'wick.cn': 'The gunner carries a rotary gun. The drone trails a fibre and stays within 30 m.', 'wick.us': 'The gunner carries a rotary gun. There is a lamp on every helmet.', 'wick.ru': 'The gunner carries a rotary gun. Orders go by whistle and signal lamp.',
   },
 
   no: (n, all) => `${n} / ${all}`, kinds: { infected: 'The Transcribed', weapon: 'Miscopies', fused: 'Sketches', mutant: 'The Drafts', machine: 'War machines', chief: 'Unplaced' }, unseen: 'Unconfirmed', pickKind: 'The six classes of the enemy', blank: 'Not on File', blankLine: 'Nobody has brought back a picture.', unknown: 'Unknown',
@@ -102,12 +102,12 @@ const en = {
     charger: { name: 'Charger', also: { shanghai: 'Water buffalo', tokyo: 'Wild boar' }, line: 'Forms a line outside the gate, gathers itself and charges straight.', unit: 'in a line', do: n => `When it paws the ground, clear its path. After the charge it stands for ${n.halt} seconds and takes ${Math.round((n.weak - 1) * 100)}% more.` },
     siege: { name: 'Siege Beast', also: { shanghai: 'Elephant', tokyo: 'Brown bear' }, line: 'Only one comes. It walks straight for the hub.', unit: 'only one', do: n => `Hurt, it runs wild straight ahead: get out of its way. In the plaza you do only ${Math.round(n.shell * 100)}%. Bring it down in the street.` },
   },
-  lost: 'NO PICTURE', lostLine: 'This device cannot draw the models. Numbers and words work as usual.', drag: 'Drag to turn', model: n => `Model of ${n}. Left and right arrow keys turn it`, pickClass: 'Choose a class', pickFoe: 'Choose an enemy', pickTown: 'From which city',
+  lost: 'NO PICTURE', lostLine: 'This device cannot draw the models. Numbers and words work as usual.', drag: 'Drag to turn', model: n => `Model of ${n}. Left and right arrow keys turn it`, pickClass: 'Choose a class', family: 'Family picture', familyLine: 'All six, under one wall.', familyOf: n => `${n}, all together: tank, helicopter, rocket truck, infantry squad, infantry vehicle and scout car`, pickFoe: 'Choose an enemy', pickTown: 'From which city',
 };
 export const WORDS = { zh, en };
 
 /** Every character set in the serif face, beyond those the portal has already (src/portal/fonts.json). */
 export function serif() {
-  const all = []; for (const t of [zh, en]) all.push(Object.values(t.class), Object.values(t.pattern), Object.values(t.kinds), Object.values(t.bars), Object.values(t.num).map(n => n[0]), Object.values(t.towns), t.every, t.trait, t.counter, t.empty, Object.values(t.does).map(f => f({ ability: {}, crate: {}, charges: 0 })[0]), Object.values(t.marks), t.blank, t.unknown, t.next, t.rumour(null), t.rumour(Object.values(t.towns).join('')), t.lost, t.nth(0), Object.values(t.foe).map(f => [f.name, typeof f.also === 'object' ? Object.values(f.also) : f.also ?? '']));
+  const all = []; for (const t of [zh, en]) all.push(Object.values(t.class), Object.values(t.pattern), Object.values(t.kinds), Object.values(t.bars), Object.values(t.num).map(n => n[0]), Object.values(t.towns), t.every, t.trait, t.counter, t.empty, Object.values(t.does).map(f => f({ ability: {}, crate: {}, charges: 0 })[0]), Object.values(t.marks), t.blank, t.unknown, t.next, t.rumour(null), t.rumour(Object.values(t.towns).join('')), t.lost, t.family, t.nth(0), Object.values(t.foe).map(f => [f.name, typeof f.also === 'object' ? Object.values(f.also) : f.also ?? '']));
   return [...new Set(all.flat(9).join(''))].sort().join('');
 }
