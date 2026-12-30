@@ -26,11 +26,11 @@
 - C-284 用户选甲「列阵」。C-293 精渲欧洲那张、三家摆位定稿（Opus，12:45 起，限 1 小时）：占 `src/portal/make/family.py`、`docs/play/draft/family/c293_*`；美洲等 C-291，亚洲等 137
 - C-281、C-282 亚洲四辆加细节：用户都同意了。C-295 一起换进军械页（Opus，12:44 起，限 1 小时）：占 `docs/play/assets/fine/` 四个文件、`export_fine.py`、`src/portal/dossier/` 里登记模型的几行
 - C-279、C-273 用户已同意。C-286 欧洲火箭车、吉普游戏版已交，在审查页（135）
-- C-285 展示页缩放和标尺小样已交，在审查页（139）。选定后按 `.tmp/c285/patch.mjs` 接进 stage、main、fine 和 portal-check；等 C-295 交了再动（同一批文件）
+- C-285 展示页缩放和标尺：用户选乙「图纸标线」，默认打开。C-295 交了就派接入（C-298）：删掉甲那套，按 `.tmp/c285/patch.mjs` 接进 stage、main、fine 和 portal-check；等 C-295 交了再动（同一批文件）
 - C-267 底色小样：欧洲蓝灰、美洲沙黄都定了。C-268 游戏里的底色已交，欧洲用户选了更灰的乙，已换（头像和验收图等 C-279 交了一起重出）
 - C-271 欧洲旗：用户选丙，已换
 - C-278 背景音效试听小样已交，在审查页。选定后接进主页、`src/forge`、`src/audio/director.js`（警报已提交，文件空着）；接入时删掉作废的塔声录音，天亮后没声音的老毛病一起补上
-- 下一个 CHANGELOG 编号 C-298。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
+- 下一个 CHANGELOG 编号 C-299。用户的答复读到后，在 `docs/crew/review.json` 那一件写 `reply`，页面会显示
 
 ## 12-30 03:10 现状（新的在这里，下面的表是历史）
 
