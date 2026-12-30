@@ -69,6 +69,29 @@
     "model": true
   },
   {
+    "id": "ammo",
+    "title": "弹药（Blender 精细版）",
+    "what": "炮弹、霰弹、火箭、导弹、直升机火箭、小队火箭弹、航弹、弹药箱，按真实大小摆在一起，右边是坦克的一只轮子。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/ammo-v1-dusk-bg-2400.webp",
+        "cap": "黄昏"
+      },
+      {
+        "f": "docs/play/draft/blender/ammo-v1-close.jpg",
+        "cap": "每一件的特写"
+      },
+      {
+        "f": "docs/play/draft/blender/ammo-v1-vs-anvil.jpg",
+        "cap": "和你喜欢的坦克并排"
+      }
+    ],
+    "state": "做完，还没过美术评审",
+    "note": "只用在主页。游戏里飞行的弹药已经重做过，弹药箱的低面数版还没做。",
+    "pend": "",
+    "model": true
+  },
+  {
     "id": "dusk",
     "title": "第八街区：从黑夜换成黄昏",
     "what": "铺满全图了：四面米白斜装甲墙加双橙条，十个闸口，楼压成灰，街灯照出一片一片的暖光，墙外全黑。",
