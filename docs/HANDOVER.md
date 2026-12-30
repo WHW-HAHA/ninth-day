@@ -10,7 +10,7 @@
 
 - **12-30 16:15 恢复派活**：技能设定用户已同意（`specs/human-units/skills-v1.md`、`skill-design-v1.md`），谁在做什么看 `docs/BOARD.md`。
 
-- 目标：第八街区（只是教学关）、主界面所有信息、所有单位和动画，按第九日重做，用来检验开发效率。上海、东京两张旧图放着；东京新图等用户说开始。
+- 目标（用户 12-30 让改）：把我方单位的技能、战斗中的升级和三个联邦的平衡做好：三家各有专长，每种单位都有用，难度合适。第八街区、主界面、单位和动画的重做只收尾。上海、东京两张旧图放着；东京新图等用户说开始。
 - 三个联邦 18 件装备在主页都有精细模型，游戏里的低面数版也换了；军械页有缩放、标尺、全家福；工厂页有坦克总装线；作战室警报已进游戏。
 - 做到哪、谁占着哪些文件：`docs/BOARD.md`。等用户定的：审查页和 `docs/PENDING.md`。
 
@@ -56,4 +56,4 @@
 
 ## 6. 编号
 
-看 `docs/CHANGELOG.md`、`docs/DETAILS.md`、`docs/PENDING.md`（连同存档）、`docs/for-review/TRIAGE.md` 里最大的号往后接。写这份时：CHANGELOG 下一个 C-333，PENDING 下一个 184，DETAILS 下一个 D-136。整套检查里已知不过的只有：hud 三处（C-315 送审时写明的编号相压、警报条重叠）、旁观镜头 D-135。
+看 `docs/CHANGELOG.md`、`docs/DETAILS.md`、`docs/PENDING.md`（连同存档）、`docs/for-review/TRIAGE.md` 里最大的号往后接。写这份时：CHANGELOG 下一个 C-334，PENDING 下一个 184，DETAILS 下一个 D-136。整套检查里已知不过的只有：hud 三处（C-315 送审时写明的编号相压、警报条重叠）、旁观镜头 D-135。
