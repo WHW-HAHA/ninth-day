@@ -2,6 +2,7 @@
 // Nothing here is final: a fallen barricade can be sealed again (C-097) and with enough of them the line is won back, a street can be shut with a heap of whatever is at hand, and a horde that gets nowhere at one barricade goes to another.
 // Sealing and heaps are there on every map. As long as nobody asks for either, nothing here changes a match: no draw from S.rand, so Block 8 runs bit for bit as it did without them (tools/sim-test.mjs).
 import { FOES, GATE, HORDE, LINES, MATCH, UNITS, DT } from '../shared/constants.js';
+import { unitOf } from '../shared/federations.js';
 
 const { abs, hypot, max, min, round, sign } = Math;
 /** What keeps the horde from walking through barricade i, for buildFlow(): 1 it is down, 2 it holds and the horde has given up on it, 0 it stands. Only barricades further in than the first line; null on a map without any. */
@@ -112,7 +113,7 @@ export function createLines(S, shut) {
       }
       if ((S.tick % 5) === 0) for (const o of [...posts]) {            // eaten by whoever has it in his way, down the street or after a squad behind it; mended by squads next to it
         let m = 0; const seen = new Set(), { next } = field.hunt; for (const c of o.cells) for (const d of [1, -1, L.grid.n, -L.grid.n]) { const f = c + d; if (seen.has(f) || o.cells.includes(f)) continue; seen.add(f); if (o.cells.includes(nb[f * 3]) || o.cells.includes(next[f])) m += W[f] + R[f]; }
-        if (o.hp < o.maxHp) { let hands = 0; for (const p of state.players) if (!p.down && p.kind === 'wick' && hypot(p.x - o.x, p.z - o.z) < LINES.post.reach) hands += UNITS.wick.repair * S.up(p, 'repair'); if (hands) o.hp = min(o.maxHp, o.hp + hands * GATE.repair * LINES.post.mend * DT * 5); }
+        if (o.hp < o.maxHp) { let hands = 0; for (const p of state.players) if (!p.down && p.kind === 'wick' && hypot(p.x - o.x, p.z - o.z) < LINES.post.reach) hands += unitOf('wick', p.arsenal).repair * S.up(p, 'repair'); if (hands) o.hp = min(o.maxHp, o.hp + hands * GATE.repair * LINES.post.mend * DT * 5); }
         if (m > 0.5) this.hit(o, m * HORDE.gnaw * field.ebb * DT * 5);
       }
     },

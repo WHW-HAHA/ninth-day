@@ -3,6 +3,7 @@
 import { layout as L } from '../shared/layout.js';
 import { T, gateName } from './text.js';
 import { KEY } from './callin.js';
+import { fan } from './cards.js';
 
 const LATE = 8, TICK = 1.2, FAR = 40, KEEP = 'ls.taught';              // seconds a line waits for somebody who has played the lesson before; how long the tick stands; metres from his gate from which he is told the way back
 /* Over "F back to unit" with a mouse, between the sticks with fingers, and one row up there while the work line has that place. A press leads somewhere: the small triangle of the bulletins. */
@@ -24,7 +25,7 @@ export function createTeachLine() {
   function due(V, s, p, u, touch) {
     const say = T.teach.step[V.step - 1](touch, gateName(V.gate), KEY.anvil); switch (V.step) {
       case 1: return { text: say, go: 'gate:' + V.gate, cls: V.nudge ? 'nudge' : '' }; case 3: return { text: say, go: depot(s, u) }; case 4: return { text: say, go: 'zone:' + V.zone };
-      case 5: return p.call ? { text: T.callin.wait(T.kind[p.call]) } : { text: say, call: V.call }; default: return { text: say };
+      case 5: return p.call ? { text: T.callin.wait(T.kind[p.call]) } : { text: touch && !fan.open ? T.callkey.first : say, call: V.call }; default: return { text: say };
     }
   }
   return {

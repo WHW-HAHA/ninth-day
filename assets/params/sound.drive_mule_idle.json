@@ -1,0 +1,15 @@
+{
+  "id": "drive_mule_idle",
+  "name": "驮马：停着",
+  "group": "氛围和移动",
+  "note": "轻型柴油车怠速的真实录音（CC0），稍微放快。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.34,
+  "length": 5.937,
+  "rate": 16000,
+  "loop": true,
+  "carry": 22,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "mule_idle", "gain": 1, "cuts": [[13880, 14640], [18072, 20952], [23168, 14592], [27128, 23184], [29136, 21624]] }
+  ]
+}

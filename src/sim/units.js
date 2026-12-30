@@ -1,4 +1,4 @@
-import { UNITS, RUN, CARS, SPAWN } from '../shared/constants.js';
+import { UNITS, RUN, CARS, SPAWN } from '../shared/constants.js'; import { unitOf } from '../shared/federations.js'; import { rooted } from './brace.js';
 
 const TAU = Math.PI * 2;
 const SLIDE = [[0.924, 0.383], [0.924, -0.383], [0.707, 0.707], [0.707, -0.707], [0.383, 0.924], [0.383, -0.924]];       // cosine and sine of a little to one side, then a little to the other
@@ -36,15 +36,16 @@ export function behind(L, i, f, k = 0) {
   k = Math.max(1.5 - g.half, Math.min(g.half - 1.5, k)); const P = L.lanes[i], n = Math.min(P.length - 2, Math.floor(f / 10)), a = P[n], b = P[n + 1], q = Math.min(1, f / 10 - n), dx = a[0] - b[0], dz = a[1] - b[1], l = Math.hypot(dx, dz) || 1; return [a[0] - dx * q + dz / l * k, a[1] - dz * q - dx / l * k];
 }
 /**
- * One movement step. Pure: reads unit { kind, x, z, y, ry, aim, aimR, stamina, winded, gat, reload, call } and cmd { mx, mz, ax, az, run }, returns the changed fields.
+ * One movement step. Pure: reads unit { kind, arsenal, x, z, y, ry, aim, aimR, stamina, winded, gat, reload, call } and cmd { mx, mz, ax, az, run }, returns the changed fields.
  * mx, mz: world-axis stick, length 0..1. ax, az: aim point relative to the unit, metres. Angles are atan2(dx, dz).
  * run: sprint, as long as the stamina (0..1) lasts; not with a Gatling set up (gat > 0) and not while rain swaps its pod (reload > 0).
+ * stance: braced (brace.js), or about to be: it stands still, the turret turns.
  * call 'wick': the crew is getting out. The unit stands still; an owl comes down to the nearest street by itself.
  * The client runs the same function for its own unit, so nothing here may depend on other units.
  */
 export function moveUnit(unit, cmd, dt, layout) {
-  const U = UNITS[unit.kind];
-  const out = unit.call === 'wick'; let mx = out ? 0 : num(cmd.mx), mz = out ? 0 : num(cmd.mz), { x, z, ry, aim, aimR, stamina = 1, winded = false } = unit;
+  const U = unitOf(unit.kind, unit.arsenal);
+  const out = unit.call === 'wick', still = out || rooted(unit); let mx = still ? 0 : num(cmd.mx), mz = still ? 0 : num(cmd.mz), { x, z, ry, aim, aimR, stamina = 1, winded = false } = unit;
   if (out && unit.kind === 'owl') { const [lx, lz] = landing(layout, x, z), q = U.speed * dt; mx = (lx - x) / q; mz = (lz - z) / q; }
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
   const run = !!cmd.run && len > 0.3 && !winded && !(unit.gat > 0) && !(unit.kind === 'rain' && unit.reload > 0);

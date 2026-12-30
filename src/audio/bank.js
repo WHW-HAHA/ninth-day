@@ -33,8 +33,16 @@ import boss_roar from '../../assets/params/sound.boss_roar.json';
 import boss_step from '../../assets/params/sound.boss_step.json';
 import rain from '../../assets/params/sound.rain.json';
 import wind from '../../assets/params/sound.wind.json';
-import rotor from '../../assets/params/sound.rotor.json';
-import engine from '../../assets/params/sound.engine.json';
+import drive_anvil_idle from '../../assets/params/sound.drive_anvil_idle.json';
+import drive_anvil_go from '../../assets/params/sound.drive_anvil_go.json';
+import drive_rain_idle from '../../assets/params/sound.drive_rain_idle.json';
+import drive_rain_go from '../../assets/params/sound.drive_rain_go.json';
+import drive_mule_idle from '../../assets/params/sound.drive_mule_idle.json';
+import drive_mule_go from '../../assets/params/sound.drive_mule_go.json';
+import drive_herd_idle from '../../assets/params/sound.drive_herd_idle.json';
+import drive_herd_go from '../../assets/params/sound.drive_herd_go.json';
+import drive_owl_hover from '../../assets/params/sound.drive_owl_hover.json';
+import drive_owl_go from '../../assets/params/sound.drive_owl_go.json';
 import feet from '../../assets/params/sound.feet.json';
 import alarm from '../../assets/params/sound.alarm.json';
 import light_on from '../../assets/params/sound.light_on.json';
@@ -50,10 +58,6 @@ import shell_in from '../../assets/params/sound.shell_in.json';
 import blast_xl from '../../assets/params/sound.blast_xl.json';
 import hmg from '../../assets/params/sound.hmg.json';
 import chain from '../../assets/params/sound.chain.json';
-import engine_mule from '../../assets/params/sound.engine_mule.json';
-import engine_herd from '../../assets/params/sound.engine_herd.json';
-import tower_hum from '../../assets/params/sound.tower_hum.json';
-import monolith_hum from '../../assets/params/sound.monolith_hum.json';
 import place_shanghai_night from '../../assets/params/sound.place_shanghai_night.json';
 import place_shanghai_day from '../../assets/params/sound.place_shanghai_day.json';
 import place_tokyo_night from '../../assets/params/sound.place_tokyo_night.json';
@@ -70,11 +74,12 @@ export const SOUNDS = [
   cannon, canister, rocket, incoming, rifle, pistol, mg, gun,
   strike, gatling_fire, gatling_motor, gatling_cases, reload_wick, reload_rain, reload_anvil, empty,
   supply_tick, supply_done, blast_s, blast_m, blast_l, crash, ruin_crack, ruin_fall, ruin_land, tower_hit, acid,
-  acid_hit, horde, horde_cry, boss_roar, boss_step, rain, wind, rotor,
-  engine, feet, alarm, light_on, light_off, click, ping, dawn,
+  acid_hit, horde, horde_cry, boss_roar, boss_step, rain, wind,
+  feet, alarm, light_on, light_off, click, ping, dawn,
   lost,
   flare, jet_pass, jet_gun, shell_in, blast_xl,
-  hmg, chain, engine_mule, engine_herd, tower_hum, monolith_hum,
+  hmg, chain,
+  drive_anvil_idle, drive_anvil_go, drive_rain_idle, drive_rain_go, drive_mule_idle, drive_mule_go, drive_herd_idle, drive_herd_go, drive_owl_hover, drive_owl_go,
 ];
 /** What each city sounds like when nothing happens (C-107): a bed by night, a bed by day, and one thing far off now and then. Only the city that is played is baked: [...SOUNDS, ...placeSounds(city, day)]. */
 export const PLACES = { shanghai: { night: place_shanghai_night, day: place_shanghai_day, far: far_shanghai }, tokyo: { night: place_tokyo_night, day: place_tokyo_day, far: far_tokyo }, block8: { night: place_block8_night, day: place_block8_day, far: far_block8 } };

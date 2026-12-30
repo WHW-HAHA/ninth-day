@@ -1,6 +1,6 @@
 // Light gives sight (GDD C.28): for every 4 m cell whether somebody can see it, from the lamps, the searchlights and what the units carry. Pure: reads the state and nothing else, so the
 // rules decide with it who may be shot at and the page draws with the same answer. All light is shared by all players. The numbers are SIGHT in constants.js.
-import { SIGHT, UNITS, HORDE } from './constants.js';
+import { SIGHT, UNITS, HORDE } from './constants.js'; import { sightOf } from './federations.js';
 
 const { sin, cos, sqrt, abs, min, max, floor, hypot } = Math, frames = {};
 /** For a map of n x n cells: lo, hi: the cells whose middle may lie within v; at: the middle of a column or a row. */
@@ -33,15 +33,16 @@ function open(L, x, z, i1, j1, tall = null, y = 0) {
 
 export class Sight {
   /** seen[c]: 1 where some light falls or a unit stands near. sky[c]: 1 where daylight comes through, which is everywhere but in the dust of fallen blocks; it only counts for whoever plays by day. */
-  constructor(L) { this.L = L; this.F = frame(L.grid.n); const { C } = this.F; this.seen = new Uint8Array(C); this.sky = new Uint8Array(C).fill(1); this.version = 0; this.fixed = new Uint8Array(C); this.key = new Int16Array(L.zones.length + L.GATES.length + 3).fill(-1); this.map = bake(L); this.units = []; this.age = 0; this.log = null; this.blank = new Uint8Array(C); }
-  /** state: as in the simulation or as decoded from the wire. players: somewhere else to take the units from, such as the positions a page draws them at; the same fields: kind, x, z, aim, aimR, gat, run, down. */
+  constructor(L) { this.L = L; this.F = frame(L.grid.n); const { C } = this.F; this.seen = new Uint8Array(C); this.sky = new Uint8Array(C).fill(1); this.version = 0; this.fixed = new Uint8Array(C); this.key = new Int16Array(L.zones.length + L.GATES.length + 3).fill(-1); this.map = bake(L); this.units = []; this.age = 0; this.log = null; this.blank = new Uint8Array(C); this.lone = new Map(); }
+  /** state: as in the simulation or as decoded from the wire. players: somewhere else to take the units from, such as the positions a page draws them at; the same fields: kind, arsenal, x, z, aim, aimR, gat, run, down. */
   update(state, players = state.players) {
-    this.#still(state); const { seen } = this; seen.set(this.fixed); const age = this.L.ground?.changed ?? 0; if (age !== this.age) { this.age = age; this.units.length = 0; } for (let i = 0; i < players.length; i++) if (!players[i].down) this.#unit(players[i], i); return this;
+    this.#still(state); const { seen } = this; seen.set(this.fixed); const age = this.L.ground?.changed ?? 0; if (age !== this.age) { this.age = age; this.units.length = 0; } for (let i = 0; i < players.length; i++) if (!players[i].down) this.#unit(players[i], i); const { lone } = this; if (lone.size) lone.clear();
+    for (const f of state.flares ?? []) if (f.until > state.tick) { const l = this.log = []; this.#round(f.x, f.z, f.r, null, 0); this.log = null; for (const c of l) lone.set(c, f); } return this;       // last, so that lone holds what nobody would see without them (C-322)
   }
   /** Half the units stand still and hold their lamp still from one step to the next. Whoever does so for the second time has the cells he lights written down, all of them, also those somebody else lights; from then on they are only copied, until the rubble (src/sim/ruin.js) changes anywhere: it stops light from a man's height on. */
   #unit(p, i) {
-    const o = this.units[i] ??= { kind: '', x: 0, z: 0, aim: 0, aimR: 0, gat: false, run: false, cells: null }, gat = p.gat > 0, { seen } = this;
-    if (o.x !== p.x || o.z !== p.z || o.aim !== p.aim || o.aimR !== p.aimR || o.kind !== p.kind || o.gat !== gat || o.run !== p.run) { o.kind = p.kind; o.x = p.x; o.z = p.z; o.aim = p.aim; o.aimR = p.aimR; o.gat = gat; o.run = p.run; o.cells = null; this.#carried(p); return; }
+    const o = this.units[i] ??= { kind: '', arsenal: '', x: 0, z: 0, aim: 0, aimR: 0, gat: false, run: false, cells: null }, gat = p.gat > 0, { seen } = this;
+    if (o.x !== p.x || o.z !== p.z || o.aim !== p.aim || o.aimR !== p.aimR || o.kind !== p.kind || o.arsenal !== p.arsenal || o.gat !== gat || o.run !== p.run) { o.kind = p.kind; o.arsenal = p.arsenal; o.x = p.x; o.z = p.z; o.aim = p.aim; o.aimR = p.aimR; o.gat = gat; o.run = p.run; o.cells = null; this.#carried(p); return; }
     if (!o.cells) { const l = this.log = [], b = this.blank; this.seen = b; this.#carried(p); this.seen = seen; this.log = null; for (let k = 0; k < l.length; k++) b[l[k]] = 0; o.cells = Uint16Array.from(l); }
     const l = o.cells; for (let k = 0; k < l.length; k++) seen[l[k]] = 1;
   }
@@ -69,13 +70,13 @@ export class Sight {
   }
   /** What one unit lights up, and the ground right round it. */
   #carried(p) {
-    const { x, z } = p, sx = sin(p.aim), sz = cos(p.aim); this.#round(x, z, SIGHT.near, null, 0);
+    const { x, z } = p, sx = sin(p.aim), sz = cos(p.aim), OWN = sightOf(p.arsenal); this.#round(x, z, SIGHT.near, null, 0);
     if (p.kind === 'owl') {
-      const { tall } = this.map, S = SIGHT.search, y = UNITS.owl.y, far = max(S.min, min(S.max, p.aimR)); let k = 1; for (let i = 4; i < 16; i++) { const q = i / 16, c = this.L.cellOf(x + sx * far * q, z + sz * far * q); if (c >= 0 && y * (1 - q) < tall[c]) { k = q; break; } }       // it ends on the first roof in its way
+      const { tall } = this.map, S = OWN.search, y = UNITS.owl.y, far = max(S.min, min(S.max, p.aimR)); let k = 1; for (let i = 4; i < 16; i++) { const q = i / 16, c = this.L.cellOf(x + sx * far * q, z + sz * far * q); if (c >= 0 && y * (1 - q) < tall[c]) { k = q; break; } }       // it ends on the first roof in its way
       this.#round(x + sx * far * k, z + sz * far * k, S.r, p, y); return;
     }
-    if (p.kind !== 'wick') { const H = SIGHT[p.kind] ?? SIGHT.head; this.#cone(p, sx, sz, H.reach, H.half); return; }
-    const P = SIGHT.pool; this.#cone(p, sx, sz, p.run ? SIGHT.torch.run : SIGHT.torch.reach, SIGHT.torch.half); if (p.gat > 0) { this.#round(x, z, P.round, p, 0); return; }
+    if (p.kind !== 'wick') { const H = OWN[p.kind] ?? OWN.head; this.#cone(p, sx, sz, H.reach, H.half); return; }
+    const P = SIGHT.pool; this.#cone(p, sx, sz, p.run ? OWN.torch.run : OWN.torch.reach, OWN.torch.half); if (p.gat > 0) { this.#round(x, z, P.round, p, 0); return; }
     const { solid } = this.L.grid; let far = P.ahead; for (let d = 4; d < P.ahead + 5; d += 2) { const c = this.L.cellOf(x + sx * d, z + sz * d); if (c < 0 || solid[c]) { far = max(2.5, d - 6.5); break; } } this.#round(x + sx * far, z + sz * far, P.r, p, 0);       // drawn in where a house stands close
   }
   /** All cells with their middle within r of x, z; from: the unit whose lamp it is, so houses stand in its way, seen from the height y (0: from the street). */

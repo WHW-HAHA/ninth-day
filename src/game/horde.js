@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { walkerGeometry, walkerMaterial, walkerShadowMaterial, SHADE } from './walker.js';
 import { createCrowdSim, TABLE, EVENTS, HOLES, FOLK } from './crowd-sim.js';
-import { UNITS, HORDE, BULLET, SUPPORT } from '../shared/constants.js';
+import { UNITS, HORDE, BULLET } from '../shared/constants.js';
+import { callOf } from '../shared/federations.js';
 import { createCarpet, FLOOR, soak } from './swarm.js';
 import { seaTable } from './sea-map.js';
 import { DAY } from './day.js';
@@ -139,7 +140,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk: s
   function guard(F) {
     for (const c of lit) safe[c] = gates[c]; lit.length = 0; const ring = (x, z, r, gap) => disc(x, z, r + CAP.spot + CAP.band + RIM, (c, d) => { const k = holdOn((gap ? gap(ORG + (c % N) * 4 + 2, ORG + ((c / N) | 0) * 4 + 2) : d) - CAP.spot); if (k > safe[c]) { safe[c] = k; lit.push(c); } });
     if (F.aim) note(F.aim.x, F.aim.z, CAP.stay, true); for (let k = spots.length - 1; k >= 0; k--) if (!(spots[k].t > now && spots[k].t < now + 20)) spots.splice(k, 1); for (const o of spots) ring(o.x, o.z, 0);
-    for (const kind in F.support) { const o = F.support[kind], K = SUPPORT.kinds[kind]; if (o.at > 0) { const m = (K.len ?? 0) / 2; ring(o.x + Math.sin(o.dir) * m, o.z + Math.cos(o.dir) * m, m + (K.half ?? K.spread + K.r), (x, z) => supportGap(kind, o, x, z)); } }
+    for (const kind in F.support) { const o = F.support[kind], K = callOf(kind, o.arsenal); if (o.at > 0) { const m = (K.len ?? 0) / 2; ring(o.x + Math.sin(o.dir) * m, o.z + Math.cos(o.dir) * m, m + (K.half ?? K.spread + K.r), (x, z) => supportGap(kind, o, x, z)); } }
   }
   function limit(F, cut) {
     if (skim || !cut && aged < 0.095) return gone1; aged = 0;      // ten times a second and no more, however often a kill has the crowd laid out again: the circle and those who climb back go by these turns (TECH-140, 143)
@@ -197,14 +198,14 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk: s
     E0[ev].set(x, z, r, p); E1[ev].set(power, dx, dz, how); ev++; const m = p * have * real; dying += m; dead[deadT | 0] += m; if (real === 1) bury(x, z, r, m); return m;         // real: below 1 for effects, whose dead are counted by the kills that come with them
   }
   // How people die goes by the weapon, never by the size of the circle: only explosions throw bodies. Anything not listed is a bullet or has no cause: they drop where they stand.
-  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, bazooka: 1.1, missile: 1.2, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1 }, shells = [], ways = [];
+  const DROP = 0, BLAST = 1, LINE = 2, CRUSH = 3, FORCE = { rocket: 1.5, bazooka: 1.1, missile: 1.2, strike: 1.2, canister: 1.2, cannon: 1.1, stomp: 1, howitzer: 1.4, bomblet: 1.1, breaker: 1.9, barrage: 1.1, hornet: 1.1, lance: 1.1 }, shells = [], ways = [];
   /* Whoever is inside when a rocket, a shell or a strike goes off is dead, however many they are; `n` of the event is not asked. The hole stays: evening the crowd out across the street must not pour it full again,
      and nobody rises in it (crowd-sim.js). It closes from its edge as fast as people walk. */
-  const ALL = new Set(['rocket', 'bazooka', 'missile', 'strike', 'cannon', 'canister']), WIDE = UNITS.anvil.main.half + 0.3, holes = [], dents = []; let dented = 0;
+  const ALL = new Set(['rocket', 'bazooka', 'missile', 'strike', 'cannon', 'canister', 'sabot', 'howitzer', 'bomblet', 'breaker', 'barrage', 'hornet', 'lance']), WIDE = UNITS.anvil.main.half + 0.3, THIN = 1.05, holes = [], dents = []; let dented = 0;
   function wipe(e, how) {
-    const line = how === LINE, r = e.r ?? 1.5; if (ev >= EVENTS || !inside(e.x, 1, e.z, r + 14)) return 0; const push = line || how === DROP ? 1 : 0, dx = (e.dx ?? 0), dz = (e.dz ?? 0);
-    const m = line ? along(e.x, e.z, dx, dz, r, WIDE) : around(e.x, e.z, r); E0[ev].set(e.x, e.z, line ? r + 0.2 : r, line ? WIDE : 1); E1[ev].set(line ? 1 : FORCE[e.w], dx * push, dz * push, line ? 5 : BLAST); ev++;
-    dying += m; dead[deadT | 0] += m; bury(e.x, e.z, line ? Math.min(r, 3) : r, Math.min(m, T.heap * 0.2)); if (holes.length >= HOLES) holes.shift(); holes.push({ x: e.x, z: e.z, r, w: line ? WIDE : 0, dx, dz, t: now }); dented = -1; return m;
+    const line = how === LINE, r = e.r ?? 1.5, half = e.w === 'sabot' ? THIN : WIDE; if (ev >= EVENTS || !inside(e.x, 1, e.z, r + 14)) return 0; const push = line || how === DROP ? 1 : 0, dx = (e.dx ?? 0), dz = (e.dz ?? 0);
+    const m = line ? along(e.x, e.z, dx, dz, r, half) : around(e.x, e.z, r); E0[ev].set(e.x, e.z, line ? r + 0.2 : r, line ? half : 1); E1[ev].set(line ? 1 : FORCE[e.w], dx * push, dz * push, line ? 5 : BLAST); ev++;
+    dying += m; dead[deadT | 0] += m; bury(e.x, e.z, line ? Math.min(r, 3) : r, Math.min(m, T.heap * 0.2)); if (holes.length >= HOLES) holes.shift(); holes.push({ x: e.x, z: e.z, r, w: line ? half : 0, dx, dz, t: now }); dented = -1; return m;
   }
   /** Bodies shown in the strip of a shell. */
   function along(x, z, dx, dz, r, w) { let s = 0; for (let d = -r + 0.5; d < r; d++) for (const q of [-w / 2, w / 2]) { const c = cellAt(x + dx * d - dz * q, z + dz * d + dx * q); if (c >= 0) s += want[c] / 16 * w; } return s; }
@@ -229,7 +230,7 @@ export function createHorde({ renderer, scene, materials, tier = 'high', walk: s
       const n = Math.min(ROW, Math.floor(g.owed)); g.owed -= n; g.turn = now; E0[ev].set(g.x, g.z, BACK, Math.min(10, Math.max(1, g.d - 2))); E1[ev].set(n, g.dx, g.dz, 4); ev++;
     }
   }
-  const strike = e => { const how = e.w === 'crush' ? CRUSH : e.w === 'cannon' && !e.burst ? LINE : FORCE[e.w] ? BLAST : DROP, push = how === BLAST && e.w !== 'canister' ? 0 : 1, m = ALL.has(e.w) && (how === BLAST || e.dx !== undefined) ? wipe(e, how) : ROUNDS.has(e.w) && e.dx !== undefined ? shoot(e) : hit(e.x, e.z, Math.max(1.5, e.r ?? 1.5), e.n, how, how === BLAST ? FORCE[e.w] : 0, (e.dx ?? 0) * push, (e.dz ?? 0) * push); gore?.kill(e.x, e.z, Math.max(1.5, e.r ?? 1.5), m || e.n * CROWD_X, how === BLAST, FORCE[e.w] ?? 0, (e.dx ?? 0) * push, (e.dz ?? 0) * push, m > 0); };
+  const strike = e => { const how = e.w === 'crush' ? CRUSH : e.w === 'cannon' && !e.burst || e.w === 'sabot' ? LINE : FORCE[e.w] ? BLAST : DROP, push = how === BLAST && e.w !== 'canister' ? 0 : 1, m = ALL.has(e.w) && (how === BLAST || e.dx !== undefined) ? wipe(e, how) : ROUNDS.has(e.w) && e.dx !== undefined ? shoot(e) : hit(e.x, e.z, Math.max(1.5, e.r ?? 1.5), e.n, how, how === BLAST ? FORCE[e.w] : 0, (e.dx ?? 0) * push, (e.dz ?? 0) * push); gore?.kill(e.x, e.z, Math.max(1.5, e.r ?? 1.5), m || e.n * CROWD_X, how === BLAST, FORCE[e.w] ?? 0, (e.dx ?? 0) * push, (e.dz ?? 0) * push, m > 0); };
   /** Before a tick's events are acted out: notes on each kill where the shot came from, and for the cannon whether it is the burst at the end of the shell's path (it sits exactly on the end of the shot; the event itself does not say). */
   function brief(list, players) {
     team = players;

@@ -1,0 +1,15 @@
+{
+  "id": "drive_mule_go",
+  "name": "驮马：开着",
+  "group": "氛围和移动",
+  "note": "M1301 步兵班组车在泥路上开的真实录音（公有领域）。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.5,
+  "length": 6.99,
+  "rate": 16000,
+  "loop": true,
+  "carry": 28,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "mule_go", "gain": 1, "cuts": [[25944, 22704], [22120, 21624], [16016, 25104], [10072, 24360], [7896, 18048]] }
+  ]
+}

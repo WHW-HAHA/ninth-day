@@ -1,0 +1,15 @@
+{
+  "id": "drive_herd_idle",
+  "name": "牧犬：停着",
+  "group": "氛围和移动",
+  "note": "M2 布雷德利战车停着不熄火的真实录音（公有领域）。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.31,
+  "length": 6.105,
+  "rate": 16000,
+  "loop": true,
+  "carry": 28,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "herd_idle", "gain": 1, "cuts": [[24624, 20976], [800, 23160], [31672, 16296], [22304, 18792], [12104, 18456]] }
+  ]
+}

@@ -2,8 +2,8 @@
   "id": "place_tokyo_day",
   "name": "东京 · 白天",
   "group": "城市的底噪",
-  "note": "没有人的夏天，只剩蝉：一片沙沙的高音，一阵一阵涨起来；钢轨晒热了，偶尔叮地响一下。",
-  "version": 1,
+  "note": "没有人的夏天：远处的树上一阵一阵的虫声，涨起来又落下去，中间是空的；钢轨晒热了，偶尔叮地响一下。不许有一直不断的蝉鸣（用户 12-30：背景里不许有持续的嗡嗡声）。",
+  "version": 2,
   "level": 0.3,
   "length": 16,
   "rate": 16000,
@@ -11,9 +11,8 @@
   "place": "tokyo",
   "tail": {"mix": 0.25, "time": 1.1, "low": 3000},
   "layers": [
-    { "name": "近处的蝉", "type": "noise", "filter": "bandpass", "f0": 4500, "gain": 0.34, "q": 6, "am": {"rate": 12, "depth": 0.7} },
-    { "name": "远处的蝉，涨落", "type": "noise", "filter": "bandpass", "f0": 5400, "gain": 0.26, "q": 8, "am": {"rate": 0.1875, "depth": 0.95, "sharp": 1.4} },
-    { "name": "热风", "type": "noise", "filter": "lowpass", "f0": 240, "gain": 0.25, "am": {"rate": 0.125, "depth": 0.7} },
-    { "name": "晒热的钢轨", "type": "grains", "count": 9, "span": 16, "f0": 900, "f1": 2000, "short": 0.06, "long": 0.14, "ping": true, "gain": 0.12 }
+    {"name": "远处的虫声，一阵一阵", "type": "noise", "filter": "bandpass", "f0": 4600, "gain": 0.22, "q": 1.1, "am": {"rate": 0.1875, "depth": 1, "sharp": 2.2}},
+    {"name": "热风", "type": "noise", "filter": "lowpass", "f0": 420, "gain": 0.34, "am": {"rate": 0.125, "depth": 0.7}},
+    {"name": "晒热的钢轨", "type": "grains", "count": 9, "span": 16, "f0": 900, "f1": 2000, "short": 0.06, "long": 0.14, "ping": true, "gain": 0.12}
   ]
 }

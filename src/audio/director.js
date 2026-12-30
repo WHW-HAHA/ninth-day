@@ -7,12 +7,19 @@ const RUIN = { crack: 'ruin_crack', fall: 'ruin_fall', land: 'ruin_land' };
 const CALLED = { flare: ['flare', 'other', 0], pass: ['jet_pass', 'blast', 0.7], gun: ['jet_gun', 'blast', 0.5], shell: ['shell_in', 'blast', 0.2] };      // jets and naval guns (GDD C.30): which sound, which class, how far it pushes the rest down
 const RELOAD = { wick: ['reload_wick', 1], rain: ['reload_rain', 1], rain_done: ['reload_anvil', 0.86], anvil: ['reload_anvil', 1], owl: ['reload_wick', 0.8] };
 const RAPID = new Set(['rifle', 'pistol', 'mg', 'gun', 'hmg']);
-const DRIVES = { mule: { id: 'engine_mule', idle: 0.62, top: 1.02, run: 1.2, soft: 0.42 }, herd: { id: 'engine_herd', idle: 0.7, top: 1, run: 1.13, soft: 0.5 } };      // the vehicles with an engine of their own: speed of the recording standing, driving, sprinting; how loud it is standing
+/** Every vehicle standing and going, recordings of real ones (C-313): which two sounds, how fast the going one is played at walking pace and at full speed, and when sprinting. Between them they are faded, not only tuned: a standing engine played faster is not a driving one. */
+const DRIVES = { anvil: ['drive_anvil_idle', 'drive_anvil_go', 0.84, 1, 1.12], rain: ['drive_rain_idle', 'drive_rain_go', 0.82, 1, 1.13], mule: ['drive_mule_idle', 'drive_mule_go', 0.8, 1, 1.15], herd: ['drive_herd_idle', 'drive_herd_go', 0.84, 1, 1.12], owl: ['drive_owl_hover', 'drive_owl_go', 0.95, 1, 1.05] };
 
 export function createDirector(mix, bank, rand = Math.random) {
-  const T = () => mix.now(), next = {}, guns = new Map(); let lastAlarm = -9, cry = 0, thick = 0, city = null, far = 0, wired = false; const car = { kind: null, v: 0, run: false, t: -9 }, hum = { on: false, hp: 1, near: 1, next: 0, back: 0, low: 1, sag: 1, fresh: false };
-  /** The player's own vehicle, one loop: how fast and how loud follows how it drives. */
-  function drive() { const D = DRIVES[car.kind]; if (!D) { mix.endLoop('drive', 0.5, 0.5); return; } mix.loop('drive', D.id, { g: D.soft + (1 - D.soft) * car.v ** 0.8, rate: car.run ? D.run : D.idle + (D.top - D.idle) * car.v, from: D.idle, up: 0.7 }); }
+  const T = () => mix.now(), next = {}, guns = new Map(), others = new Map(); let lastAlarm = -9, cry = 0, thick = 0, city = null, far = 0; const car = { kind: null, v: 0, run: false, t: -9 };
+  const clamp01 = v => Math.max(0, Math.min(1, v || 0));
+  /** One vehicle, two loops: v 0..1 of its normal speed fades the standing one out and the going one in (equal power; at three quarters of the speed it is all going). near: loudness and dullness by distance, own ones have none. */
+  function wheels(key, kind, v, run, { g = 1, fc = 0, pan = 0, up = 0.35 } = {}) {
+    const D = DRIVES[kind], a = Math.min(1, v / 0.75) * Math.PI / 2, idle = Math.cos(a), go = Math.sin(a) * (0.72 + 0.28 * v) * (run ? 1.12 : 1), far = fc ? { fc, filter: true, pan: pan || 0.001 } : {};
+    if (idle > 0.03) mix.loop(key + '.idle', D[0], { g: g * idle, rate: 1 + 0.22 * v, up, ...far }); else mix.endLoop(key + '.idle', 0.3);
+    if (go > 0.03) mix.loop(key + '.go', D[1], { g: g * go, rate: run ? D[4] : D[2] + (D[3] - D[2]) * v, up, ...far }); else mix.endLoop(key + '.go', 0.3);
+  }
+  const park = (key, s) => { mix.endLoop(key + '.idle', s); mix.endLoop(key + '.go', s, 0.7); };
   /** Events of rapid weapons come with the network's rhythm; the shots keep their own. */
   const beat = (w, len) => { const t = T(), due = next[w] ?? -9, at = due - t > -0.05 && due - t < 0.12 ? Math.max(0, due - t) : 0; next[w] = t + at + len; return at; };
   const me = {
@@ -43,25 +50,15 @@ export function createDirector(mix, bank, rand = Math.random) {
     reload(kind) { const [id, r] = RELOAD[kind] ?? RELOAD.wick; mix.play(id, { rate: r }); },
     empty() { const t = T(); if (t - (next.empty ?? -9) < 0.3) return; next.empty = t; mix.play('empty'); },
     supply(what, full = 0) { mix.play(what === 'done' ? 'supply_done' : 'supply_tick', { cls: 'alert', rate: what === 'done' ? 1 : 1 + 0.5 * Math.max(0, Math.min(1, full)) }); },
-    rotor(on, near = 1) { on && near > 0.02 ? mix.loop('rotor', 'rotor', { g: near, rate: me.rush === 'owl' ? 1.18 : 1, from: 0.7, up: 0.8 }) : mix.endLoop('rotor', 0.8, 0.5); },
-    sprint(on, kind = 'anvil') {
-      if (DRIVES[kind] || (!on && DRIVES[car.kind])) { car.run = on; if (!wired) { car.kind = on ? kind : null; car.v = 1; } drive(); if (DRIVES[kind]) { me.rush = null; mix.endLoop('engine', 0.6, 0.6); mix.endLoop('feet', 0.12); return; } }
-      me.rush = on ? kind : null; const id = kind === 'wick' ? 'feet' : 'engine', other = id === 'feet' ? 'engine' : 'feet'; if (!on) { mix.endLoop('engine', 0.6, 0.6); mix.endLoop('feet', 0.12); return; }
-      mix.endLoop(other, 0.2); if (kind !== 'owl') mix.loop(id, id, { rate: id === 'feet' ? 1 : kind === 'rain' ? 1.45 : 1.15, from: id === 'feet' ? 1 : 0.65, up: id === 'feet' ? 0.1 : 0.9 });
-    },
-    /** What the player sits in and how fast it goes, 0..1 of its normal speed; every frame will do, and it takes the same time to follow however many frames there are. Kinds without an engine of their own (DRIVES) end it. */
-    engine(kind, v = 0) { wired = true; const t = T(), dt = Math.max(0, Math.min(0.1, t - car.t)); car.t = t; const k = DRIVES[kind] ? kind : null; if (k !== car.kind) { mix.endLoop('drive', 0.4, 0.5); car.v = 0; if (!k) car.run = false; } if (!k && !car.kind) return; car.kind = k; car.v += (Math.max(0, Math.min(1, v || 0)) - car.v) * (1 - Math.exp(-dt / 0.13)); drive(); },
-    /**
-     * The Silence Spire (C-107; since C-118 the current of a switchyard, a recording: nothing low in it, because the low chord belongs to the monoliths, WORLD.md). hp 0..1, d metres to it; call it all the time, ten times a second is enough. Whole: even, forgotten after a few seconds. From three quarters down it drops out for a moment, more often and longer the less is left, sags a little in pitch and gets duller. At 0 it runs down in half a second and is gone.
-     * While it is out, what it keeps away leaks in: the hum of the monoliths, faint at first, plain when the tower is nearly gone. Only in those gaps.
-     * Both lie in the background class, so guns and explosions push them down like the rain.
-     */
-    tower(hp = 1, d = 0) {
-      const t = T(), H = hum; H.hp = Math.max(0, Math.min(1, hp || 0)); if (H.hp <= 0) { if (H.on) mix.endLoop('hum', 0.5, 0.45); mix.endLoop('leak', 0.6); H.on = H.fresh = false; return; } H.near = 0.55 + 0.45 * heard(d, 90).g; const ill = Math.max(0, Math.min(1, (0.78 - H.hp) / 0.7));
-      if (!H.on) { H.on = true; H.next = t; H.back = 0; H.low = H.sag = 1; }
-      if (ill > 0) { if (H.back && t >= H.back) { H.low = 1; H.back = 0; H.sag = 1 - 0.05 * ill * rand(); H.next = t + (0.35 + rand()) * (4.2 - 3.6 * ill); } else if (!H.back && t >= H.next) { H.low = 0.55 - 0.53 * ill * (0.6 + 0.4 * rand()); H.back = t + 0.08 + (0.1 + 1.2 * ill) * (0.3 + 0.7 * rand()); H.sag = 1 - 0.09 * ill; } } else { H.low = H.sag = 1; H.back = 0; H.next = t + 1; }
-      const o = mix.loop('hum', 'tower_hum', { g: H.near * H.low * (1 - 0.45 * ill), rate: H.sag, fc: 7000 - 4200 * ill, filter: true, up: H.fresh ? 0.12 : 4 }); if (o && !H.fresh && t >= o.ramp) H.fresh = true;
-      if (ill > 0) mix.loop('leak', 'monolith_hum', { g: H.back ? 0.2 + 0.8 * ill : 0, up: 0.36 }); else mix.endLoop('leak', 1);
+    /** The player holds the run key: a squad's boots; a vehicle is driven harder (engine() plays it). */
+    sprint(on, kind = 'anvil') { car.run = !!on && !!DRIVES[kind]; if (on && kind === 'wick') mix.loop('feet', 'feet', { up: 0.1 }); else mix.endLoop('feet', 0.12); },
+    /** What the player sits in and how fast it goes, 0..1 of its normal speed; every frame will do, and it takes the same time to follow however many frames there are. null, or a kind that is not in DRIVES, ends it. */
+    engine(kind, v = 0) { const t = T(), dt = Math.max(0, Math.min(0.1, t - car.t)); car.t = t; const k = DRIVES[kind] ? kind : null; if (k !== car.kind) { park('drive', 0.4); car.v = 0; if (!k) car.run = false; } car.kind = k; if (!k) return; car.v += (clamp01(v) - car.v) * (1 - Math.exp(-dt / 0.2)); wheels('drive', k, car.v, car.run); },
+    /** Everybody else's vehicles: [{ id, kind, v, d, pan }], ten times a second is enough. Only the nearest are played (two, on a tablet one), small and dull with distance; [] ends them all. */
+    fleet(list) {
+      const near = list.filter(q => DRIVES[q.kind]).sort((a, b) => a.d * (others.has(a.id) ? 0.8 : 1) - b.d * (others.has(b.id) ? 0.8 : 1)).slice(0, mix.pad ? 1 : 2);
+      for (const [id, kind] of others) if (!near.some(q => q.id === id && q.kind === kind)) { others.delete(id); park('v.' + id, 0.6); }
+      for (const q of near) { const h = heard(q.d, bank.get(DRIVES[q.kind][1])?.p.carry); if (h.g < 0.06) { if (others.delete(q.id)) park('v.' + q.id, 0.6); continue; } others.set(q.id, q.kind); wheels('v.' + q.id, q.kind, clamp01(q.v), false, { g: h.g * 0.6, fc: h.fc, pan: q.pan, up: 0.5 }); }
     },
     /** The city itself, quietly: its bed under the weather, and something far off every half minute or so. day: the page's DAY. on = false: fades out. */
     place(id, day = false, on = true, fade = 4) { if (!on || !id) { mix.endLoop('place', fade); city = null; return; } if (city !== id) far = T() + 6 + 8 * rand(); city = id; mix.loop('place', `place_${id}_${day ? 'day' : 'night'}`, { up: fade }); },
@@ -81,9 +78,9 @@ export function createDirector(mix, bank, rand = Math.random) {
     alarm(less) { const t = T(); if (t - lastAlarm < 1.5) return; lastAlarm = t; mix.clear(less ? 1 : 1.1); mix.play('alarm', less ? { cls: 'alert', rate: 1.35, k: 0.8 } : { cls: 'alert' }); },
     lightOn() { mix.play('light_on', { cls: 'alert' }); }, /** soft: one fuse, no defeat: quieter, and nothing makes way for it. */ lightOff(soft) { if (!soft) mix.clear(1); mix.play('light_off', { cls: 'alert', k: soft ? 0.45 : 1 }); }, click() { mix.play('click', { cls: 'alert' }); },
     ping(k) { const p = bank.get('ping')?.p.pattern; mix.play('ping', { cls: 'alert', notes: p?.[k] ?? p?.[1] }); },
-    dawn() { mix.play('dawn', { cls: 'self' }); }, lost() { me.tower(0); mix.play('lost', { cls: 'self' }); mix.dip(1); },
+    dawn() { mix.play('dawn', { cls: 'self' }); }, lost() { mix.play('lost', { cls: 'self' }); mix.dip(1); },
     weather(id, on, fade = 2) { on ? mix.loop('weather', id, { up: fade }) : mix.endLoop('weather', fade); },
-    hush() { for (const k of [...guns.keys()]) me.gatling(false, 0, false, 0, k); mix.endLoop('rotor', 0.3); mix.endLoop('horde', 1); me.sprint(false); car.kind = null; car.v = 0; mix.endLoop('drive', 0.4, 0.5); },
+    hush() { for (const k of [...guns.keys()]) me.gatling(false, 0, false, 0, k); mix.endLoop('horde', 1); me.sprint(false); me.engine(null); me.fleet([]); },
   };
   return me;
 }

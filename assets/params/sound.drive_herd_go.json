@@ -1,0 +1,15 @@
+{
+  "id": "drive_herd_go",
+  "name": "牧犬：开着",
+  "group": "氛围和移动",
+  "note": "M2 布雷德利战车负重轮旁边录的真实录音（公有领域）：柴油机、履带、负重轮。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.48,
+  "length": 6.2265,
+  "rate": 16000,
+  "loop": true,
+  "carry": 36,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "herd_go", "gain": 1, "cuts": [[27376, 15432], [12240, 24432], [6864, 16512], [4560, 18480], [2608, 24768]] }
+  ]
+}

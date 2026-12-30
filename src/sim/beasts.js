@@ -3,7 +3,7 @@
 import { FOES, UNITS, HORDE, DT } from '../shared/constants.js';
 import { spread, beastField, roadField } from './field.js';
 import { clear } from './weapons.js';
-import { wrap } from './units.js';
+import { rooted } from './brace.js'; import { wrap } from './units.js';
 
 const { hypot, sin, cos, atan2, min, max, abs, sign, PI } = Math, ROOM = 92;                 // the wire has 96 places for elites (net/protocol.js)
 /** The one a match ends with: the lamp eater, or in the cities the siege beast. */
@@ -30,7 +30,7 @@ export function createBeasts(S) {
   const near = (f, r, air = false) => { let b = null, bd = r; for (const p of state.players) { if (p.down || (!air && p.y > 5)) continue; const d = hypot(p.x - f.x, p.z - f.z); if (d < bd) { bd = d; b = p; } } return b; };
   const hide = p => UNITS[p.kind].hide ?? 1, pace = f => field.haste * (field.slowT[max(0, L.cellOf(f.x, f.z))] >= S.tick ? HORDE.beam + 0.2 : 1);
   /** Thrown back: as far along dx, dz as there is street. What weighs more flies less far. */
-  function shove(p, dx, dz, far) { const U = UNITS[p.kind]; if (p.y > 5) return; far *= { wick: 1, rain: 0.5, anvil: 0.25 }[p.kind] ?? 1; for (let k = 0; k < far; k += 0.5) { if (!L.unitFree(p.x + dx * 0.5, p.z + dz * 0.5, U.r)) return; p.x += dx * 0.5; p.z += dz * 0.5; } }
+  function shove(p, dx, dz, far) { const U = UNITS[p.kind]; if (p.y > 5 || rooted(p)) return; far *= { wick: 1, rain: 0.5, anvil: 0.25 }[p.kind] ?? 1; for (let k = 0; k < far; k += 0.5) { if (!L.unitFree(p.x + dx * 0.5, p.z + dz * 0.5, U.r)) return; p.x += dx * 0.5; p.z += dz * 0.5; } }
 
   /* ---- dogs ---- */
   /** How open the ground is around a cell: walkable cells of the 49 about it. Dogs keep off it (docs/design/CITIES.md 5: not by the main road, round by the side streets). */

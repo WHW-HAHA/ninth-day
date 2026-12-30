@@ -3,11 +3,12 @@
 // Neither picks anybody the lamps do not show (S.sees, GDD C.28); a computer player that sees nobody turns its light to where it stands guard and sweeps it slowly.
 // skill 0.5 is an ordinary player, 1 an expert: it changes reaction time, aim, when abilities are used and how well help is spread.
 import { UNITS, FOES, BOTS, LINES, GATE, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT, CRATE, CARS, MUSTER } from '../shared/constants.js';
+import { unitOf } from '../shared/federations.js';
 import { navField, airField, UNIT } from './field.js';
 import { clear, sight, stop, reaches, open, below, spot, spies, marks } from './weapons.js';
 import { wrap, behind, landing, nosed } from './units.js';
 import { chief } from './beasts.js';
-import { loadOf, isFull, depotWorks, callable } from './supply.js';
+import { loadOf, isFull, depotWorks, callable, blocks } from './supply.js';
 import { toGo } from './lines.js';
 import { crateAt } from './crates.js';
 
@@ -43,11 +44,13 @@ export function createBots(S, skills) {
     intel.core = state.zones[L.CORE_ZONE].crowd; while (sos.length && sos[0].t < S.tick) sos.shift();
   }
 
+  /** Does it stand where the rack of depot i comes up. */
+  const onLid = (p, i) => { const d = L.depots[i]; return !d.air && blocks(p.kind, p.x, p.z, p.ry, 0, 0, d.x + L.racks[i][0], d.z + L.racks[i][1]); };
   /** Seconds until this unit would be served at depot i. */
   function errand(p, i) {
     const d = L.depots[i]; let way = Math.hypot(d.x - p.x, d.z - p.z); if (p.kind !== 'owl') { const c = L.cellOf(p.x, p.z), D = navField(L, d.x, d.z, p.kind)[c]; if (D < 0xffff) way = Math.max(way, D * UNIT); }
     let ahead = 0; for (const q of state.players) if (q !== p && q.bot && !q.down && brain[q.slot].task.type === 'supply' && brain[q.slot].task.i === i) ahead++; const o = state.depots[i];
-    return way / UNITS[p.kind].speed + Math.max(0, Math.max(ahead, o.serving + o.waiting) - 2) * 4 + Math.min(40, field.count(d.x, d.z, 14) * 0.6);
+    return way / unitOf(p.kind, p.arsenal).speed + Math.max(0, Math.max(ahead, o.serving + o.waiting) - 2) * 4 + Math.min(40, field.count(d.x, d.z, 14) * 0.6);
   }
   /** The heavy unit this bot saves for: the one of its seat (KIT), else any that is free. Once it can pay it waits a little, so that they do not all go at once. */
   function shop(p, b) {
@@ -88,7 +91,7 @@ export function createBots(S, skills) {
     if (shop(p, b)) { const i = depotFor(p); if (i >= 0) { if (b.task.type === 'relight') claim[b.task.i] = -1; b.task = { type: 'call', i }; return; } }
     { const o = b.task.type === 'supply' ? null : handy(p, b); if (o) { if (b.task.type === 'relight') claim[b.task.i] = -1; b.task = { type: 'crate', i: o.id, x: o.x, z: o.z }; return; } }
     if (b.task.type === 'supply' ? !isFull(p) : thirsty(p, b)) { const i = depotFor(p); if (i >= 0) { if (b.task.type === 'relight') claim[b.task.i] = -1; if (b.task.type !== 'supply') intel.away[b.post]++; b.task = { type: 'supply', i }; return; } }
-    const U = UNITS[p.kind], boss = S.boss, towerD = Math.hypot(p.x - L.TOWER.x, p.z - L.TOWER.z);
+    const U = unitOf(p.kind, p.arsenal), boss = S.boss, towerD = Math.hypot(p.x - L.TOWER.x, p.z - L.TOWER.z);
     if (b.task.type === 'relight') claim[b.task.i] = -1;
     if (state.phase === 'boss' && boss && (state.phaseT > MATCH.hush * 0.6 || p.kind === 'rain')) {
       const bd = Math.hypot(p.x - boss.x, p.z - boss.z), join = (p.slot * 7 % 30) / 30 < mix(BOTS.rally); if (join || bd < 60) { b.task = { type: 'boss', i: 0 }; return; }
@@ -120,7 +123,7 @@ export function createBots(S, skills) {
 
   /** Where the job wants the unit to stand. */
   function station(p, b) {
-    const t = b.task, side = p.slot % 2 ? 1 : -1, [f, s] = POST[p.kind];
+    const t = b.task, side = p.slot % 2 ? 1 : -1, [f, s] = POST[p.kind], to = p.kind === 'mule' ? S.skills.errand(p) : null; if (to) return to;       // handing out as it drives: to whoever needs it most
     if (t.type === 'supply' || t.type === 'call') { const d = L.depots[t.i]; return [d.x, d.z]; }
     if (t.type === 'relight') { const o = L.zones[t.i].relay; return [o[0], o[1]]; }
     if (t.type === 'crate') return [t.x + side * 2.5, t.z + (p.slot % 3 - 1) * 2.5];
@@ -148,7 +151,7 @@ export function createBots(S, skills) {
     const dx = L.cellX(at) - p.x, dz = L.cellZ(at) - p.z, l = Math.hypot(dx, dz) || 1; return [dx / l * 20, dz / l * 20];
   }
   function steer(p, b, cmd) {
-    cmd.mx = cmd.mz = 0; cmd.run = false; const supply = b.task.type === 'supply' || b.task.type === 'call' || b.task.type === 'crate'; let [x, z] = station(p, b), gap = b.task.type === 'crate' ? 3 : supply ? 5.5 : 2;
+    cmd.mx = cmd.mz = 0; cmd.run = false; const supply = b.task.type === 'supply' || b.task.type === 'call' || b.task.type === 'crate'; let [x, z] = station(p, b), gap = b.task.type === 'crate' ? 3 : supply ? onLid(p, b.task.i) ? 0.5 : 5.5 : 2;       // on the lid of the rack nobody stops: a few steps more
     /** Sprint on errands, on the way to another gate and for dear life, but not away from something worth shooting. */
     const hurry = d => b.back ? d > 15 : supply || b.task.type === 'seal' ? d > 14 : d > (b.tn > 0 ? 75 : 35);
     if (p.kind !== 'owl') {
@@ -178,7 +181,7 @@ export function createBots(S, skills) {
    * whatever is close counts for more; and it stays on a target that is still good instead of rolling dice, so the turret does not twitch.
    */
   function target(p, b, auto = false) {
-    const U = UNITS[p.kind], M = U.main, { walkers: W, runners: R } = field, reach = auto && p.kind === 'rain' ? AUTO.reach : M.range, fly = p.kind === 'owl', had = auto && b.tn > 0; let best = 0, x = 0, z = 0, n = 0;
+    const U = unitOf(p.kind, p.arsenal), M = U.main, { walkers: W, runners: R } = field, reach = auto && p.kind === 'rain' ? M.auto ?? AUTO.reach : M.range, fly = p.kind === 'owl', had = auto && b.tn > 0; let best = 0, x = 0, z = 0, n = 0;
     const luck = (a, w) => (auto ? a + w / 2 : a + w * rand()), like = (X, Z, d) => (auto ? (d < AUTO.near ? AUTO.nearer : 1) * (had && Math.hypot(X - b.rx, Z - b.rz) < AUTO.same ? AUTO.keep : 1) : 1);
     // Whoever is near enough to bite comes first, the nearest of them, however few they are.
     if (p.kind === 'wick') { const o = close(p, AUTO.first); if (o) { const e = auto ? 0 : mix(BOTS.error) * Math.min(1, o[2] / 30); b.tn = Math.max(1, field.at(o[0], o[1])); b.rx = o[0]; b.rz = o[1]; b.tx = o[0] + gauss() * e; b.tz = o[1] + gauss() * e; return; } }
@@ -216,8 +219,8 @@ export function createBots(S, skills) {
   }
   /** What stands within AUTO.cone of the bearing a, the closest to it first; for rain within 15 m of the place itself. */
   function pointed(p, a, far, cone) {
-    const M = UNITS[p.kind].main; if (p.kind === 'rain') { const r = Math.min(far, M.range), o = spot(S, p, p.x + Math.sin(a) * r, p.z + Math.cos(a) * r); return o && { tx: o[0], tz: o[1] }; }
-    const range = p.kind === 'wick' && p.ammo < 1 ? UNITS.wick.sidearm.range : M.range; let best = 1, t = null;
+    const U = unitOf(p.kind, p.arsenal), M = U.main; if (p.kind === 'rain') { const r = Math.min(far, M.range), o = spot(S, p, p.x + Math.sin(a) * r, p.z + Math.cos(a) * r); return o && { tx: o[0], tz: o[1] }; }
+    const range = p.kind === 'wick' && p.ammo < 1 ? U.sidearm.range : M.range; let best = 1, t = null;
     for (const f of state.foes) { const dx = f.x - p.x, dz = f.z - p.z, d = Math.hypot(dx, dz), off = Math.max(0, Math.abs(wrap(Math.atan2(dx, dz) - a)) - 1.5 / Math.max(3, d)); if (d <= range && off <= cone && off < best && (p.kind === 'owl' ? marks(S, p, f) : (BULLETS[p.kind] ? open(S, p, f) : clear(L, p.x, p.z, f.x, f.z)))) { best = off; t = { tx: f.x, tz: f.z }; } }
     if (p.kind === 'owl') { const o = t ? null : below(S, p, range, a, far); return o ? { tx: o[0], tz: o[1] } : t; }
     let top = 0; for (let k = 0; k < 13; k++) {
@@ -243,7 +246,7 @@ export function createBots(S, skills) {
     if (off > 0.35) return false; const big = state.foes.some(f => f.hp > 300 && Math.hypot(f.x - b.tx, f.z - b.tz) < 10);
     if (p.kind === 'anvil') return (d < 40 && field.count(p.x + Math.sin(p.aim) * 24, p.z + Math.cos(p.aim) * 24, 14) > 70 * eager) || (big && d < 45);
     if (p.kind === 'rain') return S.boss && Math.hypot(S.boss.x - b.tx, S.boss.z - b.tz) < 10 ? p.ammo > 2 : p.ammo <= 4 && near > 120;       // the salvo is for the boss and for the last few: one at a time a pod does far more
-    if (p.kind === 'wick') return d < 60 && field.count(b.tx, b.tz, 14) > 55 * eager || (big && d > UNITS.wick.ability.rocket.min && d < UNITS.wick.ability.rocket.range);       // a crowd for everybody, or an elite for the rocket
+    if (p.kind === 'wick') return d < 60 && field.count(b.tx, b.tz, 14) > 55 * eager || (big && d > UNITS.wick.ability.rocket.min && d < unitOf('wick', p.arsenal).ability.rocket.range);       // a crowd for everybody, or an elite for the rocket
     if (p.kind === 'herd') return state.foes.some(f => (chief(f.type) || f.hp > 500) && Math.hypot(f.x - b.tx, f.z - b.tz) < 10) && d > 12 || p.ammo < 1 && near > 12;       // for the big ones; what is left at the end goes into the crowd
     return (d > 18 && field.count(b.tx, b.tz, 12) > 40 * eager) || (big && d < 95);
   }
@@ -277,6 +280,7 @@ export function createBots(S, skills) {
       if ((S.tick + p.slot * 3) % Math.round(mix(BOTS.think)) === 0) target(p, b);
       if (p.kind === 'mule' && p.charges > 0 && p.cd <= 0 && (S.tick + p.slot) % 10 === 0 && b.task.type !== 'supply' && S.priv[p.slot].speed < 3 && unload(p)) c.ability = true;       // needs nobody to shoot at
       if (b.tn > 0) { c.ax = b.tx - p.x; c.az = b.tz - p.z; if ((S.tick + p.slot) % 5 === 0 && !c.run && p.kind !== 'mule') c.ability = wantAbility(p, b); } else watch(p, b, c);
+      if ((S.tick + p.slot) % 5 === 0 && !c.run) c.ability = S.skills.want(p, b, skill, unload) ?? c.ability;       // the federations' own (skills.js)
       return c;
     },
   };

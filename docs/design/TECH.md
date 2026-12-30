@@ -155,9 +155,9 @@ sim.drainEvents()                      // 本步产生的事件数组
 - **日志**：`room broke down`、`command refused`、`slow step`（一步超过 200 毫秒，分规则和发送两个数，每房每分钟最多一行）格式相同，都带房号、城市、种子、步数。
 - **`/stats`**：哪间房报不出数，那一行是 `{ id, error: true }`，其余照常。
 - **Worker 版**：大厅按地址限次数，每个地址 60 秒 20 次，超过回 `BYE.busy`；记数只在内存里，大厅休眠后清零。
-- **协议号** `last-street/15`（C-157，关口标志列加了 `next` 一位）。校验里除了常量和可走的格子，还有尸海能站的方格（TECH-042）。
+- **协议号** `last-street/17`（C-318，玩家表多一列 `stance`；C-312 起是 16，多了补给架一张表 `racks`；C-157 起是 15，关口标志列加了 `next` 一位）。校验里除了常量和可走的格子，还有尸海能站的方格（TECH-042）。
 - **预热**：`server/node.mjs` 启动时三座城各铺一遍（街道、房屋、尸海地图），第一个人进某座城时别的房间不用等。Worker 版不预热：一间房一个对象，进来才知道是哪座城，慢也只慢它自己。
-- **同步表**：每行的改动用 32 位掩码，一张表最多 32 列，超过时构造就报错。玩家表现在 31 列。单位最多 8 种（玩家表里只有 3 位），超过时协议文件一加载就报错。
+- **同步表**：每行的改动用 32 位掩码，一张表最多 32 列，超过时构造就报错。玩家表 32 列已经满了（第 32 列是 C-318 的 `stance`）：再要给单位加状态，先把已有的几列并成一列。单位最多 8 种（玩家表里只有 3 位），超过时协议文件一加载就报错。
 
 ## 6. 验收
 
@@ -232,7 +232,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 | `callT` | 秒，倒数 | 上一行还剩几秒 | 同上 |
 | `run` | 布尔 | 此刻正在加速 | 奔跑动作、扬尘；此时和松开后 `RUN.holster` 秒内不开火、不能放技能 |
 
-`state.depots[i]`（与 `layout.depots` 同序）：`{ on, serving, waiting }`。`on` = 现在能不能用；`serving` 0..3；`waiting` 排队数。联网时由客户端自己从街坊、灯塔和单位推出，不占流量。
+`state.depots[i]`（与 `layout.depots` 同序）：`{ on, serving, waiting, open, at, up }`。`on` = 现在能不能用；`serving` 0..3；`waiting` 排队数。这三样联网时由客户端自己从街坊、灯塔和单位推出，不占流量。`open`、`at`、`up` 是地面补给点的架子（C-312，`stepRacks`，数值 `SUPPLY.rack`）：`open` 要开还是要合，`at` 是到顶（或合上）的那一步，只有这两样要发，动一次发一次（表 `racks`，静止时每帧 1 字节）；`up` 是升起的比例 0..1，两边用 `rackUp(o, tick)` 各自算。**`up` 到 1 之前 `players[].supply` 恒为 0**，弹药和耐久都不涨。停机坪 `up` 恒为 1。
 
 `state.slots`：`{ anvil, rain, wick, owl }` = **真人还能呼叫几台**（上限减去真人占用数；电脑占着的不算，因为会让给真人）。按钮显示它，0 时变灰。能不能叫、为什么不能，直接用 `callable(state, layout, p, kind)`（8.9），不要自己拼条件。
 
@@ -254,7 +254,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 
 要画的：地面点是蓝白色箱堆加一盏灯（约 2.5 米见方，摆在 `x,z`，都在人行道或广场空地上；**没有碰撞**，单位可以压过去）；`air` 点画停机标记。`on` 为假时灯灭、箱堆变暗、小地图图标变暗。单位在 `r` 内时画一圈服务范围。弹药 `loadOf < 0.2` 变红；`loadOf` 为 0 时，屏幕边缘提示最近的、`on` 且 `air` 与自己相符的点的方向和距离。
 
-规则（写进提示文字）：停在圈内、速度低于 1 米/秒，约 6 秒从空到满，按比例补，随时可走；每秒修 3% 耐久；同时最多 3 个，多的排队；换位置或开动会丢掉排队的位子。**补满以后要离开 12 米，或把弹药打到一半以下，才会再补**——防止停在箱子上无限开火。补给时照常自动开火。**只有灯芯能补弹；重装备在这里只修血**（12-28，GDD C.22）。补给点同时是呼叫重装备的地方。
+规则（写进提示文字）：地面点先等架子升到顶（进圈后 0.7 秒，C-312）；停在圈内、速度低于 1 米/秒，约 6 秒从空到满，按比例补，随时可走；每秒修 3% 耐久；同时最多 3 个，多的排队；换位置或开动会丢掉排队的位子。**补满以后要离开 12 米，或把弹药打到一半以下，才会再补**——防止停在箱子上无限开火。补给时照常自动开火。**只有灯芯能补弹；重装备在这里只修血**（12-28，GDD C.22）。补给点同时是呼叫重装备的地方。
 
 ### 8.4 事件
 
@@ -348,7 +348,7 @@ sim.drainEvents()                      // 本步产生的事件数组
 
 ### 8.8 协议
 
-版本号随数值和地图变，改了 `src/shared` 之后必须 `node build.mjs` 并重启服务器，否则页面会收到版本不符。现在是 `last-street/15`（见 5.1）。`welcome` 和 `match` 两条消息末尾各有 1 个字节的昼夜，页面现在还没读。快照里「自己的单位」多了一个精确的 `stamina`。瞄准分量改成 1/90 米一档，范围 ±364。
+版本号随数值和地图变，改了 `src/shared` 之后必须 `node build.mjs` 并重启服务器，否则页面会收到版本不符。现在是 `last-street/17`（见 5.1）。`welcome` 和 `match` 两条消息末尾各有 1 个字节的昼夜，页面现在还没读。快照里「自己的单位」多了一个精确的 `stamina`。瞄准分量改成 1/90 米一档，范围 ±364。
 
 **一帧多少**：整局平均约 550 字节（含事件，每秒 10 帧）；战功每秒发一次，`call`、`callT` 只在呼叫时发，`haste` 每波变一次，光柱只在转动时发。追人的方向不下发，客户端自己算（8.10），抽查中 99% 以上的丧尸方向和服务器一致。
 
@@ -444,13 +444,28 @@ sim.drainEvents()                      // 本步产生的事件数组
 - **选地点时的指针**归 `input.grab`：有人设了它，左键和手指就不再开火、不再拖镜头；右键、Esc 调 `grab.stop()`。
 - **平衡工具**：`tools/balance.mjs … --quiet` 关掉电脑队友的支援，`--foot` 一样都不许叫。
 
-### 8.18 淡玻璃（C-212、C-221，只在画面这边）
+### 8.18 淡玻璃（C-212、C-221、C-308，只在画面这边）
 
-**淡玻璃（`src/game/glass-pass.js`）。** 三件分开：`createHider(list)` 判断谁挡住谁（数值在 `HIDE`），`createFade()` 管淡入淡出，`createGlass()` 画玻璃；`createSeeThrough()` 把它们接起来，`.on` 是开关，页面上是 `window.__see()`。载入时 `gather()` 给城市合批的每个顶点写楼号 `aH`，并留一份每栋楼的三角形；`uPane` 是现在变成玻璃的两个楼号，顶点着色器把这两栋挪出画面，`M.pane` 再把它们各画一次。玻璃靠模板缓冲每个像素只画一遍，所以渲染目标要开 `stencilBuffer`，三角形的前后顺序由 `slices.js` 分帧排（`createSlices({ make, done }).frame(key, 毫秒)`，`make` 给一个生成器，每小步 `yield` 一次）；没排好时按远近画，排好后用 `MIX` 秒叠过去。每栋玻璃占模板的两位。渲染目标关了 `resolveDepthBuffer`：以后若有后处理要读深度，得重新打开。新的楼面材质要走 `surface()` 并登记进 `KIND`，否则那部分不会变淡。同一个面的两个三角形必须归同一栋楼，不然会拉出尖刺；改楼的几何后跑 `node tools/glass-check.mjs`。
+**淡玻璃（`src/game/glass-pass.js`）。** 三件分开：`createHider(list, { L })` 判断谁挡住谁：挡住小队的数值在 `HIDE`，盖住小队前方街面的在 `STREET`（每 0.12 秒看一遍小队站着能看见的街格，盖住的够多才变；`hider.street = false` 关掉这一条），`createFade()` 管淡入淡出，`createGlass()` 画玻璃；`createSeeThrough()` 把它们接起来，`.on` 是开关，页面上是 `window.__see()`。载入时 `gather()` 给城市合批的每个顶点写楼号 `aH`，并留一份每栋楼的三角形；能挡视线的东西（楼、墙、关口门楼、空中连廊、中枢）都在 `obstacles()`，没登记的永远不会变；关口的尺寸 `gateSize()` 和 `city-world.js` 共用。`uPane` 是现在变成玻璃的楼号（最多 `PANES` 栋，现在 3，模板缓冲放得下 4），`uPaneK` 是各自变淡多少，顶点着色器把它们挪出画面，`M.pane` 再把它们各画一次。玻璃靠模板缓冲每个像素只画一遍，所以渲染目标要开 `stencilBuffer`，三角形的前后顺序由 `slices.js` 分帧排（`createSlices({ make, done }).frame(key, 毫秒)`，`make` 给一个生成器，每小步 `yield` 一次）；没排好时按远近画，排好后用 `MIX` 秒叠过去。每栋玻璃占模板的两位。渲染目标关了 `resolveDepthBuffer`：以后若有后处理要读深度，得重新打开。新的楼面材质要走 `surface()` 并登记进 `KIND`，否则那部分不会变淡。同一个面的两个三角形必须归同一栋楼，不然会拉出尖刺；改楼的几何后跑 `node tools/glass-check.mjs`。
 
 ### 8.19 固定影子分帧重画（C-226，只在画面这边）
 
 固定影子由 `stage.fixed`（`src/game/fixed-shadows.js`）分帧重画。东西动了叫 `stage.fixed.ask()`，不要直接设 `renderer.shadowMap.needsUpdate`；后者表示当帧整张画完，只用于镜头跳转、换太阳、显卡丢失。每帧约 9,000 三角形、4 次绘制，最多摊约 7 帧，单个大件不再拆。画面一直用旧图和旧矩阵，新图画全才换。由几次绘制拼成的东西（楼）变了用 `sunny.moved(true)`，正在画的那张会重来，最多两次；车和箱子用 `moved()`。`shadow-area.js` 在边缘用完前 12 米开始画，来不及就当帧整张画。
+
+### 8.20 三个联邦的技能（C-318、C-322，`src/sim/skills.js`、`brace.js`、`skill-log.js`）
+
+- **数字**只在 `src/shared/skill-data.js`，已是最终值，不再乘 `federations.js` 的倍数。一条有 `id` 才算规则层做好了；没有的仍用 `constants.js` 的旧技能。`SKILL.live` 是总开关；`SKILL.trial.ru = false` 只把欧洲换回旧技能（用户 12-30：欧洲的先测）。两个都在开局前设，两端要一致（进协议校验）。
+- **加一个技能**：表里填数字和 `id`；`skills.js` 里 `GO`（放）、`RUN`（要持续的）、`LAND`（落地不只是炸）、`WANT`（电脑什么时候放）；事件名加进 `protocol.js` 的 `WEAPONS` 末尾；`tools/skills-test.mjs` 加一项。
+- **画面读**：`skillOf(kind, arsenal)`；`players[].stance`（`STANCE`：0 没架、1 正在架、2 架着、3 正在收、4 持续中的技能）和 `stanceT`（这一段还剩几秒）；`braced(p)` 给架车进度 0 到 1。子母弹每枚只发一条 `shot`，6 颗小弹落在哪由 `bomblets(e.tx, e.tz)` 算，两端一样。
+- **火箭车用半箱**（用户 12-30）：表里 `pod` 是占满箱的几成。`podCost(p, A)` 是这次要花几枚（单数满箱的零头归第二次，两次正好放完）；`skillLoaded(p)` 说现在够不够放，页面用它决定按钮灰不灰、按下去响不响「没弹」，`null` 表示这个单位还是旧技能。
+- **第二批的事件**（`until` 都是结束的 tick，`time` 不另发）：
+  - `shot`、`blast`、`kills` 的新 `w`：`carpet`（只发一条 `shot`，14 枚的离架时间和落点由 `carpetPlan(L, e.x, e.z, e.tx, e.tz)` 算，格式同 `strikePlan`）、`hunter`（两条 `shot`，`ft` 里含先后）、`airburst`（每发一条）、`plunge`（一条，`ft` 含爬升 1 秒）。
+  - `flare { slot, x, z, r, until }`：一片街亮了。规则写进 `state.flares`，联网时 `heed()`（`protocol.js`）照事件写进页面的 `state.flares`；`Sight.update` 自己会算进视野，迷雾和自动瞄准不用另改。中途进来的人看不到已经亮着的那一发，最多 15 秒。
+  - `freefire { slot, x, z, r, until }`：这个圈里开火不耗弹药。`armed { slot, by, until }`：`slot` 拿到了穿甲弹。`stun { id, x, z, until }`：这个大家伙站住了。
+  - `rescue { slot, x, z, r, until, who: [slot] }`：`who` 少挨一半；站起来的每队另有一条 `playerUp { slot, x, z, by }`（`by` 只有被救的才有，位置不在中枢）。
+  - 边走边补没有事件：看吉普的 `stance === 4`，`stanceT` 是还剩几秒，圈是表里的 `r`。
+- **每步一次的活**放 `S.skills.tick()`；包住 `S.hitFoe`、`S.hurt`、`S.ev` 的三处在 `skills.js`「what lasts after the key」，没有技能在生效时原样放行。
+- **统计**：`sim.debug.skills.log.list` 每次放技能一条，`.report()` 按技能合计，`isIdle(e)` 是空放。只记数，不进网络包，不影响结果。
 
 ## 9. 门户（C-076、C-082，`src/portal/`）
 

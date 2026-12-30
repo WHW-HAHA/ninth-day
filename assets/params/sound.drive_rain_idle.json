@@ -1,0 +1,15 @@
+{
+  "id": "drive_rain_idle",
+  "name": "连枷：停着",
+  "group": "氛围和移动",
+  "note": "重型卡车柴油机怠速的真实录音（CC0）：一下一下的敲缸声。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.42,
+  "length": 6.6345,
+  "rate": 16000,
+  "loop": true,
+  "carry": 28,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "rain_idle", "gain": 1, "cuts": [[20624, 23664], [15352, 19896], [25608, 21888], [28200, 22872], [2792, 17832]] }
+  ]
+}

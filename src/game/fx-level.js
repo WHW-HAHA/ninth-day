@@ -34,6 +34,14 @@ export const FX = {
   rocket:    { level: 2, size: 'l', kick: { own: 0.2 }, hit: { most: 0.5, near: 0.75, fall: 70 }, ball: { life: 2.3, burn: 0.65, glow: 0.75 }, most: 2, column: 0.62 },      // a salvo lands one after the other, 0.1 s apart (every, in the rules). Burns as long as a medium one, then the same smoke as before
   bomb:      { level: 3, size: 'l', hit: { most: 0.75, near: 0.9, fall: 75 }, ball: large, column: 0.62 },       // the jets
   shell:     { level: 3, size: 'l', hit: { most: 1.15, near: 1.45, fall: 75 }, ball: large, column: 0.62 },      // the naval guns
+  /* the abilities of the federations (fx-skills.js). fire: radius of the fireball before the dealing, as a share of r, where the size alone would make it too large or too small */
+  howitzer:  { level: 2, size: 'l', kick: { own: 0.5, near: 0.4, fall: 110 }, hit: { most: 0.5, near: 0.85, fall: 90 }, ball: { life: 1.9, burn: 0.6, glow: 0.7 }, fire: 0.36 },      // wide and low
+  sabot:     { level: 2, kick: { own: 0.5, near: 0.4, fall: 110 } },
+  bomblet:   { level: 2, size: 's', kick: { own: 0.1 }, hit: { most: 0.2, near: 0.28, fall: 60 }, ball: { life: 0.7, burn: 1, glow: 0.8 }, fire: 0.42 },       // up to 24 of them in one step
+  breaker:   { level: 2, size: 'l', kick: { own: 0.4 }, hit: { most: 0.5, near: 1.1, fall: 90 }, ball: { life: 2.6, burn: 0.8, glow: 0.9 }, column: 0.9, fire: 0.72 },
+  barrage:   { level: 2, size: 'm', kick: { own: 0.15 }, hit: M, ball: { life: 1.2, burn: 0.8, glow: 0.85 }, fire: 0.6 },
+  hornet:    { level: 2, size: 's', hit: { most: 0.22, near: 0.3, fall: 60 }, ball: { life: 0.8, burn: 1, glow: 0.8 }, fire: 0.42 },
+  lance:     { level: 2, size: 'm', hit: M, ball: medium },
   /* events */
   stomp:     { level: 3, size: 'l', hit: L },                              // the boss, a siege beast
   bossStep:  { level: 2, hit: { most: 0.5, near: 0.5, fall: 110 } },

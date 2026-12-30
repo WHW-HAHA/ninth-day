@@ -2,13 +2,16 @@
 // createSim({ teach: true }) turns it on, only for a match of one's own: state.teach is not part of what goes over the wire. Without it S.teach is null, state has no `teach`, and a match runs bit for bit as it did before (tools/teach-test.mjs).
 // The waves never wait for a step: they come by the clock, so nobody can get stuck.
 import { TEACH, WAVES, ZONE, DT } from '../shared/constants.js';
+import { trialWave } from './trial.js';
 import { loadOf } from './supply.js';
 
+const PAUSE = 1.5;                                              // seconds in his tank before everything opens: first the tick behind the fifth line, then the news
 /** Is this match a lesson: asked for, and on the map the lesson is made for. */
 export const isLesson = (L, teach) => !!teach && L.id === TEACH.city;
 
-export function createTeach(S) {
-  const { L, state } = S, K = TEACH.steps, box = L.zones[TEACH.cut.zone].relay, did = [false, false, false, false, false]; let taught = false, aimed = 0, cut = false, lit = false, paid = false, over = false, used = false;
+/** open: what follows once he sits in his tank, or when the third wave is over, in the same match (trial.js); without it the match ends there. */
+export function createTeach(S, open = null) {
+  const { L, state } = S, K = TEACH.steps, box = L.zones[TEACH.cut.zone].relay, did = [false, false, false, false, false]; let taught = false, aimed = 0, cut = false, lit = false, paid = false, over = false, used = false, rode = 0; if (open) S.ruin.on = false;
   /**
    * For the page; written in every step. slot: whose lesson it is, gate: the barricade he guards, zone: the block whose fuse blows, waves: how many there are (not MATCH.waves).
    * step: 1 walk, 2 point, 3 ammunition, 4 lamp, 5 tank: the last one that was due. show: its line belongs on the screen now. done: he has done it (show ends with it). t: seconds it has been due, standing still while he is down and once it is over.
@@ -40,12 +43,12 @@ export function createTeach(S) {
   const late = () => { const { phase, wave, phaseT } = state, k = view.step; return k === 2 ? view.t >= K.tired : k === 3 ? loadOf(state.players[view.slot]) >= K.full || (wave === 2 && phase === 'wave' && phaseT >= K.latest) : k === 4 ? lit : k === 5 && wave === 3 && phase === 'wave' && phaseT >= K.ride; };
 
   return S.teach = {
-    waves: TEACH.waves, lull: TEACH.lull, won: false,
+    waves: open ? Infinity : TEACH.waves, lull: TEACH.lull, won: false,
     /** The block that computer players leave dark for him, or -1. help: he has had his time and it is still dark: now one of them goes, however busy it is. */
     spare: -1, help: false,
-    len: w => TEACH.wave[w - 1],
+    len: w => TEACH.wave[w - 1] ?? WAVES.surge,
     /** Always his gate and no other. */
-    plan: w => (sit(), { wave: w, hot: [view.gate], rate: WAVES.rate[w - 1], trickle: WAVES.trickle[w - 1], runners: TEACH.runners[w - 1], foes: [], later: null, t: 0, len: WAVES.surge }),
+    plan: w => (sit(), w > TEACH.waves) ? trialWave(S, view.gate, w) : ({ wave: w, hot: [view.gate], rate: WAVES.rate[w - 1], trickle: WAVES.trickle[w - 1], runners: TEACH.runners[w - 1], foes: [], later: null, t: 0, len: WAVES.surge }),
     /** What a person asks for, without what this lesson does not have. Refusals are told like all others, why: 'teach'. */
     sift(slot, cmd) {
       const { kind, support, fort } = cmd, no = kind && kind !== 'wick' && kind !== view.call; if (no) S.ev({ t: 'refused', slot, kind, why: 'teach' }); if (support) S.ev({ t: 'refused', slot, kind: support.kind, why: 'teach' }); if (fort) S.ev({ t: 'denied', slot, what: fort, why: 'teach' });
@@ -58,6 +61,7 @@ export function createTeach(S) {
       watch(p); const k = due(p); if (k > view.step) { view.step = k; view.t = view.still = 0; view.nudge = view.done = over = false; watch(p); }
       if (!over) { if (!p.down) view.t += DT; view.done = did[view.step - 1] && (view.step !== 2 || view.t >= K.least - 1e-6); over = view.done || late(); }
       view.show = !over && !p.down && !p.bot; this.spare = cut && !lit && (view.step < 4 || (view.step === 4 && view.t < TEACH.cut.alone)) ? view.zone : -1; this.help = cut && !lit && this.spare < 0;
+      if (open) { if (did[4]) rode += DT; if (rode >= PAUSE || (phase === 'lull' && wave >= TEACH.waves)) { open(); S.ev({ t: 'unlock', slot: view.slot, done: did[4] }); } }
     },
   };
 }

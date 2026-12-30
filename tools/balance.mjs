@@ -9,6 +9,11 @@
 //   --seat 4=idle               who sits in one seat, 0 to 29 (repeatable): idle: a person who never touches anything; normal, expert: a computer player of that skill
 //   --leave 1                   people follow the sign (GD-064): from every outer gate the next wave does not go for, so many of its seats (1 to 3, in turn) go to the nearest one it does go for, from the lull until that wave is over.
 //                               --vs "--leave 1" and then --vs "--leave 2" with the same --append file: quiet gates broken, squads brought down by dogs, wins
+//   --arsenal cn                all 30 seats have the equipment of one federation: cn (Asia), us (the Americas), ru (Europe), or mix, by turns, as it is anyway. Without --fed the rules know no difference between them
+//   --fed                       the differences between the federations count (FED.live in src/shared/federations.js); --set FACTOR.us.hit=1.3 tries another factor
+//   --skills                    the new abilities of the federations count (SKILL.live in src/shared/skill-data.js); --set SKILLS.wick.ru.cd=20 tries another figure
+//   --eu-old                    the same, but Europe keeps its old ones: --skills --vs "--eu-old" says what its new ones are good for
+//   --hard                      the high difficulty of src/shared/hard.js; --set HARD.flow=1.4 tries another figure. [difficulty] is something else: a factor on bodies, and its root on how many big ones there are and how strong the boss is
 // comparing:
 //   --vs "--flat"               every seed twice, as given and with these rule options on top: who wins only one way, and the difference
 //   --compare a.jsonl b.jsonl   the same from two --append files, for rules that differ in the source; plays nothing
@@ -29,14 +34,16 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnFoe } from '../src/sim/foes.js';
 import { createSim, loadOf, supportGap } from '../src/sim/index.js';
 import { sight } from '../src/sim/weapons.js';
 import { layoutOf, mapId, MAP_IDS } from '../src/shared/layout.js';
 import * as K from '../src/shared/constants.js';
+import * as H from '../src/shared/hard.js';
 
-const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), VERSION = 2;       // VERSION: of what play() hands back; files of another one are not added to
+const { KINDS, MATCH, UPGRADES } = K, argv = process.argv.slice(2), ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), VERSION = 3, FEDS = existsSync(resolve(ROOT, 'src/shared/federations.js')) ? await import('../src/shared/federations.js') : null, TURNS = [...K.ARSENALS], NEW = existsSync(resolve(ROOT, 'src/shared/skill-data.js')) ? await import('../src/shared/skill-data.js') : null;       // VERSION: of what play() hands back; files of another one are not added to
 const wrong = why => { console.error(`balance: ${why}\n\n${readFileSync(new URL(import.meta.url), 'utf8').split('\nimport ')[0].replace(/^\/\/ ?/gm, '')}`); process.exit(2); };
-const SKILLS = { normal: K.BOTS.skillNormal, expert: K.BOTS.skillExpert, idle: K.BOTS.skillNormal }, RULES = ['set', 'flat', 'foot', 'quiet', 'seat', 'leave'], VALUED = ['into', 'append', 'city', 'jobs', 'minutes', 'vs'], FLAGS = ['brief', 'sens', 'upgrades', 'help'];
+const SKILLS = { normal: K.BOTS.skillNormal, expert: K.BOTS.skillExpert, idle: K.BOTS.skillNormal }, RULES = ['set', 'flat', 'foot', 'quiet', 'fed', 'hard', 'skills', 'eu-old', 'arsenal', 'seat', 'leave'], VALUED = ['into', 'append', 'city', 'jobs', 'minutes', 'vs'], FLAGS = ['brief', 'sens', 'upgrades', 'help'];
 /** Options are read strictly: what is not known is an error and never a number (GD-011). only: nothing but rule options, for --vs. */
 function read(list, only = false) {
   const o = { nums: [], words: [], flags: new Set(), sets: [], seats: [], city: 'block8', jobs: 4, minutes: 9 };
@@ -46,26 +53,33 @@ function read(list, only = false) {
     if (k === 'set') { const v = value(), m = /^([A-Za-z]\w*(?:\.\w+)+)=(.+)$/.exec(v); try { JSON.parse(m[2]); } catch { wrong(`--set ${v}: write --set NAME.key=number`); } o.sets.push(v); }
     else if (k === 'seat') { const v = value(), m = /^(\d+)=(\w+)$/.exec(v); if (!m || +m[1] >= K.PLAYERS || !Object.hasOwn(SKILLS, m[2])) wrong(`--seat ${v}: a seat from 0 to ${K.PLAYERS - 1} and one of ${Object.keys(SKILLS).join(', ')}, as in --seat 4=idle`); o.seats = [...o.seats.filter(s => s.slot !== +m[1]), { slot: +m[1], who: m[2] }]; }
     else if (k === 'leave') { o.leave = +value(); if (![1, 2, 3].includes(o.leave)) wrong('--leave 1, 2 or 3: how many of the three seats of a gate'); }
+    else if (k === 'arsenal') { o.arsenal = value(); if (o.arsenal !== 'mix' && !TURNS.includes(o.arsenal)) wrong(`--arsenal ${o.arsenal}: ${TURNS.join(', ')} or mix`); }
     else if (k === 'compare') { o.compare = [value(), value()]; }
     else if (VALUED.includes(k)) o[k] = value(); else if (RULES.includes(k) || FLAGS.includes(k)) o.flags.add(k); else if (k !== null) wrong(`no such option: ${a}`);
     else if (a !== '' && Number.isFinite(+a)) o.nums.push(+a); else if (KINDS.includes(a)) o.words.push(a); else wrong(`"${a}" is neither a number nor an option${mapId(a) ? `; a map is given as --city ${a}` : ''}`);
   }
   for (const k of ['jobs', 'minutes']) { o[k] = +o[k]; if (!(o[k] >= (k === 'jobs' ? 1 : 0))) wrong(`--${k} wants a number`); } if (o.nums.length > 5) wrong('more than five numbers'); if (o.words.length && !o.flags.has('upgrades')) wrong(`${o.words[0]}: kinds go with --upgrades`);
   const [n = 60, sk = 0.5, dif = 1, seed = 1, nx = 0] = o.nums; if (![n, nx, seed].every(v => Number.isInteger(v) && v >= 0) || sk < 0 || sk > 1 || !(dif > 0)) wrong(`${o.nums.join(' ')}: matches, skill (0 to 1), difficulty (above 0), first seed, expert matches`);
+  if ((o.flags.has('skills') || o.flags.has('eu-old')) && !NEW?.SKILL) wrong('--skills, --eu-old: these sources have no new abilities yet (no src/shared/skill-data.js)');
+  if (o.flags.has('fed') && !FEDS?.FED) wrong('--fed: these sources know nothing of federations yet (no src/shared/federations.js)');
   if (!mapId(o.city)) wrong(`no such map: ${o.city} (${MAP_IDS.join(', ')})`); if (o.append && o.into) wrong('--append or --into, not both'); if (o.vs !== undefined && (o.into || o.flags.has('sens') || o.flags.has('upgrades'))) wrong('--vs goes with a plain run, not with --into, --sens, --upgrades'); return o;
 }
 const opt = read(argv), { nums, words, flags, into, append, city } = opt; if (flags.has('help')) { console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\nimport ')[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 const [n = 60, skill = 0.5, difficulty = 1, seed0 = 1, nx = Math.round(n / 2)] = nums;
 const L = layoutOf(city), { GATES } = L, BLOCKS = L.zones.length;
-const setConst = (path, v) => { const ks = path.replace(/^CITY\.([a-z]+)\./, 'CITY.$1~1.').split('.').map(k => k.replace('~', '.')), last = ks.pop(); let o = K; for (const k of ks) o = o?.[k]; if (!o || typeof o !== 'object' || (o[last] === undefined && ks[0] !== 'CITY')) wrong('no constant ' + path); o[last] = v; };
+const setConst = (path, v) => { const ks = path.replace(/^CITY\.([a-z]+)\./, 'CITY.$1~1.').split('.').map(k => k.replace('~', '.')), last = ks.pop(); let o = { ...K, HARD: H.HARD, FACTOR: FEDS?.FACTOR, SKILLS: NEW?.SKILLS, HELP: NEW?.HELP, BRACE: NEW?.BRACE }; for (const k of ks) o = o?.[k]; if (!o || typeof o !== 'object' || (o[last] === undefined && ks[0] !== 'CITY')) wrong('no constant ' + path); o[last] = v; };
 /** Two sets of rules at most: as given, and with what --vs puts on top. A worker thread plays by one of them all its life, for some things are worked out from the constants once and kept. */
-const other = opt.vs === undefined ? null : read(opt.vs.split(/\s+/).filter(Boolean), true); if (other && !other.sets.length && !other.seats.length && !other.flags.size && !other.leave) wrong('--vs is empty'); const SIDES = [opt, ...(other ? [{ ...other, leave: other.leave ?? opt.leave, seats: [...opt.seats.filter(s => !other.seats.some(q => q.slot === s.slot)), ...other.seats] }] : [])];
-const nameOf = (o, all = o) => [...['flat', 'foot', 'quiet'].filter(k => all.flags.has(k) || o.flags.has(k)), ...(all === o ? [] : all.sets), ...o.sets, ...o.seats.map(s => `seat ${s.slot} ${s.who}`), ...(o.leave ? [`leave ${o.leave}`] : [])].join(' ') || 'as is', NAMES = SIDES.map(o => nameOf(o, opt));
+const other = opt.vs === undefined ? null : read(opt.vs.split(/\s+/).filter(Boolean), true); if (other && !other.sets.length && !other.seats.length && !other.flags.size && !other.leave && !other.arsenal) wrong('--vs is empty'); const SIDES = [opt, ...(other ? [{ ...other, leave: other.leave ?? opt.leave, arsenal: other.arsenal ?? opt.arsenal, seats: [...opt.seats.filter(s => !other.seats.some(q => q.slot === s.slot)), ...other.seats] }] : [])];
+const nameOf = (o, all = o) => [...['flat', 'foot', 'quiet', 'fed', 'hard', 'skills', 'eu-old'].filter(k => all.flags.has(k) || o.flags.has(k)), ...(all === o ? [] : all.sets), ...o.sets, ...o.seats.map(s => `seat ${s.slot} ${s.who}`), ...(o.leave ? [`leave ${o.leave}`] : []), ...((o.arsenal ?? 'mix') !== 'mix' ? [`all ${o.arsenal}`] : (all.arsenal ?? 'mix') !== 'mix' ? ['mix'] : [])].join(' ') || 'as is', NAMES = SIDES.map(o => nameOf(o, opt));
+let PLAIN = null;       // WAVES as in the ordinary table, once the high difficulty is on
 function obey(o) {
   for (const s of o.sets) { const k = s.indexOf('='); setConst(s.slice(0, k), JSON.parse(s.slice(k + 1))); } if (o.flags.has('flat')) K.WAVES.mood = [1, 1, 0];
   if (o.flags.has('foot')) for (const k in K.MERIT.price) K.MERIT.price[k] = 1e6; if (o.flags.has('foot') || o.flags.has('quiet')) K.SUPPORT.bots.on = false;
+  if (o.arsenal) K.ARSENALS.splice(0, TURNS.length, ...TURNS.map(k => (o.arsenal === 'mix' ? k : o.arsenal))); if (o.flags.has('fed')) FEDS.FED.live = true; FEDS?.rebuild();
+  if (o.flags.has('skills') || o.flags.has('eu-old')) { NEW.SKILL.live = true; NEW.SKILL.trial.ru = !o.flags.has('eu-old'); }
+  if (o.flags.has('hard') && !PLAIN) { PLAIN = { ...K.WAVES }; const own = K.CITY[mapId(city)]; Object.assign(K.WAVES, H.hardWaves(K.WAVES, L.outer, own?.hot)); if (own?.hot) own.hot = K.WAVES.hot; Object.assign(K.ZONE, H.hardZone(K.ZONE)); }
 }
-const side = isMainThread ? 0 : workerData.side, seatsNow = SIDES[side].seats, leaving = SIDES[side].leave ?? 0; obey(opt); if (side) obey(SIDES[1]);
+const side = isMainThread ? 0 : workerData.side, seatsNow = SIDES[side].seats, leaving = SIDES[side].leave ?? 0; obey(side ? { ...SIDES[1], sets: [...opt.sets, ...other.sets], flags: new Set([...opt.flags, ...other.flags]) } : opt);       // all figures first, then what is worked out from them
 const mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1), pct = v => (v * 100).toFixed(0) + '%', f1 = v => v.toFixed(1);
 const inner = (x, z) => (L.lines ? Math.hypot(x - L.TOWER.x, z - L.TOWER.z) < 130 : Math.abs(x) < 110 && z > -110 && z < 100);       // the middle ring and inwards
 
@@ -120,6 +134,34 @@ function signs(sim) {
     for (const [slot, g] of to) { const p = s.players[slot]; if (!p.down) { Q.away++; if (Math.hypot(p.x - GATES[g].x, p.z - GATES[g].z) < 40) Q.there++; } } },
     event(e) { if (e.t === 'gateBreak' && hot && e.gate < L.outer && !hot.includes(e.gate)) Q.quiet++; } };
 }
+/** --hard: the big ones in squads. The director shows which gates a wave goes for (S.coming) in the very step it sends it on its way, so they are sent along from there. */
+function squads(sim) {
+  const S = sim.debug; let last = null, t = 0, list = [], draw = 1; const rand = () => (draw = draw * 48271 % 2147483647) / 2147483647; if (!PLAIN) return () => {}; draw = sim.state.seed * 7919 + 1;
+  return () => { const next = S.coming(), s = sim.state; if (next && next !== last) { last = next; for (const o of list) spawnFoe(S, o.type, o.gate); t = 0; list = H.hardSquads(PLAIN, s.wave + 1, next, rand); } if (!list.length || (s.phase === 'muster' && s.phaseLen - s.phaseT > K.WAVES.first)) return; t += K.DT; while (list.length && list[0].at <= t) { const o = list.shift(); spawnFoe(S, o.type, o.gate); } };
+}
+/**
+ * Where a match is lost (C-320). Who is behind a blow at a barricade or at the lighthouse is told by its size: every elite strikes with a figure of its own (FOES), what is left over is the crowd in the front row.
+ * last, most: barricades broken by whose blow was the last, and by who had done the most to it since it was last whole. gate, tower: strength taken in all. life: big ones by kind: how many, seconds they lived, how many outlived the match.
+ * fed: by federation: seats, seconds of the match, merit, score, seconds up, out of ammunition, under a tenth of it, calls. dark: seconds blocks were dark, all of them together. good: what each ability was good for, as src/sim/skill-log.js has written it down, by 'kind.federation id'; null: these rules keep no such log. skill: abilities used, by kind and federation, told by the clock that starts again.
+ */
+function reasons(sim) {
+  const S = sim.debug, s = sim.state, F = K.FOES, R = { last: {}, most: {}, gate: {}, tower: {}, life: {}, fed: {}, skill: {}, dark: 0, breaks: [] }, inc = (o, k, n = 1) => { o[k] = (o[k] ?? 0) + n; }, { hitGate, hitTower, earn } = S, live = new Map(), cd = s.players.map(p => p.cd), by = s.gates.map(() => ({}));
+  const blow = (key, more = {}) => { const m = new Map(); for (const [k, f] of Object.entries(F)) if (f[key]) m.set(f[key], k); for (const k in more) m.set(more[k], k); return m; }, atGate = blow('gate'), atTower = blow('tower', { limit: K.TOWER_HP * K.MATCH.burn * K.DT }); if (F.charger) atGate.set(F.charger.butt, 'charger');
+  const fed = p => R.fed[p.arsenal] ??= { seats: 0, secs: 0, merit: 0, score: 0, up: 0, dry: 0, low: 0, calls: 0 };
+  S.hitGate = (i, dmg) => {
+    const g = s.gates[i], was = g.hp; if (g.broken || dmg <= 0) return hitGate(i, dmg); if (was >= g.maxHp - 1e-6) by[i] = {}; let who = atGate.get(dmg), walk = 0, run = 0; if (!who) for (const c of L.gateCells[i].front) { walk += S.field.walkers[c]; run += S.field.runners[c]; }
+    hitGate(i, dmg); const n = was - g.hp, split = who ? [[who, n]] : [['walker', n * walk / (walk + run || 1)], ['runner', n * run / (walk + run || 1)]]; for (const [k, v] of split) if (v > 0) { inc(by[i], k, v); inc(R.gate, k, v); } who ??= run > walk ? 'runner' : 'walker';
+    if (g.broken) { const top = Object.entries(by[i]).sort((a, b) => b[1] - a[1])[0]?.[0] ?? who; inc(R.last, who); inc(R.most, top); R.breaks.push([s.phase === 'boss' ? 10 : s.wave, i, who, top]); by[i] = {}; }
+  };
+  S.hitTower = dmg => { const was = s.tower.hp, k = atTower.get(dmg) ?? 'crowd'; hitTower(dmg); inc(R.tower, (k === 'boss' || k === 'siege') && S.boss ? S.boss.type : k, was - s.tower.hp); };       // the two of them strike the lighthouse with the same figure, and a map has only one
+  S.earn = (p, n, work) => { const was = p.merit; earn(p, n, work); fed(p).merit += p.merit - was; };
+  const gone = (o, left) => { const q = R.life[o.type] ??= { n: 0, secs: 0, left: 0 }; q.n++; q.secs += (s.tick - o.at) * K.DT; q.left += left; };
+  return { R, step() {
+    const here = new Set(); for (const f of s.foes) { here.add(f.id); if (!live.has(f.id)) live.set(f.id, { type: f.type, at: s.tick }); } for (const [id, o] of live) if (!here.has(id)) { gone(o, 0); live.delete(id); }
+    for (const z of s.zones) R.dark += z.dark * K.DT; s.players.forEach((p, i) => { const o = fed(p), l = loadOf(p), rocket = p.kind === 'wick' || p.kind === 'rain'; o.secs += K.DT; if (p.cd > cd[i] + 1e-9) inc(R.skill, `${p.kind} ${p.arsenal}`); cd[i] = p.cd; if (p.down) return; o.up += K.DT; if (rocket ? l <= 0 : p.ammo < 1) o.dry += K.DT; if (l < 0.1) o.low += K.DT; });
+  }, event(e) { if ((e.t === 'kind' && e.kind !== 'wick') || e.t === 'support') { const p = s.players[e.slot]; if (p) fed(p).calls++; } },
+    end() { for (const o of live.values()) gone(o, 1); for (const p of s.players) { fed(p).seats++; fed(p).score += p.score; } R.good = S.skills?.log?.report?.() ?? null; return R; } };
+}
 function play({ seed, sk = skill, flow, force }) {
   const cpu0 = process.threadCpuUsage(); let stood = 0;
   const undo = []; const put = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
@@ -129,7 +171,7 @@ function play({ seed, sk = skill, flow, force }) {
   let peak = 0, steps = 0, early = 0, fell = 0, back = 0, events = 0, worst = 0, bossT = 0, entry = null, bossAt = null, relitLull = 0, darkHalf = null, depotLost = 0, depotBack = 0;
   const kindly = () => Object.fromEntries(KINDS.map(k => [k, 0])), use = { up: kindly(), dry: kindly(), swap: kindly(), run: kindly(), trips: kindly(), far: kindly(), all: kindly(), wait: 0, served: 0, sight: 0, blocked: 0 }, was = s.players.map(p => ({ supply: 0, load: 0, got: false })), crates = new Set(L.depots.filter(d => !d.always).map(d => d.zone));
   const seat = { score: kindly(), foe: kindly(), calls: kindly(), first: [], out: { jets: 0, guns: 0, bodies: 0, own: 0 } }, had = s.players.map(() => ({ score: 0, foe: 0, calls: 0 }));
-  for (const o of seatsNow) if (o.who === 'idle') sim.join(o.slot); const dir = director(sim), call = callsOf(sim), sign = signs(sim), stand = GATES.map(() => 0), downs = GATES.map(() => 0);       // idle: joins and never sends a command
+  for (const o of seatsNow) if (o.who === 'idle') sim.join(o.slot); const dir = director(sim), call = callsOf(sim), sign = signs(sim), why = reasons(sim), team = squads(sim), stand = GATES.map(() => 0), downs = GATES.map(() => 0);       // idle: joins and never sends a command
   /** Every step: who is out of ammunition, who has just been resupplied. Once a second: what stands before the tanks' guns. */
   function watch() {
     for (const p of s.players) {
@@ -145,9 +187,9 @@ function play({ seed, sk = skill, flow, force }) {
   }
   const dark = () => s.zones.reduce((a, z) => a + z.dark, 0), open = () => s.gates.reduce((a, g) => a + g.broken, 0);
   while (s.phase !== 'dawn' && s.phase !== 'lost' && s.tick < 14000) {
-    if (s.tick % 10 === 0) stood += rest(); dir.before(); const t = performance.now(); sim.step(); worst = Math.max(worst, performance.now() - t); steps++; dir.after(); call.step(); sign.step(); s.gates.forEach((g, i) => { if (!g.broken) stand[i]++; }); watch(); const ev = sim.drainEvents(); events += ev.length;
+    if (s.tick % 10 === 0) stood += rest(); team(); dir.before(); const t = performance.now(); sim.step(); worst = Math.max(worst, performance.now() - t); steps++; dir.after(); call.step(); sign.step(); why.step(); s.gates.forEach((g, i) => { if (!g.broken) stand[i]++; }); watch(); const ev = sim.drainEvents(); events += ev.length;
     for (const e of ev) {
-      call.event(e); sign.event(e); if (e.t === 'gateBreak') downs[e.gate]++;
+      call.event(e); sign.event(e); why.event(e); if (e.t === 'gateBreak') downs[e.gate]++;
       if (wall) lines(e); if (e.t === 'support') seat.out[e.kind]++; else if (e.t === 'kills' && (e.w === 'bomb' || e.w === 'shell')) seat.out.bodies += e.n; else if (e.t === 'playerDown') { const o = s.support; if (['jets', 'guns'].some(k => o[k].at && s.tick >= o[k].at && supportGap(k, o[k], e.x, e.z) < 2)) seat.out.own++; }
       if (e.t === 'kind' && e.kind !== 'wick') { seat.calls[e.kind]++; if (!had[e.slot].calls++) seat.first.push(s.time); }
       if (e.t === 'gateBreak') { if (s.phase !== 'boss') early++; } else if (e.t === 'zoneLit') { if (s.phase === 'lull') relitLull++; if (crates.has(e.zone)) depotBack++; } else if (e.t === 'zoneDark') { if (crates.has(e.zone)) depotLost++; }
@@ -165,16 +207,16 @@ function play({ seed, sk = skill, flow, force }) {
   for (const [o, k, v] of undo.reverse()) o[k] = v;
   const sc = s.players.map(p => p.score).sort((a, b) => a - b), heads = kindly(); heads.wick = 30; seat.p10 = sc[2]; seat.mid = sc[15]; seat.p90 = sc[27]; seat.deaths = mean(s.players.map(p => p.deaths)); seat.unspent = mean(s.players.map(p => p.merit));
   return { wall, turned: turned.filter(o => o.then !== null), use, heads, depotLost, depotBack, won: s.phase === 'dawn', wave: s.wave, time: s.time, bossT, ...s.stats, early, fell, peak, seat, kills: [...kills], ends, lulls, entry, bossAt, relitLull, darkHalf, darkEnd: dark(), tower: s.tower.hp / s.tower.maxHp, ms: (performance.now() - t0 - stood) / steps, worst, events: events / s.time,
-    seed, dir: dir.D, calls: call.C, rockets: call.R, work: call.work, full: call.full, no: call.no, strikes: call.strikes, dead: call.dead, sign: sign.Q, cpu: Object.values(process.threadCpuUsage(cpu0)).reduce((a, b) => a + b) / 1e6, seats: seatsNow.map(({ slot, who }) => { const p = s.players[slot]; return { slot, who, score: p.score, mid: sc[15], deaths: p.deaths, gate: p.gate, stood: stand[p.gate] / steps, downs: downs[p.gate] }; }) };
+    seed, dir: dir.D, calls: call.C, rockets: call.R, work: call.work, full: call.full, no: call.no, strikes: call.strikes, dead: call.dead, sign: sign.Q, why: why.end(), cpu: Object.values(process.threadCpuUsage(cpu0)).reduce((a, b) => a + b) / 1e6, seats: seatsNow.map(({ slot, who }) => { const p = s.players[slot]; return { slot, who, score: p.score, mid: sc[15], deaths: p.deaths, gate: p.gate, stood: stand[p.gate] / steps, downs: downs[p.gate] }; }) };
 }
 /** How many standard errors 95 % are, with k degrees of freedom (Student). */
 const tail = k => [12.71, 4.3, 3.18, 2.78, 2.57][k - 1] ?? 1.96 + 2.5 / k;
 /** 95 % interval of a share of k in n (Wilson). No win rate is printed without it. */
 const wilson = (k, n) => { if (!n) return [0, 1]; const z = 1.96, p = k / n, d = 1 + z * z / n, m = (p + z * z / 2 / n) / d, h = z / d * Math.sqrt(p * (1 - p) / n + z * z / 4 / n / n); return [Math.max(0, m - h), Math.min(1, m + h)]; };
 const rate = (k, n) => `${n ? pct(k / n) : '-'} (95 %: ${wilson(k, n).map(v => (v * 100).toFixed(0)).join('-')}, ${k} of ${n})`, won = l => rate(l.filter(r => r.won).length, l.length);
-/** What else GD-064 asks for, as a mean difference between the two ways a seed was played. */
-const counts = (a, by) => [['quiet', 'outer gates broken that the wave did not go for'], ['dogs', 'squads brought down by dogs']].map(([k, name]) => {
-  const l = a.filter(r => r.sign && by.get(r.seed)?.sign).map(r => [r.sign[k], by.get(r.seed).sign[k]]), A = mean(l.map(v => v[0])), B = mean(l.map(v => v[1])), n = l.length; if (!n || !(A + B)) return ''; const e = n < 2 ? NaN : tail(n - 1) * Math.sqrt(l.reduce((s, v) => s + (v[1] - v[0] - B + A) ** 2, 0) / (n - 1) / n); return `\n  ${name}: A ${A.toFixed(2)}, B ${B.toFixed(2)} a match${A ? ` (${B >= A ? '+' : ''}${((B / A - 1) * 100).toFixed(0)} %)` : ''}, B - A ${(B - A).toFixed(2)}${n > 1 ? ` (95 %: ${(B - A - e).toFixed(2)} to ${(B - A + e).toFixed(2)})` : ''}`;
+/** What else GD-064 and the trial of Europe's abilities (C-320) ask for, as a mean difference between the two ways a seed was played. */
+const counts = (a, by) => [[r => r.sign?.quiet, 'outer gates broken that the wave did not go for'], [r => r.sign?.dogs, 'squads brought down by dogs'], [r => r.gatesBroken, 'barricades broken'], [r => r.why && r.why.dark / BLOCKS / r.time * 100, 'share of the time a block is dark, in %'], [r => r.deaths, 'units brought down']].map(([of, name]) => {
+  const l = a.filter(r => by.has(r.seed)).map(r => [of(r), of(by.get(r.seed))]).filter(v => v.every(Number.isFinite)), A = mean(l.map(v => v[0])), B = mean(l.map(v => v[1])), n = l.length; if (!n || !(A + B)) return ''; const e = n < 2 ? NaN : tail(n - 1) * Math.sqrt(l.reduce((s, v) => s + (v[1] - v[0] - B + A) ** 2, 0) / (n - 1) / n); return `\n  ${name}: A ${A.toFixed(2)}, B ${B.toFixed(2)} a match${A ? ` (${B >= A ? '+' : ''}${((B / A - 1) * 100).toFixed(0)} %)` : ''}, B - A ${(B - A).toFixed(2)}${n > 1 ? ` (95 %: ${(B - A - e).toFixed(2)} to ${(B - A + e).toFixed(2)})` : ''}`;
 }).join('');
 /** The same seeds under two sets of rules. The interval of the difference is Agresti and Min's for pairs: half a match more in each of the four boxes. */
 function pairs(a, b, names) {
@@ -214,12 +256,31 @@ function workRows(runs) {
     `no room left, share of the time: all vehicles (${K.FLEET}) ${pct(F.fleet / time)}, ${cars.map(k => `${k} (${K.CAPS[k]}) ${pct((F[k] ?? 0) / time)}`).join(', ')}; calls refused a match: ${Object.entries(no).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${f1(v / N)}`).join(', ') || 'none'}`,
     ...Object.keys(K.SUPPORT.kinds).filter(k => S[k]).map(k => `  ${k}, bodies a call by wave: ${['up to 6', '7-8', 'boss'].map((w, i) => { const c = S[k][i]; return `${w}: ${c.n ? `${(c.dead / c.n).toFixed(0)} (${c.n} calls, ${(c.there / c.n).toFixed(0)} stood there when it was called, gate down ${pct(c.down / c.n)})` : '-'}`; }).join('; ')}`)];
 }
+/** Where it is lost, and what the three federations make of it. */
+const FOE = { walker: 'walkers', runner: 'runners', brute: 'brutes', charger: 'chargers', spitter: 'spitters', dog: 'dogs', boss: 'boss', siege: 'siege beast', crowd: 'crowd at its foot', limit: 'time limit' };
+function whyRows(runs) {
+  const N = runs.length, lost = runs.filter(r => !r.won), add = (l, f) => { const o = {}; for (const r of l) for (const [k, v] of Object.entries(f(r))) o[k] = (o[k] ?? 0) + v; return o; }, sum = o => Object.values(o).reduce((a, b) => a + b, 0), shares = o => { const all = sum(o); return Object.entries(o).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${FOE[k] ?? k} ${pct(v / all)}`).join(', ') || 'none'; };
+  const two = f => `${shares(add(runs, f))}${lost.length && lost.length < N ? `   lost matches: ${shares(add(lost, f))}` : ''}`, fed = {}, out = []; for (const r of runs) for (const [a, o] of Object.entries(r.why.fed)) { const q = fed[a] ??= {}; for (const k in o) q[k] = (q[k] ?? 0) + o[k]; }
+  out.push(`barricades broken, ${f1(sum(add(runs, r => r.why.last)) / N)} a match: last blow   ${two(r => r.why.last)}`, `  who had done most to them     ${two(r => r.why.most)}`, `  strength taken, all of them   ${two(r => r.why.gate)}`, `  the lighthouse was hurt by    ${two(r => r.why.tower)}`);
+  const life = {}; for (const r of runs) for (const [k, o] of Object.entries(r.why.life)) { const q = life[k] ??= { n: 0, secs: 0, left: 0 }; for (const v in q) q[v] += o[v]; } out.push(`big ones, seconds they live     ${Object.entries(life).map(([k, o]) => `${FOE[k]} ${(o.secs / o.n).toFixed(0)} (${f1(o.n / N)} a match, ${pct(o.left / o.n)} outlived it)`).join(', ') || 'none'}`);
+  const F = Object.entries(fed), all = k => F.reduce((n, [, o]) => n + o[k], 0), rate = F.map(([, o]) => o.merit / o.secs * 60); out.push(`out of ammunition               ${pct(all('dry') / all('up'))} of the time units are up, under a tenth ${pct(all('low') / all('up'))}`);
+  out.push(`by federation                   ${F.map(([a, o], i) => `${a}: merit a minute ${f1(rate[i])}, score ${f1(o.score / o.secs * 60)}, empty ${pct(o.dry / o.up)}, under a tenth ${pct(o.low / o.up)}, calls a seat ${(o.calls / o.seats).toFixed(2)}`).join('; ')}${F.length > 1 ? `   merit: most over least +${((Math.max(...rate) / Math.min(...rate) - 1) * 100).toFixed(0)} %` : ''}`);
+  const calls = Object.fromEntries([...Object.keys(K.MERIT.price), ...Object.keys(K.SUPPORT.kinds)].map(k => [k, runs.reduce((n, r) => n + (k in K.MERIT.price ? r.seat.calls[k] : r.seat.out[k]), 0)])), cars = sum(Object.fromEntries(Object.keys(K.MERIT.price).map(k => [k, calls[k]]))); out.push(`share of all units called in    ${Object.keys(K.MERIT.price).map(k => `${k} ${pct(calls[k] / (cars || 1))}`).join(', ')}   (${f1(cars / N)} a match; besides ${Object.keys(K.SUPPORT.kinds).map(k => `${k} ${f1(calls[k] / N)}`).join(', ')})`);
+  const used = add(runs, r => r.why.skill), sides = [...new Set(Object.keys(used).map(k => k.split(' ')[1]))].sort(); out.push(`abilities used a match          ${KINDS.map(k => { const per = sides.map(a => used[`${k} ${a}`] ?? 0), up = runs.reduce((n, r) => n + r.use.up[k], 0) * K.DT / 60; return `${k} ${f1(sum(per) / N)} (${up ? (sum(per) / up).toFixed(2) : '-'} a minute; ${sides.map((a, i) => `${a} ${f1(per[i] / N)}`).join(' ')}; in ${pct(runs.filter(r => sides.some(a => r.why.skill[`${k} ${a}`])).length / N)} of matches)`; }).join(', ')}`);
+  out.push(...goodRows(runs)); return out;
+}
+/** What each ability is good for: uses a match, how many of them did nobody any good, and what one use brings. Numbers of the log that are 0 in every use are left out. */
+const GOOD = { kills: 'bodies', foeDmg: 'elite damage', elites: 'elites killed', repair: 'barricade strength mended', lamp: 'of a lamp', lit: 'lamps lit', heal: 'health given to others', slowed: 'bodies slowed', slowTime: 'body-seconds slow', slowFoes: 'elites slowed', more: 'bodies beyond the main gun', moreFoe: 'elite damage beyond the main gun' };
+function goodRows(runs) {
+  const l = runs.filter(r => r.why.good), T = {}; for (const r of l) for (const [k, o] of Object.entries(r.why.good)) { const q = T[k] ??= { in: 0 }; q.in++; for (const f in o) q[f] = (q[f] ?? 0) + o[f]; } const head = 'what abilities are good for      '; if (!Object.keys(T).length) return [head + 'no data (nothing in these rules keeps a log: src/sim/skill-log.js)'];
+  return [head + 'uses a match, matches with it, wanted, to no use, what one use brings', ...Object.entries(T).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, o]) => { const old = k.endsWith(' old'); return `  ${k.padEnd(22)}${f1(o.uses / l.length).padStart(7)} ${pct(o.in / l.length).padStart(5)} ${(old ? '-' : pct(o.needed / o.uses)).padStart(5)} ${(old ? '-' : pct(o.idle / o.uses)).padStart(5)}  ${old ? 'no data (an old one, only its use is counted)' : Object.keys(o).filter(f => !['in', 'uses', 'needed', 'idle'].includes(f) && o[f] > 0).map(f => { const v = o[f] / o.uses; return `${GOOD[f] ?? f} ${v.toFixed(v < 10 ? 2 : 0)}`; }).join(', ') || 'nothing'}`; })];
+}
 /** One line per run of the script, for trying many values. */
 function brief(runs) {
   const sh = (f, l = runs) => pct(l.filter(f).length / (l.length || 1)), a = (k, l = runs) => mean(l.map(r => r[k])), w = runs.filter(r => r.won), lo = runs.filter(r => !r.won), p = runs.filter(r => r.bossInPlaza), t = (k, i) => [...Array(8).keys()].map(q => f1(mean(runs.map(r => r[k][q]?.[i]).filter(v => v !== undefined)))).join(' ');
   const u = usage(runs);
   console.log(`win ${won(runs)} | break ${sh(r => r.early)} n${f1(a('early'))} rebuilt ${f1(a('gatesRebuilt'))} fell ${sh(r => r.fell)} | lost ${f1(a("zonesLost"))} relit ${f1(a("zonesLit"))} (lull ${f1(a("relitLull"))}) | lit at dawn ${pct(1 - a('darkEnd', w) / BLOCKS)} dark when lost ${pct(a('darkEnd', lo) / BLOCKS)} | plaza ${sh(r => r.bossInPlaza)} survives ${sh(r => r.won, p)} bossHp ${pct(mean(p.map(r => r.entry.hp)))} tower ${pct(mean(p.map(r => r.entry.tower)))} limit ${sh(r => r.bossT >= MATCH.bossMax)} early loss ${sh(r => r.bossGate < 0)}\n   ${seats(runs).join(' | ')}\n   peak ${a('peak').toFixed(0)} | kills ${(a('killed') / 1000).toFixed(1)}k | ${f1(a('time') / 60)} min boss ${a('bossT').toFixed(0)} s\n   dark ${t('ends', 0)} -> ${t('lulls', 0)}   open ${t('ends', 1)} -> ${t('lulls', 1)}
-   trips ${u('trips', f1)} | dry ${u('dry')} | beyond 100 m ${u('far')} | depots ${f1(a('depotLost'))}/${f1(a('depotBack'))}`); for (const l of [...lineup(runs), ...extras(runs)]) console.log('   ' + l);
+   trips ${u('trips', f1)} | dry ${u('dry')} | beyond 100 m ${u('far')} | depots ${f1(a('depotLost'))}/${f1(a('depotBack'))}`); for (const l of [...lineup(runs), ...whyRows(runs), ...extras(runs)]) console.log('   ' + l);
 }
 /** Lines of defence: when they give way and when they are won back. */
 function lineup(runs) {
@@ -257,7 +318,7 @@ function report(name, runs) {
   console.log(`boss walks into the plaza       ${share(r => r.bossInPlaza)}   (boss phase reached ${share(r => r.bossGate >= 0)}, mean length ${f1(mean(boss.map(r => r.bossT)))} s; killed on the way in ${share(r => r.won && !r.bossInPlaza)})`);
   console.log(`  lighthouse survives that      ${share(r => r.won, inP)}   (on entry: boss hp ${pct(mean(inP.map(r => r.entry.hp)))}, lighthouse ${pct(mean(inP.map(r => r.entry.tower)))}, ${f1(mean(inP.map(r => r.entry.t)))} s in; at boss call lighthouse ${pct(mean(boss.map(r => r.bossAt)))})`);
   console.log(`  decided by the time limit     ${share(r => r.bossT >= MATCH.bossMax)}`);
-  for (const l of [...lineup(runs), ...seats(runs), ...callRows(runs), ...workRows(runs), ...extras(runs)]) console.log(l);
+  for (const l of [...lineup(runs), ...seats(runs), ...whyRows(runs), ...callRows(runs), ...workRows(runs), ...extras(runs)]) console.log(l);
   const u = usage(runs), tot = k => runs.reduce((n, r) => n + r.use[k], 0);
   console.log(`                                ${KINDS.join(' ')}`);
   console.log(`resupplies per unit             ${u('trips', f1)}   (waiting for a bay: ${pct(tot('wait') / (tot('wait') + tot('served')))} of the time at depots)`);
@@ -271,7 +332,7 @@ function report(name, runs) {
 }
 /** What the rules are at this moment: everything src/sim and src/shared bring in, without comments and blanks, so that a remark added there does not end a long run. */
 async function fingerprint() {
-  const { build } = await import('esbuild'), o = await build({ stdin: { contents: "export * from './src/sim/index.js'; export * from './src/shared/constants.js';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'neutral', minifyWhitespace: true, legalComments: 'none', logLevel: 'silent' });
+  const { build } = await import('esbuild'), o = await build({ stdin: { contents: "export * from './src/sim/index.js'; export * from './src/shared/constants.js';" + (SIDES.some(o => o.flags.has('hard')) ? " export * from './src/shared/hard.js';" : ''), resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'neutral', minifyWhitespace: true, legalComments: 'none', logLevel: 'silent' });
   return createHash('sha256').update(o.outputFiles[0].text).digest('hex').slice(0, 16);
 }
 /** A file of --append: a first line about the rules, then one line a match, written the moment it ends. A last line cut short by a crash is dropped; anything else that cannot be read is an error. */

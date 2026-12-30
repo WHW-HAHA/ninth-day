@@ -156,7 +156,8 @@ const A = ['anvil', 'wick', 'owl'], B = ['wick', 'wick', 'rain'];
 export const KIT = [A, A, A, A, A, A, B, B, B, B];                      // by gate, the heavy unit a computer player in that seat saves up for; the wicks among them take what is free
 
 export const RUN = { last: 5, refill: 12, again: 0.3, turn: 0.65, holster: 0.4 };        // sprint: seconds a full bar lasts, seconds to refill it, share needed after running dry, turning factor, seconds before the guns are up again
-export const SUPPLY = { speed: 1, time: 6, bays: 3, mend: 0.03, leave: 12, again: 0.5 };       // a depot serves whoever stands still: empty to full in `time`, three at once, hull share per second;
+export const SUPPLY = { speed: 1, time: 6, bays: 3, mend: 0.03, leave: 12, again: 0.5, rack: { rise: 0.7, sink: 1.4, stay: 1.5, edge: 1, clear: 1.2 } };       // a depot serves whoever stands still: empty to full in `time`, three at once, hull share per second;
+// rack: a depot on the ground is shut until one of ours comes into its circle, and serves from the moment its rack is up (C-312). Seconds to rise, to sink, and it stays so long after the last one has gone `edge` metres beyond the circle; clear: the longest it waits for somebody on its lid before it serves all the same
 // a unit that has been filled up is served again only after leaving or after spending half: standing on the crates is not endless ammunition
 
 /* upgrade picks: UPGRADES[kind][pick][choice]; the numbers multiply the stat of the same name */

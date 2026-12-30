@@ -83,8 +83,8 @@ export class Room {
     this.#wake();
   }
   /* The computer plays a seat that is still somebody's: he dropped out for a moment, or he is there and does nothing. Name, equipment, unit and merit stay his. */
-  #mark(seat, slot) { const p = this.sim.state.players[slot]; if (seat.name) p.name = seat.name; p.arsenal = seat.arsenal; }
-  #lend(seat, slot) { if (seat.away) return; const p = this.sim.state.players[slot]; seat.away = true; this.sim.leave(slot); this.#mark(seat, slot); seat.purse = p.merit; p.merit = 0; }       // his merit is put aside: the computer spends only what it earns meanwhile
+  #mark(seat, slot) { this.sim.leave(slot, seat); if (seat.name) this.sim.state.players[slot].name = seat.name; }       // never p.arsenal by hand: what is on board has to be converted with it (coat in sim.js, C-326)
+  #lend(seat, slot) { if (seat.away) return; const p = this.sim.state.players[slot]; seat.away = true; this.#mark(seat, slot); seat.purse = p.merit; p.merit = 0; }       // his merit is put aside: the computer spends only what it earns meanwhile
   #back(seat, slot) { if (!seat.away) return; seat.away = false; this.sim.join(slot, seat); this.#pay(seat, slot); }
   #pay(seat, slot) { this.sim.state.players[slot].merit += seat.purse; seat.purse = 0; }
   #free(slot) { const s = this.seats[slot]; this.seats[slot] = null; this.#pay(s, slot); this.sim.leave(slot); }

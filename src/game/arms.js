@@ -5,10 +5,13 @@ import { strikePlan } from '../shared/strike.js';
 import { Vector3 } from 'three';
 import { layout as L } from '../shared/layout.js';
 import { UNITS, FOES, BULLET, AUTO } from '../shared/constants.js';
+import { unitOf } from '../shared/federations.js';
 import { DAY } from './day.js';
 import { groundY, roofAt } from './world.js';
 import { FLASH, SMOKE, SPARK, HEAD, DUST, SHOCK, JET, BALL, WAVE, ROCKET, MISSILE, DART, BAZOOKA } from './fx.js';
 import { CHUNK, PUFF } from './unit-fx.js';
+import { createSkillFx } from './fx-skills.js';
+import { STANCE } from '../sim/brace.js';
 
 const P3 = new Vector3(), TAU = Math.PI * 2, { sin, cos, max, min, hypot, random, sqrt, floor } = Math, rnd = n => (random() - 0.5) * n, V = { x: 0, y: 0, z: 0, set(x, y, z) { V.x = x; V.y = y; V.z = z; return V; } };
 // LINE: ours is amber, a team mate's is bone, as bright as his cyan was (ART-024). ACID flies and glows; BILE is what is left of it on the ground, and hurts nobody any more (GD-041).
@@ -37,7 +40,7 @@ export function createArms({ fx, ufx, units, foes, anim, muzzle, low }) {
 
   /** Bullets stop at the first living body, the way sight() in src/sim/weapons.js counts it: a cell with somebody in it, or an elite on the line. Only the tank's shell goes through people.
    *  E: where the round ends, how far that is, and into what: 'body', 'wall', or '' for the ground at the end of its range. deep: pellets may get this much further into the crowd. */
-  const E = { x: 0, y: 0, z: 0, d: 0, into: '' }, HEART = { brute: 3, spitter: 2.1, boss: 8, dog: 0.5, charger: 1.3, siege: 3.6 }, ends = []; let field = null, calls = null;
+  const E = { x: 0, y: 0, z: 0, d: 0, into: '' }, HEART = { brute: 3, spitter: 2.1, boss: 8, dog: 0.5, charger: 1.3, siege: 3.6 }, ends = []; let field = null, calls = null, now_ = null;
   function flight(x, z, dx, dz, far, deep = 0) {
     let d = 2, into = ''; for (; d < far; d++) { const c = L.cellOf(x + dx * d, z + dz * d); if (c < 0 || L.grid.solid[c]) { into = 'wall'; d--; break; } if (field && field.walkers[c] + field.runners[c] > BULLET.blocks) { into = 'body'; break; } } d = min(d, far); let y = into ? 1.35 : 0.2;
     if (into === 'body') d += 0.9 - random() * 1.2 + deep * random(); for (const f of living()) { const fx = f.x - x, fz = f.z - z, a = fx * dx + fz * dz, r = FOES[f.type].r; if (a > 2 && a - r * 0.7 < d && Math.abs(fx * dz - fz * dx) < r) { d = a - r * 0.7; y = HEART[f.type]; into = 'body'; } }
@@ -81,15 +84,18 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   }
 
   /* ---------- the tank ---------- */
+  /** The muzzle of a big gun: a tongue of fire, and the pressure pushing rain and dust away from under the barrel. w: how large. */
+  function roar(u, mx, my, mz, dx, dz, k, w = 1) {
+    fx.put(FLASH, mx + dx * 1.6, my, mz + dz * 1.6, 0, 0, 0, 0.08, 3.4 * w, 4.6 * w, 4.2, 2.8, 1.3); const g = u.y + 0.3, n = fx.some(6) + 2; for (let i = 0; i < n; i++) { const q = i / n, v = 42 * w * (1 - q * 0.75); fx.put(BALL, mx + dx * q, my, mz + dz * q, dx * v + rnd(5), rnd(4) + 1, dz * v + rnd(5), 0.55 + random() * 0.4, 0.5 * w, (1.6 + q * 0.7) * w, 0.2, DAY ? 0.3 : 0.14, 1, 1.5, 6.5); }
+    for (const s of [-1, 1]) for (let i = 0; i < fx.some(2); i++) fx.put(BALL, mx, my, mz, dz * s * (9 + i * 8) + dx * 5, 0.5, -dx * s * (9 + i * 8) + dz * 5, 0.4, 0.4, 1.2, 0.25, 0.14, 0.9, 0, 6);
+    fx.put(SHOCK, mx + dx, g, mz + dz, 0, 0, 0, 0.5, 1, 9 * w, DR, DG, DB); for (let i = 0, c = fx.some(9); i < c; i++) { const a = i / c * TAU; fx.put(DUST, mx + cos(a) * 1.5, g + 0.4, mz + sin(a) * 1.5, cos(a) * 14 + dx * 5, 0.5, sin(a) * 14 + dz * 5, 0.9 + random() * 0.5, 0.9, 3.4, DR, DG, DB, 0, 3.2); }
+    fx.light(mx + dx * 3, my + 1.5, mz + dz * 3, 34 * w, 1500 * (0.5 + k * 0.5), 1, 0.66, 0.3, 0.14);
+  }
   function cannon(e, u) {
     const d = u.model.userData, k = BRIGHT[u.team]; u.side ^= 1; u.fire[u.side] = t; const m = muzzle(u, d.muzzles?.[u.side]), mx = m.x, my = m.y, mz = m.z, D = max(1, hypot(e.tx - mx, e.tz - mz)), dx = (e.tx - mx) / D, dz = (e.tz - mz) / D; anim.shove(u, 0.75);
     fx.tracer(mx, my, mz, e.tx, 0.9, e.tz, SHELL, 0.2, 4.2 * k, 2.9 * k, 1.5 * k, 0, 25); if (e.from < D) fx.tracer(mx + dx * e.from, 0.5, mz + dz * e.from, e.tx, 0.5, e.tz, SHELL, 1.1, 0.5 * k, 0.17 * k, 0.03 * k, e.from / SHELL, 25, 0.5); fx.tracer(mx, my, mz, e.tx, 0.9, e.tz, SHELL, 0.13, 0.62 * k, 0.36 * k, 0.17 * k, 0, 25, 0.34);
-    if (fx.whole()) { fx.put(FLASH, mx, my, mz, 0, 0, 0, 0.12, 7, 9, 3, 1.9, 0.8); return; }
-    // the muzzle: a tongue of fire, and the pressure pushing rain and dust away from under the barrel
-    fx.put(FLASH, mx + dx * 1.6, my, mz + dz * 1.6, 0, 0, 0, 0.08, 3.4, 4.6, 4.2, 2.8, 1.3); const g = u.y + 0.3, n = fx.some(6) + 2; for (let i = 0; i < n; i++) { const q = i / n, v = 42 * (1 - q * 0.75); fx.put(BALL, mx + dx * q, my, mz + dz * q, dx * v + rnd(5), rnd(4) + 1, dz * v + rnd(5), 0.55 + random() * 0.4, 0.5, 1.6 + q * 0.7, 0.2, DAY ? 0.3 : 0.14, 1, 1.5, 6.5); }
-    for (const s of [-1, 1]) for (let i = 0; i < fx.some(2); i++) fx.put(BALL, mx, my, mz, dz * s * (9 + i * 8) + dx * 5, 0.5, -dx * s * (9 + i * 8) + dz * 5, 0.4, 0.4, 1.2, 0.25, 0.14, 0.9, 0, 6);
-    fx.put(SHOCK, mx + dx, g, mz + dz, 0, 0, 0, 0.5, 1, 9, DR, DG, DB); for (let i = 0, c = fx.some(9); i < c; i++) { const a = i / c * TAU; fx.put(DUST, mx + cos(a) * 1.5, g + 0.4, mz + sin(a) * 1.5, cos(a) * 14 + dx * 5, 0.5, sin(a) * 14 + dz * 5, 0.9 + random() * 0.5, 0.9, 3.4, DR, DG, DB, 0, 3.2); }
-    fx.light(mx + dx * 3, my + 1.5, mz + dz * 3, 34, 1500 * (0.5 + k * 0.5), 1, 0.66, 0.3, 0.14);
+    if (u.stance === STANCE.act) skills.quick(e, u, mx, my, mz, dx, dz); if (fx.whole()) { fx.put(FLASH, mx, my, mz, 0, 0, 0, 0.12, 7, 9, 3, 1.9, 0.8); return; }
+    roar(u, mx, my, mz, dx, dz, k);
     // The corridor (GDD C.10: a passing shell knocks people down the way it flies, it lifts nobody; horde.js sees to that). From the first body to the end everyone on the line is thrown aside, one after the other
     const off = hypot(mx - u.x, mz - u.z), from = max(2, e.from - off), steps = Math.ceil((D - from) / 5), q = low() ? 0.5 : 1;
     for (let i = 0; i <= steps; i++) { const s = min(D, from + i * 5), x = mx + dx * s, z = mz + dz * s, dl = s / SHELL + i * 0.006; if (!seen(x, z)) continue; 
@@ -99,7 +105,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
         fx.put(SPARK, x, 0.7, z, dx * 22 + rnd(8), 3 + random() * 5, dz * 22 + rnd(8), 0.45, 0.05, 0.05, 3, 1.5, 0.4, -16, 1); }); }
   }
   function canister(e, u) {
-    const d = u.model.userData, k = 0.5 + BRIGHT[u.team] * 0.5, m = muzzle(u, d.muzzles?.[0]), x = m.x, y = m.y, z = m.z, A = UNITS.anvil.ability, dx = sin(u.aim), dz = cos(u.aim); u.fire[0] = u.fire[1] = t; anim.shove(u, 1.35);
+    const d = u.model.userData, k = 0.5 + BRIGHT[u.team] * 0.5, m = muzzle(u, d.muzzles?.[0]), x = m.x, y = m.y, z = m.z, A = unitOf('anvil', u.sys).ability, dx = sin(u.aim), dz = cos(u.aim); u.fire[0] = u.fire[1] = t; anim.shove(u, 1.35);
     const n = low() ? 12 : 22, own = false; for (let i = 0; i < n; i++) { const a = u.aim + ((i + random()) / n * 2 - 1) * A.half, o = flight(x, z, sin(a), cos(a), A.range * (0.75 + random() * 0.25), 5), ex = o.x, ez = o.z, r = o.d; fx.tracer(x, y, z, ex, o.y, ez, 270 + random() * 90, 0.07, 3.4 * k, 2 * k, 0.75 * k, 0, 7); if (i % 2) impact(o, x, z, 1.3, r / 300, own); }
     fx.put(FLASH, x + dx * 2, y, z + dz * 2, 0, 0, 0, 0.1, 5, 7, 4.4, 2.9, 1.3); for (let i = 0, c = fx.some(12) + 3; i < c; i++) { const a = u.aim + rnd(A.half * 2.6), v = 20 + random() * 42; fx.put(BALL, x, y, z, sin(a) * v, rnd(3), cos(a) * v, 0.6 + random() * 0.4, 0.7, 2.6, 0.22, 0.16, 1, 0, 5); }
     fx.put(SHOCK, x, u.y + 0.3, z, 0, 0, 0, 0.55, 1, 12, DR, DG, DB); fx.light(x + dx * 5, y + 2, z + dz * 5, 44, 2600, 1, 0.64, 0.28, 0.17);
@@ -126,31 +132,33 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   /** The missile: slower than the squad's rocket and brighter behind, so that one sees where it goes. The rules keep it on whom it was sent after. */
   function missile(e, u) {
     const d = u.model.userData, m = muzzle(u, d.tube), x = m.x, y = m.y, z = m.z, D = max(1, hypot(e.tx - x, e.tz - z)), ft = max(0.08, e.ft ?? D / UNITS.herd.ability.velocity), end = 1.6 + (roofAt(e.tx, e.tz) ? 0 : groundY(e.tx, e.tz)), vx = (e.tx - x) / ft, vy = (end - y) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], dx = (e.tx - x) / D, dz = (e.tz - z) / D; anim.shove(u, 0.3);
-    landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'missile' }); if (u.team !== 'other') fx.guides.ring(e.tx, e.tz, UNITS.herd.ability.r, 0.12, LINE[u.team], { life: ft + 0.05, k: 0.8, from: UNITS.herd.ability.r * 1.6, over: u.team === 'me' });
+    landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'missile' }); if (u.team !== 'other') fx.guides.ring(e.tx, e.tz, unitOf('herd', u.sys).ability.r, 0.12, LINE[u.team], { life: ft + 0.05, k: 0.8, from: unitOf('herd', u.sys).ability.r * 1.6, over: u.team === 'me' });
     fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.16, 1.9, low() ? 3 : max(4, Math.ceil(D / 10)), -0.42); fx.put(MISSILE, x, y, z, vx, vy, vz, ft, 2.8, 0.50, ...BAND[u.team], 0); if (!seen(x, z) || fx.whole()) return;
     fx.put(FLASH, x, y, z, 0, 0, 0, 0.08, 1.2, 1.9, 2.8 * k, 1.7 * k, 0.6 * k); fx.light(x - dx * 2, y + 1, z - dz * 2, 18, 190 * (0.4 + 0.6 * k), 1, 0.62, 0.28, 0.14); for (let i = 0; i < fx.some(2) + 1; i++) fx.put(BALL, x - dx * 1.6, y, z - dz * 1.6, -dx * (12 + random() * 8), 0.3, -dz * (12 + random() * 8), 0.45, 0.35, 1.3, 0.15, DAY ? 0.4 : 0.24, 0.9, 0, 5);
     for (let i = 0, c = fx.some(6) + 2; i < c; i++) { const q = rnd(0.7), v = 6 + random() * 9; fx.put(DUST, x - dx * 1.8, y - 0.2, z - dz * 1.8, (-dx * cos(q) - dz * sin(q)) * v, random() * 0.8, (-dz * cos(q) + dx * sin(q)) * v, 1.2 + random() * 0.7, 0.5, 2.1, ...GAS, 0, 3.2); }
   }
 
   /* ---------- the rocket truck ---------- */
-  function rocket(e, u) {
-    if (u.kind !== 'rain') return; const d = u.model.userData; d.load(); const m = muzzle(u, d.muzzle), x = m.x, y = m.y, z = m.z, ft = max(0.5, e.ft), D = hypot(e.tx - x, e.tz - z), H = max(y + 8, 30 + 0.12 * D), a = sqrt(H - y), b = sqrt(H - 0.3), g = -2 * ((a + b) / ft) ** 2, vy = sqrt(-2 * g) * a, vx = (e.tx - x) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], own = u.team === 'me', r = UNITS.rain.main.r * (u.up_r ?? 1);
-    const vis = seen(x, z, 1.5) || seen(e.tx, e.tz, 1.5); landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'rocket', dir: Math.atan2(e.tx - x, e.tz - z) });
-    if (vis || own) { const c = LINE[u.team], o = { life: ft + 0.05, over: own }; if (!(t - u.rig.salvoT < 1.6)) fx.guides.ring(e.tx, e.tz, r, 0.09, c, { ...o, k: own ? 0.42 : u.team === 'mate' ? 0.5 : 0.3 }); if (u.team !== 'other') fx.guides.ring(e.tx, e.tz, r * 0.12, 0.13, c, { ...o, k: 0.95, from: r }); }          // the inner ring closes on the point of impact and is there when the rocket is
-    if (!vis) return; const w = 0.17 + k * 0.05, n = own ? fx.limit.seg : max(3, Math.round(fx.limit.seg * 0.75)); fx.trail(x, y, z, vx, vy, vz, g, ft, w, 2.2, n, -(0.42 + k * 0.16)); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, 5.0, 0.92, ...BAND[u.team], g);
-    if (!seen(x, z)) return; const dx = sin(u.aim), dz = cos(u.aim); fx.light(m.x, m.y + 1, m.z, 26, 560, 1, 0.62, 0.26, 0.2); if (!u.shown || fx.whole()) return; const br = muzzle(u, d.breech), X = br.x, Y = br.y, Z = br.z; anim.rocketOff(u, X, Y, Z, 0.75);
+  /** o: another rocket than the plain one (fx-skills.js). w: its name; ft, end: when and how high it is over, if it opens in the air; rise, slope: how high it goes; len, thick, wide: body and trail; off: kick of the launch; ring: the plain circles on the ground. */
+  function rocket(e, u, o = PLAIN_) {
+    if (u.kind !== 'rain') return; const { w: name = 'rocket', end = 0.3, rise = 30, slope = 0.12, len = 5, thick = 0.92, wide = 1, off = 0.75, ring = true } = o; const d = u.model.userData; d.load(); const m = muzzle(u, d.muzzle), x = m.x, y = m.y, z = m.z, ft = o.ft ?? max(0.5, e.ft), D = hypot(e.tx - x, e.tz - z), H = max(y + 8, end + 4, rise + slope * D), a = sqrt(H - y), b = sqrt(H - end), g = -2 * ((a + b) / ft) ** 2, vy = sqrt(-2 * g) * a, vx = (e.tx - x) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], own = u.team === 'me', r = unitOf('rain', u.sys).main.r * (u.up_r ?? 1);
+    const vis = seen(x, z, 1.5) || seen(e.tx, e.tz, 1.5); landings.push({ t: t + max(ft, e.ft), x: e.tx, z: e.tz, team: u.team, w: name, dir: Math.atan2(e.tx - x, e.tz - z) });
+    if (ring && (vis || own)) { const c = LINE[u.team], o = { life: ft + 0.05, over: own }; if (!(t - u.rig.salvoT < 1.6)) fx.guides.ring(e.tx, e.tz, r, 0.09, c, { ...o, k: own ? 0.42 : u.team === 'mate' ? 0.5 : 0.3 }); if (u.team !== 'other') fx.guides.ring(e.tx, e.tz, r * 0.12, 0.13, c, { ...o, k: 0.95, from: r }); }          // the inner ring closes on the point of impact and is there when the rocket is
+    if (!vis) return; const w = 0.17 + k * 0.05, n = own ? fx.limit.seg : max(3, Math.round(fx.limit.seg * 0.75)); fx.trail(x, y, z, vx, vy, vz, g, ft, w * wide, 2.2 + 0.5 * (wide - 1), n, -(0.42 + k * 0.16)); fx.put(ROCKET, x, y, z, vx, vy, vz, ft, len, thick, ...BAND[u.team], g);
+    if (!seen(x, z)) return; const dx = sin(u.aim), dz = cos(u.aim); fx.light(m.x, m.y + 1, m.z, 26, 560, 1, 0.62, 0.26, 0.2); if (!u.shown || fx.whole()) return; const br = muzzle(u, d.breech), X = br.x, Y = br.y, Z = br.z; anim.rocketOff(u, X, Y, Z, off);
     for (let i = 0, c = fx.some(3) + 1; i < c; i++) { const v = 13 + random() * 9; fx.put(BALL, X - dx * 0.5, Y - 0.3, Z - dz * 0.5, -dx * v + rnd(3), -2.5, -dz * v + rnd(3), 0.7 + random() * 0.5, 0.4, 1.5 + random() * 0.6, 0.14, DAY ? 0.5 : 0.3, 0.9, 1, 3); }
     for (let i = 0, c = fx.some(4); i < c; i++) { const q = rnd(2.2), v = 8 + random() * 7, sx = -dx * cos(q) - dz * sin(q), sz = -dz * cos(q) + dx * sin(q); fx.put(SMOKE, X - dx * 2.4, u.y + 0.6, Z - dz * 2.4, sx * v, 0.8, sz * v, 1.8 + random() * 0.8, 0.8, 3.1, 0.28, 0.12, 0.04, 0, 2.2, 0.04); }
   }
   /** The whole pod at once: one wide ring round everything that is coming. */
-  function salvo(e) { const u = units[e.slot]; if (!u?.model || !seen(e.tx, e.tz, 1.5) && u.team !== 'me') return; u.rig.salvoT = t; const own = u.team === 'me'; fx.guides.ring(e.tx, e.tz, e.r, 0.24, LINE[u.team], { life: e.ft + e.n * 0.1, k: 0.9, from: e.r * 1.12, over: own }); }
+  const PLAIN_ = {};
+  function salvo(e) { const u = units[e.slot]; if (u?.model && u.sys === 'ru' && u.stance === STANCE.act) { u.rig.salvoT = t; return; }       /* a barrage shows the ground of each of its rockets instead */ if (!u?.model || !seen(e.tx, e.tz, 1.5) && u.team !== 'me') return; u.rig.salvoT = t; const own = u.team === 'me'; fx.guides.ring(e.tx, e.tz, e.r, 0.24, LINE[u.team], { life: e.ft + e.n * 0.1, k: 0.9, from: e.r * 1.12, over: own }); }
 
   /* ---------- the squad ---------- */
   const count = n => { let c = 0; for (; n; n &= n - 1) c++; return c; };
   /** Rapid weapons are drawn and heard round by round. The rules send one event per period (up to three points where rounds stopped); every man fires his `use` rounds of it spread over that period, on a beat of his own
    *  that runs on from event to event: no pile-up, no gap. The first event of a burst starts at once. S.gap: seconds between two rounds of one man; S.off: the unevenness of his hand. */
   function take(u) {
-    const W = u.volley, M = UNITS.wick.main, N = u.rig.men.length, S = u.squad ??= { t: -9, period: M.period, beat: 0, n: [], off: [], shots: [], owed: 0, first: 0 }, since = t - S.t, slow = M.period / AUTO.pace;
+    const W = u.volley, M = unitOf('wick', u.sys).main, N = u.rig.men.length, S = u.squad ??= { t: -9, period: M.period, beat: 0, n: [], off: [], shots: [], owed: 0, first: 0 }, since = t - S.t, slow = M.period / AUTO.pace;
     if (since > slow + 0.25) { S.period = u.aimed === false ? slow : M.period; S.beat = 0; S.first = (S.first + 1) % N; for (let i = 0; i < N; i++) { S.n[i] = 0; S.off[i] = 0; } } else if (since > 0.2) S.period += (min(slow, since) - S.period) * 0.6;
     S.gap = S.period / (W[0].w === 'pistol' ? 1 : M.use); S.t = t; S.w = W[0].w; u.pistol = S.w === 'pistol' ? t : -9; S.shots = W.map(e => ({ x: e.tx, z: e.tz, a: Math.atan2(e.tx - u.x, e.tz - u.z) })); W.length = 0;
     // somebody close by while the player points elsewhere: the rules send that shot first, and one man keeps to it
@@ -182,7 +190,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   }
   /** The gatling has no single shots: as long as gat > 0 a stream leaves the gunner and swings to and fro: from one point the rules gave (a `shot` every fifth of a second) to the next. */
   function stream(u, dt) {
-    const A = UNITS.wick.ability; anim.gunner(u, V); const x = V.x, y = V.y, z = V.z, own = u.team === 'me', k = BRIGHT[u.team], S = u.jet; if (!S || t - S.t > 0.5) return; const f = min(1, (t - S.t) / A.period), turn = Math.atan2(sin(S.a1 - S.a0), cos(S.a1 - S.a0)), aim = S.a0 + turn * f, rate = FIRED.gatling; gats[u.slot] += dt * rate; if (!seen(x, z, 1.6)) { gats[u.slot] = 0; return; }
+    const A = unitOf('wick', u.sys).ability; anim.gunner(u, V); const x = V.x, y = V.y, z = V.z, own = u.team === 'me', k = BRIGHT[u.team], S = u.jet; if (!S || t - S.t > 0.5) return; const f = min(1, (t - S.t) / A.period), turn = Math.atan2(sin(S.a1 - S.a0), cos(S.a1 - S.a0)), aim = S.a0 + turn * f, rate = FIRED.gatling; gats[u.slot] += dt * rate; if (!seen(x, z, 1.6)) { gats[u.slot] = 0; return; }
     const near = seen(x, z), n = floor(gats[u.slot]); gats[u.slot] -= n; for (let i = 0; i < n; i++) { const a = aim + rnd(0.05), dx = sin(a), dz = cos(a), o = flight(x, z, dx, dz, A.range),      // every round looks for its own first living body
  dl = i / n * dt; bullet(u, 'gatling', x, y, z, o, dl, 0.06, 1.3); if (!o.into && random() < 0.05) fx.marks.pits(o.x - dx * 4, o.z - dz * 4, dx, dz, 8, 0.8); }
     if (!near) return; const dx = sin(aim), dz = cos(aim), fl = 0.65 + 0.35 * random(); fx.hold(x + dx * 2, y + 0.8, z + dz * 2, 17, 210 * fl * (0.5 + 0.5 * k), 1, 0.66, 0.28); if (random() < dt * (own ? 60 : 40)) { const q = t * 47, o = own ? 0.34 : 0.2, big = own ? 1.5 : 1; for (let i = 0; i < (own ? 2 : 1); i++) { const c = cos(q + i * 3.14) * o, s = sin(q + i * 3.14) * o; fx.put(FLASH, x + dx * (0.3 + i * 0.5) + dz * c, y + s, z + dz * (0.3 + i * 0.5) - dx * c, 0, 0, 0, 0.045, 0.45 * fl * big, 0.75 * fl * big, 2.6 * k, 1.6 * k, 0.6 * k); } }      // the flash goes round with the barrels
@@ -191,9 +199,9 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
 
   const GAS = DAY ? [0.62, 0.6, 0.57] : [0.6, 0.6, 0.62];
   /** The squad's rocket (GDD C.26): one straight shot from the shoulder. The gas goes out behind the man, so his back is where the smoke is. */
-  function bazooka(e, u) {
-    if (u.kind !== 'wick') return; anim.tuber(u, V); const x = V.x, y = V.y, z = V.z, end = 1.1 + (roofAt(e.tx, e.tz) ? 0 : groundY(e.tx, e.tz)), D = max(1, hypot(e.tx - x, e.tz - z)), ft = max(0.08, e.ft ?? D / UNITS.wick.ability.rocket.velocity), vx = (e.tx - x) / ft, vy = (end - y) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], dx = (e.tx - x) / D, dz = (e.tz - z) / D; u.rig.boomT = t;
-    landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: 'bazooka' }); fx.trail(x, y, z, vx, vy, vz, 0, ft, 0.1, 1.5, low() ? 2 : max(3, Math.ceil(D / 14)), -0.34); fx.put(BAZOOKA, x, y, z, vx, vy, vz, ft, 1.7, 0.50, ...BAND[u.team], 0);
+  function bazooka(e, u, { w: name = 'bazooka', side = 0, width = 0.1, life = 1.5, k: smoke = -0.34, len = 1.7 } = PLAIN_) {
+    if (u.kind !== 'wick') return; anim.tuber(u, V); const x = V.x + cos(u.aim) * side, y = V.y, z = V.z - sin(u.aim) * side, end = 1.1 + (roofAt(e.tx, e.tz) ? 0 : groundY(e.tx, e.tz)), D = max(1, hypot(e.tx - x, e.tz - z)), ft = max(0.08, e.ft ?? D / UNITS.wick.ability.rocket.velocity), vx = (e.tx - x) / ft, vy = (end - y) / ft, vz = (e.tz - z) / ft, k = BRIGHT[u.team], dx = (e.tx - x) / D, dz = (e.tz - z) / D; u.rig.boomT = t;
+    landings.push({ t: t + ft, x: e.tx, z: e.tz, team: u.team, w: name, dir: Math.atan2(dx, dz) }); fx.trail(x, y, z, vx, vy, vz, 0, ft, width, life, low() ? 2 : max(3, Math.ceil(D / 14)), smoke); fx.put(BAZOOKA, x, y, z, vx, vy, vz, ft, len, 0.50, ...BAND[u.team], 0);
     if (!seen(x, z) || fx.whole()) return; fx.put(FLASH, x, y, z, 0, 0, 0, 0.07, 0.8, 1.3, 2.6 * k, 1.6 * k, 0.6 * k); anim.breech(u, V); const X = V.x, Y = V.y, Z = V.z, g = u.y + 0.35; fx.light(X - dx, Y, Z - dz, 14, 80 * (0.4 + 0.6 * k), 1, 0.62, 0.28, 0.12); fx.put(BALL, X - dx * 0.4, Y, Z - dz * 0.4, -dx * 15, -1, -dz * 15, 0.35, 0.3, 1.1, 0.16, DAY ? 0.4 : 0.22, 0.9, 0, 5);
     for (let i = 0, c = fx.some(8) + 3; i < c; i++) { const q = rnd(0.5), v = 7 + random() * 13, sx = -dx * cos(q) - dz * sin(q), sz = -dz * cos(q) + dx * sin(q); fx.put(DUST, X + sx * 0.4, Y - 0.1, Z + sz * 0.4, sx * v, -1.2 + random() * 1.4, sz * v, 1.2 + random() * 0.8, 0.4, 1.7 + random() * 0.9, ...GAS, 0, 3.4); }      // grey smoke, and the street under it thrown up
     for (let i = 0, c = fx.some(3); i < c; i++) { const q = rnd(1.4), v = 5 + random() * 5; fx.put(DUST, X - dx * 2, g, Z - dz * 2, (-dx * cos(q) - dz * sin(q)) * v, 0.6, (-dz * cos(q) + dx * sin(q)) * v, 1 + random() * 0.5, 0.5, 2, DR, DG, DB, 0, 3); }
@@ -226,7 +234,7 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   }
   /** The falcon's rockets: slim darts without fins and with a short flame, out of the left and the right pod in turn, each straight to its place (shared/strike.js). */
   function strafe(e, u) {
-    const A = UNITS.owl.ability, k = BRIGHT[u.team], d = u.model.userData, own = u.team === 'me', plan = strikePlan(L, e.x ?? u.x, e.z ?? u.z, e.tx, e.tz);
+    const A = unitOf('owl', u.sys).ability, k = BRIGHT[u.team], d = u.model.userData, own = u.team === 'me', plan = strikePlan(L, e.x ?? u.x, e.z ?? u.z, e.tx, e.tz, u.sys);
     if (own || u.team === 'mate') fx.guides.ring(e.tx, e.tz, A.spread + A.r * 0.6, 0.12, LINE[u.team], { life: plan[A.count - 1].at + plan[A.count - 1].ft, k: 0.7, over: own });
     for (const o of plan) { const due = t + o.at + o.ft; landings.push({ t: due, x: o.x, z: o.z, y: o.house ? o.y : 0, team: u.team, w: 'strike' });
       fx.later(o.at, () => { const m = muzzle(u, (o.side < 0 ? d.podL : d.podR) ?? d.muzzle), x = m.x, y = m.y, z = m.z, ft = max(0.08, due - t), vx = (o.x - x) / ft, vy = (o.y - y) / ft, vz = (o.z - z) / ft, s = 1 / hypot(vx, vy, vz), bx = vx * s, by = vy * s, bz = vz * s;
@@ -250,25 +258,27 @@ return along(x, z, Math.atan2(tx - x, tz - z) + rnd(wide * 2) / max(8, hypot(tx 
   /** Whose rocket just came down here: the landing announced nearest to this place and moment. */
   function whose(x, z, w) { let best = -1, bd = 9; landings.forEach((l, i) => { const d = hypot(l.x - x, l.z - z) + Math.abs(l.t - t) * 6; if ((l.w === w || w === 'acid' && l.w === 'slag') && d < bd) { bd = d; best = i; } }); return best < 0 ? null : landings.splice(best, 1)[0]; }
 
+  const skills = createSkillFx({ fx, ufx, anim, units, landings, muzzle, seen, fling, pieces, strike, living, low, roar, rocket, bazooka, LINE, BAND, BRIGHT, HEART, FOES });
   const FIRE = { cannon, canister, mg: coax, chain, missile, rocket, rifle: (e, u) => { (u.volley ??= []).push(e); }, pistol: (e, u) => { (u.volley ??= []).push(e); }, gatling: (e, u) => { const S = u.jet ??= {}, x = e.tx - u.x, z = e.tz - u.z; S.a0 = t - (S.t ?? -9) < 0.5 ? S.a1 : Math.atan2(x, z); S.d0 = t - (S.t ?? -9) < 0.5 ? S.d1 : hypot(x, z); S.a1 = Math.atan2(x, z); S.d1 = hypot(x, z); S.t = t; }, bazooka, drone, gun, strike: strafe };
   const self = {
     clear, whose, LINE, props: null,         // props: lamps and trees near a big hit go over (props.js)
-    begin(now, at, radius, state) { t = now; field = state.field; calls = state.support; for (let i = 0; i < units.length; i++) { units[i].changing = state.players[i].changing ?? 0; units[i].aimed = state.players[i].aimed; } focus = at; R = radius; if (landings.length && landings[0].t < t - 1) landings.shift(); }, salvo,
+    begin(now, at, radius, state) { t = now; field = state.field; calls = state.support; for (let i = 0; i < units.length; i++) { units[i].changing = state.players[i].changing ?? 0; units[i].aimed = state.players[i].aimed; units[i].stance = state.players[i].stance; } skills.begin(now); now_ = state; focus = at; R = radius; if (landings.length && landings[0].t < t - 1) landings.shift(); }, salvo,
     /** One `shot` event. Shots nobody can see still count (landings), but draw nothing. */
     shot(e) {
-      if (e.foe !== undefined) { if (seen(e.x, e.z) || seen(e.tx, e.tz)) hurl(e); return; } const u = units[e.slot], f = FIRE[e.w]; if (!f || !u?.model || u.rig.downT >= 0) return;
-      const vis = seen(e.x ?? u.x, e.z ?? u.z) || seen(e.tx, e.tz) || e.w === 'cannon' && seen((e.x + e.tx) / 2, (e.z + e.tz) / 2); u.shotT = t; if (vis || e.w === 'rocket' || e.w === 'bazooka' || e.w === 'missile' || e.w === 'rifle' || e.w === 'pistol') fx.ranked(rankOf(u.team, u.x, u.z), () => f(e, u));
+      if (e.foe !== undefined) { if (seen(e.x, e.z) || seen(e.tx, e.tz)) hurl(e); return; } const u = units[e.slot], f = FIRE[e.w] ?? (skills.has(e.w) ? skills.shot : null); if (!f || !u?.model || u.rig.downT >= 0) return;
+      const vis = seen(e.x ?? u.x, e.z ?? u.z) || seen(e.tx, e.tz) || e.w === 'cannon' && seen((e.x + e.tx) / 2, (e.z + e.tz) / 2); u.shotT = t; if (vis || skills.has(e.w) || e.w === 'rocket' || e.w === 'bazooka' || e.w === 'missile' || e.w === 'rifle' || e.w === 'pistol') fx.ranked(rankOf(u.team, u.x, u.z), () => f(e, u));
     },
     hit, /** For tools: rounds fired and tracers among them, by weapon. */ tally,
     /** One `blast` event. size: s, m, l. */
     blast(e) {
       const l = whose(e.x, e.z, e.w); if (!seen(e.x, e.z, 1.3)) return; if (e.w === 'acid') { splat(e.x, e.z, e.r, l?.w === 'slag'); return; }
       if (e.w === 'stomp') { fx.ranked(2, () => { fx.put(SHOCK, e.x, 0.3, e.z, 0, 0, 0, 0.7, 2, e.r * 1.5, DR, DG, DB); fx.skirt(e.x, e.z, fx.some(16), 26, 2, 2); fx.jets(e.x, e.z, fx.some(9), 15, 1.1, 0.9); fx.marks.crater(e.x, e.z, 4.2); fling(e.x, e.z, e.r, { power: 1, n: 60 }); pieces(e.x, e.z, low() ? 3 : 10, 12, 0.24); }); return; }
+      if (skills.lands(e.w)) { if (e.w === 'howitzer' || e.w === 'breaker') self.props?.hit(e.x, e.z, e.w === 'howitzer' ? 8 : 5, t); fx.ranked(l?.team === 'me' ? 3 : 2, () => skills.blast(e, l)); return; }
       const called = e.w === 'bomb' || e.w === 'shell', big = e.w === 'rocket' || called, small = e.w === 'bazooka' || e.w === 'missile', top = called ? roofAt(e.x, e.z) : e.w === 'strike' ? l?.y ?? roofAt(e.x, e.z) : 0; if (big) self.props?.hit(e.x, e.z, 4, t); fx.ranked(l?.team === 'me' ? 3 : 2, () => { fx.explode(big ? 'l' : 'm', e.x, e.z, e.r, top, called ? calls?.[e.w === 'bomb' ? 'jets' : 'guns']?.dir : l?.dir); if (fx.whole()) return; pieces(e.x, e.z, rounds((big ? 20 : small ? 5 : 7) * (low() ? 0.3 : fx.limit.k)), big ? 15 : 10, big ? 0.24 : 0.17); fling(e.x, e.z, e.r * (big ? 0.85 : 0.9), { power: big ? 1.5 : 1.1, n: big ? 60 : 24 }); });
     },
     /** Every frame. */
-    frame(dt, players) { units.forEach((u, i) => { if (u.volley?.length) u.model && u.rig.downT < 0 ? take(u) : u.volley.length = 0; if (u.squad && u.model && u.kind === 'wick') fx.ranked(rankOf(u.team, u.x, u.z), () => squad(u, players[i], dt)); if (players[i].gat > 0 && u.kind === 'wick' && !players[i].down && u.model) { u.shotT = t; fx.ranked(rankOf(u.team, u.x, u.z), () => stream(u, dt)); } }); },
+    frame(dt, players) { if (now_) skills.frame(t, dt, now_); units.forEach((u, i) => { if (u.volley?.length) u.model && u.rig.downT < 0 ? take(u) : u.volley.length = 0; if (u.squad && u.model && u.kind === 'wick') fx.ranked(rankOf(u.team, u.x, u.z), () => squad(u, players[i], dt)); if (players[i].gat > 0 && u.kind === 'wick' && !players[i].down && u.model) { u.shotT = t; fx.ranked(rankOf(u.team, u.x, u.z), () => stream(u, dt)); } }); },
     heard: null,                                                          // (unit, weapon) for every single round of a squad: the sound, set by cues.js
-    reset() { for (const u of units) u.squad = null; landings.length = ends.length = 0; bits.fill(0); gats.fill(0); },
+    skills, reset() { skills.reset(); for (const u of units) u.squad = null; landings.length = ends.length = 0; bits.fill(0); gats.fill(0); },
   }; return self;
 }

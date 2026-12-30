@@ -196,7 +196,7 @@ export class Field {
   /** Whoever stands in a beam that has come to rest is slow until that step. */
   light(beams, until) {
     const deg = a => Math.floor((a + Math.PI) / (Math.PI * 2) * 360), w = Math.round(HORDE.beamHalf / Math.PI * 180);
-    for (const b of beams) if (b.on) for (let k = deg(b.a) - w; k <= deg(b.a) + w; k++) for (const c of this.ring[(k % 360 + 360) % 360]) this.slowT[c] = until;
+    for (const b of beams) if (b.on) for (let k = deg(b.a) - w; k <= deg(b.a) + w; k++) for (const c of this.ring[(k % 360 + 360) % 360]) if (this.slowT[c] < until) this.slowT[c] = until;
   }
   around(x, z, r, fn) {
     const { N } = this, H = N * 2, mid = H - 2, i0 = Math.max(0, Math.floor((x - r + H) / 4)), i1 = Math.min(N - 1, Math.floor((x + r + H) / 4)), j0 = Math.max(0, Math.floor((z - r + H) / 4)), j1 = Math.min(N - 1, Math.floor((z + r + H) / 4));

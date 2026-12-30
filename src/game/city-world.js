@@ -8,6 +8,7 @@ import { M, VOL, G, GATE0, C_TOWER, C_ON, C_OFF, CIRCUITS, bakeLights, lampCones
 import * as X from './models.js';
 import { createBank, turned } from './bank.js';
 import { shared, farBank } from './world-far.js';
+import { gateSize } from './glass-pass.js';
 import * as dress from './city-dress.js';
 import { bakeAsh, ASH_PAINT } from './ash-map.js';
 import { wrecks } from './wrecks.js';
@@ -164,7 +165,7 @@ function wallPiece(b, w, i) {
 const road = (h, x, y, z, say) => say.push({ t: h, x, y, z, h: 4.4, road: 1 });
 /** Gates of the lines, over the way in. Everything overhead is higher than 9 m, so what fights below is cut free by the usual see-through cut. */
 function gate(b, g, no, say) {
-  const big = g.line === 0, h = g.door.h + (big ? 6 : 1), cl = g.line === 2 ? 7.4 : h - 7, half = g.half + 0.7, pw = max(2.4, (g.door.w - half * 2) / 2 + (big ? 2.4 : 0)), D = big ? 15 : g.line === 2 ? 5 : 11, hd = SH ? ['外闸', '中闸', '内闸'][g.line] : ['外関', '中関', '内関'][g.line], name = hd + '-' + p2(g.no);
+  const big = g.line === 0, { h, clear: cl, half, pier: pw, depth: D } = gateSize(g), hd = SH ? ['外闸', '中闸', '内闸'][g.line] : ['外関', '中関', '内関'][g.line], name = hd + '-' + p2(g.no);
   b.push(g.x, 0, g.z, atan2(g.d[0], g.d[1])); const X0 = half + pw / 2;
   if (!SH && big) { const r = gateHouse(b, C, half * 2, { h, depth: D, clear: cl, pier: pw }); deck(b, 'wall', K.dark, 0, h + 0.06, 0, half * 2, D + 0.5); b.pop(); say.push({ t: name, x: g.x, y: h + 0.14, z: g.z, h: 5, roof: 1 }); for (const m of r.marks) if (m.kind === 'hazard') say.push({ hz: 1, ...m }); else if (m.n[1] > 0.5) say.push({ t: name, x: m.p[0], y: m.p[1], z: m.p[2], h: m.h, n: m.n }); return; }
   for (const s of [-1, 1]) { box(b, K.dark, s * X0, 0, 0, pw, h + (big ? 4 : 1.5), D + 1.6, K.roof); for (const e of [-1, 1]) { slabless(b, 'glow', K.lamp, s * (half + 0.2), 4.4, e * (D / 2 + 0.7), 0.8, 0.5, 0.5); if (big) slabless(b, 'glow', K.edge, s * X0, h + 4.1, e * (D / 2 + 0.6), pw, 0.4, 0.4); slabless(b, 'glow', K.edge, s * (half + 0.15), 0.2, e * (D / 2 + 0.7), 0.35, cl - 0.4, 0.25); } }

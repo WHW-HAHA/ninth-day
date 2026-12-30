@@ -1,5 +1,6 @@
 // Drives the player's own unit to a place on the map. Pure client side: it only fills cmd.mx / cmd.mz, so the simulation and the server see an ordinary stick.
 import { UNITS } from '../shared/constants.js';
+import { unitOf } from '../shared/federations.js';
 import { layout as MAP } from '../shared/layout.js';
 import { nosed } from '../sim/units.js';
 import { weigh, rough } from './ruin-nav.js';
@@ -59,7 +60,7 @@ export function createNav(L) {
     go(kind, x, z, tx, tz) { nav.pts = plan(kind, x, z, tx, tz); nav.want = [tx, tz]; nav.i = 1; nav.base = nav.pts[0]; nav.tight = kind !== 'owl' && !clear(x, z, nav.pts[1][0], nav.pts[1][1], UNITS[kind].r + ROOM * 0.9); nav.kind = kind; nav.best = 1e9; nav.still = 0; nav.tries = 0; nav.serial++; },
     stop() { nav.pts = null; },
     /** Writes the stick for this frame into cmd. False once there is nothing left to do. */
-    drive(cmd, kind, x, z, dt) {
+    drive(cmd, kind, x, z, dt, sys) {
       let p = nav.pts; if (!p) return false; if (kind !== nav.kind) { nav.go(kind, x, z, nav.want[0], nav.want[1]); p = nav.pts; }
       const r = kind === 'owl' ? 0 : UNITS[kind].r;
       while (nav.i < p.length - 1) {                                // cut to the next way-point as soon as it is in sight, but enter an alley from the middle of its mouth
@@ -71,7 +72,7 @@ export function createNav(L) {
       if (left < nav.best - 0.5) { nav.best = left; nav.still = 0; } else if ((nav.still += dt) > 2.8) {            // a carrier needs 2.1 s to turn right round on the spot
         if (++nav.tries > 3) { nav.stop(); return false; } const t = nav.tries, q = nav.want; nav.go(kind, x, z, q[0], q[1]); nav.tries = t; return true;
       }
-      const v = last ? Math.min(1, Math.max(0.25, d / (UNITS[kind].speed * 0.35))) : 1; const q = Math.hypot(tx - x, tz - z) || 1; cmd.mx = (tx - x) / q * v; cmd.mz = (tz - z) / q * v; return true;
+      const v = last ? Math.min(1, Math.max(0.25, d / (unitOf(kind, sys).speed * 0.35))) : 1; const q = Math.hypot(tx - x, tz - z) || 1; cmd.mx = (tx - x) / q * v; cmd.mz = (tz - z) / q * v; return true;
     },
   };
   return nav;

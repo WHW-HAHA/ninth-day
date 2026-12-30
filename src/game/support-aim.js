@@ -2,6 +2,7 @@
 // The rules decide: supportReady() says why not, supportPlace() where not; the page asks the same functions as the server and sends one command. Mouse: click a card or 4 / 5, then press where it starts and pull the way it should
 // fly (jets), or click the middle (guns); right button, Esc or the card again: no. Fingers: tap the card, then the same with a finger on the street.
 import { SUPPORT, DT } from '../shared/constants.js';
+import { callOf } from '../shared/federations.js';
 import { layout as L } from '../shared/layout.js';
 import { CALLS, supportReady, supportPlace, supportGap } from '../sim/index.js';
 import { BAND, ZONE } from './guides.js';
@@ -42,7 +43,7 @@ export function createSupportAim({ stage, input, say, click }) {
   /** The place as it is now: pulled when the finger or the button is down, else under the cursor and away from the unit. On a tablet, before the first touch: in front of the unit. */
   function where() {
     if (!aim || !u) return null; if (!held) { if (input.touch && !touched) { const a = u.aim ?? 0, d = aim === 'guns' ? 70 : 24; from.x = u.x + Math.sin(a) * d; from.z = u.z + Math.cos(a) * d; } else if (!input.touch) { stage.ground(input.mouse.x, input.mouse.y, from); px = input.mouse.x; py = input.mouse.y; } Object.assign(to, from); }
-    const { x, z } = from, dx = to.x - x, dz = to.z - z, dir = hypot(dx, dz) > PULL ? atan2(dx, dz) : atan2(x - u.x, z - u.z); return { x, z, dir, why: supportPlace(L, aim, x, z, dir) };
+    const { x, z } = from, dx = to.x - x, dz = to.z - z, dir = hypot(dx, dz) > PULL ? atan2(dx, dz) : atan2(x - u.x, z - u.z); return { x, z, dir, arsenal: p?.arsenal, why: supportPlace(L, aim, x, z, dir, p?.arsenal) };
   }
   /** "outside gate 3", or the neighbourhood. */
   function place(k, o) { const m = k === 'jets' ? K.jets.len * 0.4 : 0, x = o.x + Math.sin(o.dir) * m, z = o.z + Math.cos(o.dir) * m, c = L.cellOf(x, z); let b = -1, d = 95; L.GATES.forEach((g, i) => { const q = hypot(g.x - x, g.z - z); if (q < d) { d = q; b = i; } }); const out = c < 0 || L.grid.outside[c]; if (b >= 0 && (out || d < 45)) return T.strike.at(T.gate(b + 1), !!out); const i = c < 0 ? 255 : L.grid.zone[c]; return i === 255 ? (b >= 0 ? T.strike.at(T.gate(b + 1), true) : T.strike.outside) : zoneName(i); }
@@ -50,7 +51,7 @@ export function createSupportAim({ stage, input, say, click }) {
   function read() {
     if (s.teach) { for (const c of cards) put(c.e, 'display', 'none'); return; }      // none in a lesson (GDD C.39)
     const end = s.phase === 'dawn' || s.phase === 'lost'; for (const c of cards) {
-      const w = why(c.k), o = s.support[c.k], mine = aim === c.k; if (!w && c.why === 'merit') { c.fresh = t; if (!told) { told = true; say(T.strike.can(T.strike.name[c.k], CALLS.indexOf(c.k) + 4, input.touch), 'ok', '', (q, me) => q.players[me].merit < K[c.k].price); } } if (w !== 'down') c.why = w === 'merit' ? 'merit' : 'paid';
+      const w = why(c.k), o = s.support[c.k], mine = aim === c.k; if (!w && c.why === 'merit') { c.fresh = t; if (!told) { told = true; if (!s.trial) say(T.strike.can(T.strike.name[c.k], CALLS.indexOf(c.k) + 4, input.touch), 'ok', '', (q, me) => q.players[me].merit < K[c.k].price); } } if (w !== 'down') c.why = w === 'merit' ? 'merit' : 'paid';
       const poor = p.merit < K[c.k].price; put(c.e, 'display', end ? 'none' : ''); put(c.e, 'class', 'c f' + (!w || mine ? ' can' : '') + (mine ? ' go' : '') + (w === 'busy' ? ' busy' : w === 'wait' ? ' wait' : '') + (t - c.fresh < 1.2 ? ' new' : '')); put(c.ring, 'strokeDasharray', w === 'wait' ? `${(63 * min(1, max(0, 1 - (o.ready - s.tick) * DT / K[c.k].cd))).toFixed(0)} 63` : '0 63');
       put(c.note, 'text', mine ? T.strike.pick : w === 'busy' ? T.strike.busy : w === 'wait' ? T.callin.sec(left(c.k)) : poor ? T.callin.short(short(c.k)) : w === 'phase' ? T.strike.later : T.callin.note['']);
     }
@@ -59,14 +60,14 @@ export function createSupportAim({ stage, input, say, click }) {
     press, stop, get aiming() { return aim; }, reset() { stop(); s = p = u = null; told = false; clock = sent = -9; for (const c of cards) { c.why = 'merit'; c.fresh = -9; } },
     /** Events of the match: who called what, and where. */
     take(list, me) {
-      for (const e of list) if (e.t === 'support') { const o = { x: e.x, z: e.z, dir: e.dir }, own = u && u.kind !== 'owl' && supportGap(e.kind, o, u.x, u.z) <= 2, who = e.slot === me ? '' : s?.players[e.slot]?.name ?? '', till = (s?.time ?? 0) + K[e.kind].delay + 4, over = q => q.time > till || q.time < till - 60; say(T.strike.call[e.kind](place(e.kind, o), K[e.kind].delay, who, T.strike.sea[L.city] ?? T.strike.sea.block8), own ? 'hot' : 'ok', '', over); if (own) say(T.strike.out, 'hot', '', q => over(q) || supportGap(e.kind, o, q.players[me].x, q.players[me].z) > 4); if (aim === e.kind) stop(); }
+      for (const e of list) if (e.t === 'support') { const o = { x: e.x, z: e.z, dir: e.dir, arsenal: e.arsenal }, C = callOf(e.kind, e.arsenal), own = u && u.kind !== 'owl' && supportGap(e.kind, o, u.x, u.z) <= 2, who = e.slot === me ? '' : s?.players[e.slot]?.name ?? '', till = (s?.time ?? 0) + C.delay + 4, over = q => q.time > till || q.time < till - 60; say(T.strike.call[e.kind](place(e.kind, o), C.delay, who, T.strike.sea[L.city] ?? T.strike.sea.block8), own ? 'hot' : 'ok', '', over); if (own) say(T.strike.out, 'hot', '', q => over(q) || supportGap(e.kind, o, q.players[me].x, q.players[me].z) > 4); if (aim === e.kind) stop(); }
         else if (e.t === 'refused' && e.slot === me && K[e.kind] && p) refuse(e.kind, e.why); else if (e.t === 'playerDown' && e.slot === me) stop();
     },
     /** Once a frame, before the devices are read. */
     update(now, state, me, unit) { t = now; s = state; slot = me; p = s.players[me]; u = unit; if (aim && (!live() || why(aim))) { const k = aim, w = live() ? why(k) : ''; stop(); if (w && w !== 'down') refuse(k, w); } if (t - clock > 0.1 || t < clock) { clock = t; read(); } },
     /** The strip or the circle under the cursor, orange where it may be, grey with the reason where not. It says nothing about who stands there: the same over a street full of them, over an empty one and in the dark. */
     frame(guides) {
-      if (!aim) return; const o = plan = where(); if (!o) return; const col = o.why ? NOT : ORANGE, y = groundY(o.x, o.z) + 0.3, jet = aim === 'jets', size = jet ? K.jets.len : K.guns.spread + K.guns.r, w = jet ? K.jets.half : 1; guides.show(jet ? BAND : ZONE, o.x, o.z, size, w, col, { k: 0.9, dir: o.dir, y }); guides.show(jet ? BAND : ZONE, o.x, o.z, size, w, col, { k: 0.34, dir: o.dir, y, over: true });
+      if (!aim) return; const o = plan = where(); if (!o) return; const col = o.why ? NOT : ORANGE, y = groundY(o.x, o.z) + 0.3, jet = aim === 'jets', C = callOf(aim, o.arsenal), size = jet ? C.len : C.spread + C.r, w = jet ? C.half : 1; guides.show(jet ? BAND : ZONE, o.x, o.z, size, w, col, { k: 0.9, dir: o.dir, y }); guides.show(jet ? BAND : ZONE, o.x, o.z, size, w, col, { k: 0.34, dir: o.dir, y, over: true });
       const text = o.why ? T.strike.not[o.why] ?? '' : u.kind !== 'owl' && supportGap(aim, o, u.x, u.z) <= 0 ? T.strike.inside : ''; put(hint, 'display', text && (!input.touch || touched) ? 'block' : 'none'); if (text) { put(hint, 'text', text); put(hint, 'transform', `translate(${min(innerWidth - 150, px + 18).toFixed(0)}px,${max(8, py - 40).toFixed(0)}px)`); }
     },
   };

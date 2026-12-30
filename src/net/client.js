@@ -3,7 +3,7 @@ import { createSim, buildFlow, innerDown, linesOf, Hunt, SeaFlow } from '../sim/
 import { HORDE } from '../shared/constants.js';
 import { layoutOf, mapId } from '../shared/layout.js';
 import { Ground, follower, follow, ruinSum } from '../sim/ruin.js';
-import { Model, Reader, Writer, readEvents, hello, input, CLIENT, SERVER, BYE, TOKEN, STEP_MS } from './protocol.js';
+import { Model, Reader, Writer, readEvents, heed, hello, input, CLIENT, SERVER, BYE, TOKEN, STEP_MS } from './protocol.js';
 
 const hidden = () => !!globalThis.document?.hidden;                       // nobody sees the page: another tab, another app, a locked screen
 const SEND_MS = 50, IDLE_MS = 250, DEAD_MS = 5000, GIVE_UP_MS = 120e3, TOUCH_MS = 1000, SEAT_MS = 115e3, MATCH_MS = 20 * 60e3, MAX_WAIT = 150, KEEP = 'last-street-seat', now = () => performance.now();
@@ -103,7 +103,7 @@ class Session {
     if (i.u8() === SERVER.match) { s.seed = i.u32(); s.difficulty = i.f32(); this.whole = false; this.list.push({ t: 'match', seed: s.seed }); return; }
     const f = i.u8(), full = !!(f & 1); i.u32(); const seq = i.u8(), own = { x: i.f32(), z: i.f32(), ry: i.f32(), aim: i.f32(), kills: i.f32(), stamina: i.f32() }; if (!full && !this.whole) return;
     const sum = f & 2 ? i.u32() : null, ev = i.raw(i.vu()), fell = i.raw(i.vu()), was = s.tick; this.model.read(i, full); this.whole = true; this.model.apply(s); const turned = follow(this.ground, s.tick, fell, full); if (sum !== null && sum !== (this.model.checksum() ^ ruinSum(s.ruin)) >>> 0) throw new Error('out of step with the server');
-    Object.assign(s.players[this.me], own); readEvents(new Reader(ev), s.players, this.list, this.layout.size); if (hidden() || this.list.length > 3000 || full && s.tick - was > 1000 / STEP_MS) this.list = lasting(this.list, this.me);       // unseen, or the picture after a gap: a phone that slept
+    Object.assign(s.players[this.me], own); readEvents(new Reader(ev), s.players, this.list, this.layout.size); heed(s, this.list); if (hidden() || this.list.length > 3000 || full && s.tick - was > 1000 / STEP_MS) this.list = lasting(this.list, this.me);       // unseen, or the picture after a gap: a phone that slept
     const dark = s.zones.map(z => z.dark), down = innerDown(this.layout, s.gates); if (s.lines) s.lines = linesOf(this.layout, s.gates, full ? null : s.lines); const heaps = s.posts.length ? s.posts.flatMap(o => o.cells) : null, key = dark.join() + (down ? '/' + down.join() : '') + (heaps ? '/' + s.posts.map(o => o.id).join() : ''); if (key !== this.dark || turned) { this.dark = key; this.route = buildFlow(this.ground.V, dark, this.route, down, heaps); s.field.flow = this.route.flow; s.field.flowVersion++; this.tide?.into(s.field.flow); }
     if ((this.tide ??= new SeaFlow(this.layout)).aim(s.gates) || full) { this.tide.into(s.field.flow); s.field.flowVersion++; }       // and the way of the people outside the wall
     { const h = this.hunt ??= new Hunt(this.ground.V); if (full || Math.abs(s.tick - (this.huntAt ?? -99)) >= HORDE.hunt.every) { this.huntAt = s.tick; h.update(s.players, s.gates, s.field); s.field.drift = h.drift; s.field.hunted = h.cells; s.field.driftVersion = h.version; } }       // who goes for whom: worked out here like on the server

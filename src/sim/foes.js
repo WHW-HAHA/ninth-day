@@ -64,6 +64,6 @@ const ACT = {
 };
 export function stepFoes(S) {
   S.beasts?.step(); const list = S.state.foes; let k = 0;
-  for (const f of list) { if (f.hp <= 0) continue; f.hitT = Math.max(0, f.hitT - DT); const F = FOES[f.type]; if (F.beast) S.beasts.act[f.type](f, F, darken); else ACT[f.type](S, f, F); list[k++] = f; }
+  for (const f of list) { if (f.hp <= 0) continue; if (f.stun > S.tick) { list[k++] = f; continue; } f.hitT = Math.max(0, f.hitT - DT); const F = FOES[f.type]; if (F.beast) S.beasts.act[f.type](f, F, darken); else ACT[f.type](S, f, F); list[k++] = f; }
   list.length = k;
 }

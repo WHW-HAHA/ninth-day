@@ -1,0 +1,15 @@
+{
+  "id": "drive_rain_go",
+  "name": "连枷：开着",
+  "group": "氛围和移动",
+  "note": "M142 火箭车开动，车里录的真实录音（公有领域）：柴油机、轮胎、车身。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.66,
+  "length": 5.64,
+  "rate": 16000,
+  "loop": true,
+  "carry": 34,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "rain_go", "gain": 1, "cuts": [[19448, 13296], [22440, 21240], [31000, 18264], [33232, 23496], [5504, 13944]] }
+  ]
+}

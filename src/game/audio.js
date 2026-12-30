@@ -10,7 +10,7 @@ import { layout as L } from '../shared/layout.js';
 
 const SOON = ['click', 'rain', 'wind', 'rifle', 'gun', 'cannon', 'mg', 'rocket', 'blast_m', 'blast_l', 'alarm'], LATE = ['boss_roar', 'boss_step', 'tower_hit', 'dawn', 'lost', 'flare', 'jet_pass', 'jet_gun', 'shell_in', 'blast_xl']; // the order of baking: what the first minute needs, the rest, what only the end needs
 const rank = p => (SOON.includes(p.id) ? SOON.indexOf(p.id) : LATE.includes(p.id) ? 99 : 50);
-const EVENTS = ['shot', 'round', 'blast', 'incoming', 'jets', 'gatling', 'reload', 'empty', 'supply', 'rotor', 'sprint', 'hordeBed', 'bossStep', 'towerHit', 'roar', 'crash', 'ruin', 'alarm', 'lightOn', 'lightOff', 'click', 'ping', 'lost', 'engine', 'tower'];
+const EVENTS = ['shot', 'round', 'blast', 'incoming', 'jets', 'gatling', 'reload', 'empty', 'supply', 'sprint', 'hordeBed', 'bossStep', 'towerHit', 'roar', 'crash', 'ruin', 'alarm', 'lightOn', 'lightOff', 'click', 'ping', 'lost', 'engine', 'fleet'];
 
 export function createAudio() {
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
@@ -59,7 +59,7 @@ export function createAudio() {
     stats: () => ({ baked, of: sorted.length, stood, when: { ...when }, bake: { ...effort }, mb: [...bank.values()].reduce((n, s) => n + s.takes.reduce((m, b) => m + b.length * 4, 0), 0) / 1048576, loops: mix ? [...mix.loops.keys()] : [], scriptMs: spent, state: ac?.state ?? 'none', light, ...(mix ? { nodes: mix.nodes(), now: mix.voices(), ...mix.stats } : {}) }),
   };
   // on/off sounds must be able to end while muted; the rest is simply not played
-  const ENDS = { gatling: a => !a[0], rotor: a => !a[0], sprint: a => !a[0], hordeBed: a => !a[0], engine: a => !a[0], tower: a => !(a[0] > 0) };
+  const ENDS = { gatling: a => !a[0], sprint: a => !a[0], hordeBed: a => !a[0], engine: a => !a[0], fleet: a => !a[0].length };
   for (const name of EVENTS) api[name] = (...a) => { if (!dir || !(live() || ENDS[name]?.(a))) return; const t = performance.now(); try { dir[name](...a); } catch (e) { console.warn('sound', name, e); } spent += performance.now() - t; };
   window.__sound = api;                                                // for tools, like __info
   return api;

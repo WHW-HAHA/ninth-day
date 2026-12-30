@@ -1,0 +1,15 @@
+{
+  "id": "drive_anvil_idle",
+  "name": "铁砧：停着",
+  "group": "氛围和移动",
+  "note": "M1A2 坦克停着不熄火的真实录音（公有领域）：燃气轮机的气流声。里面本来有一根一直响的啸叫，已经压低，不许再变回一直响的单音。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.4,
+  "length": 5.438,
+  "rate": 16000,
+  "loop": true,
+  "carry": 30,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "anvil_idle", "gain": 1, "cuts": [[17120, 15232], [9040, 13816], [34520, 18640], [3440, 18856], [31656, 20464]] }
+  ]
+}

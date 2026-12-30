@@ -31,7 +31,7 @@ export function createSightView(scene) {
     update(dt, state, drawn, own, me, rig) {
       if (rig.map > 0.7) { cut = true; return; } const t0 = performance.now(); due -= dt;
       if (due <= 0 || cut) {
-        due = BEAT; for (let i = 0; i < state.players.length; i++) { const p = state.players[i], u = drawn[i], q = units[i] ??= {}; q.kind = p.kind; q.gat = p.gat; q.run = p.run; q.down = p.down; q.x = u.x; q.z = u.z; q.aim = u.aim; q.aimR = p === own && me.live ? me.aimR : p.aimR; } units.length = state.players.length; sight.update(state, units);
+        due = BEAT; for (let i = 0; i < state.players.length; i++) { const p = state.players[i], u = drawn[i], q = units[i] ??= {}; q.kind = p.kind; q.arsenal = p.arsenal; q.gat = p.gat; q.run = p.run; q.down = p.down; q.x = u.x; q.z = u.z; q.aim = u.aim; q.aimR = p === own && me.live ? me.aimR : p.aimR; } units.length = state.players.length; sight.update(state, units);
         const X = (rig.focus.x + S / 2) / 4, Z = (rig.focus.z + S / 2) / 4, w = rig.radius * 2.6 / 4, h = rig.radius * 2.2 / 4; aimFor(max(1, floor(X - w)), min(N - 2, ceil(X + w)), max(1, floor(Z - h)), min(N - 2, ceil(Z + h))); band?.paint(sight);
       }
       if (busy) { const step = dt / FADE; busy = false; for (let j = j0; j <= j1; j++) for (let c = j * N + i0, e = j * N + i1; c <= e; c++) { const d = goal[c] - now[c]; if (d === 0) continue; const v = now[c] += max(-step, min(step, d)); if (v !== goal[c]) busy = true; out[c] = v * 255; } tex.needsUpdate = true; }

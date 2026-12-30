@@ -15,7 +15,8 @@ import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { createSim, buildFlow, Hunt, blockWhy, innerDown, landing, SeaFlow, seaMap } from '../src/sim/index.js';
 import { layout as L, layoutOf } from '../src/shared/layout.js';
-import { HORDE, KINDS, PLAYERS, CAPS, MERIT, FOES, LINES, SPAWN } from '../src/shared/constants.js';
+import { HORDE, KINDS, PLAYERS, CAPS, MERIT, FOES, LINES, SPAWN, ARSENALS } from '../src/shared/constants.js';
+import { FED, unitOf } from '../src/shared/federations.js';
 import * as P from '../src/net/protocol.js';
 import { PRIORS } from '../src/net/priors.js';
 import { Sight } from '../src/shared/sight.js';
@@ -53,16 +54,16 @@ await test('priors fit the coder; bytes round-trip', () => {
 await test('the wire knows every field the simulation has', () => {
   const sim = createSim({ seed: 3 }), s = sim.state; while (!s.foes.length) sim.step();
   assert.deepEqual(Object.keys(s).sort(), ['crates', 'depots', 'difficulty', 'field', 'flares', 'foes', 'gates', 'phase', 'phaseLen', 'phaseT', 'players', 'posts', 'seed', 'slots', 'stats', 'support', 'tick', 'time', 'tower', 'wave', 'zones']);
-  assert.deepEqual(Object.keys(s.players[0]).sort(), [...P.PLAYER_KEYS].sort()); assert.deepEqual(Object.keys(s.foes[0]).sort(), [...P.FOE_KEYS].sort()); assert.equal(s.flares.length, 0); assert.deepEqual(Object.keys(s.depots[0]).sort(), ['on', 'serving', 'waiting']); assert.deepEqual(Object.keys(s.slots).sort(), [...KINDS].sort());
+  assert.deepEqual(Object.keys(s.players[0]).sort(), [...P.PLAYER_KEYS].sort()); assert.deepEqual(Object.keys(s.foes[0]).sort(), [...P.FOE_KEYS].sort()); assert.equal(s.flares.length, 0); assert.deepEqual(Object.keys(s.depots[0]).sort(), ['at', 'on', 'open', 'serving', 'up', 'waiting']); assert.deepEqual(Object.keys(s.slots).sort(), [...KINDS].sort());
   assert.deepEqual(Object.keys(s.zones[0]).sort(), ['crowd', 'dark', 'light', 'relayProgress']); assert.deepEqual(Object.keys(s.gates[0]).sort(), ['broken', 'hot', 'hp', 'maxHp', 'next', 'seal', 'sealT']); assert.deepEqual(Object.keys(s.tower).sort(), ['beam', 'beams', 'hp', 'maxHp']); assert.deepEqual(Object.keys(s.tower.beams[0]).sort(), ['a', 'k', 'on']); assert.deepEqual(Object.keys(s.field).sort(), ['drift', 'driftVersion', 'flow', 'flowVersion', 'haste', 'hunted', 'runners', 'sea', 'walkers']);
 });
 await test('a whole match through the wire: every frame equals the original within quantization, every event arrives', () => {
-  const sim = createSim({ seed: 11 }), s = sim.state, m = new P.Model(s), far = createSim({ seed: 1 }).state, r = new P.Model(far), o = new P.Writer(), e = new P.Writer(); let n = 0, frames = 0, max = 0, sent = 0, alike = 0, drawn = 0; const told = [], seen = new Set(), here = new Hunt(L), there = new Hunt(L), eyes = new Sight(L); let lit = 0, off = 0;
+  const sim = createSim({ seed: 11 }), s = sim.state, m = new P.Model(s), far = createSim({ seed: 1 }).state, r = new P.Model(far), o = new P.Writer(), e = new P.Writer(); let n = 0, frames = 0, max = 0, sent = 0, alike = 0, drawn = 0; const told = [], seen = new Set(), here = new Hunt(L), there = new Hunt(L), eyes = new Sight(L); let lit = 0, off = 0, rose = 0;
   while (!over(s)) {
     sim.step(); const ev = sim.drainEvents(); m.capture(s); s.players.forEach((p, i) => { if ((s.tick + i) % 10 === 0 || over(s) || !told[i]) told[i] = [p.kills, p.score, p.foeDmg]; }); o.reset(); m.writeDelta(o); const b = o.done(); r.read(new P.Reader(b), false); r.apply(far); e.reset(); P.writeEvents(e, ev); const got = []; P.readEvents(new P.Reader(e.done()), far.players, got); sent += b.length + e.n; frames++;
     assert.equal(got.length, ev.length); got.forEach((g, k) => { const v = { ...ev[k] }; seen.add(v.t); for (const q of ['x', 'z', 'tx', 'tz']) if (typeof v[q] === 'number') v[q] = Math.max(-L.size / 2, Math.min(L.size / 2, v[q]));       /* a bomb can come down just past the edge of the map; the wire tells the edge */ assert.deepEqual(Object.keys(g).sort(), Object.keys(v).sort()); for (const q in v) if (typeof v[q] === 'number') assert(Math.abs(g[q] - v[q]) <= (q === 'n' ? 0.07 : q === 'hp' || q === 'from' ? 0.51 : 0.13), `${v.t}.${q} ${v[q]} ${g[q]}`); else assert.deepEqual(g[q], v[q]); }); n += ev.length;
     if (frames > 10) far.players.forEach((q, i) => [q.kills, q.score, q.foeDmg].forEach((v, k) => assert(Math.abs(v - told[i][k]) <= 1, `tick ${s.tick}: player ${i} counter ${k} is ${v}, last sent ${told[i][k]}`)));      // sent once a second: exactly what the server had then
-    if (frames % 7 === 0) { const c = compare(s, far); assert(!c.wrong.length, `tick ${s.tick}: ${c.wrong.slice(0, 5).join('; ')}`); max = Math.max(max, c.total); assert.equal(m.checksum(), r.checksum()); }
+    if (frames % 7 === 0) { const c = compare(s, far); assert(!c.wrong.length, `tick ${s.tick}: ${c.wrong.slice(0, 5).join('; ')}`); const racks = o => o.depots.map(d => [d.open, d.at, d.up, d.on]); assert.deepEqual(racks(far), racks(s)); rose += s.depots.some(d => d.open && d.up < 1); max = Math.max(max, c.total); assert.equal(m.checksum(), r.checksum()); }
     if (frames % 25 === 0) { eyes.update(far); const A = sim.debug.sight.update(s).seen, B = eyes.seen; for (let c = 0; c < A.length; c++) { lit += A[c]; off += A[c] !== B[c]; } }       // what the lamps show is worked out on the page too: nothing is sent for it
     if (frames % 50 === 0) {                                          // who goes for whom is worked out on the page, from rounded positions: it must come to the same
       far.field.flow = s.field.flow; far.field.flowVersion = s.field.flowVersion; here.update(s.players, s.gates, s.field); there.update(far.players, far.gates, far.field); const A = here.drift, B = there.drift;
@@ -70,7 +71,7 @@ await test('a whole match through the wire: every frame equals the original with
     }
   } assert(drawn > 300 && alike / drawn > 0.9, `drift ${alike / drawn}`); assert(lit > 1e5 && off / lit < 0.01, `sight ${off / lit}`);
   for (const t of ['shot', 'gatling', 'salvo', 'zoneDark', 'call', 'kind', 'climb']) assert(seen.has(t), t);
-  o.reset(); m.writeFull(o); const third = createSim({ seed: 1 }).state, q = new P.Model(third); q.read(new P.Reader(o.done()), true); q.apply(third); assert.equal(q.checksum(), m.checksum()); assert.deepEqual(third.players, far.players);
+  o.reset(); m.writeFull(o); const third = createSim({ seed: 1 }).state, q = new P.Model(third); q.read(new P.Reader(o.done()), true); q.apply(third); assert.equal(q.checksum(), m.checksum()); assert.deepEqual(third.players, far.players); assert.deepEqual(third.depots, far.depots); assert(rose > 0, 'no rack seen on its way up');
   return `${frames} frames, ${n} events of ${seen.size} kinds, ${(sent / frames).toFixed(0)} bytes a frame, bodies in the field off by at most ${max.toFixed(1)}, ${(alike / drawn * 100).toFixed(1)} % of those after somebody walk the same way on the page, ${(off / lit * 100).toFixed(2)} % of the lit cells differ there`;
 });
 await test('the three beasts of the cities through the wire: where they are, what they are doing, how they end', () => {
@@ -152,6 +153,12 @@ await test("whose equipment somebody fights with reaches everybody, stays throug
   const room = new Room({ seed: 5, auto: false }), P30 = room.sim.state.players, all = ['cn', 'us', 'ru', undefined, 'xx'].map((arsenal, k) => fake(room, { name: 'A' + k, arsenal })), seen = c => all[0].state.players[c.slot].arsenal; run(room, 3);
   assert.deepEqual(all.map(seen), ['cn', 'us', 'ru', 'cn', 'cn']); for (const p of P30) assert.equal(all[1].state.players[p.slot].arsenal, p.arsenal); assert.equal(new Set(P30.filter(p => p.bot).map(p => p.arsenal)).size, 3, 'bots are mixed');
   const c = all[2]; room.sim.debug.refit(P30[c.slot], 'anvil'); run(room, 3); assert.equal(all[0].state.players[c.slot].kind, 'anvil'); assert.equal(seen(c), 'ru'); c.conn.onmessage(new Uint8Array([P.CLIENT.leave])); run(room, 3); assert.equal(seen(c), ['cn', 'us', 'ru'][c.slot % 3]);
+});
+await test('whoever drops out and comes back finds his own equipment with the load he left, whatever federation his seat was dealt, also over a new match (C-326)', () => {
+  for (const city of ['block8', 'shanghai', 'tokyo']) P.versionOf(city);   // worked out before the switch is thrown, whichever tests run in this part
+  const was = FED.live; FED.live = true; try { const dealt = new Set(); for (const arsenal of ARSENALS) { const room = new Room({ seed: 6, auto: false, restart: 2 }), all = Array.from({ length: 6 }, () => fake(room, { arsenal })), S = () => room.sim.state;
+    for (const a of all) { const p = S().players[a.slot], full = unitOf('owl', arsenal).load.ammo; dealt.add(arsenal + ARSENALS[a.slot % 3]); room.sim.debug.refit(p, 'owl'); assert.equal(p.ammo, full); let c = a; for (let k = 0; k < 3; k++) { c.drop(); assert(p.bot); assert.equal(p.arsenal, arsenal); assert.equal(p.ammo, full, `${arsenal} in a seat dealt ${ARSENALS[a.slot % 3]}: away`); c = fake(room, { arsenal, token: a.token }); c.touch(); assert(!p.bot); assert.equal(p.ammo, full, 'back'); } c.drop(); }
+    S().tower.hp = 0; run(room, 6); assert.equal(room.matches, 2); for (const a of all) { const p = S().players[a.slot]; assert.equal(p.arsenal, arsenal); assert.equal(p.ammo, unitOf('wick', arsenal).load.ammo, 'a new match while he is away'); } } return `${dealt.size} of 9 pairs of federation and seat`; } finally { FED.live = was; }
 });
 await test('a dropped player gets the same seat back within the grace time and not after it', () => {
   const room = new Room({ seed: 6, auto: false }), a = fake(room, { name: 'Ann', kind: 'owl' }), b = fake(room, { name: 'Bo' }), p = room.sim.state.players[a.slot]; room.sim.debug.refit(p, 'owl'); p.merit = 123; run(room, 20, () => a.say({ mx: 1, ax: 30 })); a.drop(); assert(p.bot); run(room, GRACE - 5); assert.equal(room.taken, 2);

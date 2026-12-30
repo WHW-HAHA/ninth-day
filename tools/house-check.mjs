@@ -1,6 +1,6 @@
 // Houses never move (REVIEW.md C7, C-163): node tools/house-check.mjs [folder with index.html, default docs/play]     night and day, Block 8 and Shanghai; CITIES=block8 TIMES=night picks some. One minute, one browser.
 // The house in the way of the squad turns to glass as a whole (C-212, glass-check.mjs looks at that); its shape does not change, and no other house changes at all. Looked up in the running page, so it holds for whatever is built:
-//   1. nothing in a vertex shader of a house or its letters moves a corner, and none of them knows where the player is or what time it is, only which two houses are glass now;  2. no corner is written anew, no mesh of a house is moved while the squad walks 60 m;
+//   1. nothing in a vertex shader of a house or its letters moves a corner, and none of them knows where the player is or what time it is, only which houses are glass now;  2. no corner is written anew, no mesh of a house is moved while the squad walks 60 m;
 //   3. no net and no dots: nothing asks for the number of the pixel;  4. nothing is cut out of a house for the sake of the street, and every kind of surface a house has can turn to glass.
 import { pathToFileURL, fileURLToPath } from 'node:url'; import { resolve } from 'node:path';
 /** Runs in the page. Returns { bad: [what is wrong], parts, cut }. */
@@ -13,7 +13,7 @@ export function housesStandStill() {
   const print = o => { const g = o.geometry; return [o.id, o.name, ...o.matrixWorld.elements.map(v => v.toFixed(4)), ...Object.entries(g.attributes).map(([k, a]) => k + (a.data ?? a).version), g.instanceCount].join(); };
   const before = new Map(list().map(o => [o, print(o)])); let cut = 0;
   for (const [m, { v, f }] of seen) { if (![...before.keys()].some(o => o.material === m)) continue; const id = m.name || m.type, own = v.replace(/vec4 wq=.*?;/, '');
-    for (const u of own.matchAll(/uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?\w+\s+([^;]+);/g)) for (const n of u[1].split(',')) if (!['tCirc', 'uPane'].includes(n.trim())) bad.push(`${id}: vertex shader reads ${n.trim()}`);
+    for (const u of own.matchAll(/uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?\w+\s+([^;]+);/g)) for (const n of u[1].split(',')) if (!['tCirc', 'uPane', 'uPaneK'].includes(n.trim())) bad.push(`${id}: vertex shader reads ${n.trim()}`);
     if (!m.isShaderMaterial && /\btransformed\b(\.\w+)?\s*[-+*]?=[^=]|\bdown\(/.test(own)) bad.push(`${id}: vertex shader moves corners`);
     if (/gl_FragCoord/.test(f)) bad.push(`${id}: a pattern of pixels`); if (v.includes('uPane')) cut++; if (/xCov/.test(f) && !f.includes('vHs<.5')) bad.push(`${id}: cut open for the street`); }
   if (cut < 3) bad.push(`only ${cut} kinds of surface can turn to glass`);

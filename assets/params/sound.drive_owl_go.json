@@ -1,0 +1,15 @@
+{
+  "id": "drive_owl_go",
+  "name": "游隼：飞着",
+  "group": "氛围和移动",
+  "note": "同一型直升机贴近开过的真实录音（公有领域）：桨叶拍得更紧，气流更大。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.8,
+  "length": 5.9605,
+  "rate": 16000,
+  "loop": true,
+  "carry": 75,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "owl_go", "gain": 1, "cuts": [[30832, 19064], [39200, 20984], [11688, 25184], [8896, 14936], [15632, 15200]] }
+  ]
+}

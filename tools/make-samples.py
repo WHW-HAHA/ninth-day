@@ -1,12 +1,13 @@
 """Recorded gunshots -> assets/samples/*.wav (16 bit, for listening and editing) and docs/play/assets/recordings.js (8 bit mu-law, squeezed, what the page fetches behind the start screen; read by src/audio/samples.js). After it: node build.mjs, or the game refuses the new file and keeps its synthetic stand-ins.
 python -I tools/make-samples.py <folder with the unpacked library> [rifle mg pistol gun gatling]     cut these again (without names: all of them), then pack
 python -I tools/make-samples.py --pack     only repack the wav files, after somebody edited or replaced one
-python -I tools/make-samples.py assets/samples/source hmg chain mule carrier tower     the two newer vehicles and the tower: their originals are kept next to the samples
+python -I tools/make-samples.py assets/samples/source hmg chain drives cannon rocket     the guns of the two newer vehicles, all engines and rotors, the tank's gun, a rocket leaving: their originals are kept next to the samples
 Sources: The Free Firearm Sound Library, CC0, https://opengameart.org/content/the-free-firearm-sound-library, and public domain footage of the U.S. armed forces (see assets/samples/README.md)."""
-import sys, subprocess, base64, wave, glob, os, json, hashlib
+import sys, subprocess, base64, wave, glob, os, json, hashlib, re, tempfile
 import numpy as np
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); OUT = os.path.join(ROOT, 'assets/samples'); RATE = 32000; HI = 48000
-RATES = {'gun': 24000, 'hmg': 24000, 'chain': 20000, 'mule': 12000, 'carrier': 12000, 'tower': 16000}; LOOPS = {'gatling', 'mule', 'carrier', 'tower'}     # gun: nothing left above 12 kHz worth carrying. LOOPS: end joins start; resampled in a circle, and `length` in the parameter file has to be the length of the wav
+RATES = {'gun': 24000, 'hmg': 24000, 'chain': 20000, 'cannon': 16000}; LOOPS = {'gatling'}     # gun: nothing left above 12 kHz worth carrying. LOOPS: end joins start; resampled in a circle, and `length` in the parameter file has to be the length of the wav
+SOFT = 16000; MARGIN = .1; CLIPS = {'anvil_idle': 16, 'anvil_go': 24, 'rain_idle': 16, 'rain_go': 24, 'mule_idle': 16, 'mule_go': 24, 'herd_idle': 16, 'herd_go': 24, 'owl_hover': 24, 'owl_go': 24, 'rocket': 24}     # C-313: what has no bang in it goes as mp3 (kilobits a second, 16 kHz), which is a third of the size; unpacked by the browser. A loop carries MARGIN seconds of itself on both sides, because browsers disagree about where an mp3 begins
 def load(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '2', '-ar', str(HI), '-'], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
 def shot(d, t, c, sec=0.62):          # one shot, starting a millisecond before the bang, highest sample 1
     s = d[int((t - .04) * HI):int((t + .04 + sec) * HI), c]; k = int(np.argmax(np.abs(s) > np.abs(s).max() * .08)); s = s[max(0, k - 48):][:int(sec * HI)]; return s / np.abs(s).max()
@@ -54,15 +55,44 @@ def chain(lib):                       # C-107, the autocannon of the carrier: a 
     for i, t in enumerate([.075, .353, .628]):
         a = shot(d['a'], t, 0, .26); a = np.pad(a * np.clip((.26 - np.arange(len(a)) / HI) / .04, 0, 1), (0, int(.2 * HI))); c = slow(crack[i % 2], .82)
         x = add((1, slow(a, .82)), (1.2, fall(band(slow(a, .41), hi=170), .07, .05, .34))); x[:len(c)] += .35 * c; save(f'chain-{i}', fall(press(band(x, lo=36), 2.2), .13, .07, .36))
-def engine(x, at, seconds, name, lo=60, hi=900, whole=4, even=.5):     # a loop out of a steady stretch: the end is laid over what came before the beginning, at the length (within a tenth) where the two look most alike. even: .5 for a joint of unlike noises, 1 where they are nearly the same and would add up to a swell
-    n, m, a = int(seconds * HI), int(.25 * HI), int(at * HI); b = band(x, lo=lo, hi=hi); w = b[a - m:a]
-    k = max(range(int(-.06 * n), int(.06 * n), 6), key=lambda k: float(np.dot(w, b[a + n + k - m:a + n + k])) / np.linalg.norm(b[a + n + k - m:a + n + k])); n += k; n -= n % whole      # whole samples at 12 kHz (4) or 16 kHz (3)
-    y = x[a:a + n].copy(); u = np.linspace(0, 1, m); y[-m:] = y[-m:] * (1 - u) ** even + x[a - m:a] * u ** even; print(name, 'length', n / HI, 'alike', round(float(np.dot(w, b[a + n - m:a + n]) / np.linalg.norm(w) / np.linalg.norm(b[a + n - m:a + n])), 2)); save(name, y)
-def mule(lib): engine(band(load(lib + '/isv-engine.flac').mean(1), lo=45, hi=4500), 1.6, 2.2, 'mule-0')            # C-107, the jeep: an M1301 squad vehicle on a dirt track, the microphone in the open cab
-def carrier(lib): engine(band(load(lib + '/bradley-engine.flac').mean(1), lo=38, hi=4500), .9, 2.2, 'carrier-0')   # C-107, the carrier: an M2 Bradley driving past, diesel, tracks and the whine of the gears
-def tower(lib):                       # C-118, the Silence Spire: a small substation, everything below 380 Hz taken out (the low chord belongs to the monoliths, WORLD.md), so what is left is the even hundred-a-second rasp of the current; over it, quietly, the fine crackle of a 765 kV line
-    a, b = load(lib + '/substation.flac').mean(1), load(lib + '/line-765kv.flac').mean(1); n = min(len(a), len(b)); rms = lambda x: x / np.sqrt(np.square(x).mean())
-    engine(band(add((1, rms(band(a[:n], lo=380, hi=5000, n=3))), (.3, rms(np.tanh(rms(band(b[:n], lo=2200, hi=7000, n=3)) * .5)))), lo=380, n=3), 1.2, 2.6, 'tower-0', 380, 2500, 3, 1)
+def calm(x, keep=4, N=8192):                  # C-313. "No humming" (user, 12-30): a line that stands in the spectrum all the time, a whine or a boom, is brought down until it is `keep` dB above its neighbours; what comes and goes is not touched
+    H = N // 4; w = np.sqrt(np.hanning(N + 1)[:N]); p = np.pad(x, (N, N)); F = np.array([np.fft.rfft(p[i:i + N] * w) for i in range(0, len(p) - N, H)]); L = 20 * np.log10(np.median(np.abs(F[4:-4]), 0) + 1e-9); g = np.zeros(len(L))
+    for k in range(5 * N // 8192, min(len(L) - 40, 7000 * N // HI)): m = max(8, int(k * .19)); g[k] = max(0, L[k] - np.median(np.r_[L[max(1, k - m):max(1, k - 3)], L[k + 4:k + m + 1]]) - keep)
+    g = np.maximum.reduce([np.roll(g, d) for d in (-2, -1, 0, 1, 2)]); F *= 10 ** (-np.convolve(g, [.25, .5, .25], 'same') / 20); y = np.zeros(len(p))
+    for i, f in zip(range(0, len(p) - N, H), F): y[i:i + N] += np.fft.irfft(f, N) * w
+    return y[N:N + len(x)] / 2
+def level(x, sec=.35):                # the slow ups and downs of somebody walking about with a camera, taken out: in a loop they would come round again and again
+    n = int(sec * HI); q = np.cumsum(np.pad(x * x, (n // 2 + 1, n - n // 2), 'reflect')); e = np.sqrt((q[n:] - q[:-n])[:len(x)] / n + 1e-12); return x * (np.median(e) / e) ** .8
+def shelf(x, f, db): F = np.fft.rfftfreq(len(x), 1 / HI); a = 10 ** (db / 20); u = 1 / (1 + (F / f) ** 4); return np.fft.irfft(np.fft.rfft(x) * (1 + (a - 1) * u), len(x))      # everything below f that much louder or quieter
+def joint(x, i, j, w): a, b = x.take(np.arange(i - w, i + w), mode='wrap'), x.take(np.arange(j - w, j + w), mode='wrap'); return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
+def drive(src, at, seconds, name, lo=60, hi=7000, keep=4, low=0, speed=1, k=1.2, parts=5, dip=0):     # one engine loop: a steady stretch of a real vehicle, its standing tones calmed, its end laid over its beginning; and how to play it so that nobody hears it come round
+    x = slow(shelf(level(calm(band(load(f'{src[0]}/{src[1]}.flac').mean(1), lo=lo, hi=hi), keep)), 170, low), speed); a, n, m = int(at * HI), int(seconds * HI), int(.2 * HI); b = band(x, lo=60, hi=1200); W = int(.05 * HI)
+    n = max(range(int(.94 * n), min(int(1.06 * n), len(x) - a - W), 12), key=lambda n: joint(b, a, a + n, W)) // 12 * 12; r = max(0, joint(b, a, a + n, W)); e = .5 + .5 * r
+    y = x[a:a + n].copy(); u = np.linspace(0, 1, m); y[-m:] = y[-m:] * (1 - u) ** e + x[a - m:a] * u ** e; y = calm(np.tile(y, 3), 0, 16384)[n:2 * n]; y = calm(np.tile(y, 3), 0, 16384)[n:2 * n]; y = band(y, hi=3600, n=6) if CLIPS[name] == 16 else y; y = press(y / np.sqrt(np.square(y).mean()) / 4.5, k); q = np.fft.rfftfreq(n, 1 / HI); save(name + '-0', np.fft.irfft(np.fft.rfft(y) * 10 ** (-.25 * np.exp(-.5 * ((q - dip) / 3) ** 2)), n) if dip else y)      # calmed twice more as the loop it now is: an engine that changed its speed in the long recording holds one note in these two seconds. At 16 kilobits mp3 leaves holes above 3.6 kHz and whistles beside them: nothing is sent up there. dip: 5 dB off one note that only comes back when the pieces are put in their new order
+    # weave: pieces of it in another order. Every piece begins where the sound is most like what would have come next, so the engine keeps its beat; the plan goes into the parameter file, in samples at 16 kHz
+    R = np.random.default_rng(313); c = slow(band(y, lo=60, hi=1200), 3); L = len(c) // 8 * 8; w = 480; A = np.stack([c.take(np.arange(i - w, i + w), mode='wrap') for i in range(0, L, 8)]).astype(np.float32); A /= np.linalg.norm(A, axis=1, keepdims=True) + 1e-9; Q = L // 8; G = A @ A.T; G[np.abs((np.arange(Q)[None] - np.arange(Q)[:, None] + Q // 2) % Q - Q // 2) < .2 * Q] = -1; best = (-9, None)      # A: the sound around every eighth sample; G: how much each looks like each, less what lies close by: going on there would be no other order
+    for _ in range(40):
+        s0 = s = int(R.integers(Q)); cuts, worst, used = [], 1, []
+        for q in range(parts):
+            d = np.arange(int(.36 * Q), int(.66 * Q), 3); S = A[(s + d) % Q] @ A[[s0]].T if q == parts - 1 else G[(s + d) % Q]
+            if q < parts - 1:
+                for o in used + [s0]: S[:, np.abs((np.arange(Q) - o + Q // 2) % Q - Q // 2) < .05 * Q] = -1
+            top = S.max(1); pick = int(R.choice(np.argsort(top)[-(1 if q == parts - 1 else 4):])); t = int(S[pick].argmax()) if q < parts - 1 else s0; worst = min(worst, float(top[pick])); cuts.append([s * 8, int(d[pick]) * 8]); used.append(t); s = t
+        if worst > best[0]: best = (worst, cuts)
+    f = f'{ROOT}/assets/params/sound.drive_{name}.json'; t = open(f, encoding='utf-8').read(); total = sum(d for _, d in best[1])
+    t = re.sub(r'"length": [\d.]+', f'"length": {total / SOFT}', t); t = re.sub(r'"cuts": \[.*?\]\]', '"cuts": ' + json.dumps(best[1]), t, flags=re.S); open(f, 'w', encoding='utf-8', newline='\n').write(t)
+    print(name, 'loop', round(n / HI, 3), 's, its joint alike', round(r, 2), '| woven', round(total / SOFT, 2), 's, worst joint alike', round(best[0], 2))
+def drives(lib):                      # C-313, "the vehicles sound wrong, find the real ones" (user, 12-30): every vehicle standing and going, all recordings of real ones (assets/samples/README.md). low: a camera's microphone booms, a small loudspeaker has nothing down there anyway
+    drive((lib, 'abrams-idle'), 3.4, 2.3, 'anvil_idle', lo=70, low=-3); drive((lib, 'abrams-move'), 1.4, 2.4, 'anvil_go', lo=45, low=3)                  # M1A2: the turbine; pivoting on concrete, turbine and tracks
+    drive((lib, 'ltl9000-idle'), 5.6, 2.3, 'rain_idle', lo=45, low=-3); drive((lib, 'himars-drive'), .4, 2.4, 'rain_go', lo=50, low=-3)         # a heavy American lorry, diesel, outside; an M142 rocket lorry from the driver's seat
+    drive((lib, 'truck-idle'), 3, 2.2, 'mule_idle', lo=60, low=-4, speed=1.14); drive((lib, 'isv-move'), 1.3, 2.4, 'mule_go', lo=60, low=-6)              # a light diesel lorry; an M1301 in the mud
+    drive((lib, 'bradley-idle'), 1.2, 2.3, 'herd_idle', lo=60, low=-8); drive((lib, 'bradley-move'), .8, 2.4, 'herd_go', lo=55, low=-7, dip=67)                 # M2 Bradley: the driver in his hatch; the road wheels, close
+    drive((lib, 'apache-hover'), 1.6, 2.4, 'owl_hover', lo=45, low=2); drive((lib, 'apache-near'), 3, 2.4, 'owl_go', lo=45, low=1)     # AH-64E: in the hover; close by
+def cannon(lib):                      # C-313: the 120 mm gun of an M1A1, two rounds of the same gun, the microphone some way off; under it its own bottom at half speed. The rest of the weight is in the parameter file
+    d = load(lib + '/abrams-gun.flac')
+    for i, t in enumerate((7.02, 15.11)): a = shot(d, t, 0, .8); b = fall(band(slow(a, .5), hi=150), .2, .14, .7); save(f'cannon-{i}', fall(press(band(add((1, np.pad(a, (0, 4800))), (1.3, np.pad(b, (0, 9600)))), lo=34, hi=7000), 2.6), .16, .13, .5))
+def rocket(lib):                      # C-313: a rocket leaving an M142, filmed from the lorry itself: ignition and the first second and a half
+    x = band(load(lib + '/himars-launch.flac').mean(1), lo=50, hi=7500); a = int(1.42 * HI); save('rocket-0', fall(press(x[a:a + int(1.7 * HI)], 2.2), .45, .36, 1.45) * np.clip(np.arange(int(1.45 * HI)) / 120, 0, 1))
 def rifle(lib):
     near, mid = load(lib + '/AR-15/D_32P.wav'), load(lib + '/AR-15/D_24P.wav')           # passed by the user on 12-28: leave it alone
     # the microphone at the gun has only the crack, ten milliseconds of it; the one down the range has the body and the echo. Neither alone sounds like a rifle
@@ -95,8 +125,10 @@ def squeeze(takes):                   # C-107. Loses nothing: an adaptive binary
                 n = n * 2 + bit
             b, a = a, v
     for _ in range(5): shift()
-    s, acc, bits = [], 0, 0            # base 91
-    for v in out[1:]:
+    return letters(out[1:])
+def letters(out):                    # bytes -> base 91
+    s, acc, bits = [], 0, 0
+    for v in out:
         acc |= v << bits; bits += 8
         if bits > 13:
             x = acc & 8191
@@ -105,13 +137,19 @@ def squeeze(takes):                   # C-107. Loses nothing: an adaptive binary
             s += LETTERS[x % 91], LETTERS[x // 91]
     if bits: s += LETTERS[acc % 91], LETTERS[acc // 91]
     return ''.join(s)
+def clip(k, x):                       # -> [bytes, samples at 16 kHz, samples of margin], letters
+    x = x / np.abs(x).max() * .9; loop = k != 'rocket'; x = slow(x, HI / SOFT) if loop else band(x, hi=7500)[::3]; m = int(MARGIN * SOFT) if loop else 0; y = np.r_[x[-m:], x, x[:m + 640]] if loop else np.r_[x, np.zeros(1200)]
+    b = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ac', '1', '-ar', str(SOFT), '-i', '-', '-c:a', 'libmp3lame', '-b:a', f'{CLIPS[k]}k', '-compression_level', '0', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.astype('<f4').tobytes(), capture_output=True, check=True).stdout; return [len(b), len(x), m], b
 def pack():
-    sets = {}
+    sets, clips = {}, {}
     for f in sorted(glob.glob(OUT + '/*-[0-9].wav'), key=lambda f: (not os.path.basename(f).startswith('rifle'), f)):
-        k = os.path.basename(f)[:-6]; rate = RATES.get(k, RATE); x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '1', '-ar', str(HI if k in LOOPS else rate), '-'], capture_output=True, check=True).stdout, np.float32); x = slow(x, HI / rate) if k in LOOPS else x; x = x / np.abs(x).max()
+        k = os.path.basename(f)[:-6]
+        if k in CLIPS: clips[k] = clip(k, np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '1', '-ar', str(HI), '-'], capture_output=True, check=True).stdout, np.float32).astype(float)); continue
+        rate = RATES.get(k, RATE); x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '1', '-ar', str(HI if k in LOOPS else rate), '-'], capture_output=True, check=True).stdout, np.float32); x = slow(x, HI / rate) if k in LOOPS else x; x = x / np.abs(x).max()
         u = np.sign(x) * np.log1p(255 * np.abs(x)) / np.log(256); sets.setdefault(k, []).append(np.round(u * 127 + 128).astype(np.uint8).tolist())
     data = ''.join(f"  {k}: [{json.dumps([len(t) for t in v])}, '{squeeze(v)}'],\n" for k, v in sets.items())
-    what = f'rate:{RATE},rates:{json.dumps(RATES)},data:{{\n{data}}}'; stamp = hashlib.sha256(what.encode()).hexdigest()[:10]      # the stamp is in the game's script and in the file: an old one out of a browser's cache is not mixed with a new one
+    soft = ''.join(f"  {k}: [{json.dumps(v)}, '{letters(b)}'],\n" for k, (v, b) in clips.items())
+    what = f'rate:{RATE},rates:{json.dumps(RATES)},soft:{SOFT},clips:{{\n{soft}}},data:{{\n{data}}}'; stamp = hashlib.sha256(what.encode()).hexdigest()[:10]      # the stamp is in the game's script and in the file: an old one out of a browser's cache is not mixed with a new one
     with open(ROOT + '/docs/play/assets/recordings.js', 'w', encoding='utf-8', newline='\n') as o:
         o.write('// Made by tools/make-samples.py from assets/samples; do not edit. Recordings: The Free Firearm Sound Library (CC0) and public domain footage of the U.S. armed forces; every source in assets/samples/README.md.\n' + f"(globalThis.LSPACK??={{}}).recordings={{version:'{stamp}',{what}}};\n")
     with open(ROOT + '/src/audio/stamp.js', 'w', encoding='utf-8', newline='\n') as o: o.write(f"// Made by tools/make-samples.py; do not edit. Which docs/play/assets/recordings.js belongs to this script.\nexport const PACK = '{stamp}';\n")
@@ -119,9 +157,9 @@ def pack():
         h = 0
         for v in t: h = (h * 31 + v) & 0xffffffff
         return [len(t), h]
-    with open(OUT + '/sums.json', 'w', newline='\n') as o: o.write(json.dumps({k: [total(t) for t in v] for k, v in sets.items()}) + '\n')      # what the decoder has to give back: tools/audio-check.mjs compares
-    print({k: [len(v), sum(map(len, v))] for k, v in sets.items()}, os.path.getsize(ROOT + '/docs/play/assets/recordings.js') // 1024, 'KB')
-ALL, NEW = dict(rifle=rifle, mg=mg, pistol=pistol, gun=gun, gatling=gatling), dict(hmg=hmg, chain=chain, mule=mule, carrier=carrier, tower=tower)
+    with open(OUT + '/sums.json', 'w', newline='\n') as o: o.write(json.dumps({k: [total(t) for t in v] for k, v in sets.items()} | {k: [total(b)] for k, (_, b) in clips.items()}) + '\n')      # what the decoder has to give back: tools/audio-check.mjs compares
+    print({k: [len(v), sum(map(len, v))] for k, v in sets.items()} | {k: len(b) for k, (_, b) in clips.items()}, os.path.getsize(ROOT + '/docs/play/assets/recordings.js') // 1024, 'KB')
+ALL, NEW = dict(rifle=rifle, mg=mg, pistol=pistol, gun=gun, gatling=gatling), dict(hmg=hmg, chain=chain, drives=drives, cannon=cannon, rocket=rocket)
 if '--pack' not in sys.argv:
     for name in sys.argv[2:] or ALL: (ALL | NEW)[name](sys.argv[1])
 pack()

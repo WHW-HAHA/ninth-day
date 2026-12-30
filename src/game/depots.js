@@ -1,5 +1,5 @@
-// The places to fill up (C-187; spec docs/design/ninth-day/specs/city/depot-v2.md): a numbered armoured hatch in the pavement. With power its lid goes up on a rack of crates and shells under three amber lamps; without power it is a flat lid, its number dull.
-// Every lamp follows the power and nothing else: lamps lit and the rack down means it only makes way for somebody. When it does so is in rack.js, where it stands in the plan of the city (layout.racks).
+// The places to fill up (C-312, C-187; spec docs/design/ninth-day/specs/city/depot-v3.md): a numbered armoured hatch in the pavement, shut. As soon as one of ours is in the circle its lid shoots up on a rack of crates and shells under three amber lamps, and shuts again when the last has left; without power it stays shut, its number dull. On a landing pad the rack stands as long as there is power.
+// Every lamp follows the power and nothing else: lamps lit and the lid flat means there is something to be had, come nearer. When the rack is up is a rule (stepRacks in src/sim/supply.js), how it moves is in rack.js, where it stands in the plan of the city (layout.racks).
 // Lines on the ground: an octagon inside the circle of the rules, the slanted sides in the stripe of the city; amber only while the player's own unit runs low. No column of light, no balloon, no arrows going round.
 // Whoever is being served has a band of light run up and down it.
 import * as THREE from 'three';
@@ -13,7 +13,7 @@ import { DAY } from './day.js';
 import { PREMUL } from './pool.js';
 import { RING } from './guides.js';
 import { createOverview } from './overview.js';
-import { blocks, rackStep } from './rack.js';
+import { blocks, rackStep, rackMove, fresh } from './rack.js';
 
 const { sin, cos, max, min, abs } = Math, col = n => C[n], glow = 'glowS', V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** The stripe of the city: its colour, and one wide bar or two narrow ones (ART.md 7). Block 8 wears Tokyo's for now. */
@@ -61,7 +61,7 @@ export function createDepots(scene, { fx }) {
   const D = L.depots, root = new THREE.Group(), view = createOverview(scene); scene.add(root);
   const sites = D.map((d, i) => {
     const y = d.air ? max(groundY(d.x, d.z), roofAt(d.x, d.z)) : groundY(d.x, d.z), [ox, oz] = L.racks[d.id], hx = d.x + ox, hz = d.z + oz, G = thing(hatch(i + 1)), o = new THREE.Group(); o.add(G); o.position.set(hx, d.air ? y : groundY(hx, hz), hz);
-    o.traverse(q => { q.castShadow = false; }); o.visible = false; root.add(o); return { d, o, G, y, hx, hz, on: true, u: 1, hold: 0 };
+    o.traverse(q => { q.castShadow = false; }); o.visible = false; root.add(o); return { d, o, G, y, hx, hz, on: true, ...fresh(d.air) };
   });
   /* lines on the ground, all in one draw. Colours by name from the table, through the same conversion as the models (ART-391) */
   const glsl = n => { const c = new THREE.Color(C[n]); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, PAINT = { BONE: glsl('bone'), CITY: glsl(LIVERY.c), DIM: glsl('boneDim'), AMBER: glsl('warnAmber') };
@@ -84,16 +84,16 @@ export function createDepots(scene, { fx }) {
       sites.forEach((s, i) => {
         const st = state.depots?.[i], on = st?.on ?? true, near = abs(s.d.x - focus.x) < R * 1.9 + 14 && abs(s.d.z - focus.z) < R * 1.5 + 14; s.on = on; s.o.visible = near && !far; any ||= near;
         // nobody is lifted or run through (GD-211): asked of the units as they are drawn, with the speed the picture has (actors.js), so it is the same at 45 and at 120 pictures a second and online (ART-480)
-        let inWay = false; for (let k = 0; k < units.length && !inWay; k++) { const u = units[k]; inWay = !state.players[k].down && u.kind !== 'owl' && blocks(u.kind, u.x, u.z, u.ry, u.vx, u.vz, s.hx, s.hz); }
-        rackStep(s, dt, on, inWay);
-        if (s.o.visible) { const p = s.G.userData.parts; p.rack.position.y = -DOWN * SC[1] * (1 - s.u); p.live.scale.setScalar(on ? 1 : 1e-4); p.dull.scale.setScalar(on ? 1e-4 : 1); s.G.userData.par[2] = on ? 1 : 0; }      // every lamp follows the power and nothing else (GD-212); with the rack down its own lamps are under the ground
+        let inWay = false; for (let k = 0; k < units.length && !inWay; k++) { const u = units[k]; inWay = !state.players[k].down && u.kind !== 'owl' && blocks(u.kind, u.x, u.z, u.ry, u.vx, u.vz, s.hx, s.hz, undefined, state.players[k].arsenal); }
+        if (s.d.air) rackStep(s, dt, on, inWay); else if (st) rackMove(s, dt, st, state.tick, inWay, !near);
+        if (s.o.visible) { const p = s.G.userData.parts; p.rack.position.y = -DOWN * SC[1] * (1 - s.h); p.live.scale.setScalar(on ? 1 : 1e-4); p.dull.scale.setScalar(on ? 1e-4 : 1); s.G.userData.par[2] = on ? 1 : 0; }      // every lamp follows the power and nothing else (GD-212); with the rack down its own lamps are under the ground
         if (b[i * 4] !== +on || b[i * 4 + 2] !== +(st?.serving > 0)) { b[i * 4] = +on; b[i * 4 + 2] = +(st?.serving > 0); dirty = true; } { const j = i * 4, can = !!s.d.air === fly, wa = can && low && on ? 1 : 0; e[j] += ((can ? 1 : 0) - e[j]) * min(1, dt * 4); e[j + 1] += (wa - e[j + 1]) * min(1, dt * 4); }
-        if (near && on && !DAY && !far) fx.hold(s.hx, s.y + 3, s.hz + 2.4, 12, 90, LAMP.r, LAMP.g, LAMP.b);       // the one borrowed light: colour of the street lamps, at the south foot
+        if (near && on && !DAY && !far) fx.hold(s.hx, s.y + 3, s.hz + 2.4, 12, 55 + 35 * min(1, s.h), LAMP.r, LAMP.g, LAMP.b);       // the one borrowed light: colour of the street lamps, at the south foot; less of it while the shelves with their lamps are under the ground
       });
       E.needsUpdate = true; if (dirty) B.needsUpdate = true; lines.visible = any;
       // the band of light: up and down once every one and a half seconds, seen by everybody
       units.forEach((u, i) => { if (state.players[i].supply !== 1 || state.players[i].down || !u.shown || far) return; const w = (t * 0.7 + i * 0.13) % 1, h = u.kind === 'wick' ? 2 : 3.6, r = u.kind === 'wick' ? 3 : u.kind === 'owl' ? 3.6 : 3.4, y = u.y + 0.3 + h * (1 - Math.abs(w * 2 - 1)); fx.guides.show(RING, u.x, u.z, r, 0.2, [1.1, 0.62, 0.16], { k: 0.95, y }); fx.guides.show(RING, u.x, u.z, r, 0.55, [1.1, 0.5, 0.1], { k: 0.16, y: y - 0.25 }); });
     },
-    reset() { for (const s of sites) { s.on = true; s.u = 1; s.hold = 0; } }, sites, root, view,
+    reset() { for (const s of sites) { s.on = true; Object.assign(s, fresh(s.d.air)); } }, sites, root, view,
   };
 }

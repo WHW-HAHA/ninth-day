@@ -5,11 +5,14 @@
 // joins late or was skipped because its link is slow gets a full picture instead (also encoded once per frame at most).
 import { layout, layoutOf } from '../shared/layout.js';
 import { DT, PLAYERS, HORDE, KINDS, UNITS, UPGRADES, FOES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, SIGHT, LINES, ARSENALS, arsenalOf, SUPPORT, CRATE, FLEET, SEA } from '../shared/constants.js';
+import { fedKey } from '../shared/federations.js';
 import { derive } from '../sim/supply.js';
 import { PRIORS } from './priors.js';
 import { across } from '../sim/lines.js';
 import { SeaWire, seaMap } from '../sim/sea.js';
 import { planOf } from '../ruin/rules.js';
+import { packStance, unpackStance } from '../sim/brace.js';
+import { SKILL, SKILLS, BRACE } from '../shared/skill-data.js';
 
 export const STEP_MS = Math.round(DT * 1000);
 export const CLIENT = { hello: 1, input: 2, resync: 3, leave: 4, touch: 5 };       // touch: somebody is at the page, nothing else
@@ -59,7 +62,7 @@ export class Reader {
 const hash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
 // One for every city: whoever holds another map is turned away as if he had another version.
 const versions = new Map(), versionFor = L => {
-  let h = 2166136261; for (const c of 'last-street/15' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES, SUPPORT.kinds, SUPPORT.keep, CRATE, FLEET, [SEA.deep, SEA.gather, SEA.quiet, SEA.slide, SEA.most, SEA.steps]])) h = hash(h, c.charCodeAt(0));
+  let h = 2166136261; for (const c of 'last-street/17' + JSON.stringify([DT, PLAYERS, KINDS, UNITS, fedKey(), UPGRADES, RUN, CAPS, SUPPLY, RESPAWN, MERIT, L.depots, FOE_TYPES, HORDE.cap, HORDE.hunt, HORDE.beam, HORDE.beamHalf, HORDE.beamRange, HORDE.lure, SIGHT, LINES, SUPPORT.kinds, SUPPORT.keep, CRATE, FLEET, SKILL.live && [SKILLS, BRACE, SKILL.trial], [SEA.deep, SEA.gather, SEA.quiet, SEA.slide, SEA.most, SEA.steps]])) h = hash(h, c.charCodeAt(0));
   const { walk } = (L.base ?? L).grid;      // base: before anything fell. The page lets houses fall on the very map layoutOf() gives, the server does not (TECH-100)
   for (let c = 0; c < walk.length; c++) if (walk[c]) h = hash(h, c); for (const b of seaMap(L).blocks) h = hash(h, b.q); return h;       // and where the sea outside can stand: it goes over the wire by the place of a square in that list
 };
@@ -86,7 +89,8 @@ const PLAYER = [
   num('gate', 1), hp('maxHp'),
   c('picks', p => (p.upgrades[0] + 1) | (p.upgrades[1] + 1) << 2 | (p.offer + 1) << 4, (p, v) => { p.upgrades[0] = (v & 3) - 1; p.upgrades[1] = (v >> 2 & 3) - 1; p.offer = (v >> 4) - 1; }),
   slow(num('kills', Q.kills)), slow(num('score', Q.kills)), slow(num('foeDmg', 1)), slow(num('elites', 1)), slow(num('deaths', 1)),
-  c('call', p => KINDS.indexOf(p.call) + 1, (p, v) => { p.call = KINDS[v - 1] ?? ''; }), c('callT', (p, t, o) => until(p.callT, t, o), (p, v, t) => { p.callT = left(v, t); }), slow(c('merit', p => Math.floor(p.merit + 1e-6), (p, v) => { p.merit = v; })),       // 31 columns: the mask has room for one more
+  c('call', p => KINDS.indexOf(p.call) + 1, (p, v) => { p.call = KINDS[v - 1] ?? ''; }), c('callT', (p, t, o) => until(p.callT, t, o), (p, v, t) => { p.callT = left(v, t); }), slow(c('merit', p => Math.floor(p.merit + 1e-6), (p, v) => { p.merit = v; })),
+  c('stance', (p, t) => packStance(p, t, DT), (p, v, t) => unpackStance(p, v, t, DT)),       // 32 columns: the mask is full
 ];
 const FOE = [
   num('x', Q.pos), num('z', Q.pos), c('ry', f => ang(f.ry), (f, v) => { f.ry = unang(v); }), c('hp', f => some(f.hp, 1), (f, v) => { f.hp = v; }), c('hitT', (f, t, o) => until(f.hitT, t, o), (f, v, t) => { f.hitT = left(v, t); }),
@@ -102,6 +106,8 @@ const GATE = [c('hp', g => some(g.hp, 1), (g, v) => { g.hp = v; }), c('flags', g
 const POST = [num('id', 1), num('slot', 1), num('x', Q.pos), num('z', Q.pos), c('dir', o => ang(o.dir), (o, v) => { o.dir = unang(v); }), hp('hp')];
 // Crates set down by jeeps (C.36): how much is left in half portions, and the tick they are gone at, which stands still
 const BOX = [num('id', 1), num('slot', 1), num('x', Q.pos), num('z', Q.pos), num('until', 1), c('left', o => some(o.left, 2), (o, v) => { o.left = v / 2; })];
+// The racks of the supply points (C-312): up or down, and the tick they get there at, which stands still: nothing goes over the wire while they rest
+const RACK = [c('rack', o => o.at * 2 + (o.open ? 1 : 0), (o, v) => { o.at = v >> 1; o.open = !!(v & 1); })];
 const beam = i => [c('beam' + i, s => ang(s.tower.beams[i].a), (s, v) => { s.tower.beams[i].a = unang(v); if (!i) s.tower.beam = s.tower.beams[0].a; }), c('lamp' + i, s => Math.round(s.tower.beams[i].k * 50) * 2 + (s.tower.beams[i].on ? 1 : 0), (s, v) => { s.tower.beams[i].k = (v >> 1) / 50; s.tower.beams[i].on = !!(v & 1); })];
 const HEAD = [
   c('tower', s => some(s.tower.hp, 1), (s, v) => { s.tower.hp = v; }),
@@ -202,7 +208,7 @@ function codeTile(io, from, to, base, next, n) {
 
 /* ---------------- events ---------------- */
 const EV = { shot: 1, acid: 2, blast: 3, kills: 4, gateHit: 5, offer: 6, json: 7, bore: 8, fall: 9 }, SAME_SLOT = 32, SAME_POS = 64, SAME_W = 128;
-export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone', 'rubble', 'bomb', 'shell', 'chain', 'missile'];
+export const WEAPONS = ['cannon', 'mg', 'canister', 'rocket', 'rifle', 'pistol', 'gatling', 'gun', 'strike', 'crush', 'acid', 'stomp', 'bazooka', 'drone', 'rubble', 'bomb', 'shell', 'chain', 'missile', 'howitzer', 'sabot', 'bomblet', 'breaker', 'barrage', 'hornet', 'lance', 'carpet', 'hunter', 'airburst', 'plunge'];
 const FX = new Set(['shot', 'blast', 'kills', 'gateHit']);             // pure effects: a client that falls behind may miss them
 export const isEffect = e => FX.has(e.t);
 const enc12 = (v, size) => Math.max(0, Math.min(4095, Math.round((v + size / 2) / size * 4095))), dec12 = (q, size) => q / 4095 * size - size / 2;       // size: of the map, metres
@@ -249,6 +255,10 @@ export function readEvents(i, players, out, size = 640) {
   }
 }
 
+/** What an event leaves behind in the state: the light of a flare (C-322). Whoever joins while one burns does without it, 15 seconds at most. */
+export function heed(s, list) {
+  if (s.flares.length) s.flares = s.flares.filter(f => f.until > s.tick); for (const e of list) if (e.t === 'flare' && e.until > s.tick && !s.flares.some(f => f.until === e.until && f.slot === e.slot)) { const { slot, x, z, r, until } = e; s.flares.push({ slot, x, z, r, until }); }
+}
 const SQUARES = new Array(SeaWire.W).fill(0);
 /* ---------------- the quantized picture of a match ---------------- */
 export class Model {
@@ -256,7 +266,7 @@ export class Model {
   constructor(shape, L = layout) {
     this.L = L; this.map = mapOf(L); const CELL_COUNT = this.map.cells, TILE_COUNT = this.map.tiles; this.stats = Object.keys(shape.stats); const st = shape.stats;
     const STAT = this.stats.map(k => (typeof st[k] === 'boolean' ? c(k, o => (o[k] ? 1 : 0), (o, v) => { o[k] = !!v; }) : num(k, 1)));
-    this.tables = { head: new Table(HEAD, 1), players: new Table(PLAYER, shape.players.length), foes: new Table(FOE, MAX_FOES), zones: new Table(ZONE, shape.zones.length), gates: new Table(GATE, shape.gates.length), posts: new Table(POST, LINES.post.all), crates: new Table(BOX, CRATE.all), sea: new Table(TIDE, (this.sea = new SeaWire(L)).rows), stats: new Table(STAT, 1) };
+    this.tables = { head: new Table(HEAD, 1), players: new Table(PLAYER, shape.players.length), foes: new Table(FOE, MAX_FOES), zones: new Table(ZONE, shape.zones.length), gates: new Table(GATE, shape.gates.length), posts: new Table(POST, LINES.post.all), crates: new Table(BOX, CRATE.all), racks: new Table(RACK, shape.depots.length), sea: new Table(TIDE, (this.sea = new SeaWire(L)).rows), stats: new Table(STAT, 1) };
     this.list = Object.values(this.tables); this.names = shape.players.map(() => ''); this.renamed = [];
     this.tick = 0; this.base = new Uint8Array(CELL_COUNT * 2); this.next = new Uint8Array(CELL_COUNT * 2); this.waited = new Uint8Array(TILE_COUNT); this.pickd = new Uint8Array(TILE_COUNT); this.weight = new Float32Array(TILE_COUNT); this.cost = 0.6; this.deferred = 0;
     this.foeRow = new Map(); this.enc = new Coder(); this.dec = new Decoder(); this.tmp = new Writer(4096); this.zero = null; this.foeObj = new Map(); this.postRow = new Map(); this.postObj = new Map(); this.boxRow = new Map(); this.boxObj = new Map();
@@ -267,7 +277,7 @@ export class Model {
     const T = this.tables, t = this.tick = s.tick; for (const x of this.list) x.keep(); all ||= s.phase === 'dawn' || s.phase === 'lost';
     T.head.row(0, s, t); s.players.forEach((p, i) => { T.players.row(i, p, t, all || (t + i) % 10 === 0); });
     this.renamed.length = 0; s.players.forEach((p, i) => { if (this.names[i] !== p.name) { this.names[i] = p.name; this.renamed.push(i); } });
-    s.zones.forEach((z, i) => T.zones.row(i, z, t)); s.gates.forEach((g, i) => T.gates.row(i, g, t)); this.#rows(s.posts, this.postRow, T.posts, o => o.id, (r, o) => T.posts.row(r, o, t)); this.#rows(s.crates, this.boxRow, T.crates, o => o.id, (r, o) => T.crates.row(r, o, t)); if (all || t % 5 === 0) T.stats.row(0, s.stats, t); for (let r = 0; r < T.sea.rows; r++) if (all || (t + r) % SEA.steps === 0) T.sea.row(r, this.sea.take(r, s.field.sea), t);
+    s.zones.forEach((z, i) => T.zones.row(i, z, t)); s.gates.forEach((g, i) => T.gates.row(i, g, t)); s.depots.forEach((o, i) => T.racks.row(i, o, t)); this.#rows(s.posts, this.postRow, T.posts, o => o.id, (r, o) => T.posts.row(r, o, t)); this.#rows(s.crates, this.boxRow, T.crates, o => o.id, (r, o) => T.crates.row(r, o, t)); if (all || t % 5 === 0) T.stats.row(0, s.stats, t); for (let r = 0; r < T.sea.rows; r++) if (all || (t + r) % SEA.steps === 0) T.sea.row(r, this.sea.take(r, s.field.sea), t);
     this.#rows(s.foes, this.foeRow, T.foes, f => f.id, (r, f, fresh) => { if (fresh || !FOES[f.type].soft || (t + f.id) % 2) T.foes.row(r, f, t); });       // dogs, of which there are many, every other step
     const { next } = this, { CELLS, cells: CELL_COUNT } = this.map, { walkers: W, runners: R } = s.field; for (let k = 0; k < CELL_COUNT; k++) { const w = W[CELLS[k]], r = R[CELLS[k]]; next[k] = w > 0 ? level(w) : 0; next[CELL_COUNT + k] = r > 0 ? level(r) : 0; }
   }
@@ -322,7 +332,7 @@ export class Model {
   /** Client side: write the picture into a state shaped like the sim's, keeping its objects. */
   apply(s) {
     const T = this.tables, t = s.tick = this.tick; s.time = t * DT; T.head.set(0, s, t);
-    s.players.forEach((p, i) => { T.players.set(i, p, t); p.name = this.names[i]; }); s.zones.forEach((z, i) => T.zones.set(i, z, t)); s.gates.forEach((g, i) => T.gates.set(i, g, t)); T.stats.set(0, s.stats, t);
+    s.players.forEach((p, i) => { T.players.set(i, p, t); p.name = this.names[i]; }); s.zones.forEach((z, i) => T.zones.set(i, z, t)); s.gates.forEach((g, i) => T.gates.set(i, g, t)); s.depots.forEach((o, i) => T.racks.set(i, o, t)); T.stats.set(0, s.stats, t);
     this.#objects(T.foes, 7, this.foeObj, s.foes, t, () => ({ id: 0, type: '', x: 0, z: 0, ry: 0, hp: 0, maxHp: 0, state: 'walk', hitT: 0, gate: 0, t: 0 }), (r, f) => { T.foes.cols[8].s(f, T.foes.cur[r * T.foes.w + 8]); });   // the type first: another column asks for it
     this.#objects(T.posts, 0, this.postObj, s.posts, t, () => ({ id: 0, slot: 0, x: 0, z: 0, dir: 0, hp: 0, maxHp: LINES.post.hp, cells: null })); for (const o of s.posts) o.cells ??= across(this.L, this.L.cellOf(o.x, o.z), o.dir) ?? [];
     this.#objects(T.crates, 0, this.boxObj, s.crates, t, () => ({ id: 0, slot: 0, x: 0, z: 0, left: 0, until: 0 }));
@@ -337,7 +347,7 @@ export class Model {
   }
 }
 /** Field names of a player the wire carries, so a test can notice when the simulation grows a new one. */
-export const PLAYER_KEYS = ['slot', 'kind', 'arsenal', 'x', 'z', 'y', 'ry', 'aim', 'aimR', 'hp', 'maxHp', 'down', 'respawnT', 'cd', 'heat', 'hot', 'ammo', 'spare', 'belt', 'charges', 'reload', 'beltT', 'gat', 'changing', 'tend', 'supply', 'stamina', 'winded', 'run', 'aimed', 'bot', 'name', 'gate', 'kills', 'score', 'foeDmg', 'elites', 'deaths', 'merit', 'call', 'callT', 'upgrades', 'offer'];
+export const PLAYER_KEYS = ['slot', 'kind', 'arsenal', 'x', 'z', 'y', 'ry', 'aim', 'aimR', 'hp', 'maxHp', 'down', 'respawnT', 'cd', 'heat', 'hot', 'ammo', 'spare', 'belt', 'charges', 'reload', 'beltT', 'gat', 'stance', 'stanceT', 'changing', 'tend', 'supply', 'stamina', 'winded', 'run', 'aimed', 'bot', 'name', 'gate', 'kills', 'score', 'foeDmg', 'elites', 'deaths', 'merit', 'call', 'callT', 'upgrades', 'offer'];
 export const FOE_KEYS = ['id', 'type', 'x', 'z', 'ry', 'hp', 'maxHp', 'state', 'hitT', 'gate', 't'];
 
 /* ---------------- client messages ---------------- */

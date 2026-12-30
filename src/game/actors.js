@@ -75,7 +75,7 @@ export function createActors(scene, fx, tier = () => 'high') {
   }
   function dress(u, kind, team, sys) {
     const key = kind + team + sys; if (u.key === key) return; if (u.model) u.model.removeFromParent(); u.shown = false; u.key = key;
-    if (!u.bank[key]) { const m = make(kind, team, sys); m.traverse(o => { o.castShadow = false; }); u.bank[key] = m; } u.model = u.bank[key]; if (u.kind !== kind) u.floor = undefined; u.kind = kind; u.team = team; u.y = kind === 'owl' ? UNITS.owl.y : 0;
+    if (!u.bank[key]) { const m = make(kind, team, sys); m.traverse(o => { o.castShadow = false; }); u.bank[key] = m; } u.model = u.bank[key]; if (u.kind !== kind) u.floor = undefined; u.kind = kind; u.team = team; u.sys = sys; u.y = kind === 'owl' ? UNITS.owl.y : 0;
   }
   /** The flat of a roof: roofAt() adds room for the lift housing on the tallest houses. */
   const topAt = (x, z) => { let h = 0; for (const b of L.stand ?? L.buildings) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) h = Math.max(h, b.h + 1); return h; };
@@ -90,13 +90,13 @@ export function createActors(scene, fx, tier = () => 'high') {
   const arms = createArms({ fx, ufx, units, foes, anim, muzzle, low: () => tier() === 'low' }), props = createProps(scene, { fx, ufx }), depots = createDepots(scene, { fx, ufx }), crates = createCrates(scene, { fx, ufx }); arms.props = props;
 
   /* ---------- the player's own unit ---------- */
-  const me = { x: 0, z: 0, y: 0, ry: 0, aim: 0, aimR: 30, kind: 'anvil', live: false }, trail = [];
+  const me = { x: 0, z: 0, y: 0, ry: 0, aim: 0, aimR: 30, kind: 'anvil', arsenal: '', live: false }, trail = [];
   function predict(cmd, dt, now) {
     Object.assign(me, moveUnit(me, cmd, dt, L)); trail.push(now, me.x, me.z, me.ry); if (trail.length > 4 * 60) trail.splice(0, 4);
   }
   // The server lags behind by an unknown time, so compare it with the nearest place we have recently been, not with where we are. A radian off counts like 1.5 m: a vehicle that turns on the spot has been in one place with many headings.
   function correct(p) {
-    if (p.down || !me.live || p.kind !== me.kind) { me.x = p.x; me.z = p.z; me.ry = p.ry; me.aim = p.aim; me.aimR = p.aimR; me.kind = p.kind; me.live = !p.down; trail.length = 0; return; }
+    me.arsenal = p.arsenal; me.stance = p.stance; if (p.down || !me.live || p.kind !== me.kind) { me.x = p.x; me.z = p.z; me.ry = p.ry; me.aim = p.aim; me.aimR = p.aimR; me.kind = p.kind; me.live = !p.down; trail.length = 0; return; }
     let best = Math.hypot(p.x - me.x, p.z - me.z), ex = p.x - me.x, ez = p.z - me.z, er = wrap(p.ry - me.ry), near = best + 1.5 * Math.abs(er); for (let k = 0; k < trail.length; k += 4) { const a = p.x - trail[k + 1], b = p.z - trail[k + 2], d = Math.hypot(a, b), e = wrap(p.ry - trail[k + 3]), v = d + 1.5 * Math.abs(e); if (v < near) { near = v; best = d; ex = a; ez = b; er = e; } }
     if (best > 9) { me.x = p.x; me.z = p.z; me.ry = p.ry; trail.length = 0; } else { const k = best > 0.4 ? 0.3 : 0.08; me.x += ex * k; me.z += ez * k; me.ry += er * (Math.abs(er) > 0.1 ? 0.3 : 0.1); }       // which way a vehicle points decides where it fits: far off, it must not stay so for long
   }

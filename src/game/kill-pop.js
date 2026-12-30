@@ -5,7 +5,7 @@ import { CROWD_X } from './horde.js';
 import { C } from '../art/tokens.js';
 import { panels, WHOLE } from './panels.js';
 
-const CALLED = new Set(['bomb', 'shell']), LIVE = 3, BLAST = new Set(['rocket', 'bazooka', 'strike', 'canister', 'cannon']), LIFE = 1.1, HOLD = 2.6;      // seconds; the three rounds of the guns are 2.2 apart, so their number waits for the next
+const CALLED = new Set(['bomb', 'shell']), LIVE = 3, BLAST = new Set(['rocket', 'bazooka', 'strike', 'canister', 'cannon', 'howitzer', 'bomblet', 'breaker', 'barrage', 'hornet', 'lance']), LIFE = 1.1, HOLD = 2.6;      // seconds; the three rounds of the guns are 2.2 apart, so their number waits for the next
 // The bottom of a number is a plate of the bulletin (user 12-29, after ART round 1): ink, square corners, one red line under it; from 60 on a square seal is stamped over its corner, in the amber of the seal on the last page (ART-094). Blood belongs to the street, not to the interface.
 const CSS = `#pops{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;font-family:inherit}
 #pops b{position:absolute;left:0;top:0;white-space:nowrap;padding:.06em .26em .14em;background:var(--plate);box-shadow:inset 0 -.075em 0 ${C.uiRed};font:700 1em/1.08 var(--cond),var(--sans);font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--ink);will-change:transform,opacity}

@@ -10,6 +10,7 @@ import { groundY } from './world.js';
 import { DAY } from './day.js';
 import { DUST, FLASH, MOTE, SMOKE } from './fx.js';
 import { T } from './text.js';
+import { roomFor } from '../sim/trial.js';
 import { inside, wire } from './cards.js';
 
 const KEY = 6, SOON = 24, { ceil, floor, hypot, max, random } = Math, fmt = n => Math.round(n).toLocaleString('en-US'), OURS = DAY ? [0.95, 0.42, 0.05] : [1.1, 0.55, 0.14], price = { seal: LINES.reseal, block: LINES.post.price }, CLOSE = 45;      // SOON: from so many metres the card is about the fallen barricade; CLOSE: from so far the marks of a heap or of somebody at work are shown
@@ -36,7 +37,7 @@ export function createWorks({ stage, input, fx, say, click, chime, moved, near }
   /** Ten times a second: what the card is about, and may he. */
   function read() {
     if (s.teach) { put(e, 'display', 'none'); plan = null; return; }      // not in a lesson (GDD C.39)
-    const end = s.phase === 'dawn' || s.phase === 'lost', here = { ...p, x: u.x, z: u.z }; at = p.kind === 'owl' ? -1 : sealAt(s, L, here, SOON); what = at >= 0 ? 'seal' : 'block'; plan = what === 'block' && p.kind === 'wick' && !p.down ? strip(s, L, here) : null; why = what === 'seal' ? sealWhy(s, L, here, at) : blockWhy(s, L, here, plan); const mine = at >= 0 && s.gates[at].seal === me + 1;
+    const end = s.phase === 'dawn' || s.phase === 'lost', here = { ...p, x: u.x, z: u.z }; at = p.kind === 'owl' ? -1 : sealAt(s, L, here, SOON); what = at >= 0 ? 'seal' : 'block'; plan = what === 'block' && p.kind === 'wick' && !p.down ? strip(s, L, here) : null; why = what === 'seal' ? sealWhy(s, L, here, at) : blockWhy(s.trial ? roomFor(s, p) : s, L, here, plan); const mine = at >= 0 && s.gates[at].seal === me + 1;
     const label = T.works.name[what]; put(e, 'display', end ? 'none' : ''); put(e, 'class', 'c f' + (!why || mine ? ' can' : '') + (mine ? ' go' : '') + (what === 'seal' && !mine ? ' near' : '')); put(e, 'data-k', what); put(role, 'text', T.works.role[what]); put(e, 'aria-label', `${label} · ${T.works.role[what]}`); put(pic, 'html', PICTURE[what]); put(name, 'text', label); put(cost, 'text', fmt(price[what] * CROWD_X));
     put(note, 'text', mine ? T.works.going : why === 'merit' ? T.callin.short(short()) : T.works.note[why] ?? T.works.note['']);
     if (what === 'seal' && !why && !mine && once('can' + at, 25)) { const n = at; say(T.works.can(T.gate(n + 1), KEY, input.touch), 'ok', '', q => !q.gates[n].broken); }

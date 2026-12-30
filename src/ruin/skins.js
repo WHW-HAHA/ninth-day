@@ -1,6 +1,6 @@
 // Surfaces of what is broken. All of them go through surface() of look.js, so street lamps, fires, the lighthouse and the dust of the day light them exactly as they light the houses.
 import * as THREE from 'three';
-import { M, surface, look } from '../game/look.js';
+import { M, PANES, surface, look } from '../game/look.js';
 import { layout } from '../shared/layout.js';
 import { FLOOR } from './rules.js';
 import { RAG, U } from './cut.js';
@@ -27,7 +27,7 @@ function own(opts, key, decl, frag, color, { xray = false, smooth = false, rough
   m.customProgramCacheKey = () => 'ruin-' + key + DAY; m.name = 'ruin-' + key; return m;
 }
 /** The rooms behind the broken walls of a house that is glass now (game/glass-pass.js): out of the picture with the house. */
-const gone = v => v.replace('#include <common>', '#include <common>\nuniform vec4 uPaneA[2],uPaneB[2];').replace('#include <project_vertex>', '#include <project_vertex>\nfor(int i=0;i<2;i++)if(uPaneB[i].z>0.){vec2 pd=vWP.xz-uPaneA[i].xy;vec4 pf=uPaneA[i];if(abs(pd.x*pf.w-pd.y*pf.z)<uPaneB[i].x+1.6&&abs(pd.x*pf.z+pd.y*pf.w)<uPaneB[i].y+1.6)gl_Position=vec4(2.,2.,2.,1.);}');
+const gone = v => v.replace('#include <common>', '#include <common>\nuniform vec4 uPaneA[' + PANES + '],uPaneB[' + PANES + '];').replace('#include <project_vertex>', '#include <project_vertex>\nfor(int i=0;i<' + PANES + ';i++)if(uPaneB[i].z>0.){vec2 pd=vWP.xz-uPaneA[i].xy;vec4 pf=uPaneA[i];if(abs(pd.x*pf.w-pd.y*pf.z)<uPaneB[i].x+1.6&&abs(pd.x*pf.z+pd.y*pf.w)<uPaneB[i].y+1.6)gl_Position=vec4(2.,2.,2.,1.);}');
 function edit(sh, decl, smooth) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + decl + (smooth ? '\nvarying vec3 vWS;' : '')).replace('#include <begin_vertex>', 'vec3 transformed=place();').replace('vec4 wq=vec4(position,1.);', 'vec4 wq=vec4(transformed,1.);');
   if (smooth) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=nrm();').replace('vWN=wn;', 'vWN=wn;vWS=nrm();');

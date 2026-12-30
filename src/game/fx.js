@@ -32,7 +32,7 @@ export function puffs() {
 // HEAL: three short upright strokes, the middle one taller, over a man who is being looked after (never lying still: a line of Tiansuan's does not move, ours do).
 // JET: earth thrown up, a streak from where it started to where its tip flies; r, g, b albedo. SHOCK: ring of dust or spray running out along the ground. EMPTY: the "out of ammunition" sign.
 // ROCKET, MISSILE, DART, BAZOOKA, BOMB: what flies and is seen flying, drawn along its path, one shape each (C-197): size at birth = length of the body, at death = its thickness, both in metres; r, g, b = the band that says whose it is.
-// The body is a round steel tube of middle grey, never darker than a lit road and never glowing, with a dull bone nose (the dart has none), at night at most 1.6 times as light as the body (ART-691); only the flame at the tail is bright, and a bomb has none. Seen from far it grows as a whole, so that it keeps its proportions.
+// The body is a round steel tube of middle grey, never darker than a lit road and never glowing, with a dull bone nose (the dart has none), at night at most 1.6 times as light as the body (ART-691); only the flame at the tail is bright, and a bomb has none. It is drawn 3 m nearer than it is, so that no roof cuts it; with a drag of -1 where it really is, for one that still slides out of its tube. Seen from far it grows as a whole, so that it keeps its proportions.
 // What others blow up keeps off the player's own unit: the billows thin out round it on the screen (uMe). What is written with rank 3 is exempt; it is marked by a quarter added to the kind.
 export const FIRE = 0, SMOKE = 1, FLASH = 2, SPARK = 3, WAVE = 5, HEAD = 6, HEAL = 7, MOTE = 8, DUST = 9, SHOCK = 10, JET = 11, EMPTY = 12, BALL = 13, ROCKET = 14, MISSILE = 15, DART = 16, BAZOOKA = 17, BOMB = 18;
 // parts, trac, trail, cols: the limits of the skill. k: how much of an explosion is drawn. bits: flying debris at once (unit-fx.js draws it).
@@ -56,7 +56,7 @@ export function createFx(scene, { dust = 1 } = {}) {
       if(T>4.5&&T<5.5||T>9.5&&T<10.5){s=mix(a2.x,a2.y,1.-pow(1.-u,2.5));vec2 k=position.xy*s;gl_Position=projectionMatrix*viewMatrix*vec4(p.x+k.x,a0.y,p.z+k.y,1.);return;}
       vec4 m=viewMatrix*vec4(p,1.);
       if(T>13.5){float k=floor(T)-14.;vec3 w=v;w.y+=a2.w*t;w=normalize(w);float px=-m.z*uPx,z=max(1.,px*max(16./a2.x,3./a2.y)),B=a2.x*z,M=k<.5?1.75:k<1.5?2.8:1.3,F=B*(k<.5?.62:k<1.5?.55:k<3.5?.5:0.)*(1.+.22*sin(t*71.+sd*6.)),l0=B+F;vec4 a=viewMatrix*vec4(p-w*(B*.5+F),1.),b=viewMatrix*vec4(p+w*B*.5,1.);vec2 d=b.xy-a.xy;float l=length(d);d=l>.01?d/l:vec2(0.,1.);float lo=l0*(k>3.5?.95:.5);if(l<lo)a.xy=b.xy-d*lo;
-        m=mix(a,b,position.y*.5+.5);vec2 n=vec2(-d.y,d.x);m.xy+=n*position.x*M*a2.y*z*.5;m.xyz+=normalize(-m.xyz)*3.;u=F/l0;q.x*=M;uv2=vec2(dot(n,vec2(-.5,.866)),0.);gl_Position=projectionMatrix*m;return;}
+        m=mix(a,b,position.y*.5+.5);vec2 n=vec2(-d.y,d.x);m.xy+=n*position.x*M*a2.y*z*.5;m.xyz+=normalize(-m.xyz)*(drag<0.?0.:3.);u=F/l0;q.x*=M;uv2=vec2(dot(n,vec2(-.5,.866)),0.);gl_Position=projectionMatrix*m;return;}
       if(T>10.5&&T<11.5){vec4 b=viewMatrix*vec4(mix(a0.xyz,p,smoothstep(.15,1.,u)*.8),1.);vec2 d=m.xy-b.xy;float l=length(d);d=l>.05?d/l:vec2(0.,1.);float e=position.y*.5+.5,W=a2.x*mix(.45,1.,e)+a2.y*u*e;m=mix(b,m,e);m.xy+=d*position.y*W*.8+vec2(-d.y,d.x)*position.x*W;}
       else if(T>2.5&&T<3.5){vec3 w=v*exp(-drag*t);w.y+=a2.w*t;vec2 d=(viewMatrix*vec4(w,0.)).xy;float l=length(d);d=l>.001?d/l:vec2(0.,1.);float W=max(a2.x,-m.z*uPx*.9);m.xy+=d*position.y*(W+l*.022)+vec2(-d.y,d.x)*position.x*W;}
       else if(T>11.5&&T<12.5)m.xy+=position.xy*max(s,-m.z*uPx*11.);
@@ -214,8 +214,8 @@ export function createFx(scene, { dust = 1 } = {}) {
   function explode(size, x, z, r, y = 0, dir = R() * TAU) {
     const own = FX[what]?.ball ? FX[what] : FX[size], { life, glow } = own.ball, burn = own.ball.burn * (whole() ? 1 : turnOf(own, x, z, r));
     if (whole()) { const k = r * 0.55; put(FLASH, x, k, z, 0, 0, 0, 0.3, k * 1.6, k * 2.6, 3, 1.7, 0.6); put(BALL, x, k * 0.6, z, 0, k * 0.4, 0, 1.3, k * 0.8, k * 1.5, 0.45, 0.12, 1, 0, 2); light(x, 8, z, 60, 2600, 1, 0.5, 0.16, 0.5); marks.scorch(x, z, r * 0.8); return; }
-    if (size === 's') { put(FLASH, x, y + 0.6, z, 0, 0, 0, 0.1, 1.6, 2.4, 3, 1.9, 0.8); fireball(x, y + 0.4, z, 1.1, some(3), life, 1, burn, glow); jets(x, z, some(3), 9, 0.4, 0.5, 0.6); skirt(x, z, some(4), 7, 0.6, 0.8); light(x, 2, z, 16, 200, 1, 0.55, 0.2, 0.2); marks.scorch(x, z, r); return; }
-    const big = size === 'l', k = big ? r * 0.7 : r * 0.75, h = budget(x, z, r);
+    if (size === 's') { put(FLASH, x, y + 0.6, z, 0, 0, 0, 0.1, 1.6, 2.4, 3, 1.9, 0.8); if (own.fire) put(SHOCK, x, y + 0.3, z, 0, 0, 0, 0.36, 0.6, r * 1.06, DR, DG, DB); fireball(x, y + 0.4, z, own.fire ? r * own.fire : 1.1, some(3), life, 1, burn, glow); jets(x, z, some(3), 9, 0.4, 0.5, 0.6); skirt(x, z, some(4), 7, 0.6, 0.8); light(x, 2, z, 16, 200, 1, 0.55, 0.2, 0.2); marks.scorch(x, z, r); return; }
+    const big = size === 'l', k = r * (own.fire ?? (big ? 0.7 : 0.75)), h = budget(x, z, r);
     put(FLASH, x, k * 0.7, z, 0, 0, 0, 0.034, k * 1.5, k * 1.7, 2.4 * h, 1.35 * h, 0.45 * h); put(FLASH, x, k * 0.5, z, 0, 0, 0, big ? 0.34 : 0.24, k * 2, k * 2.3, 0.4 * h, 0.12 * h, 0.02 * h);      // the white core: two frames, no more
     if (big) { put(SHOCK, x, 0.35, z, 0, 0, 0, 0.62, 2, r * 1.1, DR, DG, DB); put(WAVE, x, 0.45, z, 0, 0, 0, 0.26, 1.5, r * 1.06, 1.2 * h, 0.7 * h, 0.32 * h); } else put(SHOCK, x, 0.35, z, 0, 0, 0, 0.42, 1, r * 1.1, DR, DG, DB);
     skirt(x, z, some(big ? 12 : 8), big ? 25 : 15, k * 0.32, big ? 2 : 1.4); jets(x, z, some(big ? 13 : 8), big ? 23 : 15, big ? 1.15 : 0.7, 0.62, big ? 1.35 : 0.95);

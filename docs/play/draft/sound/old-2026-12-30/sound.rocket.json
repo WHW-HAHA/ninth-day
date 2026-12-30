@@ -1,0 +1,21 @@
+{
+  "id": "rocket",
+  "name": "连枷火箭发射（一枚）",
+  "group": "己方武器",
+  "note": "点火一声脆响，接着呼啸先升高、再远去。四枚一轮，每枚音高略有不同。",
+  "version": 1,
+  "level": 0.44,
+  "length": 1.05,
+  "variants": 4,
+  "pitch": 0.07,
+  "carry": 70,
+  "drive": 1.2,
+  "tail": { "mix": 0.22, "time": 0.8, "low": 1800, "echoes": [[0.11,0.4]] },
+  "demo": { "repeat": 4, "every": 0.2 },
+  "layers": [
+    { "name": "点火脆响", "type": "noise", "filter": "bandpass", "f0": 3000, "f1": 1500, "q": 0.6, "attack": 0.0006, "decay": 0.07, "gain": 1 },
+    { "name": "推背低频", "type": "tone", "f0": 125, "f1": 58, "sweep": 0.12, "attack": 0.002, "decay": 0.28, "gain": 0.55, "drive": 1.5 },
+    { "name": "呼啸", "type": "noise", "filter": "bandpass", "f0": 480, "f1": 2300, "f2": 720, "sweep": 0.24, "sweep2": 0.6, "q": 1.5, "attack": 0.07, "hold": 0.12, "decay": 0.8, "gain": 0.8 },
+    { "name": "尾焰轰鸣", "type": "noise", "filter": "lowpass", "f0": 620, "f1": 170, "sweep": 0.7, "attack": 0.03, "hold": 0.1, "decay": 0.7, "gain": 0.5 }
+  ]
+}

@@ -27,7 +27,7 @@ const COLD = new THREE.Color(C.logosRed).multiplyScalar(0.5).toArray(),      /* 
 /** What the siege beast wears when it is seen from high above (ART-159). Pixels of the page: the bar on its back, whole width and height, never less; the gap round it; the least width of a block on the ground, and the ink that shows on each side of it. Metres: a block, the gap after it (2:1), half its width; how high they lie outside: just over the heads of the horde, for at its feet every head bites a hole that crawls along, and that flickers; how far from the middle of the gate the last one ends; how far they reach once it is inside and heads for the lighthouse. k: their strength: quieter than the bar. */
 const BAR = { w: 5, h: 14, gap: 11 }, LANE = { on: 6, off: 3, half: 0.55, least: 1.6, ink: 1, y: 2.4, stop: 9, reach: 40, k: DAY ? 0.7 : 0.3, end: 0.6, under: 0.7 }, SOFT = 0.775;      // SOFT: guides.js lets a line fade over its outer part; this much of its half width is seen
 /** What throws a body about. Anything else, and that is bullets and dogs under a track, lays it down where it was. */
-const THROWS = new Set(['cannon', 'rocket', 'bazooka', 'strike', 'canister', 'stomp', 'rubble']);
+const THROWS = new Set(['cannon', 'rocket', 'bazooka', 'strike', 'canister', 'stomp', 'rubble', 'howitzer', 'bomblet', 'breaker', 'barrage', 'hornet', 'lance']);
 
 /** A blow against a wall, metres forward over time (FOES.siege.ram: it lands at 0.85 s): it leans back, throws itself in, and rocks out again. */
 const LUNGE = s => (s < 0.55 ? -1.1 * sin(s / 0.55 * PI / 2) : s < 0.85 ? -1.1 + 7.1 * ((s - 0.55) / 0.3) ** 2 : 6 * (1 - clamp((s - 1) / 0.7, 0, 1)) ** 1.5);

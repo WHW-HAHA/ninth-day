@@ -131,3 +131,5 @@
 {"id":"leak-314","title":"装备漏缝：主页 18 件补好了","say":"yes","text":"选同意","wrong":[],"like":[],"pics":["docs/play/draft/leak/c314_v2_four.jpg","docs/play/draft/leak/c314_v2_same_look.jpg"],"at":"2026-12-30T17:24:29.196Z"}
 {"id":"upg-mix","title":"升级 1：两次升级能不能跨路径","say":"yes","text":"选乙 也可以两条路径各升 I 型","wrong":[],"like":[],"pics":[],"at":"2026-12-30T17:24:50.849Z"}
 {"id":"upg-mix","title":"升级 1：两次升级能不能跨路径","say":"yes","text":"选乙 也可以两条路径各升 I 型","wrong":[],"like":[],"pics":[],"at":"2026-12-30T17:24:52.327Z"}
+{"id":"sound-313","title":"嗡嗡声去掉了，五种车换成真实录音：请你听","say":"yes","text":"选同意","wrong":[],"like":[],"pics":["docs/play/draft/sound/c313_v1_spectra.png"],"at":"2026-12-30T18:10:56.421Z"}
+{"id":"mobile-315","title":"手机和平板的界面：顶栏加拇指轮，做进游戏了","say":"yes","text":"选同意","wrong":[],"like":[],"pics":["docs/play/draft/mobile-hud/c315_v1_phone_before_after.jpg","docs/play/draft/mobile-hud/c315_v1_calls_open.jpg","docs/play/draft/mobile-hud/c315_v1_menu_open.jpg","docs/play/draft/mobile-hud/c315_v1_pad_before_after.jpg"],"at":"2026-12-30T18:11:09.372Z"}

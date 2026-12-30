@@ -1,0 +1,15 @@
+{
+  "id": "drive_owl_hover",
+  "name": "游隼：悬停",
+  "group": "氛围和移动",
+  "note": "AH-64E 悬停的真实录音（公有领域）：桨叶拍打和涡轴。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.62,
+  "length": 5.6605,
+  "rate": 16000,
+  "loop": true,
+  "carry": 60,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "owl_hover", "gain": 1, "cuts": [[31096, 22952], [1528, 17744], [28328, 18416], [18608, 16496], [26080, 14960]] }
+  ]
+}

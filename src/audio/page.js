@@ -5,14 +5,14 @@ import { createMixer, heard } from './mixer.js';
 import { createDirector } from './director.js';
 import { measure, spectra, drawWave, drawSpectrum } from './measure.js';
 import '../../docs/play/assets/recordings.js';                            // carried in this page's own script; the game fetches it
-import { unpack } from './samples.js';
+import { clip, unpack } from './samples.js';
 import { standIn } from './stand-ins.js';
 import { battle, crowd } from './battle.js';
 import { perform } from './offline.js';
 
 const $ = id => document.getElementById(id), el = (tag, cls, text, at) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; at?.append(e); return e; };
 const bank = new Map(), WEAPON = '己方武器'; let ac = null, mix, dir, far = 0, timers = [];
-window.__audio = { SOUNDS, MIX, bank, takes, PLACES, perform, battle, crowd, measure, spectra, unpack, SETS: Object.keys(globalThis.LSPACK.recordings.data), standIn, drawWave, drawSpectrum, heard, ready: false };
+window.__audio = { SOUNDS, MIX, bank, takes, PLACES, perform, battle, crowd, measure, spectra, unpack, clip, SETS: Object.keys(globalThis.LSPACK.recordings.data), CLIPS: Object.keys(globalThis.LSPACK.recordings.clips), standIn, drawWave, drawSpectrum, heard, ready: false };
 
 function awake() { const C = window.AudioContext || window.webkitAudioContext; if (!ac) { ac = new C(); fresh(); } if (ac.state !== 'running') ac.resume(); }
 const loud = () => Math.pow(+$('vol').value, 2);
@@ -28,10 +28,11 @@ function demo(p) {
   const every = o.every ?? 1, n = o.repeat ?? 1; if (p.pattern) { [1, 2, 3, 4].forEach((k, i) => later(i * 0.8, () => mix.play(p.id, { notes: p.pattern[k], d: far, cls: near ? 'self' : 'blast' }))); return 3.6; }
   for (let i = 0; i < n; i++) later(i * every, () => (p.group === WEAPON ? dir.shot(p.id, far, near) : mix.play(p.id, { cls: near ? 'self' : 'blast', d: far, rate: 1 + i * (o.rise ?? 0) }))); return (n - 1) * every + Math.max(p.length, p.burst ? p.burst.n * p.burst.gap : 0) + 0.3;
 }
-const ride = (kind, w, gap) => { const E = []; for (let t = 0; t < 10; t += 0.05) E.push([t, 'engine', [kind, t < 1.5 ? 0 : t < 7.5 ? Math.min(1, (t - 1.5) / 1.5) : Math.max(0, 1 - (t - 7.5))]]); for (let t = 3; t < 7; t += gap) E.push([t, 'shot', [w, 0, true, 0]]); E.push([7.6, 'reload', ['owl']], [10, 'engine', [null, 0]]); return E.sort((a, b) => a[0] - b[0]); };
-const MULE = ride('mule', 'hmg', 0.3), HERD = ride('herd', 'chain', 0.4), HUM = Array.from({ length: 260 }, (_, i) => [i / 10, 'tower', [[1, 0.6, 0.3, 0.1, 0][Math.min(4, Math.floor(i / 50))], 60]]);
-const quietCity = (id, day) => [[0, 'weather', [day ? 'wind' : 'rain', true, 1]], [0, 'place', [id, day, true, 1]], ...Array.from({ length: 170 }, (_, i) => [i / 10, 'tower', [1, 120]]), ...Array.from({ length: 17 }, (_, i) => [i, 'hordeBed', [0]]), [17, 'weather', ['rain', false, 0.8]], [17, 'place', [null, day, false, 0.8]], [17, 'tower', [0]]].sort((a, b) => a[0] - b[0]);
-Object.assign(window.__audio, { SCRIPTS: { MULE, HERD, HUM, quietCity } });
+const ride = (kind, w, gap) => { const E = []; for (let t = 0; t < 10; t += 0.05) E.push([t, 'engine', [kind, t < 1.5 ? 0 : t < 7.5 ? Math.min(1, (t - 1.5) / 1.5) : Math.max(0, 1 - (t - 7.5))]]); if (w) for (let t = 3; t < 7; t += gap) E.push([t, 'shot', [w, 0, true, 0]]); E.push([10, 'engine', [null, 0]]); return E.sort((a, b) => a[0] - b[0]); };
+const RIDES = { anvil: ride('anvil', 'cannon', 5), rain: ride('rain', 'rocket', 8), mule: ride('mule', 'hmg', 0.3), herd: ride('herd', 'chain', 0.4), owl: ride('owl', 'gun', 0.3) };
+const PASS = Array.from({ length: 100 }, (_, i) => { const x = (i / 10 - 5) * 12; return [i / 10, 'fleet', [[{ id: 1, kind: 'herd', v: 1, d: Math.hypot(x, 10), pan: Math.max(-1, Math.min(1, x / 40)) }, { id: 2, kind: 'owl', v: 1, d: Math.hypot(x * 1.6 + 20, 38), pan: Math.max(-1, Math.min(1, x / 30)) }]]]; }).concat([[10, 'fleet', [[]]]]);
+const quietCity = (id, day) => [[0, 'weather', [day ? 'wind' : 'rain', true, 1]], [0, 'place', [id, day, true, 1]], ...Array.from({ length: 17 }, (_, i) => [i, 'hordeBed', [0]]), [17, 'weather', ['rain', false, 0.8]], [17, 'place', [null, day, false, 0.8]]].sort((a, b) => a[0] - b[0]);
+Object.assign(window.__audio, { SCRIPTS: { RIDES, PASS, quietCity } });
 const SCENES = [
   { id: 'battle', name: '30 人混战十秒', note: '你开一辆铁砧，旁边三个队友，远处还有两圈人在打，尸群越来越近；中间路障塌一次，最后 Boss 登场。听整体糊不糊、自己的炮突不突出、吵不吵。', time: 12, go: () => run(battle(10)) },
   { id: 'battle_wick', name: '30 人混战十秒（你是步兵班）', note: '同样的战场，换成你带着三人小队开枪。听自己的枪声在炮声里还清不清楚。', time: 12, go: () => run(battle(10, 7, 'wick')) },
@@ -39,10 +40,9 @@ const SCENES = [
   { id: 'gatling', name: '加特林：完整一轮', note: '转起来、扫射四秒、停转，下面有弹壳声。', time: 5, go: () => { dir.gatling(true, far, !far); later(4.3, () => dir.gatling(false, far, !far)); } },
   { id: 'tank', name: '铁砧：开炮到入膛', note: '开炮，远处炸开，三秒后炮弹入膛，再开一炮。', time: 7, go: () => run([[0, 'shot', ['cannon', far, !far]], [0.15, 'blast', ['m', far + 90]], [3.1, 'reload', ['anvil']], [4, 'shot', ['cannon', far, !far]], [4.15, 'blast', ['m', far + 90]]]) },
   { id: 'rockets', name: '连枷：一轮四枚，落在身边', note: '发射、下坠的哨音、连续四声大爆炸。', time: 6, go: () => run([0, 1, 2, 3].flatMap(k => [[k * 0.2, 'shot', ['rocket', far, !far]], [1.6 + k * 0.2, 'incoming', [18 + far, k * 0.3 - 0.4]], [2.25 + k * 0.2, 'blast', ['l', 18 + far, k * 0.3 - 0.4]]])) },
-  { id: 'mule', name: '驮马：开出去、打、换弹链', note: '停着、起步、跑起来，车顶机枪四秒，停下。', time: 11, go: () => run(MULE) },
-  { id: 'herd', name: '牧犬：开出去、打、换弹匣', note: '同样一段，换成步兵战车和机炮。', time: 11, go: () => run(HERD) },
-  { id: 'hum', name: '塔声：从完好到没了', note: '每五秒塔掉一截血：满、六成、三成、一成、零。听前五秒会不会忘了它；最后停的那一下听不听得出来。只有这一段把别的声音全去掉了。', time: 27, go: () => run(HUM) },
-  ...Object.entries({ shanghai: '上海', tokyo: '东京', block8: '第八街区' }).flatMap(([id, name]) => [[false, '夜里'], [true, '白天']].map(([day, when]) => ({ id: `city_${id}_${day ? 'day' : 'night'}`, name: `${name}，${when}，没有人打仗`, note: '天气、这座城自己的底噪、远处的一声、塔声，和游戏里一样响。闭上眼睛，猜猜是哪座城。', time: 18, go: () => run(quietCity(id, day)) }))),
+  ...[['anvil', '铁砧（坦克）'], ['rain', '连枷（火箭车）'], ['mule', '驮马（轻型车）'], ['herd', '牧犬（步兵战车）'], ['owl', '游隼（直升机）']].map(([k, name]) => ({ id: k, name: `${name}：停着、起步、跑、停下`, note: '真实录音。停着一秒半，一秒半里加到全速，中间开火，最后停下。听起步的时候两段接得顺不顺，停着时有没有嗡嗡声。', time: 11, go: () => run(RIDES[k]) })),
+  { id: 'pass', name: '别人的车和直升机从旁边过去', note: '一辆牧犬从左到右开过，一架游隼在后面飞过。应该比自己的车小、闷。', time: 11, go: () => run(PASS) },
+  ...Object.entries({ shanghai: '上海', tokyo: '东京', block8: '第八街区' }).flatMap(([id, name]) => [[false, '夜里'], [true, '白天']].map(([day, when]) => ({ id: `city_${id}_${day ? 'day' : 'night'}`, name: `${name}，${when}，没有人打仗`, note: '天气、这座城自己的底噪、远处的一声，和游戏里一样响。听有没有一直不断的嗡嗡声。', time: 18, go: () => run(quietCity(id, day)) }))),
   { id: 'squad', name: '三人小队连射、换弹', note: '四秒步枪，然后咔哒换弹。', time: 6, go: () => { for (let i = 0; i < 8; i++) later(i * 0.5, () => dir.shot('rifle', far, !far)); later(4.2, () => dir.reload('wick')); } },
 ];
 
@@ -86,6 +86,6 @@ $('vol').oninput = () => mix?.volume(loud()); $('stop').onclick = () => silence(
   if (!(window.OfflineAudioContext || window.webkitOfflineAudioContext)) { $('wait').textContent = '这个浏览器不支持合成声音，请换 Chrome、Edge 或 Safari 打开。'; return; }
   let k = 0, most = 0; const t0 = performance.now(), cost = {}, own = {}, piece = {}; for (const p of SOUNDS) { const t = performance.now(), e0 = effort.script, q = structuredClone(p); effort.longest = 0; const tk = await takes(q); cost[p.id] = performance.now() - t; own[p.id] = effort.script - e0; piece[p.id] = effort.longest; most = Math.max(most, effort.longest); bank.set(p.id, { p: q, takes: tk }); picture(rows.get(p.id), tk[0]); $('wait').textContent = `正在准备声音… ${++k}/${SOUNDS.length}`; }
   window.__audio.bakeMs = performance.now() - t0; window.__audio.cost = cost; window.__audio.effort = { ...effort, longest: most, own, piece }; window.__audio.piece = async id => { effort.longest = 0; await takes(structuredClone(bank.get(id).p)); return effort.longest; }; const film = async (id, script, T, pad) => { const { buffer } = await perform(bank, script, T, { pad }); picture(top.find(x => x[0].id === id)[1], buffer); }; await film('battle', battle(10), 11.5, false); await film('battle_wick', battle(10, 7, 'wick'), 11.5, false); await film('battle_pad', battle(10), 11.5, true);
-  await film('gatling', [[0, 'gatling', [true, 0, true]], [4.3, 'gatling', [false, 0, true]]], 5.2); await film('tank', [[0, 'shot', ['cannon', 0, true]], [0.15, 'blast', ['m', 90]], [3.1, 'reload', ['anvil']], [4, 'shot', ['cannon', 0, true]], [4.15, 'blast', ['m', 90]]], 6.4); await film('rockets', [0, 1, 2, 3].flatMap(i => [[i * 0.2, 'shot', ['rocket', 0, true]], [1.6 + i * 0.2, 'incoming', [18, 0]], [2.25 + i * 0.2, 'blast', ['l', 18, 0]]]).sort((a, b) => a[0] - b[0]), 5.6); await film('mule', MULE, 10.5); await film('herd', HERD, 10.5); await film('hum', HUM, 26); for (const c of Object.keys(PLACES)) for (const day of [false, true]) await film(`city_${c}_${day ? 'day' : 'night'}`, quietCity(c, day), 18); await film('squad', [...Array.from({ length: 8 }, (_, i) => [i * 0.5, 'shot', ['rifle', 0, true]]), [4.2, 'reload', ['wick']]], 5.4);
+  await film('gatling', [[0, 'gatling', [true, 0, true]], [4.3, 'gatling', [false, 0, true]]], 5.2); await film('tank', [[0, 'shot', ['cannon', 0, true]], [0.15, 'blast', ['m', 90]], [3.1, 'reload', ['anvil']], [4, 'shot', ['cannon', 0, true]], [4.15, 'blast', ['m', 90]]], 6.4); await film('rockets', [0, 1, 2, 3].flatMap(i => [[i * 0.2, 'shot', ['rocket', 0, true]], [1.6 + i * 0.2, 'incoming', [18, 0]], [2.25 + i * 0.2, 'blast', ['l', 18, 0]]]).sort((a, b) => a[0] - b[0]), 5.6); for (const [k, s] of Object.entries(RIDES)) await film(k, s, 10.5); await film('pass', PASS, 10.5); for (const c of Object.keys(PLACES)) for (const day of [false, true]) await film(`city_${c}_${day ? 'day' : 'night'}`, quietCity(c, day), 18); await film('squad', [...Array.from({ length: 8 }, (_, i) => [i * 0.5, 'shot', ['rifle', 0, true]]), [4.2, 'reload', ['wick']]], 5.4);
   $('wait').textContent = ''; window.__audio.ready = true;
 })();

@@ -1,6 +1,6 @@
 // Keyboard, mouse and touch, all reduced to one command: { mx, mz, ax, az, run, manual, ability, ping, pick, kind, support, fort, wide, hold }. ax, az: what is pointed at, in metres from the unit; 0, 0 = nothing (a tablet's right stick at rest).
 // Mouse: the cursor aims, the right button sends the unit somewhere, the left button drags the picture, and a click with it holds fire or lets the guns go again (hold.js).
-import { UNITS } from '../shared/constants.js';
+import { unitOf } from '../shared/federations.js';
 import { layout as L } from '../shared/layout.js';
 import { createNav } from './nav.js';
 import { createNavMark } from './nav-mark.js';
@@ -65,16 +65,16 @@ export function createInput(stage, el, on) {
     /** With thumbs: the right one points at the spot itself, houses included, as Ctrl does with a mouse (GDD C.27). A long press on the plate over the ability key, hold.js. */
     get houses() { return houses; }, set houses(v) { houses = !!v; },
     /** Reads the devices; x, z is where the unit is now, idle says it cannot take orders, gone that the computer drives it: an order to walk given now is kept until the seat is back. Returns true when something was tapped and should be sent at once. */
-    read(x, z, kind, idle = false, gone = false) {
+    read(x, z, kind, idle = false, gone = false, sys = '') {
       if (gone !== away) { away = gone; if (gone) { grab?.stop(); nav.stop(); walk.cancel(); order = walk.rush = false; } }
       const now = performance.now(), dt = Math.min(0.1, (now - seen) / 1000); seen = now;
       cmd.mx = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft'); cmd.mz = axis('KeyS', 'ArrowDown') - axis('KeyW', 'ArrowUp'); if (S.l.id >= 0) { cmd.mx = S.l.x; cmd.mz = S.l.y; } const l = Math.hypot(cmd.mx, cmd.mz); if (l > 1) { cmd.mx /= l; cmd.mz /= l; }
       cmd.run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (S.l.id >= 0 && l >= 0.95);
       if (l > 0.05 || idle) { nav.stop(); order = walk.rush = false; if (idle) walk.cancel(); else walk.want(now); if (l > 0.05) right.on = false; }          // hands on the stick always win
-      else { if (right.on && right.drag && now - right.t > 110) order = true; if (order) { order = false; right.t = now; stage.ground(mouse.x, mouse.y, spot); nav.go(kind, x, z, spot.x, spot.z); } if (walk.want(now)) { stage.ground(walk.x, walk.y, spot); nav.go(kind, x, z, spot.x, spot.z); } if (gone) { /* it goes once the seat is back */ } else if (nav.drive(cmd, kind, x, z, dt)) { if (walk.rush) cmd.run = true; } else walk.rush = false; }
+      else { if (right.on && right.drag && now - right.t > 110) order = true; if (order) { order = false; right.t = now; stage.ground(mouse.x, mouse.y, spot); nav.go(kind, x, z, spot.x, spot.z); } if (walk.want(now)) { stage.ground(walk.x, walk.y, spot); nav.go(kind, x, z, spot.x, spot.z); } if (gone) { /* it goes once the seat is back */ } else if (nav.drive(cmd, kind, x, z, dt, sys)) { if (walk.rush) cmd.run = true; } else walk.rush = false; }
       mark.update(nav, dt, 2 * Math.tan(stage.camera.fov * Math.PI / 360) * stage.rig.d / stage.H);
       if (touch) {
-        const m = UNITS[kind].main, far = m.range, near = m.min ?? 8, sl = Math.hypot(S.r.x, S.r.y);
+        const m = unitOf(kind, sys).main, far = m.range, near = m.min ?? 8, sl = Math.hypot(S.r.x, S.r.y);
         if (sl > 0.2) { const d = near + (far - near) * Math.min(1, (sl - 0.2) / 0.75); cmd.ax = S.r.x / sl * d; cmd.az = S.r.y / sl * d; } else cmd.ax = cmd.az = 0; cmd.manual = houses && sl > 0.2; cmd.wide = !cmd.manual; aim.x = x + cmd.ax; aim.z = z + cmd.az;
       } else { if (!cam.dragging) stage.ground(mouse.x, mouse.y, aim); cmd.ax = aim.x - x; cmd.az = aim.z - z; cmd.wide = false; cmd.manual = keys.has('ControlLeft') || keys.has('ControlRight'); }
       const hot = tap.ability || tap.ping || tap.pick || tap.kind || tap.support || tap.fort; cmd.ability = tap.ability || keys.has('Space'); cmd.ping = tap.ping; cmd.pick = tap.pick; cmd.kind = tap.kind; cmd.support = tap.support; cmd.fort = tap.fort; tap.support = tap.fort = null; tap.ability = false; tap.ping = tap.pick = 0; tap.kind = null; return !!hot;

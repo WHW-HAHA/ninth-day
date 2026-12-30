@@ -1,0 +1,15 @@
+{
+  "id": "drive_anvil_go",
+  "name": "铁砧：开着",
+  "group": "氛围和移动",
+  "note": "同一辆 M1A2 在水泥地上转弯的真实录音（公有领域）：燃气轮机加履带。速度越快这一段越响，停着的那段淡掉。来源见 assets/samples/README.md。length 和 cuts 由 tools/make-samples.py 写，不要手改。",
+  "version": 1,
+  "level": 0.62,
+  "length": 5.2015,
+  "rate": 16000,
+  "loop": true,
+  "carry": 38,
+  "layers": [
+    { "name": "录音", "type": "sample", "id": "anvil_go", "gain": 1, "cuts": [[19608, 23168], [15080, 17768], [9224, 13520], [440, 14552], [5984, 14216]] }
+  ]
+}

@@ -14,10 +14,11 @@ export const hudHTML = (T, zones) => `
     <div class="edge" id="sos">${ARROW}<span></span></div><div class="edge" id="home">${ARROW}<span></span></div><div class="edge" id="self">${ARROW}<span></span></div><div id="back"><kbd>F</kbd>${T.back}</div>
     <div id="tags"></div><div id="work"><span></span><i><b></b></i></div>
     <div id="unit"><div class="bars"><div class="who"><i class="mk" id="um"></i><b id="un"></b><span id="ug"></span></div><div class="hpr"><div class="hp"><i id="hp"></i></div><span class="n"><span id="hv"></span><i id="aid">+</i></span></div><!-- further lines of this unit (ammunition, merit) go above .lbl, one block each --><div class="lbl"><div class="heat"><i id="ht"></i></div><span id="hs"></span></div></div>
-      <div class="ability" id="ab"><svg viewBox="0 0 48 48">${keyBox('cd')}<g id="ai" fill="none" stroke="#e9e2d0" stroke-width="1"></g></svg><kbd id="ak"></kbd></div></div>
+      <div class="ability" id="ab"><svg viewBox="0 0 48 48">${keyBox('cd')}<g id="ai" fill="none" stroke="#e9e2d0" stroke-width="1"></g><g id="brace"><path d="M2 37h-5v10h-4M46 37h5v10h4"/></g></svg><kbd id="ak"></kbd></div></div>
     <div id="shut"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
     <div id="pings"><i class="disc"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12h5"/></svg></i>${T.ping.map((p, i) => `<span><b>${'ZXCV'[i]}</b>${p}</span>`).join('')}</div>
     <div id="offer"><div class="cap">${T.pick} <span class="n" id="ot"></span></div><div class="cards"></div></div>
+    <div id="callkey" role="button" aria-label="${T.callkey.call}"><b class="z">${T.callkey.call}</b><span></span><i class="n"></i><u><i></i></u></div><div id="menukey" role="button" aria-label="${T.callkey.menu}"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
     <div id="fall"><b>${T.down}</b><span></span></div>
     <div class="stick" id="sl"><i></i></div><div class="stick" id="sr"><i></i></div>`;
 /** The arsenals' own colours (STYLE.md 0.3): a solid block stands for the arsenal, never a word for a country. An empty colour hides it. */

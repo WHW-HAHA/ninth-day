@@ -55,6 +55,8 @@ OWN = {
 OWN['anvil_us_v8'] = {}                              # 美洲坦克（C-300）
 OWN['wick_types'] = {**OWN['wick'], 'grid': .001, 'cells': {'case': .13, 'case.lid': .13}, 'less': {**OWN['wick']['less'], 'sole': .5, 'sole.heel': .5, 'round': .35, 'boot': .4}, 'calm': {'trouser', 'sleeve', 'jacket', 'skirt', 'collar', 'gaiter'}}      # 欧洲、美洲小队（C-300）：同一套造型换布料和护甲的颜色，减面照亚洲型，只有鞋和弹链再少一点；箱扣周围的暗斑、布上的硬三角在这里补，亚洲型的设置不动
 OWN['runner_v3'] = {'reach': .7, 'cells': {'runner': .16}, 'flesh': True, 'two': True}      # 奔袭者（C-304）。flesh：身子是一整张网格，颜色在它自己的材质里，不用零件库；two：头发、布条、撕开的衣服是不闭合的薄片，两面都要画（看不见的那一面照样会被扔掉）
+OWN['runner_v4'] = {'reach': .7, 'grid': .001, 'flesh': True, 'calm': {'runner.fine', 'runner.lite'}}      # 奔袭者第四版（C-327）
+OWN['husk_v2'] = {'reach': .7, 'grid': .0025, 'flesh': True, 'calm': {f'{k}.{q}' for k in ('thin', 'broad', 'fat') for q in ('fine', 'lite')}}      # 三种行尸（C-310）：站在后面的，位置 2.5 毫米一格够了
 name, ident = sys.argv[sys.argv.index('--') + 1:][:2]
 if name == 'wick_types':                                         # 穿哪一家的颜色看编号：wick.ru 欧洲，wick.us 美洲
     os.environ['WICK_COAT'] = {'ru': 'eu', 'us': 'us'}[ident.split('.')[1]]
