@@ -189,11 +189,11 @@ export function patch(k, col, pts, y, cls = 'paint') { const h = (x, z) => (type
 /**
  * 白斜条（nd-human-units 第 8 条）：所有载具同一道，和纵轴成 45 度，从左后往右前斜，刷在朝上的面上。所有车都用这一个函数，不要各写一遍。
  * at：条的中线经过哪一点 [x, z]；w：条宽（米）；faces：它压过的几块面 [[轮廓 [x, z]…（凸多边形）, 高度 y 或 y(x, z)]…]，每块面各截出自己的一段，两头齐着面的边。
- * 底下高低不平（一排管子、一架钢梁）时，在面后面再写 [板厚, 边墙色]：这一段是一块斜铺的薄钢板，不是漆。返回用了多少个三角形。flip：-1 = 换成另一个方向的 45 度（直升机两片短翼左右对称着刷，和主页精细版一样；车不用）。
+ * 底下高低不平（一排管子、一架钢梁）时，在面后面再写 [板厚, 边墙色]：这一段是一块斜铺的薄钢板，不是漆。返回用了多少个三角形。直升机两片短翼也同向，不左右对称（ART-848）。
  */
-export function slash(k, col, at, w, faces, lift = 0.016, flip = 1) {
-  const c = at[0] * flip + at[1], e = w / Math.SQRT2, T = [], cut = (P, f) => P.flatMap((p, i) => { const q = P[(i + 1) % P.length], a = f(p), b = f(q), o = a >= 0 ? [p] : []; if (a >= 0 !== b >= 0) { const t = a / (a - b); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } return o; });
-  for (const [poly, y, plate] of faces) { let P = cut(cut(poly, ([x, z]) => x * flip + z - c + e), ([x, z]) => c + e - x * flip - z); if (P.length < 3) continue; if (area(P) > 0) P = P.reverse(); const V = P.map(([x, z]) => V3(x, (typeof y === 'function' ? y(x, z) : y) + lift, z)); if (plate) armour(k, [col, col, plate[1]], V.map(v => v.toArray()), plate[0], { bevel: 0, cls: 'conc' }); else for (let i = 1; i + 1 < V.length; i++) T.push([V[0], V[i], V[i + 1], col]); }
+export function slash(k, col, at, w, faces, lift = 0.016) {
+  const c = at[0] + at[1], e = w / Math.SQRT2, T = [], cut = (P, f) => P.flatMap((p, i) => { const q = P[(i + 1) % P.length], a = f(p), b = f(q), o = a >= 0 ? [p] : []; if (a >= 0 !== b >= 0) { const t = a / (a - b); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } return o; });
+  for (const [poly, y, plate] of faces) { let P = cut(cut(poly, ([x, z]) => x + z - c + e), ([x, z]) => c + e - x - z); if (P.length < 3) continue; if (area(P) > 0) P = P.reverse(); const V = P.map(([x, z]) => V3(x, (typeof y === 'function' ? y(x, z) : y) + lift, z)); if (plate) armour(k, [col, col, plate[1]], V.map(v => v.toArray()), plate[0], { bevel: 0, cls: 'conc' }); else for (let i = 1; i + 1 < V.length; i++) T.push([V[0], V[i], V[i + 1], col]); }
   k.emit('conc', T); return T.length;      // 哑光：几乎不自发光，夜里没有光晕
 }
 /** 黑黄警示条纹，贴在朝上的面上：沿 a → b（[x, z]）的一条，宽 w（往 a→b 的左手边），n 格。规矩：炮塔、发射架转起来会扫出车体的边角才刷，不当装饰。 */

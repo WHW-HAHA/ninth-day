@@ -159,6 +159,8 @@ function conclude(kind, s) {
 }
 
 /* ---------- one frame ---------- */
+/** One heartbeat, p 0..1: a strong knock and a weaker one a quarter later. The red band round the screen follows it when the squad is nearly dead (C-231). */
+const knock = p => p < 0 ? 0 : Math.min(1, p * 18) * Math.exp(-7 * p), pulse = p => Math.min(1, 1.4 * Math.max(knock(p), 0.7 * knock(p - 0.25)));
 const cmd = () => input.cmd, takeover = createTakeover(), barrel = createBarrel(); let sentAt = 0, blindness = 0;
 let lightsDue = false;                                                 // the map of moving lights must be painted again, also when frames in between were not drawn
 /** Whom the picture is about, for the house that turns to glass (glass-pass.js): my squad, or nobody while I look at the map, the city or the end of the match. */
@@ -188,7 +190,7 @@ function frame(dt, draw = true) {
   feed.me = me; feed.support = s.support; feed.aim = menu || god?.on || finish >= 0 ? null : own.bot || input.touch ? { x: u.x + Math.sin(u.aim) * own.aimR, z: u.z + Math.cos(u.aim) * own.aimR } : input.aim;      // where the player points and strikes come down nobody is left out of the picture (horde.js, CAP)
   horde.update(dt, feed); const t2 = performance.now();
   fx.far.d = rig.d; const c = fx.rain.c.value, q = clamp(rig.d / 200, 0.5, 3); c.copy(rig.focus); fx.rain.box.value.set(125 * q, 70 * q, 85 * q); fx.rain.len.value = 0.95 * Math.min(q, 1.3); if (fx.update(time, camera, renderer.domElement.height)) lightsDue = true;
-  const mood = s.zones[zoneCirc(u.x, u.z)]?.dark && !menu && !god?.on && finish < 0 ? 1 : 0; blindness += (mood - blindness) * Math.min(1, dt * 1.5); look.vg.value = DAY ? mix(mix(0.42, 1.15, blindness), 0.3, rig.map) : mix(mix(0.85, 2.3, blindness), 0.3, Math.max(rig.map, look.day.value)); look.hurt.value = finish >= 0 || menu || god?.on || own.bot && !DIRECT ? 0 : clamp(1 - (time - (u.hurt || -9)) / 0.6, 0, 1) * 0.3 + (own.down ? 0.5 : own.hp < own.maxHp * 0.3 ? 0.35 + 0.12 * Math.sin(time * 6) : 0);
+  const mood = s.zones[zoneCirc(u.x, u.z)]?.dark && !menu && !god?.on && finish < 0 ? 1 : 0; blindness += (mood - blindness) * Math.min(1, dt * 1.5); look.vg.value = DAY ? mix(mix(0.42, 1.15, blindness), 0.3, rig.map) : mix(mix(0.85, 2.3, blindness), 0.3, Math.max(rig.map, look.day.value)); const struck = clamp(1 - (time - (u.hurt || -9)) / 0.6, 0, 1); look.hurt.value = finish >= 0 || menu || god?.on || own.bot && !DIRECT ? 0 : own.down ? 0.7 + 0.6 * struck : Math.max(0.4 * struck, u.low ? 0.25 + 0.55 * pulse(time * 1.1 % 1) : 0);      // the stronger of the two, never their sum: bitten without end the heartbeat still shows (GD-267). u.low: the same state as the ring at the feet, red below 30 %, off at 35 % (GD-268)
   if (!menu) { hud.update(time, s, me, actors, world.power.power, input); pops.update(time, rig.map > 0.5 || vista?.k > 0.05); ammo.update(time, s, me, actors.units[me]); takeover.frame(input, session, stage, u, lent, own.down || finish >= 0 || s.phase === 'dawn' || s.phase === 'lost'); } const t3 = performance.now();
   if (DAY) { sunny.kick(dt, actors.units, feed, inView, time); sunny.frame(dt); if (draw) sunny.castShadows([actors.root], horde, ruins.casters); }
   area?.follow(); if (draw) { if (lightsDue) { lightsDue = false; fx.paint(renderer); } stage.render(); } const t4 = performance.now();

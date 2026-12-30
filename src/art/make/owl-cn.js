@@ -43,7 +43,7 @@ export function owlCn(p, { team, lite: thin }) {
   for (const s of S) {
     const T = [[1.3, 2.3], [W - 0.04, 0.5], [W - 0.04, -1.3], [1.3, 0.2]]; armour(k, mid, T.map(([x, z]) => [s * x, wy(x), z]), 0.38, { bevel, skip: [3], back: !lite });
     slab(k, 'paint', [p.hull, p.hullDark], s * (W - 0.09), -0.44, -0.4, 0.18, 0.54, 2.0, lite ? (s > 0 ? 'urfb' : 'ulfb') : 'ulrfb');
-    slash(k, p.bone, [s * 2.2, 0.2], p.slash, [[T.map(([x, z]) => [s * x, z]), x => wy(s * x)]], 0.016, s);
+    slash(k, p.bone, [s * 2.2, 0.2], p.slash, [[T.map(([x, z]) => [s * x, z]), x => wy(s * x)]], 0.016);
     const X = 2.17, w = 0.9; slab(k, 'paint', [p.deck, p.hullDark], s * X, -1.18, 0.15, w, 0.88, 2.6, 'ulrfb'); out[s] = [s * X, -0.74, 1.5]; quad(k, 'dark', C.pitch, [s * X - 0.31, -1.03, 1.456], [s * X + 0.31, -1.03, 1.456], [s * X + 0.31, -0.45, 1.456], [s * X - 0.31, -0.45, 1.456], [0, 0, 1]);
     if (!lite) { for (const x of S) for (const y of S) disc(k, 'dark', p.gun, s * X + x * 0.15, -0.74 + y * 0.145, 1.462, 0.12, 6, 'z', 1); quad(k, 'dark', p.dark, [s * X - 0.31, -1.03, -1.156], [s * X + 0.31, -1.03, -1.156], [s * X + 0.31, -0.45, -1.156], [s * X - 0.31, -0.45, -1.156], [0, 0, -1]);
       quad(k, 'paint', p.deck, [s * 2.632, -1.18, 0.35], [s * 2.632, -1.18, 0.65], [s * 2.632, -0.32, 0.65], [s * 2.632, -0.32, 0.35], [s, 0, 0]); }
