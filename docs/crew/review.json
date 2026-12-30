@@ -23,6 +23,25 @@
     "model": true
   },
   {
+    "id": "jet",
+    "title": "战机往哪个方向做（白模，没上色）",
+    "what": "按厚重的攻击机做：平头、厚直翼、翼下挂大航弹，机腹贴近地面。第一版像现实里的战斗机，已经不要了。",
+    "pics": [
+      {
+        "f": "docs/play/draft/blender/jet-v2-clay-sheet.jpg",
+        "cap": "上：和坦克白模摆在一起；中：俯视；下：左新版剪影，右第一版剪影"
+      },
+      {
+        "f": "docs/play/draft/blender/jet-v1-clay-sheet.jpg",
+        "cap": "不要的第一版，三个比例"
+      }
+    ],
+    "state": "等你定方向，同意后才上色；美术评审排在下一批",
+    "note": "我觉得够重，但有点像运输艇，座舱不够显眼。",
+    "pend": "88",
+    "model": true
+  },
+  {
     "id": "armour3",
     "title": "坦克、火箭车、步兵车（Blender 精细版）",
     "what": "三辆照你喜欢的那辆坦克做成一家：低矮宽大、大块厚板、军绿配白色斜条和编号。",

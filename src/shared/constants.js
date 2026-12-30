@@ -62,9 +62,9 @@ export const ZONE = {
   lull: 3, lullMax: 60,                      // between waves: relight this much faster, and with this many bodies still in the zone
 };
 export const TOWER_HP = 6000;
-export const RESPAWN = { time: 8, ring: 20, swapR: 32 };
-export const MUSTER = { behind: 22, gap: 8, idle: 20 };  // the match opens with every computer player on the road behind its own gate, in file; people start at the lighthouse (SPAWN). idle: online, seconds without a sign of life after which the computer plays a seat while the muster lasts: later than that it would not be at the gate in time
-export const SPAWN = { ring: 24, blind: 80 };  // where people start and come back: a ring round the lighthouse, open to the north for so many degrees, where the lighthouse would stand between the camera and the squad
+export const RESPAWN = { time: 8, swapR: 36 };       // swapR: metres from the lighthouse within which heavy units can be called; the outer ring of SPAWN lies inside, so whoever comes back can call at once
+export const MUSTER = { near: 25, idle: 20 };  // everybody starts at the lighthouse (SPAWN). near: metres from its own gate at which a computer player has arrived; until then it does nothing else (GD-225). idle: online, seconds without a sign of life after which the computer plays a seat while the muster lasts: later than that it would not be at the gate in time
+export const SPAWN = { rings: [24, 32], blind: 80, depot: 8, apart: 6, slack: 6 };  // where every squad starts and comes back, people and computer alike: by turns on two rings round the lighthouse, in the order of the gates (GD-223), open to the north for so many degrees, where the lighthouse would stand between the camera and the squad. depot: metres kept from a supply truck; apart: between two squads; slack: at most so far off the ring
 export const REGEN = { after: 6, rate: 0.05 };  // crews patch up their own machine; a squad has a medic instead (UNITS.wick.medic)
 
 /**
@@ -189,6 +189,7 @@ export const FOES = {
 
 export const WAVES = {
   flow: 1.5,                                    // every body count below is multiplied by this
+  first: 40,                                 // but nobody sets out before the muster has only this long to go: a longer muster (CITY.muster) is a later first wave (GD-226)
   lead: 86, surge: 52,                       // the horde sets out this long before its wave (the walk to the gate takes that long) and keeps coming for so long; so a lull is a lull
   hot: [2, 3, 3, 4, 4, 5, 5, 5],             // main-assault gates per wave
   rate: [19, 17.5, 18, 26, 30, 25, 25, 24],    // bodies per second at a main-assault gate
@@ -215,12 +216,12 @@ export const SEA = { layer: 0.65, rise: 0.06, ebb: 0.45, boss: 1.8, main: 2.2, s
 
 /**
  * What differs from map to map, and nothing else does: units, weapons and rules are the same everywhere. flow: on top of WAVES.flow. gates: how much of a wave each barricade gets, in the order of layout.GATES (1: as much as any).
- * by: the same per wave, for a map that wants to begin more gently or end harder. hot: main-assault gates per wave, where a map has not ten of them (WAVES.hot). wave, lull: seconds, in place of MATCH. boss: its strength, as difficulty would change it: where many streets lead to the lighthouse more guns reach it. way: metres it walks from where it appears to the lighthouse. beasts: packs and herds per wave, how many heads each has, siege: the siege beast comes in place of the lamp eater. A city that is not listed plays like Block 8.
+ * by: the same per wave, for a map that wants to begin more gently or end harder. hot: main-assault gates per wave, where a map has not ten of them (WAVES.hot). muster, wave, lull: seconds, in place of MATCH; muster: long enough for the squad with the longest way from the middle to its gate (GD-227). boss: its strength, as difficulty would change it: where many streets lead to the lighthouse more guns reach it. way: metres it walks from where it appears to the lighthouse. beasts: packs and herds per wave, how many heads each has, siege: the siege beast comes in place of the lamp eater. A city that is not listed plays like Block 8.
  */
 export const CITY = {
-  block8: {},
-  'shanghai.1': { flow: 0.97, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 1.12, wave: 60, lull: 20, gates: [1, 1, 1, 1, 1, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 8, siege: true } },
-  'tokyo.1': { flow: 0.85, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 0.8, wave: 60, lull: 20, gates: [1, 1, 1, 1, 0.85, 0.85, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 6, siege: true } },
+  block8: { muster: 50 },      // ten more than the slowest squad needs, so that the first two waves cost no more gates than before (GD-237); the lesson keeps MATCH.muster
+  'shanghai.1': { flow: 0.97, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 1.12, muster: 80, wave: 60, lull: 20, gates: [1, 1, 1, 1, 1, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 8, siege: true } },
+  'tokyo.1': { flow: 0.85, by: [0.6, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.05], way: 270, boss: 0.8, muster: 80, wave: 60, lull: 20, gates: [1, 1, 1, 1, 0.85, 0.85, 1, 1, 1, 1], beasts: { packs: [0, 0, 1, 1, 2, 2, 2, 3], dogs: 14, herds: [0, 0, 0, 1, 0, 1, 0, 1], chargers: 6, siege: true } },
 };
 
 /**

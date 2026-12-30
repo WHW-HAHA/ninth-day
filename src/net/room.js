@@ -124,7 +124,7 @@ export class Room {
   /* ---- a seat nobody plays is not kept for ever (TECH-017; the rule: GD-029) ---- */
   /** Away for ten minutes: sent away, and the page does not come back by itself. When the last one goes, the clock stops. */
   #evict(c) { if (this.now - c.seat.touched <= this.evictAfter) return false; this.#vacate(c.slot); this.#changed(); return true; }
-  /** Time for the computer to play this seat. In the muster it is sooner: people start in the middle, and the computer has to walk to the gate from there before the first wave does. Those seconds count from the start of the match at the earliest: nobody loses his seat for having read the results. */
+  /** Time for the computer to play this seat. In the muster it is sooner: everybody starts in the middle, and the computer has to walk to the gate from there before the first wave does. Those seconds count from the start of the match at the earliest: nobody loses his seat for having read the results. */
   #quiet(s) { return this.now - s.touched > this.idleAfter || (this.sim.state.phase === 'muster' && this.now - Math.max(s.touched, this.began) > EARLY); }
   /** Two minutes without a sign of life, connected or not. */
   #idle(s) { return !!s?.away && this.now - s.touched > this.spareAfter; }

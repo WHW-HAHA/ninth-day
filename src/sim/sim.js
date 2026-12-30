@@ -1,8 +1,8 @@
 // One match. Runs the same in Node and in the browser; all randomness comes from the seed.
 import { layoutOf } from '../shared/layout.js';
 import { Sight } from '../shared/sight.js';
-import { DT, PLAYERS, MATCH, HORDE, GATE, LINES, ZONE, TOWER_HP, RESPAWN, MUSTER, SPAWN, REGEN, RUN, UNITS, KINDS, UPGRADES, FOES, SCORE, BOTS, AUTO, BULLET, WAVES, SIGHT, CITY, ARSENALS, arsenalOf, SUPPORT } from '../shared/constants.js';
-import { moveUnit, landing, berth, behind } from './units.js';
+import { DT, PLAYERS, MATCH, HORDE, GATE, LINES, ZONE, TOWER_HP, RESPAWN, REGEN, RUN, UNITS, KINDS, UPGRADES, FOES, SCORE, BOTS, AUTO, BULLET, WAVES, SIGHT, CITY, ARSENALS, arsenalOf, SUPPORT } from '../shared/constants.js';
+import { moveUnit, landing, berth, middle } from './units.js';
 import { Field, towerField } from './field.js';
 import { createLines, innerDown, linesOf } from './lines.js';
 import { createDirector } from './director.js';
@@ -28,7 +28,7 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
      field = new Field(L), T = towerField(L);
   teach = isLesson(L, teach); if (teach) { difficulty = TEACH.difficulty; ruins = false; }
   const state = {
-    tick: 0, time: 0, phase: 'muster', wave: 0, phaseT: 0, phaseLen: MATCH.muster, seed, difficulty,
+    tick: 0, time: 0, phase: 'muster', wave: 0, phaseT: 0, phaseLen: (!teach && CITY[L.id]?.muster) || MATCH.muster, seed, difficulty,
     field: { walkers: field.walkers, runners: field.runners, flow: null, flowVersion: 0, drift: null, driftVersion: 0, hunted: null, haste: 1 },
     zones: L.zones.map(() => ({ light: 1, dark: false, relayProgress: 0, crowd: 0 })),
     gates: L.GATES.map(g => { const hp = GATE.hp * (L.lines ? LINES.hp[!g.line ? 0 : g.line === L.lines.length - 1 ? 2 : 1] : 1); return { hp, maxHp: hp, broken: false, hot: false, seal: 0, sealT: 0, ...(L.lines ? { firm: false } : {}) }; }),        // seal: who puts it up again, slot + 1, and sealT the seconds he still needs (C-097)
@@ -101,18 +101,13 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
     drop(S, p); p.call = ''; p.callT = 0; const own = S.priv[p.slot].picks; own[p.kind] = p.upgrades; p.kind = kind; p.upgrades = own[kind] ??= [-1, -1]; p.offer = -1; p.hp = p.maxHp = UNITS[kind].hp * S.up(p, 'hp'); p.y = UNITS[kind].y; p.cd = 0; S.bots?.forget(p); stock(p); ready(p);
     if (kind !== 'owl') { [p.x, p.z] = landing(L, p.x, p.z, UNITS[kind].r); p.ry = berth(L, kind, p.x, p.z, p.ry); }
   };
-  /** The middle of the block. People stand there when the match opens and when they are back on their feet: in sight of the camera (SPAWN), each in a place of his own, facing his gate. The computer needs no picture and comes back on the old ring, so a match without people runs as it always did. */
-  const home = p => {
-    if (p.bot) { const a = p.slot / players * Math.PI * 2; place(p, L.TOWER.x + Math.sin(a) * RESPAWN.ring, L.TOWER.z + Math.cos(a) * RESPAWN.ring, a); return; }
-    const a = (0.5 - (p.slot + 0.5) / players) * (360 - SPAWN.blind) * Math.PI / 180, G = L.GATES[p.gate], [x, z] = landing(L, L.TOWER.x + Math.sin(a) * SPAWN.ring, L.TOWER.z + Math.cos(a) * SPAWN.ring, UNITS[p.kind].r); place(p, x, z, Math.atan2(G.x - x, G.z - z));
-  };
-  /** Somebody sits down for the first time in this match, before the first wave: his squad starts from the middle. Once for each seat, whoever has it: nobody is taken back there because his line dropped, the computer played for him or he looked at the city. */
-  const welcome = p => { const q = S.priv[p.slot]; if (q.seated || state.phase !== 'muster' || p.down) return; q.seated = true; home(p); };
+  /** The middle of the block: every squad stands there when the match opens and when it is back on its feet, people and computer alike, each in a place of its own (middle() in units.js), facing its gate. Nobody is ever taken there because a seat changes hands (GD-228). */
+  const home = p => { const G = L.GATES[p.gate], [x, z] = landing(L, ...spots[p.slot], UNITS[p.kind].r); place(p, x, z, Math.atan2(G.x - x, G.z - z)); };       // landing: a house may have come down there since
+  const gateOf = s => Math.floor(s / 3) % L.outer, spots = middle(L, Array.from({ length: players }, (_, s) => gateOf(s)));
   for (let s = 0; s < players; s++) {
-    const g = Math.floor(s / 3) % L.outer, kind = 'wick', hp = UNITS[kind].hp;
+    const g = gateOf(s), kind = 'wick', hp = UNITS[kind].hp;
     const p = { slot: s, kind, arsenal: ARSENALS[s % 3], x: 0, z: 0, y: 0, ry: 0, aim: 0, aimR: 30, hp, maxHp: hp, down: false, respawnT: 0, cd: 0, heat: 0, hot: false, ammo: 0, spare: 0, belt: 0, charges: 0, reload: 0, beltT: 0, gat: 0, changing: 0, tend: 0, supply: 0, stamina: 1, winded: false, run: false, aimed: true, bot: true, name: NAMES[s % NAMES.length], gate: g, kills: 0, score: 0, merit: 0, call: '', callT: 0, foeDmg: 0, elites: 0, deaths: 0, upgrades: [-1, -1], offer: -1 };
-    S.priv[s] = { cmd: IDLE(), drive: IDLE(), t1: 0, t2: 0, t3: 0, hurtT: -999, offerT: 0, pingT: 0, tap: false, speed: 0, safe: 0, busy: 0, clock: 0, sweep: 0, tube: -9, pace: 1, ripple: null, guard: 0, picks: {}, line: -1, sated: -1, seated: false, part: new Float32Array(4) }; state.players.push(p); stock(p); ready(p);
-    const G = L.GATES[g], far = MUSTER.behind + MUSTER.gap * (s % 3), [x, z] = behind(L, g, far); if (L.unitFree(x, z, UNITS[kind].r)) place(p, x, z, Math.atan2(G.d[0], G.d[1])); else home(p);
+    S.priv[s] = { cmd: IDLE(), drive: IDLE(), t1: 0, t2: 0, t3: 0, hurtT: -999, offerT: 0, pingT: 0, tap: false, speed: 0, safe: 0, busy: 0, clock: 0, sweep: 0, tube: -9, pace: 1, ripple: null, guard: 0, picks: {}, line: -1, sated: -1, part: new Float32Array(4) }; state.players.push(p); stock(p); ready(p); home(p);
   }
   for (let i = 0; i < L.GATES.length; i++) shut(i, true); if (L.lines) state.lines = linesOf(L, state.gates); S.fort = createLines(S, shut);
   S.soft = 0; if (CITY[L.id]?.beasts) createBeasts(S); createRuin(S, ruins); Object.defineProperty(state, 'ruin', { value: S.ruin.ruin, configurable: true });                              // not listed: whoever copies or prints the state does not want 25,600 heights
@@ -232,8 +227,8 @@ export function createSim({ seed = 1, players = PLAYERS, difficulty = 1, botSkil
   return {
     state, step, city: L.id, layout: L,
     drainEvents() { const e = S.events; S.events = []; return e; },
-    /** A human takes over a slot as it stands: place (but see welcome), unit, ammunition and merit. Nobody brings a kind along: heavy units are called in during the match. */
-    join(slot, { name, arsenal } = {}) { const p = state.players[slot]; if (!p) return false; p.bot = false; p.arsenal = arsenalOf(arsenal); welcome(p); bots.reset(p); if (name) p.name = String(name).slice(0, 16); S.priv[slot].cmd = IDLE(); derive(state, L); return true; },
+    /** A human takes over a slot as it stands: place, unit, ammunition and merit. Nobody brings a kind along: heavy units are called in during the match. */
+    join(slot, { name, arsenal } = {}) { const p = state.players[slot]; if (!p) return false; p.bot = false; p.arsenal = arsenalOf(arsenal); bots.reset(p); if (name) p.name = String(name).slice(0, 16); S.priv[slot].cmd = IDLE(); derive(state, L); return true; },
     leave(slot) { const p = state.players[slot]; if (!p) return false; p.bot = true; p.name = NAMES[slot % NAMES.length]; p.arsenal = ARSENALS[slot % 3]; S.priv[slot].cmd = IDLE(); bots.reset(p); derive(state, L); return true; },
     /** Latest command wins; taps (ability, ping, pick, kind, support, fort) are latched so that a short press between two steps still counts. */
     input(slot, cmd) {

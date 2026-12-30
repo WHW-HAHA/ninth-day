@@ -1,4 +1,4 @@
-import { UNITS, RUN, CARS } from '../shared/constants.js';
+import { UNITS, RUN, CARS, SPAWN } from '../shared/constants.js';
 
 const TAU = Math.PI * 2;
 const SLIDE = [[0.924, 0.383], [0.924, -0.383], [0.707, 0.707], [0.707, -0.707], [0.383, 0.924], [0.383, -0.924]];       // cosine and sine of a little to one side, then a little to the other
@@ -13,6 +13,15 @@ export function landing(layout, x, z, r = 2) {
   if (layout.unitFree(x, z, r)) return [x, z]; let bx = 0, bz = 0; for (let R = 24, bd = 1e9; bd > 1e8 && R < 700; R *= 2) for (let j = Math.floor((z - R) / 4); j <= (z + R) / 4; j++) for (let i = Math.floor((x - R) / 4); i <= (x + R) / 4; i++) {
     const X = i * 4 + 2, Z = j * 4 + 2, d = Math.hypot(X - x, Z - z); if (d < bd && d <= R && fits(X, Z)) { bd = d; bx = X; bz = Z; }
   } return [bx, bz];
+}
+/** Where the squads start and come back: gates: the gate of each of them, by slot; back come as many [x, z]. In the order of the gates round the lighthouse, by turns on the two rings of SPAWN, so that the three of one gate stand together and nobody crosses the way of others. Who would stand in a supply truck moves along his ring, and inwards where that is not enough. */
+export function middle(layout, gates) {
+  const { TOWER: T, GATES: G, depots } = layout, { rings, blind, depot, apart, slack } = SPAWN, n = gates.length, half = (180 - blind / 2) * Math.PI / 180, bearing = g => Math.atan2(G[g].x - T.x, G[g].z - T.z), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), clear = q => depots.every(d => dist(q, [d.x, d.z]) >= depot);
+  const at = (a, r) => landing(layout, T.x + Math.sin(a) * r, T.z + Math.cos(a) * r, UNITS.wick.r), order = gates.map((g, s) => s).sort((a, b) => bearing(gates[a]) - bearing(gates[b]) || a - b), all = order.map((s, k) => { const a = ((k + 0.5) / n * 2 - 1) * half, r = rings[k % rings.length]; return { s, a, r, q: at(a, r) }; });
+  for (const o of all) if (!clear(o.q)) {
+    let best = 1e9; for (let i = -20; i <= 20; i++) for (let j = 0; j <= slack * 2; j++) { const v = Math.abs(i) + j * 1.5, r = o.r - j / 2, a = o.a + i / 2 / o.r; if (v >= best || Math.abs(a) > half) continue; const q = at(a, r); if (clear(q) && Math.abs(dist(q, [T.x, T.z]) - o.r) <= slack && all.every(e => e === o || dist(e.q, q) >= apart)) { best = v; o.q = q; } }
+  }
+  const out = []; for (const { s, q } of all) out[s] = q; return out;
 }
 /** Which way a vehicle that has just come to x, z stands: the way it faced, or the nearest to that in which there is room for its whole length (UNITS.hull). Where there is none, the way it faced: it gets out by itself. */
 export function berth(layout, kind, x, z, ry) {

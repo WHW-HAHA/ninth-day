@@ -102,7 +102,7 @@ export function createDirector(S) {
     // set out early enough to be at the gates when the wave is called
     const until = state.phase === 'wave' && !last ? left + LULL : left; if (!next && !last && until <= WAVES.lead) next = planWave(state.wave + 1);
     if (state.phase === 'wave' && last && until <= WAVES.lead && !next && !S.teach) next = { wave: 9, hot: [], rate: 0, trickle: 3, runners: 0, foes: [], t: 0, len: WAVES.lead };                       // a thin stream until the boss
-    gather(left); feed(plan); feed(next);
+    gather(left); feed(plan); if (state.phase !== 'muster' || left <= WAVES.first) feed(next);
     if (left > 0) return;
     if (state.phase === 'muster') startWave();
     else if (state.phase === 'wave') { S.ev({ t: 'waveEnd', wave: state.wave }); if (last) { if (S.teach) S.teach.won = true; else startBoss(); return; } enter('lull', LULL); state.gates.forEach(g => { g.hot = false; }); if (MATCH.offerAfter.includes(state.wave)) S.offer(MATCH.offerAfter.indexOf(state.wave)); }

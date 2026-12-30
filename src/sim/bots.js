@@ -2,7 +2,7 @@
 // The same eyes pick the targets of a human unit that is not aimed by hand (auto).
 // Neither picks anybody the lamps do not show (S.sees, GDD C.28); a computer player that sees nobody turns its light to where it stands guard and sweeps it slowly.
 // skill 0.5 is an ordinary player, 1 an expert: it changes reaction time, aim, when abilities are used and how well help is spread.
-import { UNITS, FOES, BOTS, LINES, GATE, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT, CRATE, CARS } from '../shared/constants.js';
+import { UNITS, FOES, BOTS, LINES, GATE, AUTO, SIGHT, BULLET, DT, ZONE, MATCH, MERIT, KIT, CRATE, CARS, MUSTER } from '../shared/constants.js';
 import { navField, airField, UNIT } from './field.js';
 import { clear, sight, stop, reaches, open, below, spot, spies, marks } from './weapons.js';
 import { wrap, behind, landing, nosed } from './units.js';
@@ -24,7 +24,7 @@ export function createBots(S, skills) {
   const each = () => new Float32Array(G.length), intel = { out: each(), inn: each(), need: each(), hands: each(), away: each(), zhands: new Float32Array(L.zones.length), core: 0 }, coarse = new Float32Array(Q * Q), claim = new Int32Array(L.zones.length).fill(-1), sos = [];
   const midOf = G.map((g, i) => L.lanes ? L.lanes[i][10] : L.MID.reduce((a, m) => (Math.hypot(m[0] - g.x, m[1] - g.z) < Math.hypot(a[0] - g.x, a[1] - g.z) ? m : a)));
   const disc = []; for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) { const d = Math.hypot(i, j) * 4; if (d <= 120) disc.push([i, j, d]); } disc.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]); const DI = Int8Array.from(disc, o => o[0]), DJ = Int8Array.from(disc, o => o[1]), DD = Float64Array.from(disc, o => o[2]);       // the same as three plain lists: every unit goes through them several times a second
-  const fresh = () => ({ task: { type: 'gate', i: 0 }, nextT: 0, cmd: { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 }, tx: 0, tz: 0, rx: 0, rz: 0, tn: 0, hand: null, look: true, back: false, post: 0, want: '', wantT: 0, dryT: 0 });
+  const fresh = () => ({ task: { type: 'gate', i: 0 }, nextT: 0, cmd: { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 }, tx: 0, tz: 0, rx: 0, rz: 0, tn: 0, hand: null, look: true, back: false, there: false, post: 0, want: '', wantT: 0, dryT: 0 });
   const brain = state.players.map(p => { const b = fresh(); b.task.i = b.post = p.gate; b.nextT = Math.floor(rand() * 20); return b; });
   const sector = Int8Array.from({ length: Q * Q }, (_, q) => { let g = -1, m = 75; G.forEach((o, i) => { const d = Math.hypot(o.x - (q % Q * 16 - half), o.z - ((q / Q | 0) * 16 - half)); if (d < m) { m = d; g = i; } }); return g; });       // the gate a patch of ground belongs to
   const { walkers: W, runners: R } = field, gauss = () => (rand() + rand() + rand() - 1.5) * 1.15;
@@ -84,6 +84,7 @@ export function createBots(S, skills) {
   /** Every second or so: which job is worth doing now. */
   function decide(p, b) {
     if (b.task.type === 'gate') b.post = b.task.i; if (p.call && p.call !== 'wick' && b.task.type === 'call') return;       // it stands at the depot and waits for its machine
+    if (!b.there) { const g = G[p.gate]; if (p.kind === 'wick' && !p.deaths && state.wave < 2 && Math.hypot(p.x - g.x, p.z - g.z) >= MUSTER.near) { b.task = { type: 'gate', i: b.post = p.gate }; return; } b.there = true; }       // from the middle to its own gate first, whatever there is to do on the way (GD-225)
     if (shop(p, b)) { const i = depotFor(p); if (i >= 0) { if (b.task.type === 'relight') claim[b.task.i] = -1; b.task = { type: 'call', i }; return; } }
     { const o = b.task.type === 'supply' ? null : handy(p, b); if (o) { if (b.task.type === 'relight') claim[b.task.i] = -1; b.task = { type: 'crate', i: o.id, x: o.x, z: o.z }; return; } }
     if (b.task.type === 'supply' ? !isFull(p) : thirsty(p, b)) { const i = depotFor(p); if (i >= 0) { if (b.task.type === 'relight') claim[b.task.i] = -1; if (b.task.type !== 'supply') intel.away[b.post]++; b.task = { type: 'supply', i }; return; } }
@@ -250,7 +251,7 @@ export function createBots(S, skills) {
   return {
     intel, close, coarse,
     step() { if (S.tick % 5 === 1) look(); },
-    reset(p) { claim.forEach((slot, k) => { if (slot === p.slot) claim[k] = -1; }); const b = Object.assign(brain[p.slot], fresh()); b.task.i = b.post = p.gate; },
+    reset(p) { claim.forEach((slot, k) => { if (slot === p.slot) claim[k] = -1; }); const b = Object.assign(brain[p.slot], fresh()); b.task.i = b.post = p.gate; b.there = state.phase !== 'muster'; },
     /** For tests: what this bot is up to. */
     job: p => brain[p.slot].task,
     /** A human called for help: idle bots weigh that gate higher for a while. */
