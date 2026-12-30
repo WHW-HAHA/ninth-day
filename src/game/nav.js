@@ -47,7 +47,7 @@ export function createNav(L) {
 
   /** Way-points from where the unit is to the reachable place nearest to the one asked for. */
   function plan(kind, x, z, tx, tz) {
-    if (kind === 'owl') return [[x, z], [Math.max(-OUT, Math.min(OUT, tx)), Math.max(-OUT, Math.min(OUT, tz))]];
+    if (kind === 'owl') { const T = L.TOWER, d = Math.hypot(tx - T.x, tz - T.z), q = d < 13 ? 13 / (d || 1) : 1; if (q > 1) { tx = T.x + (d ? tx - T.x : 1) * q; tz = T.z + (tz - T.z) * q; } return [[x, z], [Math.max(-OUT, Math.min(OUT, tx)), Math.max(-OUT, Math.min(OUT, tz))]]; }       // the lighthouse is as tall as it flies: beside it, not in it
     const r = UNITS[kind].r, m = bake(r), a = nearest(m, x, z), b0 = nearest(m, tx, tz, m.part[a]), exact = L.unitFree(tx, tz, r + SKIN) && clear(nx(b0), nz(b0), tx, tz, r), goal = exact ? [tx, tz] : [nx(b0), nz(b0)];
     if (clear(x, z, goal[0], goal[1], r + ROOM)) return [[x, z], goal];
     const p = search(m, a, b0); p.unshift([x, z]); if (exact) p.push(goal); return pull(pull(p, r + ROOM), r + ROOM);

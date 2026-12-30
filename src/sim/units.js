@@ -3,6 +3,7 @@ import { UNITS, RUN, CARS, SPAWN } from '../shared/constants.js';
 const TAU = Math.PI * 2;
 const SLIDE = [[0.924, 0.383], [0.924, -0.383], [0.707, 0.707], [0.707, -0.707], [0.383, 0.924], [0.383, -0.924]];       // cosine and sine of a little to one side, then a little to the other
 const SUNK = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2];              // shares of its radius: how much of a circle is still out of the wall
+const ROUND = 0.35;
 export const wrap = a => { a = (a + Math.PI) % TAU; return a < 0 ? a + Math.PI : a - Math.PI; };
 const turn = (from, to, max) => { const d = wrap(to - from); return wrap(from + (Math.abs(d) <= max ? d : Math.sign(d) * max)); };
 const num = v => (v >= -1e4 && v <= 1e4 ? +v : 0);                   // also turns NaN from the network into 0
@@ -65,7 +66,7 @@ export function moveUnit(unit, cmd, dt, layout) {
       const go = Math.max(0, Math.cos(want - ry)) * Math.min(1, len) * speed * dt; vx = Math.sin(ry) * go; vz = Math.cos(ry) * go;
     }
     if (unit.kind === 'owl') {
-      const T = layout.TOWER, ox = x - T.x, oz = z - T.z, d = Math.hypot(ox, oz); if (d > 0 && Math.hypot(ox + vx, oz + vz) < Math.min(12, d)) { const q = (vx * ox + vz * oz) / d / d; vx -= ox * q; vz -= oz * q; }       // round the lighthouse: it is as tall as the flight is high
+      const T = layout.TOWER, ox = x - T.x, oz = z - T.z, d = Math.hypot(ox, oz); if (d > 0 && Math.hypot(ox + vx, oz + vz) < Math.min(12, d)) { const v = Math.hypot(vx, vz), q = (vx * ox + vz * oz) / d / d; vx -= ox * q; vz -= oz * q; const t = (vz * ox - vx * oz) / d, m = Math.max(Math.abs(t), v * ROUND) * (t < 0 ? -1 : 1); vx = -oz / d * m; vz = ox / d * m; }       // round the lighthouse: it is as tall as the flight is high. Never slower than ROUND of its speed: headed straight for it there would be no sideways at all and it would hang there
       const R = !layout.airFree ? 0 : out ? U.r : U.sky.find(R => layout.airFree(x, z, R)) ?? 0; if (R && !layout.airFree(x + vx, z + vz, R) && layout.airFree(x, z, R)) {                  // round whatever stands higher than it flies, along the wall; called in close to one, it gets out first
         const s = SLIDE.find(([c, s]) => layout.airFree(x + (vx * c - vz * s) * c, z + (vx * s + vz * c) * c, R)); if (s) { const [c, q] = s; [vx, vz] = [(vx * c - vz * q) * c, (vx * q + vz * c) * c]; } else if (layout.airFree(x + vx, z, R)) vz = 0; else if (layout.airFree(x, z + vz, R)) vx = 0; else vx = vz = 0;
       }
