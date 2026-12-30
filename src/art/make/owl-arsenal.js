@@ -1,26 +1,27 @@
 import * as THREE from 'three';
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
+import { owlCn as cn } from './owl-cn.js';
 import { digits, finish as clean, lamp, occludeKeeping, quad, slash, soot, stencil } from './arsenal-kit.js';
 
 const S = [-1, 1], PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t;
 /* ================= 游隼 · 三个军械体系 · 第二版（STYLE.md §7「军械第二版」）：现役型号的 2050 改型 =================
    共同点：在原机上加了二十多年的东西。座舱玻璃缩成装甲框里的一条；发动机上盖一整块背甲，机号喷在上面；短翼加长加厚，挂成排的发射箱；机腹一只大探照灯；不露起落架。
    基准（STYLE.md §0.2、§0.3）：第一眼是干净的大色块和剪影——大块纯色面、板缝清楚、黑底大字、一处高饱和识别色、少量冷青编队灯条、露在外面的粗缆；重量只靠体量给（炮太粗、板太厚、发射箱成排），做旧只在棱边。
-   俯视三样：中 = 长刀（细长机身、后掠翼、尾上一个斜放的大涵道环）；美 = 砧台（宽肩、平直宽翼、桅顶一只大雷达鼓、机尾宽平尾）；俄 = 钟（圆胖机身、上下两层旋翼、翼尖两只长筒、尾巴上两片大端板，没有尾桨）。
-   颜色：中性的装甲面 + 近黑的背甲 + 一种识别色（中系朱砂红、美系钴蓝、俄系铬黄，占可见面 7–10%）。识别色涂在各自的形状上：中 = 后掠翼的外段；美 = 平直翼外侧的方格和雷达鼓上一道；俄 = 翼尖长筒的一段和桅杆座的一圈；三架都有尾梁一段、桨尖一线。
+   俯视三样：中 = 宽厚的重机身、后掠厚短翼、尾上一个斜放的大涵道环（owl-cn.js）；美 = 砧台（宽肩、平直宽翼、桅顶一只大雷达鼓、机尾宽平尾）；俄 = 钟（圆胖机身、上下两层旋翼、翼尖两只长筒、尾巴上两片大端板，没有尾桨）。
+   颜色：中性的装甲面 + 近黑的背甲 + 一种识别色（中系朱砂红、美系钴蓝、俄系铬黄，占可见面 7–10%）。识别色涂在各自的形状上（亚洲型不用识别色，只有白漆）：美 = 平直翼外侧的方格和雷达鼓上一道；俄 = 翼尖长筒的一段和桅杆座的一圈；三架都有尾梁一段、桨尖一线。
    队伍色只有尾梁一圈细带和平尾后缘一线；琥珀只有灯；黑黄只在会动的尾桨旁边。机号是三位骨白模板字，没有国别字（用户 12-29）。
    部件名和挂点同 owl.js，换模型不用改动画：
      ground 地上的影子和光；body 机身（倾斜）；rotorL 主旋翼（俄：上层）；rotorR 尾桨的桨毂（俄：下层旋翼，动画里本来就和 rotorL 反着转）；
      ductL / ductR 左右平尾（动画给它们一点俯仰）；gun 机炮；beam 探照灯光柱。at：muzzle（相对 gun）、podL / podR（相对 body，火箭箱口）。
-   只有一个精度：天上最多几架，远处不另做简版（{ lite: 1 } 拿到的是同一个）。 */
+   亚洲型 C-227 重做过，在 owl-cn.js，和主页精细版同一架，有远档（{ lite: 1 }）；美洲型、欧洲型还是下面的旧形体，只有一个精度，等用户点头再换。 */
 
 /* ---------- 小件 ---------- */
 /**
  * 一段壳：沿 z 排的截面 [z, [x, y], [x, y]…]，只写右半边、从肚子到背，左边镜像。每条侧棱、顶、底各用一个颜色，所以棱边可以亮、背甲和侧面可以不同色，不多花三角形。
  * cols：[从下到上每条侧面的颜色…, 顶, 底]；外面再套一层数组就是每一段各一组。o.front / o.back 两头封口的颜色（不写不封）。o.x 整个偏到一边（发动机舱、副舱）；o.hide 贴着机身的那一侧不画（1 = 右侧，-1 = 左侧）；o.cls 材质。
  */
-function shell(k, rows, cols, o = {}) {
+export function shell(k, rows, cols, o = {}) {
   const m = rows[0].length - 1, n = m * 2, X = o.x ?? 0, R = rows.map(([z, ...h]) => [...h.map(([x, y]) => V(X + x, y, z)), ...h.slice().reverse().map(([x, y]) => V(X - x, y, z))]), T = [], per = Array.isArray(cols[0]);
   const hid = o.hide ?? 0, side = j => (j < m - 1 ? j : j === m - 1 ? m - 1 : j === n - 1 ? m : n - 2 - j);
   for (let i = 0; i + 1 < R.length; i++) { const c = per ? cols[Math.min(i, cols.length - 1)] : cols; for (let j = 0; j < n; j++) { const q = (j + 1) % n, col = c[side(j)]; if (!col || (hid > 0 ? j < m - 1 : hid < 0 && j >= m && j < n - 1)) continue; T.push([R[i][j], R[i][q], R[i + 1][q], col], [R[i][j], R[i + 1][q], R[i + 1][j], col]); } }
@@ -58,7 +59,7 @@ function rotor(k, name, y, R, n, p, band, o = {}) {
   k.lathe('dark', [p.metal, p.steel, p.metal], [[.42, -.1], [.36, .12], [.2, .2], [0, .22]], 6, { flat: true }); k.pop(); return k.on('body');
 }
 /** 转起来的桨盘：只画外面一圈（特效层 4：会闪的虚影），里面空着，机身和机号看得清。 */
-function blur(k, a, y, R, r0, n = 12) {
+export function blur(k, a, y, R, r0, n = 12) {
   const c = new THREE.Color(C.rotorBlur).multiplyScalar(a), out = R / Math.cos(PI / n), P = (r, t) => [Math.cos(t) * r, y, Math.sin(t) * r], U = (r, t) => [Math.cos(t) * r, Math.sin(t) * r];
   for (let j = 0; j < n; j++) { const t0 = j / n * 2 * PI, t1 = (j + 1) / n * 2 * PI; k.fxTri([P(r0, t0), P(out, t0), P(out, t1)], [U(.1, t0), U(out / R, t0), U(out / R, t1)], 4, c); k.fxTri([P(r0, t0), P(out, t1), P(r0, t1)], [U(.1, t0), U(out / R, t1), U(.1, t1)], 4, c); } return k;
 }
@@ -96,40 +97,6 @@ const amber = (k, p, x, y, z, r = .085) => lamp(k, x, y, z, { r, halo: p.lampHal
 const shrine = (k, p, x, y, z) => { k.cbox('dark', p.metal, x, y - .06, z, .22, .1, .3, 0); lamp(k, x, y + .04, z, { r: .13, halo: p.lampHalo, size: .42 }); };
 const start = () => { const k = new Kit(); k.bone('ground', 'root', 0, 0, 0); k.bone('body', 'root', 0, 0, 0); return k; };
 const finish = (k, p, at) => clean(occludeKeeping(soot(k, p.soot, .25, -1.15, .8, ['body', 'gun'], [p.bone]), .2, p.bone), { at });
-
-/* ---------- 亚洲型「长刀」：13 米长、最宽处一米四；菱形截面，一道亮棱从机头拉到尾；后掠翼；尾上斜放的大涵道环；机号竖排在长长的背脊上 ---------- */
-function cn(p, { team }) {
-  const k = start(), band = p.ident, W = p.wing, H = [p.deep, p.edge, p.hullDark, p.hull, p.deep];
-  const body = [[-6.1, [.1, .1], [.24, .26], [.23, .33], [.16, .5]], [-4.5, [.18, -.04], [.44, .22], [.42, .31], [.37, .62]], [-1.4, [.32, -.6], [.74, -.02], [.71, .1], [.47, .84]], [.3, [.38, -.84], [.8, -.16], [.77, -.03], [.45, .86]], [1.7, [.36, -.9], [.76, -.24], [.73, -.12], [.38, .66]], [3.7, [.28, -.84], [.6, -.3], [.57, -.2], [.28, .16]], [5.1, [.17, -.66], [.36, -.36], [.34, -.29], [.15, -.1]], [6.0, [.05, -.46], [.09, -.4], [.09, -.36], [.03, -.32]]];
-  shell(k, body, H, { front: p.edge });
-  // two stepped cockpits: armour all round, a slit of dark glass on each side and a sloping pane in front
-  const slit = [[p.glass, p.hull, p.deep], [p.glass, p.hull, p.deep], [p.glass, p.glass, p.deep]];
-  shell(k, [[3.0, [.34, .2], [.24, .56]], [3.9, [.36, .0], [.22, .46]], [4.75, [.2, -.1], [.1, .0]]], [slit[0], slit[2]], { cls: 'glass' }); shell(k, [[.9, [.44, .6], [.3, 1.02]], [2.3, [.38, .42], [.25, 1.0]], [3.05, [.28, .4], [.17, .56]]], [slit[0], slit[2]], { cls: 'glass' });
-  for (const s of S) {
-    shell(k, [[-2.9, [.1, .3], [.17, .4], [.17, .56], [.1, .64]], [-2.2, [.2, .06], [.28, .16], [.28, .62], [.18, .75]], [.7, [.2, .04], [.28, .16], [.28, .62], [.18, .75]], [1.4, [.12, .16], [.2, .24], [.2, .5], [.12, .6]]], [p.deep, p.hullDark, p.edge, p.hull, p.deep], { x: s * .74, front: C.pitch, back: C.pitch, hide: -s });     // slim engine nacelles laid along the spine
-    { const q = [[s * .6, -.1, 2.1], [s * W, -.26, .1], [s * W, -.26, -.95], [s * .6, -.1, -.35]]; fin(k, p, q, [0, .3, 0], { inset: .11 }); wingSlash(k, p, q, s > 0 ? 1.5 : -1.8); }                         // swept wing with a droop
-    shell(k, [[-1.5, [.06, -.44], [.1, -.3], [.06, -.16]], [1.2, [.06, -.44], [.1, -.3], [.06, -.16]]], [p.hullDark, p.edge, p.edge, p.deep], { x: s * (W + .05), front: p.deep, back: p.deep });      // wingtip rail
-    rack(k, p, s * 2.36, -.86, -1.0, 1.35, .7, .66, 2, 2); k.cbox('dark', p.metal, s * 1.5, -.5, .2, .18, .3, .9, 0);
-    amber(k, p, s * (W + .05), -.16, -.9);
-  }
-  const podL = barrel(k, p, -1.5, -.86, -.7, 2.65, .36, 7), podR = barrel(k, p, 1.5, -.86, -.7, 2.65, .36, 7);
-  // the long spine plate: the number stands on it one digit under the other
-  deck(k, p, mirror([[.4, .7], [.54, .1], [.54, -1.3], [.38, -4.5]]), .68, 1.0, .05); number(k, p.no, 1.012, -2.1, p.numH, p, true);
-  for (const s of S) strip(k, s * .74, .765, -2.0, .5);
-  stripe(k, band, body, -4.62, -5.3); stripe(k, team, body, -5.38, -5.5);
-  // tail: the ducted fan, a big ring canted towards the sky so that it reads as a ring from above; its hub is the bone the game spins
-  { const R = p.duct, y = .62, z = -7.0, tilt = p.cant; k.push(0, y, z, 0, 0, tilt).lathe('paint', [p.hullDark, p.edge], [[R - .05, -.16], [R, .08], [R - .08, .16]], 12, { flat: true }).lathe('paint', [p.hullDark], [[R - .34, .06], [R - .28, -.16]], 12, { flat: true }); warnRing(k, p, R - .34, .06, R - .08, .16, 12, j => j % 6 === 0);
-    for (let i = 0; i < 5; i++) { k.push(0, 0, 0, i * 2 * PI / 5 + .3); quad(k, 'dark', p.steel, [.16, .06, -.1], [R - .3, .06, -.16], [R - .3, -.04, .13], [.16, -.04, .08], [0, 1, 0]); k.pop(); } k.decal(4, C.rotorBlur, p.blur * 1.6, 0, .08, 0, R - .3, R - .3); k.pop();
-    k.bone('rotorR', 'body', 0, y, z); k.push(0, y, z, 0, 0, tilt).lathe('dark', [p.metal, p.steel], [[.24, -.14], [.2, .12], [0, .22]], 6, { flat: true }).pop(); k.on('body');
-    fin(k, p, [[.06, .5, -5.5], [.06, 1.75, -6.5], [.06, 1.75, -7.0], [.06, .5, -6.15]], [.12, 0, 0], { inset: .08 }); shrine(k, p, 0, 1.72, -6.72); }
-  for (const s of S) { k.bone(s < 0 ? 'ductL' : 'ductR', 'body', s * .3, .34, -5.3); fin(k, p, [[s * .25, .36, -4.7], [s * 1.75, .3, -5.65], [s * 1.75, .3, -6.15], [s * .25, .36, -5.7]], [0, .1, 0], { inset: .07 }); quad(k, 'paint', team, [s * .45, .372, -5.68], [s * 1.7, .32, -6.03], [s * 1.7, .32, -6.12], [s * .45, .372, -5.78], [0, 1, 0]); k.on('body'); }
-  k.lathe('dark', [p.hullDark, p.metal], [[.46, .84], [.38, 1.16], [.2, 1.3]], 6, { flat: true }); rotor(k, 'rotorL', 1.34, p.rotor, 5, p, band, { chord: .34, sweep: .22 }); blur(k, p.blur, 1.36, p.rotor, p.rotor * .6);
-  // one very long gun in a turret under the front seat
-  k.bone('gun', 'body', 0, -.86, 3.5); k.push(0, -1.3, 3.5).lathe('dark', [p.metal, p.hullDark], [[.26, 0], [.42, .12], [.38, .54]], 6, { flat: true }).pop(); k.tube('metal', p.metal, [0, -1.06, 3.6], [0, -1.06, 5.0], .17, .15, 5); k.tube('metal', p.steel, [0, -1.06, 5.0], [0, -1.06, 6.1], .1, .09, 5); k.tube('metal', p.metal, [0, -1.06, 5.9], [0, -1.06, 6.4], .16, .16, 5, true, C.pitch); k.on('body'); for (const s of S) cable(k, [[s * .3, -1.0, 3.7], [s * .62, -.62, 3.0], [s * .66, -.5, 1.6]]);
-  k.cbox('dark', C.arsHood, 0, -.8, 5.05, .62, .2, .5, 0); bright(k, p, [-.26, -.75, 5.306], [.26, -.75, 5.306], [.26, -.65, 5.306], [-.26, -.65, 5.306]);                 // head lamp: one long slit under the nose
-  lights(k, p, -.86, 1.9, 6.2, -1);
-  return finish(k, p, { muzzle: [0, -.2, 2.95], podL, podR });
-}
 
 /* ---------- 美洲型「砧台」：两侧副舱把肩膀撑到三米宽，平直的宽翼、方端板、四只方发射箱排成一排齿；桅顶一只两米的雷达鼓；机尾宽平尾 ---------- */
 function us(p, { team }) {
