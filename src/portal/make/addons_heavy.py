@@ -5,8 +5,8 @@
 # 会动的都登记在 k.moves；游戏里的动画照抄 pose() 的两段：前七成放下、触地，后三成车身一沉。
 #   驻锄：沿 SPADE 方向直着滑出去，齿尖正好碰地；车身下沉时把它压进土里。
 #   支腿：竖直往下，碰地以后留在地上，车身往下坐，杆缩回一点。
-#   大弹起竖臂：绕箱尾的轴再抬起 0.30 弧度，撑杆两头各绕自己的销子转。
-# 换件（只在内存里拿掉原件）：亚洲连枷的发射筒（8 换 12）、不能动的后支腿、舱顶扶手；美洲连枷两侧储物箱缩短一截给前支腿让位。
+#   大弹筒：绕箱尾的一对耳轴再抬起 0.20 弧度，两侧的油缸两头各绕自己的销子转。
+# 换件（只在内存里拿掉原件）：亚洲连枷的发射筒（8 换 12）、不能动的后支腿、舱顶扶手；美洲连枷两侧储物箱缩短一截给前支腿让位。大弹筒（C-324）只加不换。
 import math
 import os
 import sys
@@ -24,7 +24,7 @@ PRE = 'addon.heavy.'
 SPADE = Vector((0, -.93, -math.sqrt(1 - .93 ** 2)))                              # 驻锄滑出的方向：往下，略往后（21.6 度）
 SINK = {'anvil': .07, 'rain': .05}                                               # 架好时车身下沉多少（游戏里的米）
 TOUCH = .7                                                                       # 放下占整段时间的几成；剩下的是下沉
-ERECT = .30                                                                      # 大弹起竖臂架好时再抬起多少（弧度）
+ERECT = .20                                                                      # 大弹筒架好时再抬起多少（弧度）。筒短、转轴在后面，抬这么多筒口就高过箱口了
 
 
 def blk(k, x, y, z, mat='greyDark', bev=.025, name='block'):
@@ -152,47 +152,92 @@ def tubes(k):
                 k.lathe((s * x, y, z0 + .2), (0, 0, -1), [(r + .02, 0), (r + .02, .1), (r - .03, .1), (r - .05, -.02), (0, -.02)], 'gun', 22, name='tube.vent')
 
 
-def big_round(k):
-    """美洲连枷的重型单弹：发射箱顶上、两根吊装梁中间一只八角的大发射筒，自己有起竖臂：箱尾一根横轴，下面一根油缸。"""
-    H = Vector((0, 3.03, -3.05))
-    y, r, z0, z1 = 3.47, .42, -3.3, 1.42
-    k.part('box')
+def big_round(k, X=1.3, beam=2.06, at=(0, 0, 0)):
+    """连枷的「穿透」改件：重型单弹（C-324 重做；上一版是细长的一只搁在箱顶，像要滚下来）。短而粗的八角筒，嵌在箱顶原有的两根吊装梁中间，重量压在箱尾的耳轴上，前半截箱顶空着。
+    力怎么走：筒 → 箍和两根臂 → 后面一对耳轴承座（顶住后坐）、前面一道横贯全箱的轭 → 箱侧的拉板和一对油缸 → 笼子底梁 → 车架。
+    整组装上、拆下：全部挂在 addon_big 一个部件下面，只加不改，原车的零件一件不动。漆只用 green / greenDark，跟着各家的底色走。
+    装到别家的箱子上只给三样：X 箱子的半宽，beam 箱侧托住油缸和拉板的那道梁有多高，at 整组往哪挪（箱顶高 2.8、箱尾 z = -3.3 时是 0）。
+    不动的在 addon_big，会动的在 addon_erector（筒、箍、臂、轭）；口里那枚弹是 addon_round，打完缩回去、再装时从后面推上来。"""
+    r, z0, z1, zp = .54, -3.28, -.19, -3.0                                       # 筒的外接圆半径、尾、口、耳轴
+    o, rt, T, Y = 2.8, 3.14, r * math.cos(math.pi / 8), 3.38                     # 箱顶、槽沿、八角筒的平面离中心多远、筒心。再低，箍就碰到吊装梁
+    H, zy, bands = Vector((0, Y, zp)), (-.88, -.46), (-1.40, -2.06)              # 轭的前后、两道箍。会动的压在不动的上面，收起时互相插进 2.5 厘米
+    mirror = lambda q: q + [(-x, y) for x, y in q[::-1]]
+    run = lambda sec, a, b, mat, bev, name: k.prism([(x, y, a) for x, y in sec], (0, 0, b - a), mat, bev, name)
+    k.part('addon_big', tuple(H), 'box')
+    for a, b in [(z - .1, z + .1) for z in bands] + [zy]:                        # 筒底的垫块，在两根吊装梁之间
+        blk(k, (-.66, .66), (o - .02, Y - (r + .055) * math.cos(math.pi / 8) + .02), (a, 0 if b == zy[1] else b), 'gun', 0, 'big.pad')      # 最前面那块伸到筒口外面，筒口也坐在它上面。两头从吊装梁底下穿过去、插进槽沿：吊装梁和箱顶之间本来有 1 厘米的缝，不堵上就从那里漏
+        for s in S:                                                              # 吊装梁上面的斜楔：箍和轭坐在它上面，也堵住筒和槽沿之间那条直通到底的缝
+            run([(s * x, y) for x, y in ((.36, 2.93), (.62, 2.93), (.62, rt - .005), (.52, rt - .005), (.36, 2.98))], a, b, 'gun', 0, 'big.chock')      # 不倒角：只从窄缝里看得见，几毫米的倒角面导出时会被当成看不见删掉
     for s in S:
-        k.wedge([(s * x, v, z) for x in (.40, .67) for v, z in ((2.93, -3.32), (2.93, -2.72), (3.16, -3.18), (3.16, -2.92))], 'greyDark', .025, 'arm.hinge')
-        k.wedge([(s * x, v, z) for x in (.44, .67) for v, z in ((2.93, .78), (2.93, 1.18), (3.12, .84), (3.12, 1.12))], 'greyDark', .025, 'arm.rest')      # 收起时前面搁在两只座上
-        nuts(k, [(s * .672, 3.0, z) for z in (-3.2, -2.84, .88, 1.08)], (s, 0, 0), .05)
-    blk(k, (-.36, .36), (2.79, 2.88), (-2.36, -2.12), 'gun', .015, 'arm.base')
-    k.part('addon_erector', tuple(H), 'box')
-    k.lathe((-.72, H.y, H.z), (1, 0, 0), [(0, 0), (.1, 0), (.1, 1.44), (0, 1.44)], 'steel', 22, name='arm.axle')
-    for s in S:                                                                  # 臂：两根厚梁，几道横档，托着筒
-        k.wedge([(s * x, v, z) for x in (.2, .36) for v, z in ((2.98, -3.18), (3.12, -3.24), (2.98, 1.12), (3.12, 1.12))], 'greyDark', .02, 'arm.beam')
-    for z in (-2.9, -1.5, -.05, .98):
-        k.wedge([(x, v, z + w) for w in (-.09, .09) for x, v in ((-.36, 3.0), (.36, 3.0), (-.47, 3.2), (.47, 3.2), (-.47, 3.38), (.47, 3.38))], 'gun', .02, 'arm.saddle')
-    tube = lambda prof, mat, name, **q: k.lathe((0, y, 0), (0, 0, 1), prof, mat, 8, 20, name, .5, **q)
-    tube([(r, z0 + .1), (r, z1 - .1)], 'green', 'big.tube')
-    for z in (-2.9, -1.5, -.05, .98):
-        tube([(r + .035, z - .07), (r + .035, z + .07)], 'greyDark', 'big.band')
-    tube([(r + .045, z1 - .22), (r + .045, z1), (r - .06, z1), (r - .07, z1 - .07)], 'greyDark', 'big.mouth', open_=True)
-    tube([(r - .05, z1 - .09), (r - .055, z1 - .07), (r * .4, z1 - .03), (0, z1 - .03)], 'gun', 'big.cap')
-    tube([(r + .03, z0), (r + .03, z0 + .16)], 'greyDark', 'big.tail')
-    k.lathe((0, y, z0 + .01), (0, 0, -1), [(.27, 0), (.27, .07), (.2, .07), (.12, -.02), (0, -.02)], 'gun', 28, name='big.vent')
-    for w, h in ((.3, .022), (.022, .3)):
-        k.box((0, y, z1 - .027), (w, h, .014), 'pitch', 0, name='big.score')
-    e = r * math.cos(math.pi / 8)                                                # 八角筒的平面离中心多远
-    for s in S:                                                                  # 侧面：一只检修口
-        f = Face((s * e, y, -.78), (0, 0, -1), UP, (s, 0, 0))
-        pad(k, f, (-.24, .24), (-.11, .11), .03, 'greenDark', .02, 'big.door')
-        clasp(k, f, 0, .08, .045)
-    tops = [K.Panel([Vector((x, y + e, z)) for x, z in ((-.15, a), (.15, a), (.15, b), (-.15, b))], UP) for a, b in ((-2.82, -1.58), (-1.42, -.13))]
-    k.slash(tops, (0, -.9), .78)                                                 # 箱顶那道白斜条被筒挡住一截，接到筒顶上
-    # 油缸：两头各绕自己的销子
-    a, b = Vector((0, 2.89, -2.24)), Vector((0, 3.06, .1))
-    k.part('addon_ram_low', tuple(a), 'box')
-    k.lathe(a - Vector((.13, 0, 0)), (1, 0, 0), [(0, 0), (.08, 0), (.08, .26), (0, .26)], 'gun', 18, name='ram.eye')
-    k.lathe(a, b - a, [(.075, 0), (.075, 1.5)], 'greyDark', 20, name='ram.case')
-    k.part('addon_ram_rod', tuple(b), 'addon_erector')
-    k.lathe(b - Vector((.22, 0, 0)), (1, 0, 0), [(0, 0), (.065, 0), (.065, .44), (0, .44)], 'gun', 18, name='ram.eye')
-    k.lathe(b, a - b, [(.048, 0), (.048, 1.3)], 'steel', 18, name='ram.rod')
+        # 槽沿：扣在吊装梁外侧的厚梁，和吊装梁合成一道槽；前头削成斜坡
+        run([(s * x, y) for x, y in ((.64, o - .015), (.64, 2.93), (.60, 2.93), (.60, rt), (.92, rt), (.98, rt - .06), (.98, o - .015))], -3.32, -.34, 'greyDark', .03, 'big.rail')
+        k.wedge([(s * x, y, z) for x in (.64, .97) for y, z in ((o - .015, -.38), (rt - .02, -.38), (o - .015, .02), (o + .05, .02))], 'greyDark', .03, 'big.nose')
+        for z in bands:                                                          # 肋：把槽沿撑到箱边
+            k.wedge([(s * x, y, z + d) for d in (-.08, .08) for x, y in ((.94, o - .03), (.94, rt - .05), (1.04, rt - .05), (X + .03, o + .07), (X + .03, o - .03))], 'greyDark', .025, 'big.rib')
+        blk(k, (s * .95, s * (X + .02)), (o - .03, o + .20), (zy[0] + .04, zy[1] - .02), 'greyDark', .025, 'big.rest')      # 轭落在它上面
+        # 耳轴座：0.31 厚的侧板，样子照下面托着整只箱子的那一副；前后两道斜撑，后面那道连着箱尾的框
+        k.prism([(s * .70, y, z) for y, z in ((o - .03, -3.46), (Y + .02, -3.46), (Y + .30, -3.22), (Y + .30, -2.78), (rt, -2.0), (o - .03, -1.80))], (s * .31, 0, 0), 'greyDark', .04, 'big.cheek')
+        for a, b, x in ((-3.46, -3.28, X + .25), (-2.80, -2.58, X + .16)):
+            k.wedge([(s * u, v, z) for z in (a, b) for u, v in ((.98, o - .03), (.98, Y + .10), (1.08, Y + .08), (x, o + .22), (x, o - .03))], 'greyDark', .03, 'big.brace')
+        # 后挡：顶在筒尾两边，中间让出喷口
+        blk(k, (s * .34, s * .76), (o + .02, Y + .06), (-3.46, -3.26), 'greyDark', .03, 'big.stop')
+        # 拉板：从箱顶拉到笼子底梁，前后各一道；下端往没有车号的那一侧放宽
+        for a, b, back, fore in ((-2.82, -2.56, .1, 0), (-.72, -.47, 0, .1)):
+            k.wedge([(s * u, v, z) for u, v, d in ((X - .02, beam - .02, 1), (X + .14, beam - .02, 1), (X - .02, beam + .24, 0), (X + .16, beam + .24, 0), (X - .02, o + .20, 0), (X + .16, o + .20, 0)) for z in (a - d * back, b + d * fore)], 'greyDark', .025, 'big.strap')
+            nuts(k, [(s * (X + .163), y, z) for y in (beam + .34, o + .10) for z in (a + .06, b - .06)], (s, 0, 0), .06)
+        k.wedge([(s * x, y, z) for x in (X - .01, X + .25) for y, z in ((beam, -1.06), (beam, -.66), (beam + .11, -1.0), (beam + .11, -.73))], 'greyDark', .02, 'big.foot')      # 油缸的座，压在笼子底梁上
+        nuts(k, [(s * 1.013, y, z) for y, z in ((o + .1, -2.2), (Y + .2, -2.84), (Y + .2, -3.17))], (s, 0, 0), .06)
+    # ---- 会动的 ----
+    k.part('addon_erector', tuple(H), 'addon_big')
+    tube = lambda prof, mat, name: k.lathe((0, Y, 0), (0, 0, 1), prof, mat, 8, 20, name, .5)
+    tube([(r * .8, z0), (r * .8, z0 + .1), (r, z0 + .28), (r, z1 - .2), (r - .06, z1 - .2), (r - .06, z1 - .66), (0, z1 - .66)], 'green', 'big.tube')
+    tube([(r - .03, z1 - .64), (r - .03, z1 - .26), (r + .055, z1 - .26), (r + .055, z1 - .03), (r + .035, z1), (r - .04, z1), (r - .04, z1 - .62), (0, z1 - .62)], 'green', 'big.mouth')
+    tube([(r - .02, z1 - .60), (r - .02, z1 + .012), (r - .062, z1 + .012), (r - .066, z1 - .59), (0, z1 - .59)], 'steel', 'big.lip')
+    tube([(r - .05, z1 - .58), (r - .05, z1 - .03), (r - .08, z1 - .05), (r - .085, z1 - .56), (0, z1 - .56)], 'gun', 'big.bore')
+    k.lathe((0, Y, z0 + .02), (0, 0, -1), [(.27, 0), (.27, .15), (.21, .15), (.13, .02), (0, .02)], 'gun', 28, name='big.vent')
+    for z in bands:                                                              # 箍：下面坐在垫块上，两只耳朵压在槽沿上
+        tube([(r + .055, z - .1), (r + .055, z + .1)], 'greyDark', 'big.band')
+        for s in S:
+            k.wedge([(s * x, y, z + d) for d in (-.1, .1) for x, y in ((.48, rt - .025), (.92, rt - .025), (.92, rt + .1), (.72, Y + .16), (.48, Y + .16))], 'greyDark', .02, 'big.ear')
+            nuts(k, [(s * .82, Y + .01, z)], (s * .3, .2, 0), .075)
+    for s in S:                                                                  # 臂：贴着筒的两侧，从耳轴一直到轭
+        k.prism([(s * (T - .02), y, z) for y, z in ((rt - .025, zy[0] + .05), (rt - .025, -2.55), (Y - .17, -3.17), (Y + .17, -3.17), (Y + .19, -2.7), (Y + .06, -2.25), (Y + .06, zy[0] + .05))], (s * .23, 0, 0), 'greyDark', .03, 'big.arm')      # 外侧插进耳轴座 1 厘米，不留直通的缝
+        k.lathe((s * .48, Y, zp), (s, 0, 0), [(.15, 0), (.15, .53), (.19, .531), (.19, .58), (.12, .60), (0, .60)], 'steel', 30, name='big.trunnion')
+    # 轭：一整块，横贯箱子的全宽，两头往下搭在箱边和拉板上，中间箍住筒
+    q, up, wide = r + .11, Y + .26 - o - .42, X + .16 - .84                      # 斜肩升多高、多宽
+    c, d = q * math.cos(math.pi / 8), q * math.sin(math.pi / 8)
+    run(mirror([(1.0, rt - .025), (1.06, o + .175), (X + .25, o + .175), (X + .25, o + .37), (X + .16, o + .42), (.84, Y + .26), (c, Y + d), (d, Y + c)]), *zy, 'greyDark', .04, 'big.yoke')
+    for s in S:
+        nuts(k, [(s * x, o + .42 + (X + .16 - x) / wide * up, z) for x in (X + .06, .94) for z in (zy[0] + .08, zy[1] - .08)], (s * up, wide, 0), .08)
+        k.lathe((s * (X + .23), o + .285, -.59), (s, 0, 0), [(.075, 0), (.075, .045), (.05, .055), (0, .055)], 'steel', 20, name='big.lock')
+        k.wedge([(s * x, y, z) for x in (X + .03, X + .25) for y, z in ((o + .2, -.88), (o + .2, -.725), (o + .08, -.86), (o + .08, -.74))], 'greyDark', .015, 'big.lug')      # 油缸顶着的耳座
+    e, skin = math.sqrt(.5), []
+    for s in S:                                                                  # 斜面上一只检修口
+        f = Face((s * T * e, Y + T * e, -1.73), (0, 0, -1), (-s * e, e, 0), (s, 1, 0))
+        pad(k, f, (-.17, .17), (-.12, .12), .03, 'greenDark', .02, 'big.door')
+        clasp(k, f, 0, .07, .045)
+    for a, b in ((-3.0, -2.18), (-1.94, -1.52), (-1.28, -.90)):                  # 筒上朝天的三个面：箱顶那道白斜条被筒挡住的一截，接到筒上
+        w = r * math.sin(math.pi / 8) - .012
+        skin += [K.Panel([Vector((x, Y + T, z)) for x, z in ((-w, a), (w, a), (w, b), (-w, b))], UP)]
+        skin += [K.Panel([Vector((s * (T * e + u * e), Y + T * e - u * e, z)) for u, z in ((-w, a), (w, a), (w, b), (-w, b))], Vector((s * e, e, 0))) for s in S]
+    k.slash(skin, (0, -.9), .78)
+    # 口里的弹：钝头，差不多填满筒口，肩上一圈哑光白，尖上一小截引信；比筒口缩进 4 厘米
+    k.part('addon_round', (0, Y, z1 - .3), 'addon_erector')
+    g, shell = r - .135, lambda prof, mat, name: k.lathe((0, Y, z1 - .04), (0, 0, 1), prof, mat, 36, name=name)
+    shell([(g, -.53), (g, -.26), (g * .95, -.18), (g * .82, -.10), (g * .60, -.045), (g * .36, -.02), (0, -.02)], 'greenDark', 'big.shell')
+    shell([(g * .95 + .006, -.182), (g * .82 + .007, -.097), (g * .70, -.12), (0, -.12)], 'tip', 'big.stripe')
+    shell([(g * .24, -.06), (g * .24, -.005), (g * .18, 0), (0, 0)], 'gun', 'big.fuze')
+    # 一对油缸，立在箱子两侧：从笼子底梁直着顶到轭的两头，两头各绕自己的销子
+    a, b = Vector((0, beam + .12, -.87)), Vector((0, o + .08, -.80))
+    L = (b - a).length
+    for s in S:
+        x = Vector((s * (X + .135), 0, 0))
+        for name, up, p, to, prof, rr, mat in (('addon_ram_low', 'addon_big', a, b, [(.105, 0), (.105, L - .18), (.12, L - .179), (.12, L - .11), (.075, L - .11)], .125, 'greyDark'), ('addon_ram_rod', 'addon_erector', b, a, [(.07, 0), (.07, L - .1)], .1, 'steel')):
+            k.part(name, tuple(p), up)
+            k.lathe(p + x - Vector((.1, 0, 0)), (1, 0, 0), [(rr, 0), (rr, .2)], 'gun', 22, name='ram.eye')
+            k.lathe(p + x - Vector((.128, 0, 0)), (1, 0, 0), [(.055, 0), (.055, .256)], 'steel', 16, name='ram.pin')
+            k.lathe(p + x, to - p, prof, mat, 24, name='ram.' + name[-3:])
+    k.parts['addon_big'][0].location += K.P(at)
     k.moves['addon_erector'] = ('turn', tuple(H), ERECT, (tuple(a), tuple(b)))
 
 
