@@ -110,6 +110,7 @@ export const state = () => {
     const s = follow(f), task = meta.description.trim().replace(/（[^）]*）$/, '').replace(/^F\d+\s*/, ''), group = groupOf(task), act = [...s.open.values()].pop(), quiet = (now - Math.max(s.last, fs.statSync(f).mtimeMs)) / 60000;
     let status = 'work', text = act ? act.text : '在想下一步';
     if (meta.finished) { status = 'done'; text = '交了'; }
+    else if (s.over) { status = 'done'; text = '停了'; }      // told to stop, or its report is in and only the mark on disk is late: nobody to ring for
     else if (quiet > STILL) { status = 'stuck'; text = `${Math.round(quiet)} 分钟没动静`; }
     else if (act?.cmd.includes('heavy.mjs') && !/heavy\.mjs --status/.test(act.cmd) && !run.some(j => plain(act.cmd).includes(plain(j.cmd))) && queued(act.cmd, line)) { status = 'wait'; text = act.text; }
     return { id: path.basename(f, '.jsonl').slice(6), task, group, role: roleOf(group, task), model: modelOf(meta.model) || Object.keys(s.use)[0] || '', use: s.use, status, text, start: s.first, round: s.round || s.first, again: !!s.round, end: s.last, late: status !== 'done' && min(s.round || s.first) >= LATE, tools: s.tools, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) };
