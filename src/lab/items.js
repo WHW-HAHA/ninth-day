@@ -1,6 +1,8 @@
 // What waits for the user's verdict in the test ground. One line per thing that can be seen or felt; put new ones on top.
 // id: change-log number (C-0xx); while it is still being made, the section of the GDD (C.xx). v: raise it after a rework, the old verdict then no longer counts. ready: false = still being made, shown grey. scene: what the "摆好场景" button sets.
 export const ITEMS = [
+  { id: 'C-218a', v: 1, ready: false, title: '新坦克：铁砧亚洲型', look: '夜战和白昼各看一遍，再把镜头拉到最远。看：一，像不像一辆又低又重的坦克；二，两边的履带从上面看不看得见，和车身分不分得开；三，炮管压在黑色船艏上找不找得到；四，白斜条和 208 读不读得出。贴着楼角转弯，看车会不会插进墙里。', scene: { kind: 'anvil', n: 900, spot: 'gate', far: 45, time: 'night' } },
+  { id: 'C-218b', v: 1, ready: false, title: '新士兵四人小队：军绿的普通兵', look: '夜战和白昼各看一遍，三个体系都换一下。看：一，四个人认不认得出谁是谁（圆弹鼓是机枪手，斜背长筒是火箭筒手，头上一块板的是操作员，白箱子是医疗兵）；二，机枪手现在一直端着转管机枪打，不再先用步枪；三，走、跑、蹲下、开火、放技能、倒下再起来，脚滑不滑，枪有没有插进地里或身体里；四，和坦克站在一起像不像一家。', scene: { kind: 'wick', n: 900, spot: 'gate', far: 45, time: 'night' } },
   { id: 'C-197', v: 1, ready: true, title: '飞行中的弹药：大小和形状分开了', look: '换火箭车齐射，换步兵车打导弹，换直升机打火箭，再叫一次战机。夜和白昼各看一遍。看：一，大火箭是不是有分量；二，小火箭还找不找得到；三，战机扔的炸弹现在看得见，像不像往下砸。', scene: { kind: 'rain', n: 1800, spot: 'road', far: 60, time: 'night', merit: 1400 } },
   { id: 'C-189', v: 1, ready: true, title: '第八街区教学关：三波、五步', look: '从主页进第八街区。跟着左上的提示走：走、打、补弹、点灯、叫坦克。看：一，每一步看不看得懂；二，连点两下坦克卡片，车来不来；三，约 5 分钟打完，长不长。', scene: { kind: 'wick', n: 0, spot: 'road', far: 45 } },
   { id: 'C-187', v: 1, ready: true, title: '补给点换成会升降的弹药架', look: '面板「场地」点「补给点」，夜战和白昼各看一遍。原来的白货车、光柱和气球没了，换成路边一块带编号的装甲井盖，有电时顶起一座三层的弹药架。看：一，离远了找不找得到；二，换坦克全速冲过去，架子应当在车头碰到之前沉平，人走了再慢慢升回来；三，把街灯熄掉，架子沉下去、灯全灭、编号变暗，分不分得清「停用」和「只是给人让路」；四，子弹打掉一大半，地上那圈会变琥珀色。', scene: { kind: 'anvil', n: 0, spot: 'depot', far: 45, time: 'night' } },

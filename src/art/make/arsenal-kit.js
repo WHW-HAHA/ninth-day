@@ -128,10 +128,10 @@ export function share(k, from, boneA, boneB) { const a = k.idx(boneA), b = k.idx
 /**
  * 一块厚装甲板：顶面四周收一圈窄斜棱（磨亮的边），边墙往下落。重量感靠它：板与板之间留 6–10 厘米的暗缝，不要拼成一整块。
  * pts：这块板朝外那一面的轮廓（[x, y, z]，凸多边形、共面，绕着排，哪个方向都行）；drop：厚度，数字 = 往下，数组 = 往那个方向。
- * col：一个颜色，或 [面, 棱, 边墙]。o.bevel 棱宽（默认 0.06 米，0 不要，最省），o.skip 不画第几条边（从 pts[i] 到下一点；看不见的边省 4 个三角形），o.back 背面也画，o.cls 材质类。
+ * col：一个颜色，或 [面, 棱, 边墙]。o.bevel 棱宽（米；默认 0 = 不要棱，最省，重量靠顶面和边墙的明暗；要棱就点名，每辆车最多 6 块，C-211），o.skip 不画第几条边（从 pts[i] 到下一点；看不见的边省 4 个三角形），o.back 背面也画，o.cls 材质类。
  */
 export function armour(k, col, pts, drop, o = {}) {
-  const [top, edge, side] = Array.isArray(col) ? col : [col, col, col], P = pts.map(p => V3(...p)), n = P.length, D = Array.isArray(drop) ? V3(...drop) : V3(0, -drop, 0), b = o.bevel ?? 0.06, skip = o.skip ?? [], N = V3(), T = [];
+  const [top, edge, side] = Array.isArray(col) ? col : [col, col, col], P = pts.map(p => V3(...p)), n = P.length, D = Array.isArray(drop) ? V3(...drop) : V3(0, -drop, 0), b = o.bevel ?? 0, skip = o.skip ?? [], N = V3(), T = [];
   for (let i = 1; i + 1 < n; i++) N.add(V3().subVectors(P[i], P[0]).cross(V3().subVectors(P[i + 1], P[0]))); N.normalize(); const mid = P.reduce((s, p) => s.add(p), V3()).divideScalar(n).addScaledVector(D, 0.5), nn = V3();
   const tri = (a, c, d, hue) => { nn.subVectors(c, a).cross(V3().subVectors(d, a)); const w = nn.dot(V3().add(a).add(c).add(d).divideScalar(3).sub(mid)); T.push(w < 0 ? [a, d, c, hue] : [a, c, d, hue]); }, four = (a, c, d, e, hue) => { tri(a, c, d, hue); tri(a, d, e, hue); };
   const out = i => { const e = V3().subVectors(P[(i + 1) % n], P[i]).normalize(), m = V3().crossVectors(e, N); if (m.dot(V3().subVectors(P[i], mid)) < 0) m.negate(); return m; }, w = i => (skip.includes(i) ? 0 : b), lip = V3().copy(D).normalize().multiplyScalar(Math.min(b * 0.8, D.length() * 0.5));
@@ -212,6 +212,117 @@ export function soot(k, col, y0, y1, amount = 0.7, on = null, keep = []) {
     const q = v * 3; if (a.s[v * 4 + 3] > 0 || (ids && !ids.has(a.i[v * 4])) || K.some(h => Math.abs(h.r - a.c[q]) + Math.abs(h.g - a.c[q + 1]) + Math.abs(h.b - a.c[q + 2]) < 1e-3)) continue;
     let t = Math.min(1, Math.max(0, (y0 - a.p[q + 1]) / (y0 - y1))); t = t * t * (3 - 2 * t) * amount; a.c[q] += (c.r - a.c[q]) * t; a.c[q + 1] += (c.g - a.c[q + 1]) * t; a.c[q + 2] += (c.b - a.c[q + 2]) * t; }
   return k;
+}
+/* ---------- 厚重感的通用件（C-211，规格单 docs/design/ninth-day/specs/human-units/armour-v1.md 第 1 节）：五种车都用，不各写一遍。尺寸都是整车缩放前的 ---------- */
+/**
+ * 两条宽履带加负重轮。D 见 arsenal-tank.js：track、run、road、wheels。D.wheelCol 负重轮的颜色（默认暗铁；露在裙板下面的轮子给一种只有它用的亮一档的绿，骨架不给它蒙烟灰，才看得见一排轮子），D.wheelN 负重轮边数（默认 6），D.shoeCol 履带板的颜色（默认裸钢）。
+ * 前后两只带履带板的轮各是一根骨头 linkFL / FR / RL / RR，车一走就看得见履带在动。远档：不画负重轮，履带是一整条深色块，仍露在外面。
+ */
+export function tracks(k, D, { p, lite }) {
+  const [xi, xo] = D.track, xm = (xi + xo) / 2, tau = Math.PI * 2;
+  for (const s of [-1, 1]) {
+    k.side('rubber', C.rubber, D.run, Math.min(s * xi, s * xo), Math.max(s * xi, s * xo), 0, s < 0 ? { cap: false } : { base: false });
+    if (!lite) { const [zs, y, r] = D.road; for (const z of zs) disc(k, 'dark', D.wheelCol ?? p.dark, s * (xo + 0.015), y, z, r, D.wheelN ?? 6, 'x', s); }
+    D.wheels.forEach(([z, y, r], i) => {                                 // 带履带板的轮：几块履带板绕着它转，车一走就看得见履带在动
+      const x = s * xm; k.bone('link' + (i ? 'R' : 'F') + (s < 0 ? 'L' : 'R'), 'root', x, y, z); const n = lite ? 3 : 5;
+      for (let j = 0; j < n; j++) { k.push(x, y, z, 0, j / n * tau); slab(k, 'dark', D.shoeCol ?? C.steel, 0, r - 0.13, 0, xo - xi - 0.06, 0.13, 0.26, lite ? 'u' : 'uf'); k.pop(); }
+    });
+    k.on('root');
+  }
+  return k;
+}
+/** 一只大车轮，自带一根骨头 name（挂在 root 上）。x 是胎的正中（左负右正），y 轴高，r 半径，w 胎宽（不小于直径的 45%，外侧面和车身齐平或更靠外）。o.rim 轮盘色，o.hub 轮毂色（远档不画），o.n 边数（默认近 8、远 6），o.lite。 */
+export function wheel(k, name, x, y, z, r, w, o = {}) {
+  const s = Math.sign(x), a = Math.abs(x), n = o.n ?? (o.lite ? 6 : 8);
+  k.bone(name, 'root', x, y, z); k.push(s * (a - w / 2), y, z, 0, 0, -s * Math.PI / 2).lathe('rubber', [C.rubber, C.rubber], o.lite ? [[r, 0], [r, w]] : [[r, 0], [r, w - 0.08], [r * 0.86, w]], n).pop();
+  disc(k, 'dark', o.rim, s * (a + w / 2), y, z, o.lite ? r : r * 0.86, n, 'x', s, 0); if (!o.lite && o.hub) disc(k, 'dark', o.hub, s * (a + w / 2 + 0.012), y, z, r * 0.4, 5, 'x', s); return k;
+}
+/**
+ * 一道厚侧裙。s：-1 左、1 右；x 外侧面离中线多远；y0–y1 上下沿；z0–z1 后前两头；t 厚（不小于 0.29，缩放后约 0.25 米）。col = [顶面, 棱, 立面]。
+ * o.n 切成几块（近档最多 3；远档一律一整块），o.gap 块间的暗缝（默认 0.1），o.cut 最前一块下角往后斜切多少，o.lean 上沿往里收多少，o.bevel。只画顶、外侧和前后两头；块和块之间露出的是后面近黑的履带。
+ */
+export function skirt(k, col, s, x, y0, y1, z0, z1, t, o = {}) {
+  const n = o.lite ? 1 : o.n ?? 3, gap = o.gap ?? 0.1, L = (z1 - z0 - gap * (n - 1)) / n, lean = o.lean ?? 0, cut = o.cut ?? 0;
+  for (let i = 0; i < n; i++) {
+    const b = z1 - i * (L + gap), a = b - L, c = i ? 0 : cut, X = s * x, U = s * (x - lean), front = [[U, y1, b], ...(c ? [[s * (x - lean * 0.6), y0 + (y1 - y0) * 0.45, b]] : []), [X, y0, b - c]];
+    armour(k, col, [[U, y1, a], ...front, [X, y0, a]], [-s * t, 0, 0], { bevel: o.bevel ?? 0, skip: [front.length, ...(i ? [1] : []), ...(i < n - 1 ? [front.length + 1] : [])] });
+  }
+  return k;
+}
+/** 炮盾：一只前低后高的厚楔，套在炮根上（挂在 gun 骨头上）。y 炮轴的高度，z 后端，w 宽（方炮塔、圆炮塔是炮管外径的 3 倍以上，楔形炮塔 2.5 倍以上；不许把炮管画粗来显重），h 高，d 前后长。近 14、远 8 个三角形。col 可以是 [顶面, 侧面]。 */
+export function mantlet(k, col, y, z, w, h, d, o = {}) {
+  const [top, side] = Array.isArray(col) ? col : [col, col], f = w * 0.36, a = w / 2, u = y + h / 2, b = y - h / 2, m = z + d * 0.45, e = z + d, v = u - h * 0.14, c = b + h * 0.12;
+  quad(k, 'dark', top, [-a, u, z], [a, u, z], [a, u, m], [-a, u, m], [0, 1, 0]); quad(k, 'dark', top, [-a, u, m], [a, u, m], [f, v, e], [-f, v, e], [0, 1, 0.2]); quad(k, 'dark', side, [-f, v, e], [f, v, e], [f, c, e], [-f, c, e], [0, 0, 1]);
+  for (const s of [-1, 1]) { quad(k, 'dark', side, [s * a, u, m], [s * f, v, e], [s * f, c, e], [s * a, b, m], [s, 0, 0.3]); if (!o.lite) quad(k, 'dark', side, [s * a, u, z], [s * a, u, m], [s * a, b, m], [s * a, b, z], [s, 0, 0]); } return k;
+}
+/**
+ * 一大块实心厚甲：俯视轮廓 pts（[x, z]，凸多边形），顶面高 top（一个数，或 (x, z) => y 的斜面），底是平的 y0。和 armour() 的分别：armour() 是等厚的板，斜着放时底也跟着斜，下面会空出一道，像悬着的木板；
+ * 这个底是平的，立面一直落到下面那一层上，压得住。col = [顶面, 棱, 立面] 或一个颜色；o.bevel 棱宽（默认 0），o.skip 不画第几条边。
+ */
+export function block(k, col, pts, top, y0, o = {}) {
+  const [u, e, w] = Array.isArray(col) ? col : [col, col, col], n = pts.length, b = o.bevel ?? 0, I = b ? offset(pts, b) : pts, Y = typeof top === 'function' ? top : () => top, cx = pts.reduce((s, p) => s + p[0], 0) / n, cz = pts.reduce((s, p) => s + p[1], 0) / n, P = I.map(([x, z]) => V3(x, Y(x, z), z)), up = area(pts) > 0;
+  k.emit(o.cls ?? 'paint', P.slice(2).map((q, i) => (up ? [P[0], q, P[i + 1], u] : [P[0], P[i + 1], q, u])));
+  for (let i = 0; i < n; i++) { if (o.skip?.includes(i)) continue; const j = (i + 1) % n, [ax, az] = pts[i], [bx, bz] = pts[j], f = [(ax + bx) / 2 - cx, 0, (az + bz) / 2 - cz], lip = b * 0.8, ya = Y(ax, az) - lip, yb = Y(bx, bz) - lip;
+    quad(k, o.cls ?? 'paint', w, [ax, y0, az], [bx, y0, bz], [bx, yb, bz], [ax, ya, az], f); if (b) quad(k, o.cls ?? 'paint', e, [ax, ya, az], [bx, yb, bz], P[j].toArray(), P[i].toArray(), [f[0], 1, f[2]]); } return k;
+}
+/** 武器站的矮围圈：一圈立着的厚装甲，枪从圈里伸出来。x, y, z 圈底正中，r 内半径，h 高（约 0.3），o.t 壁厚（默认 0.2），o.n 边数（默认近 8、远 5）。col = [圈顶, 外壁, 圈里]。 */
+export function tub(k, col, x, y, z, r, h, o = {}) { const t = o.t ?? 0.2, R = r + t; k.push(x, y, z).lathe('paint', o.lite ? [col[1], col[0], col[2]] : [col[1], col[0], col[2], col[2]], o.lite ? [[R, 0], [R, h], [r, h], [0, h * 0.4]] : [[R, 0], [R, h], [r, h], [r, h * 0.2], [0, h * 0.2]], o.n ?? (o.lite ? 5 : 8), { flat: true, off: 0.5 }); return k.pop(); }
+/**
+ * 深色车首件：铁砧的铲、驮马和连枷的保险杠、牧犬的铲板是同一个母题（和精细版 kit.py 的 ram() 同一套规矩）：近黑的厚梁，板厚看得见 0.3 米以上，两头不窄于车体（body，写了就查）。
+ * pts：正面上沿的俯视折线 [x, z]，从左到右；y0–y1 上下沿；back：后沿的 z（一条直线，两头的厚度 = 两头的 z - back，不小于 0.35）。o.lean 下沿往前伸多少，o.cols = { top, face, seam, worn }，o.seams 几道竖缝（近档 2 到 4），o.worn 下沿磨亮的一条有多高（0 不要）。
+ */
+export function ram(k, pts, y0, y1, back, o) {
+  const { top, face, seam, worn } = o.cols, n = pts.length, [x0, z0] = pts[0], [x1, z1] = pts[n - 1], lean = o.lean ?? 0, W = o.worn ?? 0.14, at = (i, t, y, out = 0) => { const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; return [ax + (bx - ax) * t, y, az + (bz - az) * t + lean * (y1 - y) / (y1 - y0) + out]; };
+  if (Math.min(z0, z1) - back < 0.35 - 1e-6) throw new Error(`车首件两头只有 ${(Math.min(z0, z1) - back).toFixed(2)} 厚，不到 0.35`); if (o.body && x1 - x0 < o.body - 1e-6) throw new Error(`车首件宽 ${(x1 - x0).toFixed(2)}，窄于车体 ${o.body}`);
+  k.emit('dark', Array.from({ length: n }, (_, i) => i).slice(1).map(i => [V3(x0, y1, back), V3(...at(i - 1, 0, y1)), V3(...at(i - 1, 1, y1)), top])); k.emit('dark', [[V3(x0, y1, back), V3(x1, y1, z1), V3(x1, y1, back), top]]);
+  for (let i = 0; i + 1 < n; i++) { quad(k, 'dark', face, at(i, 0, y0), at(i, 1, y0), at(i, 1, y1), at(i, 0, y1), [0, 0, 1]); if (W && !o.lite) quad(k, 'dark', worn, at(i, 0, y0, 0.012), at(i, 1, y0, 0.012), at(i, 1, y0 + W, 0.012), at(i, 0, y0 + W, 0.012), [0, 0, 1]); }
+  for (const [s, i, t] of [[-1, 0, 0], [1, n - 2, 1]]) quad(k, 'dark', face, [s < 0 ? x0 : x1, y0, back], at(i, t, y0), at(i, t, y1), [s < 0 ? x0 : x1, y1, back], [s, 0, 0]); quad(k, 'dark', face, [x0, y0, back], [x1, y0, back], [x1, y1, back], [x0, y1, back], [0, 0, -1]);
+  if (!o.lite) for (let j = 1; j <= (o.seams ?? 3); j++) { const u = j / ((o.seams ?? 3) + 1) * (n - 1), i = Math.min(n - 2, Math.floor(u)), t = u - i, d = 0.03 / Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); quad(k, 'dark', seam, at(i, t - d, y0, 0.02), at(i, t + d, y0, 0.02), at(i, t + d, y1, 0.02), at(i, t - d, y1, 0.02), [0, 0, 1]); } return k;
+}
+/** 前灯：深色灯壳里并排两格小灯（和精细版 kit.py 的 lamps() 同一套）。每车最多左右各一组，正中（|x| < 0.35）不放。x, y, z：灯面底边正中，朝 +z；o.shell 灯壳顶色（省略 = p.dark）。远档并成一格。光晕照旧一只。 */
+export function headlight(k, U, dark, x, y, z, o = {}) {
+  if (Math.abs(x) < 0.35) throw new Error('车头正中不放灯（ART-730）'); slab(k, 'dark', [o.shell ?? dark, dark], x, y - 0.05, z - 0.18, 0.44, 0.24, 0.34, o.lite ? 'uf' : 'ulrf');
+  for (const [a, b] of o.lite ? [[-0.15, 0.15]] : [[-0.16, -0.025], [0.025, 0.16]]) quad(k, 'glow', U.lamp, [x + a, y, z], [x + b, y, z], [x + b, y + 0.11, z], [x + a, y + 0.11, z], [0, 0, 1]); k.halo(U.lamp, U.lampHalo, x, y + 0.06, z + 0.1, 0.42, 0.0026); return k;
+}
+/**
+ * 白漆一次刷齐：一道 45 度斜条加顶上的大号车号，近档再加两侧小号。规矩（规格单评审补充）：有大炮塔的车（铁砧）斜条压过炮塔；没有大炮塔的（牧犬、驮马、连枷）斜条在车头斜面、编号在后半（炮塔顶或后盖板）。
+ * L.slash = { at, w, faces } 同 slash()；L.top = { at: [x, y, z], h, up? } 朝上的面，字头朝车头；L.side = { x, y, z, h }（只画近档，左右各一）。no 车号，col 用 rigWhite（夏冬都从参数来）。斜条和车号的白一共占俯视轮廓的 8% 到 15%，heavy() 会量。
+ */
+export function livery(k, no, col, L, lite) {
+  if (L.slash) slash(k, col, L.slash.at, L.slash.w, L.slash.faces); if (L.top) stencil(k, no, L.top.at, [-1, 0, 0], L.top.up ?? [0, 0, 1], L.top.h, { col });
+  if (L.side && !lite) for (const s of [-1, 1]) stencil(k, no, [s * L.side.x, L.side.y, L.side.z], [0, 0, -s], [0, 1, 0], L.side.h, { col }); return k;
+}
+/**
+ * 自查厚重感（规格单第 1.2 节的表），在 finish() 之前调用，量的是缩放后的米。返回一张数表；超了的写在 bad 里，o.name 写了、又是在 node 里（烘焙）就打印出来。只量，不改模型。
+ * o：bore 炮管外半径（缩放后），white 白漆颜色，track [内沿, 外沿]（缩放后），limit 改上下限，例如吉普 { flat: 0.7, stout: 0.5 }。
+ * 颜色三档（ART-811、812）：俯视看到的履带、甲板顶、炮塔顶要由暗到亮，每档至少差 L.step 级；wheel 写负重轮的颜色，就查它比侧裙立面暗一档。级 = 模型底色的 0 到 255，没算光。
+ * 炮塔（规格单 9.9）：limit.head [最小, 最大] 炮塔宽 ÷ 车体宽，limit.reach [最小, 最大] 炮口伸出车体前沿几米。车体前沿 = 首上甲板外侧两角，不算船艏；不写就只量不查。
+ * 主体 = 炮、旋翼以外的部件里，最长边不小于 0.8 米的块（天线、灯、箱子这类小件不算）；小件 = 车轮、负重轮、履带板、漆和灯以外最长边 0.12 到 0.8 米的块。俯视用 4 厘米的格子从正上方看一遍。
+ */
+export function heavy(k, o = {}) {
+  const A = k.a, P = A.p, n = P.length / 9, name = k.bones.map(b => b.name), up = new Map(), find = i => { while (up.get(i) !== i) i = up.get(i); return i; }, key = v => [0, 1, 2].map(j => Math.round(P[v * 3 + j] * 200)).join(), own = new Map(), white = new THREE.Color(o.white ?? C.arsBone), T = [];
+  const isWhite = v => Math.abs(A.c[v * 3] - white.r) + Math.abs(A.c[v * 3 + 1] - white.g) + Math.abs(A.c[v * 3 + 2] - white.b) < 2e-3;
+  for (let t = 0; t < n; t++) { const b = name[A.i[t * 12]], q = { t, b, gun: /^(gun|barrel)/.test(b), roll: /^(link|wheel|rotor)/.test(b), paint: isWhite(t * 3), glow: A.s[t * 12 + 3] > 0 }; T.push(q); up.set(t, t); if (!q.paint && !q.glow) for (let j = 0; j < 3; j++) { const h = b + key(t * 3 + j); if (own.has(h)) up.set(find(t), find(own.get(h))); else own.set(h, t); } }
+  const G = new Map(); for (const q of T) { const r = find(q.t); let g = G.get(r); if (!g) G.set(r, g = { q, lo: [9e9, 9e9, 9e9], hi: [-9e9, -9e9, -9e9] }); for (let v = q.t * 9; v < q.t * 9 + 9; v++) { const j = v % 3; g.lo[j] = Math.min(g.lo[j], P[v]); g.hi[j] = Math.max(g.hi[j], P[v]); } }
+  const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; let small = 0, wide = 0;
+  for (const g of G.values()) { if (g.q.gun || g.q.paint || g.q.glow || g.q.roll) continue; const L = Math.max(...g.hi.map((v, j) => v - g.lo[j])); if (L < 0.8) { if (L > 0.12 && g.q.b !== 'root') small++; continue; } for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], g.lo[j]); hi[j] = Math.max(hi[j], g.hi[j]); } if (!/turret|launcher|box/.test(g.q.b)) wide = Math.max(wide, g.hi[0], -g.lo[0]); }
+  const S = 0.04, w = Math.ceil((hi[0] - lo[0] + 1) / S), d = Math.ceil((hi[2] - lo[2] + 1) / S), Y = new Float32Array(w * d).fill(-1), W = new Uint8Array(w * d), B = new Int32Array(w * d).fill(-1), X0 = lo[0] - 0.5, Z0 = lo[2] - 0.5;
+  for (const q of T) { if (q.gun) continue; const v = q.t * 9, [ax, ay, az, bx, by, bz, cx, cy, cz] = P.slice(v, v + 9), D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(D) < 1e-7) continue;
+    for (let i = Math.max(0, Math.floor((Math.min(ax, bx, cx) - X0) / S)); i <= Math.min(w - 1, (Math.max(ax, bx, cx) - X0) / S); i++) for (let j = Math.max(0, Math.floor((Math.min(az, bz, cz) - Z0) / S)); j <= Math.min(d - 1, (Math.max(az, bz, cz) - Z0) / S); j++) {
+      const x = X0 + (i + 0.5) * S, z = Z0 + (j + 0.5) * S, e = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / D, f = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / D, y = e * ay + f * by + (1 - e - f) * cy; if (e < 0 || f < 0 || e + f > 1 || y <= Y[j * w + i]) continue; Y[j * w + i] = y; B[j * w + i] = q.t; W[j * w + i] = q.paint ? 1 : A.s[v / 3 * 4] === 0.72 && !q.b.startsWith('wheel') || q.b.startsWith('link') ? 2 : 3; } }
+  let all = 0, ink = 0; const strip = []; for (let j = 0; j < d; j++) { let left = 0; for (let i = 0; i < w; i++) { const c = W[j * w + i]; if (c) all++; if (c === 1) ink++; if (c === 2 && X0 + i * S < 0) left++; } if (left) strip.push(left * S); } strip.sort((a, b) => a - b);
+  const L = { flat: 0.58, stout: 0.47, bore: 1 / 7.3, white: [0.08, 0.15], small: 12, track: 0.85, share: 0.2, show: 0.44, step: 8, ...o.limit }, r = v => +v.toFixed(3), W2 = wide * 2, R = { 宽: r(W2), 长: r(hi[2] - lo[2]), 顶高: r(hi[1]), 高宽比: r(hi[1] / W2), 俯视宽长比: r(W2 / (hi[2] - lo[2])), 白占俯视: r(ink / all), 小件: small }, bad = [];
+  if (R.高宽比 > L.flat) bad.push(`高宽比 ${R.高宽比} > ${L.flat}`); if (R.俯视宽长比 < L.stout) bad.push(`宽长比 ${R.俯视宽长比} < ${L.stout}`); if (R.白占俯视 < L.white[0] || R.白占俯视 > L.white[1]) bad.push(`白占 ${R.白占俯视}`); if (small > L.small) bad.push(`小件 ${small} > ${L.small}`);
+  if (o.bore) { R.炮径 = r(o.bore * 2); R.炮径比宽 = `1/${(W2 / o.bore / 2).toFixed(1)}`; if (o.bore * 2 / W2 > L.bore) bad.push(`炮太粗 ${R.炮径比宽}`); }
+  if (o.track) { const t = o.track[1] - o.track[0]; R.履带宽 = r(t); R.履带占比 = r(t / W2); R.俯视露出履带 = r(strip[strip.length >> 1] ?? 0); if (t < L.track - 1e-3) bad.push(`履带窄 ${R.履带宽}`); if (R.履带占比 < L.share) bad.push(`履带占比 ${R.履带占比}`); if (R.俯视露出履带 < L.show - S) bad.push(`俯视只露出 ${R.俯视露出履带} 履带`); }
+  { const lev = v => 255 * (0.2126 * A.c[v * 3] + 0.7152 * A.c[v * 3 + 1] + 0.0722 * A.c[v * 3 + 2]) ** (1 / 2.2), med = l => (l.sort((a, b) => a - b), l[l.length >> 1]), top = [[], [], []], near = (v, c) => Math.abs(A.c[v * 3] - c.r) + Math.abs(A.c[v * 3 + 1] - c.g) + Math.abs(A.c[v * 3 + 2] - c.b) < 2e-3, skirt = [], rim = o.wheel && new THREE.Color(o.wheel); let head = 0, front = -9e9, muzzle = -9e9, ring = 0;
+    for (const q of T) { if (q.glow || q.paint) continue; const v = q.t * 9, a = [0, 1, 2].map(j => lev(q.t * 3 + j)), l = (a[0] + a[1] + a[2]) / 3, paint = A.s[v / 3 * 4 + 1] === 0.12, tower = /turret|launcher|box/.test(q.b), [ax, ay, az, bx, by, bz, cx, cy, cz] = P.slice(v, v + 9), n = [(by - ay) * (cz - az) - (bz - az) * (cy - ay), (bz - az) * (cx - ax) - (bx - ax) * (cz - az), (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)], s = Math.hypot(...n);
+      if (rim && near(q.t * 3, rim)) ring = Math.max(ring, l); if (q.b.startsWith('barrel')) muzzle = Math.max(muzzle, az, bz, cz); if (tower && paint) head = Math.max(head, ...[ax, bx, cx].map(Math.abs)); if (paint && !tower && !q.roll && !q.gun && s) { if (Math.abs(n[0]) > 0.7 * s && Math.min(...[ax, bx, cx].map(Math.abs)) > wide * 0.9) skirt.push(l); if (Math.abs(n[1]) > 0.7 * s) for (const [x, z] of [[ax, az], [bx, bz], [cx, cz]]) if (Math.abs(x) > wide * 0.6) front = Math.max(front, z); } }
+    for (let i = 0; i < w * d; i++) if (B[i] >= 0 && W[i] > 1) { const q = T[B[i]], v = q.t * 3, l = (lev(v) + lev(v + 1) + lev(v + 2)) / 3; if (W[i] === 2) top[0].push(l); else if (A.s[v * 4 + 1] === 0.12) top[/turret|launcher|box/.test(q.b) ? 2 : 1].push(l); }
+    if (o.track && top.every(l => l.length)) { const [a, b, c] = top.map(med); R.三档 = [a, b, c].map(v => Math.round(v)).join('/'); if (b - a < L.step || c - b < L.step) bad.push(`履带、甲板顶、炮塔顶要由暗到亮，现在 ${R.三档}`); }
+    if (rim && skirt.length) { const s = med(skirt); R.负重轮比侧裙 = `${Math.round(ring)}/${Math.round(s)}`; if (s - ring < L.step) bad.push(`负重轮不比侧裙暗 ${R.负重轮比侧裙}`); }
+    if (head) { R.炮塔宽比车体 = r(head / wide); if (L.head && (R.炮塔宽比车体 < L.head[0] || R.炮塔宽比车体 > L.head[1])) bad.push(`炮塔宽比车体 ${R.炮塔宽比车体}`); } if (muzzle > -9e8 && front > -9e8) { R.炮管伸出 = r(muzzle - front); if (L.reach && (R.炮管伸出 < L.reach[0] || R.炮管伸出 > L.reach[1])) bad.push(`炮管伸出 ${R.炮管伸出}`); } }
+  R.bad = bad; if (o.name && globalThis.process?.versions?.node) { const line = `厚重感 ${o.name} ` + Object.entries(R).filter(([q]) => q !== 'bad').map(([q, v]) => q + ' ' + v).join('，'); if (bad.length) console.warn(line + '；超了：' + bad.join('、')); else if (o.say || globalThis.process.env.HEAVY) console.log(line + '；全过'); } return R;
 }
 /** 收工：和 Kit.done('hard') 一样，只是换成干净漆面的材质（game/kit.js 的 MAT.clean：没有斑驳、没有雨痕，中弹才有焦黑）。军械的车、飞机、人都从这里收工。at 见各骨架文件。 */
 export const finish = (k, o) => ({ ...k.done('hard', o), mat: 'clean' });

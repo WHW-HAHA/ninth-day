@@ -3,14 +3,14 @@
 // 每个体系只写自己的驾驶室、车身和发射器（rain-cn.js、rain-us.js、rain-ru.js），尺寸放在一张表 D 里交进来。
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
-import { disc, finish, mm, occludeKeeping, quad, slab, soot } from './arsenal-kit.js';
+import { disc, finish, mm, occludeKeeping, quad, slab, soot, wheel } from './arsenal-kit.js';
 import { level } from './arsenal-tank.js';
 
-const S = [-1, 1], PI = Math.PI, HINGE = [0, 1.8, -3.3], PIVOT = [0, 1.35, -2.3], R = 0.68;      // 轮子画 0.68 米，整车缩到九成后是 0.61 米；动画从轮轴的高度读半径
+const S = [-1, 1], HINGE = [0, 1.8, -3.3], PIVOT = [0, 1.35, -2.3], R = 0.68;      // 轮子画 0.68 米，整车缩到九成后是 0.61 米；动画从轮轴的高度读半径
 /** 发射口：朝前或朝后的一个暗色多边形洞。n 边，face 是 1（朝车头）或 -1（朝车尾）。 */
 export const mouth = (k, col, x, y, z, r, n, face) => disc(k, 'dark', col, x, y, z, r, n, 'z', face);
 /**
- * D：{ use 这辆车交给骨架的参数（灯、光、缩放：lamp、lampThrow、lampHalo、tail、tailPool、box、ash、ashK、size 整车等比缩放：下面所有尺寸都按没缩的写，最外廓半宽缩完不超过 1.95 米）, axles [z…] 各轴的位置（前两个转向）, track 车轮中心的 x, zf, zr 车头车尾, half 半宽, spine 脊梁半宽, ash 烟灰渐变到哪个高度为止, lamps [x, y, z], tails [x, y, z],
+ * D：{ use 这辆车交给骨架的参数（灯、光、缩放：lamp、lampThrow、lampHalo、tail、tailPool、box、ash、ashK、size 整车等比缩放：下面所有尺寸都按没缩的写，最外廓半宽缩完不超过 1.95 米）, axles [z…] 各轴的位置（前两个转向）, track 车轮中心的 x, tyre 胎宽（默认 0.56）, zf, zr 车头车尾, half 半宽, spine 脊梁半宽, ash 烟灰渐变到哪个高度为止, lamps [x, y, z], tails [x, y, z],
  *      body(k, q) 驾驶室和车身（挂在 hull 上）, cradle(k, q) 转盘上的托架（挂在 launcher 上）, box(k, q) 发射器（挂在 box 上，按放平的样子画），返回 { tubes: [[x, y]…], front, back } 发射口在箱子正面的位置和前后两个面的 z }
  */
 export function truck(p, { team, lite }, D) {
@@ -21,10 +21,8 @@ export function truck(p, { team, lite }, D) {
     const [x, y, z] = D.lamps; quad(k, 'glow', U.lamp, [s * x - 0.16, y, z], [s * x + 0.16, y, z], [s * x + 0.16, y + 0.1, z], [s * x - 0.16, y + 0.1, z], [0, 0, 1]); k.halo(U.lamp, U.lampHalo, s * x, y + 0.06, z + 0.1, 0.42, 0.0026);
     const [a, b, c] = D.tails; quad(k, 'glow', U.tail, [s * a - 0.09, b, c], [s * a + 0.09, b, c], [s * a + 0.09, b + 0.07, c], [s * a - 0.09, b + 0.07, c], [0, 0, -1]);
   }
-  const n = lite ? 6 : 8;
   D.axles.forEach((z, i) => S.forEach(s => {
-    k.bone('wheel' + i + (s < 0 ? 'L' : 'R'), 'root', s * D.track, R, z); k.push(s * (D.track - 0.28), R, z, 0, 0, -s * PI / 2).lathe('rubber', [C.rubber, C.rubber], lite ? [[R, 0], [R, 0.56]] : [[R, 0], [R, 0.48], [R * 0.86, 0.56]], n).pop();
-    disc(k, 'dark', p.dark, s * (D.track + 0.28), R, z, lite ? R : R * 0.86, n, 'x', s, 0); if (!lite) disc(k, 'dark', p.gun, s * (D.track + 0.292), R, z, R * 0.4, 5, 'x', s);
+    wheel(k, 'wheel' + i + (s < 0 ? 'L' : 'R'), s * D.track, R, z, R, D.tyre ?? 0.56, { lite, rim: p.dark, hub: p.gun });
   }));
   k.bone('launcher', 'hull', ...PIVOT); k.push(0, 1.02, PIVOT[2]).lathe('dark', [C.pitch, p.dark], [[1.1, 0], [1.1, 0.26], [0, 0.27]], lite ? 7 : 10).pop(); D.cradle(k, q);
   k.bone('box', 'launcher', ...HINGE); k.push(0, HINGE[1] - HINGE[1] * U.box, HINGE[2] - HINGE[2] * U.box, 0, 0, 0, U.box); const B = D.box(k, q); k.pop(); k.pop();

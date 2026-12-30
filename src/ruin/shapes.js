@@ -91,9 +91,15 @@ export function roomGeometry() {
 /** What roomGeometry() shows of a bay without its small parts, in two geometries, for a small screen with many rooms open (C-111). There, three of four triangles are folded away because a side is whole. Here a whole room (part 10, 11) has one
  * triangle of floor and one pane of wall for every side that is whole, and a strip (part 9) is an instance of its own for every broken edge: which one is told in the flags, side * 65536, + 262144 for the wall. */
 export function plainRooms() {
-  const p = [], q = [], v = (part, side, i, e) => { p.push(0, 0, 0); q.push(part, side, i, e); }; for (let s = 0; s < 4; s++) { v(10, s, 0, 2); v(10, s, 0, 0); v(10, s, 12, 0); for (const [i, e] of [[0, 0], [12, 0], [12, 1], [0, 0], [12, 1], [0, 1]]) v(11, s, i, e); } return kit(p, q);
+  const p = [], q = [], v = (part, side, i, e) => { p.push(0, 0, 0); q.push(part, side, i, e); }; for (let s = 0; s < 4; s++) { v(10, s, 0, 2); v(10, s, 0, 0); v(10, s, 12, 0); for (const [i, e] of [[0, 0], [12, 0], [12, 1], [0, 0], [12, 1], [0, 1]]) v(11, s, i, e); }
+  const few = p.length / 3; for (let s = 0; s < 4; s++) for (const [i, e] of [[0, 0], [12, 0], [12, 1], [0, 0], [12, 1], [0, 1]]) v(10, s, i, e); const g = kit(p, q); g.userData = { all: p.length / 3, few }; return g;      // last, for a big screen only: the edge of the floor on a whole side. Under the roof of a cracked house it shows as a thin dark line
 }
 export function brokenEdge() {
   const p = [], q = [], v = (i, e) => { p.push(0, 0, 0); q.push(9, 0, i, e); }; for (let i = 0; i < 12; i++) for (const e of [0, 1]) for (const [a, b] of [[i, e], [i + 1, e + 1], [i, e + 1], [i, e], [i + 1, e], [i + 1, e + 1]]) v(a, b); return kit(p, q);
+}
+/** What plainRooms() and brokenEdge() leave out of roomGeometry(): the walls across, the bars at a broken edge, the posts and what stood in the room, in the same order. The three together draw what roomGeometry() draws, to the pixel, without the triangles it folds away (C-217).
+ * Whole floors, the only thing a bay shows that is itself unhurt, have none of these. */
+export function innerRooms() {
+  const a = roomGeometry(), P = a.attributes.position.array, Q = a.attributes.q.array, { few } = a.userData, n = P.length / 3; let from = 0; while (Q[from * 4] < 1.5) from++; const g = kit(P.slice(from * 3), Q.slice(from * 4)); g.userData = { all: n - from, few: few - from }; return g;
 }
 const kit = (p, q) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.instanceCount = 0; return g; };

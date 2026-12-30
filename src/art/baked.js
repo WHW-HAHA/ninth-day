@@ -3,7 +3,7 @@ import { LIVE, generate } from './live.js';
 import { decode, PACK } from './pack.js';
 
 const cache = new Map(), patches = new Map(), key = (id, v) => id + JSON.stringify(v); let pack = null;
-export const stats = { baked: 0, live: 0, missing: [] };        // 启动后看这里：live 应该是 0
+export const stats = { baked: 0, live: 0, missing: [] };        // 启动后看这里：live 里只应该有登记表写了 pack: false 的（关口路障）
 /** 给 stamp 用的一份模型。同一个变体只做一次。 */
 export function proto(id, v = {}) {
   const k = key(id, v); let t = cache.get(k); if (t) return t;

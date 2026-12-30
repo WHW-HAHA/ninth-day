@@ -3,7 +3,7 @@
 // 每个体系只写自己的车体、炮塔和火炮外形（anvil-cn.js、anvil-us.js、anvil-ru.js），尺寸放在一张表 D 里交进来。加第四个体系照着写一份。
 import { Kit } from '../kit.js';
 import { C } from '../tokens.js';
-import { disc, finish, mm, occludeKeeping, quad, share, slab, soot } from './arsenal-kit.js';
+import { finish, headlight, heavy, mm, occludeKeeping, quad, share, slab, soot, tracks } from './arsenal-kit.js';
 
 const S = [-1, 1], PI = Math.PI;
 /**
@@ -24,23 +24,16 @@ export function level(k, y, reach = 0.3) {
  * D：{ use 这辆车交给骨架的参数（灯、光、缩放、烟灰：lamp、lampThrow、lampHalo、tail、tailPool、turret、gunLength、gunThick、ash、ashK、size 整车等比缩放：下面所有尺寸都按没缩的写，最外廓半宽缩完不超过 2.55 米，两车才能在 12 米的街上交会）, half 车体最宽处的半宽（影子用）, track [内沿, 外沿], run [[z, y]…] 履带侧面轮廓,
  *      wheels [[z, y, 半径]×2] 前后两个带履带板的轮（先前后后）, road [[z…], y, 半径] 裙板下面露出来的负重轮, zf, zr 车头车尾, ash 烟灰渐变到哪个高度为止（裙板顶）, ring [y, z] 座圈, gun [y, z] 耳轴（炮塔里的坐标，z 从座圈中心算）,
  *      mg [x, y, z] 车长机枪的枪口（炮塔里的坐标，和 gun 同一套；不写就是炮旁边的并列机枪）, vent [x, y, z] 受伤冒烟的地方（不写就是动力舱盖）,
- *      bore [[半径, 长度]…] 炮管轮廓（从 gun 的 z 往前 0.5 米起）, boreCols() 每一段的颜色, lamps [x, y, z] 前灯, tails [x, y, z] 尾灯, hull(k, q)、turret(k, q)、mantlet(k, q)：各体系自己画。q = { p, team, lite, S } }
+ *      name 写了就在烘焙时量厚重感（kit 的 heavy()，超了报警）, barrel 炮管本身的半径（bore 里最长那一段，量粗细用）, twin 灯壳顶的颜色：写了就用通用的两格小灯 headlight(), wheelCol 负重轮的颜色（不蒙烟灰，要用一种车体上没用过的颜色，比侧裙立面暗一档）, limit 改 heavy() 的上下限（牧犬：{ head: [0, 0.55], reach: [0, 1] }）, wheelN 负重轮边数, shoeCol 履带板的颜色,
+ *      bore [[半径, 长度]…] 炮管轮廓（从 gun 的 z 往前 0.5 米起）, boreCols() 每一段的颜色（炮管上不画色箍，只做同色台阶，ART-810）, lamps [x, y, z] 前灯, tails [x, y, z] 尾灯, hull(k, q)、turret(k, q)、mantlet(k, q)：各体系自己画。q = { p, team, lite, S } }
  */
 export function tank(p, { team, lite }, D) {
-  const k = new Kit(), U = D.use, q = { p, team, lite, S }, [xi, xo] = D.track, xm = (xi + xo) / 2; k.push(0, 0, 0, 0, 0, 0, U.size);
+  const k = new Kit(), U = D.use, q = { p, team, lite, S }; k.push(0, 0, 0, 0, 0, 0, U.size);
   k.shadow(0, (D.zf + D.zr) / 2, D.half + 0.95, (D.zf - D.zr) / 2 + 0.95, 0.9); for (const s of S) k.throwLight(U.lamp, U.lampThrow, s * D.lamps[0], D.lamps[2] + 0.5, 2.6, 9); k.pool(U.tail, U.tailPool, 0, D.zr - 0.75, 2.6, 1.3);
-  for (const s of S) {
-    k.side('rubber', C.rubber, D.run, Math.min(s * xi, s * xo), Math.max(s * xi, s * xo), 0, s < 0 ? { cap: false } : { base: false });
-    if (!lite) { const [zs, y, r] = D.road; for (const z of zs) disc(k, 'dark', p.dark, s * (xo + 0.015), y, z, r, 6, 'x', s); }
-    D.wheels.forEach(([z, y, r], i) => {                                 // 带履带板的轮：几块履带板绕着它转，车一走就看得见履带在动
-      const x = s * xm; k.bone('link' + (i ? 'R' : 'F') + (s < 0 ? 'L' : 'R'), 'root', x, y, z); const n = lite ? 3 : 5;
-      for (let j = 0; j < n; j++) { k.push(x, y, z, 0, j / n * PI * 2); slab(k, 'dark', C.steel, 0, r - 0.13, 0, xo - xi - 0.06, 0.13, 0.26, lite ? 'u' : 'uf'); k.pop(); }
-    });
-    k.on('root');
-  }
+  tracks(k, D, q);
   k.bone('hull', 'root', 0, 0.55, 0); D.hull(k, q);
   for (const s of S) {                                                   // 前灯埋在板缝里，只露一条；尾灯很小
-    const [x, y, z] = D.lamps; slab(k, 'dark', p.dark, s * x, y - 0.03, z - 0.14, 0.46, 0.26, 0.26, 'ulr'); quad(k, 'glow', U.lamp, [s * x - 0.16, y + 0.03, z], [s * x + 0.16, y + 0.03, z], [s * x + 0.16, y + 0.13, z], [s * x - 0.16, y + 0.13, z], [0, 0, 1]); k.halo(U.lamp, U.lampHalo, s * x, y + 0.09, z + 0.1, 0.42, 0.0026);
+    const [x, y, z] = D.lamps; if (D.twin) headlight(k, U, p.dark, s * x, y, z, { lite, shell: D.twin }); else slab(k, 'dark', p.dark, s * x, y - 0.03, z - 0.14, 0.46, 0.26, 0.26, 'ulr'); if (!D.twin) { quad(k, 'glow', U.lamp, [s * x - 0.16, y + 0.03, z], [s * x + 0.16, y + 0.03, z], [s * x + 0.16, y + 0.13, z], [s * x - 0.16, y + 0.13, z], [0, 0, 1]); k.halo(U.lamp, U.lampHalo, s * x, y + 0.09, z + 0.1, 0.42, 0.0026); }
     const [a, b, c] = D.tails; quad(k, 'glow', U.tail, [s * a - 0.09, b, c], [s * a + 0.09, b, c], [s * a + 0.09, b + 0.07, c], [s * a - 0.09, b + 0.07, c], [0, 0, -1]);
   }
   const [ry, rz] = D.ring; k.bone('turret', 'hull', 0, ry, rz); k.push(0, ry - ry * U.turret, rz, 0, 0, 0, U.turret);
@@ -51,8 +44,9 @@ export function tank(p, { team, lite }, D) {
   k.push(0, gy, gz + 0.5, 0, PI / 2).lathe('metal', D.boreCols(), D.bore.map(([r, y]) => [r * U.gunThick, y * U.gunLength]), lite ? 5 : 7, { off: 0.25 }).pop(); share(k, from, 'barrelL', 'barrelR');
   k.pop(); k.pop();
   const L = Math.max(...D.bore.map(b => b[1])) + 0.1;
-  level(k, D.ash * U.size); soot(k, U.ash, D.ash * U.size, 0.5 * U.size, U.ashK, ['root', 'hull'], [p.bone, team]);      // 烟灰只在车体下面一截；白漆、队伍带、转动的部件不染
+  level(k, D.ash * U.size); soot(k, U.ash, D.ash * U.size, 0.5 * U.size, U.ashK, ['root', 'hull'], [p.bone, team, ...(D.wheelCol ? [D.wheelCol] : [])]);      // 烟灰只在车体下面一截；白漆、队伍带、转动的部件不染
   // 动画和开火要用的尺寸都跟着模型走（src/game/models.js、unit-anim.js）：muzzle 相对炮管；mg 相对炮塔；links 前后轮的半径，履带按它转；vent 相对整车
+  if (D.name) heavy(k, { name: D.name + (lite ? ' 远' : ' 近'), white: p.bone, bore: D.barrel * U.gunThick * U.turret * U.size, track: D.track.map(x => x * U.size), wheel: D.wheelCol, limit: { head: [0.75, 2], reach: [2.5, 9], ...D.limit } });      // 量厚重感要的几个数；烘焙时超了会报
   const T = U.turret * U.size, mg = D.mg ?? [0.36, gy + 0.05, gz + 1.1], vent = D.vent ?? [0.5, 2, D.zr + 1.1];
   return finish(occludeKeeping(k, 0.2 * U.size, p.bone), { at: { muzzle: [0, 0, +(L * U.gunLength * T).toFixed(3)], mg: mm([mg[0] * T, (mg[1] - ry) * T, mg[2] * T]), links: mm(D.wheels.map(w => w[2] * U.size)), vent: mm(vent.map(v => v * U.size)) } });
 }
