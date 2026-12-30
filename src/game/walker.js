@@ -103,9 +103,9 @@ export function walkerGeometry(level) {
 // lean: forward from the hips, the way it walks. hunch: bend of the back above the chest. neck: metres the head is pushed forward. tilt: one shoulder higher. fore: the arm that hangs in front (-1 left, 1 right).
 // gone: left and right arm, 0 whole, 1 no forearm, 2 no arm (one body in ten). h1..h5: the plain numbers of this seed, for everything that is not shape.
 // Five builds: one in five tall and thin, one in five broad with a thick bent back, 15 in a hundred fat and sitting back on their heels, one in ten short (the head shrinks with it, to .93 at most), the rest plain. One in ten is bent double.
-/* One draw holds the living, the freshly dead (instances below uLive, read from the simulation) and the heaps left lying (the rest, read from tHeap). */
+/* One draw holds the living, the freshly dead (instances below uLive, read from the simulation) and the heaps left lying (the rest, read from tHeap). uFrom: the number of its first body, where a second draw takes over the rest of them in a simpler figure (C-230). */
 const VERT_PARS = `
-attribute vec4 aL;uniform highp usampler2D s0,s1;uniform highp sampler2D tHeap;uniform sampler2D f0,f2;uniform int uLive;uniform float uT,uGrow;uniform vec3 uSkin[4],uTop[8],uLeg[4];vec3 hP,hN,hC;float hDead;
+attribute vec4 aL;uniform highp usampler2D s0,s1;uniform highp sampler2D tHeap;uniform sampler2D f0,f2;uniform int uLive,uFrom;uniform float uT,uGrow;uniform vec3 uSkin[4],uTop[8],uLeg[4];vec3 hP,hN,hC;float hDead;
 #define BLOODY ${DAY ? 'vec3(.044,.026,.021)' : 'vec3(.034,.021,.017)'}
 ${STATE_GLSL}${GAIT_GLSL}
 void rX(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.yz=vec2(p.y*c-p.z*s,p.y*s+p.z*c);n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);}
@@ -127,13 +127,13 @@ Build build(float sd){
 }
 void horde(){
   vec4 at;float ph=0.,A=.1,cl=0.,run=0.,sd,dead=0.,fall=0.,off=0.,up1=0.,buck=0.,flat_=0.;hDead=0.;                              // at: x, y, z, heading
-  if(gl_InstanceID<uLive){
-    Body b=body(s0,s1,gl_InstanceID);if(b.mode==FREE){hP=vec3(0.,-9e3,0.);hN=vec3(0.,1.,0.);hC=vec3(0.);return;}
+  int id=gl_InstanceID+uFrom;if(id<uLive){
+    Body b=body(s0,s1,id);if(b.mode==FREE){hP=vec3(0.,-9e3,0.);hN=vec3(0.,1.,0.);hC=vec3(0.);return;}
     at=vec4(b.p.x,b.y,b.p.y,b.head);sd=b.seed;run=b.run;
     if(b.mode>=DEAD){dead=max(b.t,0.);fall=b.ph*PI2;off=max(b.air,0.);buck=b.mode==DROP?1.:0.;if(b.mode==FLAT){flat_=min(dead*8.,1.);dead*=3.;}if(b.t<=0.)A=.12;}
     else{ph=b.ph;A=gait(sd,run,length(b.v));vec2 q=(b.p+${L.size / 2}.)/${L.size}.;float J=textureLod(f0,q,0.).b,E=textureLod(f2,q,0.).a;up1=clamp((b.y-.5)*1.6,0.,1.)*E;cl=max(smoothstep(.45,.8,E),smoothstep(.4,.8,J)*(fract(sd*7.)<.3?.7:.12));if(b.mode==OVER){up1=clamp(b.y*1.1-.2,0.,1.);cl=.8*(1.-up1);A=.5;}}      // on all fours over the barricade
   }else{
-    int k=(gl_InstanceID-uLive)*2;vec4 a=texelFetch(tHeap,ivec2(k&127,k>>7),0),c=texelFetch(tHeap,ivec2((k&127)+1,k>>7),0);
+    int k=(id-uLive)*2;vec4 a=texelFetch(tHeap,ivec2(k&127,k>>7),0),c=texelFetch(tHeap,ivec2((k&127)+1,k>>7),0);
     at=a;sd=c.x;fall=c.y;dead=9.;at.y-=.55*(1.-smoothstep(0.,2.5,uT-c.z))+.7*smoothstep(0.,2.5,uT-c.w);
   }
   Build B=build(sd);float h1=B.h1,h2=B.h2,h3=B.h3,h4=B.h4,h5=B.h5,sc=B.sc*uGrow;
