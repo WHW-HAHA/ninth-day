@@ -85,6 +85,15 @@
 
 ## 记录
 
+### C-315 手机和平板的对局界面换成「顶栏加拇指轮」
+- 时间：2026-12-30 18:05　谁做的：Opus agent　状态：待验收（等用户看；合并后跑整套）
+- 改了：血量、弹药、波次并成一行顶栏；呼叫键在左摇杆上方，点开是扇形，也能按住滑到一张松手；视角、声音、全屏、交流收进菜单；小地图缩小；教学关第 5 步先提示点呼叫键；测试关卡的联邦切换放在扇形下方；技能键有「架车中 / 已架好」的样子和接口 `hud.brace()`
+- 文件：docs/play/index.html、src/game/{ui-frame,callin,hud,cards,text,trial-ui,teach-line,support-view}.js、src/lab/items.js、tools/{hud-check,hud-states,call-check,teach-check,takeover-check,controls-test,trial-check,fan-lib}.mjs、ls-ui-design
+- 怎么确认的：常驻占屏 手机 23.5→15.3 %，小手机 30.2→16.9 %，iPad mini 19.4→10.9 %（上限 20/20/15）；teach-check、trial-check、call-check 手机和电脑、controls-test 触屏段通过
+- 没确认的：D-124 到 D-126；hud-check、hud-states、call-check 全套、takeover、lab、goto、webkit、性能、真机没跑；扇形间距的检查标准由「相隔 6 像素」换成「相等且不小于 3.5 像素」
+- 图：docs/play/draft/mobile-hud/c315_v1_phone_before_after.jpg、c315_v1_calls_open.jpg
+- 提交：
+
 ### C-313 去掉背景嗡嗡声，载具换成真实录音
 - 时间：2026-12-30 17:51　谁做的：Opus agent　状态：待验收（等用户听）
 - 加了：五种载具各有停、开两段真实录音，随速度交叉淡化；听得到最近两辆别人的车（iPad 一辆）；audio-check 新增「没有一直响的单音」
