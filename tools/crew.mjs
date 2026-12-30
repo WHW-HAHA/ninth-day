@@ -11,6 +11,8 @@ const LATE = 60, STILL = 12;                 // minutes: a job is cut to fit in 
 // The owner's review page (/review): docs/crew/review.json says what to look at, every answer is added to docs/crew/verdicts.jsonl and the last one per item counts.
 const REVIEW = path.join(ROOT, 'docs', 'crew', 'review.json'), VERDICTS = process.env.VERDICTS ?? path.join(ROOT, 'docs', 'crew', 'verdicts.jsonl'), ITEMS = () => JSON.parse(fs.readFileSync(REVIEW, 'utf8'));
 const votes = () => { const o = {}; try { for (const l of fs.readFileSync(VERDICTS, 'utf8').split('\n')) if (l) { const v = JSON.parse(l); o[v.id] = v; } } catch {} return o; };
+// what still waits for the owner, counted as the review page counts it: no answer yet, or new pictures since the answer
+const asks = () => { try { const v = votes(); return ITEMS().filter(i => !v[i.id] || (i.since && v[i.id].at < i.since)).map(i => i.title); } catch { return null; } };       // null: the list cannot be read just now
 function vote(q, r) {
   const say = (c, o) => { r.writeHead(c, { 'content-type': 'application/json; charset=utf-8' }); r.end(JSON.stringify(o)); };
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin ?? '')) return say(403, { error: 'origin' });       // only this page may answer for the owner
@@ -119,7 +121,7 @@ export const state = () => {
   if (fresh) { fs.mkdirSync(path.dirname(CALLED), { recursive: true }); fs.writeFileSync(CALLED, JSON.stringify(called, null, 1)); }
   const CHIEF = main && `chief ${path.basename(main, '.jsonl').slice(0, 8)}`, spent = keep(people.filter(p => p.status === 'done').map(p => [p.id, { kind: p.role, task: p.task, start: p.start, end: p.end, use: p.use }]), own && [CHIEF, { kind: '主会话', task: '派活、验收、回话', start: own.first, end: own.last, use: { ...own.use } }]);
   if (main) { const s = own, act = [...s.open.values()].filter(a => now - a.at < 6e5).pop(), rest = now - fs.statSync(main).mtimeMs > 9e4 && !act; people.unshift({ id: 'chief', name: '值班长', task: '派活、验收、回你的话', group: 'chief', role: '主会话', model: '', use: book[CHIEF]?.use ?? {}, status: rest ? 'idle' : 'work', text: rest ? '等交付，等你说话' : act?.text ?? '在想下一步', start: 0, end: s.last, late: false, tools: 0, acts: s.acts.slice(-8).reverse().map(a => ({ at: a.at, text: a.text })) }); }
-  return { now, night: nights(), load, jobs: run.map(j => ({ cmd: j.cmd, at: j.at })), line: line.size, limit: LATE, groups: GROUPS, spent, people: people.map(p => ({ ...p, use: total(p.status === 'done' || p.id === 'chief' ? p.use : book[p.id]?.use ?? {}) })), ...board() };
+  return { now, night: nights(), load, jobs: run.map(j => ({ cmd: j.cmd, at: j.at })), line: line.size, limit: LATE, asks: asks(), groups: GROUPS, spent, people: people.map(p => ({ ...p, use: total(p.status === 'done' || p.id === 'chief' ? p.use : book[p.id]?.use ?? {}) })), ...board() };
 };
 
 // the bell: sleeps beside the main session and ends, which wakes it, as soon as somebody is past the hour or has gone quiet. Each round rings once, then again every half hour; it gives up by itself after four hours

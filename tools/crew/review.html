@@ -45,5 +45,5 @@ fetch('/review.json').then(r=>r.json()).then(j=>{V=j.votes;for(const i of j.item
   const all=j.items,wait=all.filter(i=>['fix','rebuild','three'].includes(V[i.id]?.say)),done=all.filter(i=>['yes','drop'].includes(V[i.id]?.say));I=all.filter(i=>!V[i.id]);let n=I.length;
   document.getElementById('dots').append(...I.map((i,k)=>$('a',{id:'d'+k,href:'#i'+k,textContent:k+1,title:i.title})));
   const box=(name,l)=>l.length?$('details',{},$('summary',{textContent:`${name}：${l.length} 件`}),...l.map(i=>card(i,n++))):'';
-  document.getElementById('list').replaceChildren(...(I.length?I.map(card):[$('p',{className:'what',textContent:'没有等你看的了。有新图会出现在这里。'})]),box('等我改好再给你看',wait),box('已归档',done));mark()}).catch(()=>{document.getElementById('list').textContent='读不到清单，刷新一下试试。'});
+  document.getElementById('list').replaceChildren(...(I.length?I.map(card):[$('p',{className:'what',textContent:'没有等你看的了。有新图会出现在这里。'})]),box('等我改好再给你看',wait),box('已归档',done));mark();if(/^#i\d+$/.test(location.hash))document.querySelector(location.hash)?.scrollIntoView()}).catch(()=>{document.getElementById('list').textContent='读不到清单，刷新一下试试。'});
 </script></body></html>
