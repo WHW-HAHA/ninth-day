@@ -121,3 +121,4 @@
 {"id":"skill-frame","title":"技能怎么设计、怎么平衡：一套方案，五处要你定","say":"fix","text":"这个之前不是定了吗","wrong":[],"like":[],"pics":[],"at":"2026-12-30T15:28:27.799Z"}
 {"id":"glass-308","title":"盖住前方街面的门楼、连廊、高楼变透明","say":"yes","text":"","wrong":[],"like":[],"pics":["docs/play/draft/seethrough/c308_v1_owner.jpg","docs/play/draft/seethrough/c308_v1_cities.jpg","docs/play/draft/seethrough/c308_v1_vehicles.jpg"],"at":"2026-12-30T16:00:51.984Z"}
 {"id":"depot-312","title":"地面补给点：平时合着，有人进圈才升","say":"yes","text":"","wrong":[],"like":[],"pics":["docs/play/draft/depot/c312_v1_states.jpg","docs/play/draft/depot/c312_v1_game_night.jpg","docs/play/draft/depot/c312_v1_ipad_1133x744.jpg"],"at":"2026-12-30T16:01:02.594Z"}
+{"id":"rain-empty","title":"火箭车：放一次技能就打光整箱，要不要改","say":"yes","text":"选甲 只用半箱，能放两次（推荐）","wrong":[],"like":[],"pics":[],"at":"2026-12-30T16:10:42.620Z"}
