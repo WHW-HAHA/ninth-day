@@ -10,10 +10,9 @@
 |---|---|---|
 | C-308 | 高楼、空中连廊盖住小队周围街面时变透明 | `src/game/glass-pass.js`、`look.js`、`city-world.js`、`block-world.js`、`tools/glass-check.mjs`、`house-check.mjs` |
 | C-310 | 三只精细行尸，照奔袭者的精细程度；之后接进档案收录页，身后 33 只（用户选甲） | `src/portal/make/horde/husk_v2.py`（新）、`docs/play/draft/horde/` |
-| C-311 | 第八街区教学五步做完当场全部解锁（用户选乙），所有载具都能叫 | `src/portal/main.js` 和它的文案、`src/game/{session,callin,support-aim,works,start,text}.js`、`src/sim/{sim,teach}.js` |
 | C-312 | 地面补给点平时闭合，进圈升起，升好才补给 | `src/game/{depots,rack,ammo}.js`、`src/sim/{supply,bots}.js`、`src/shared/constants.js`、`tools/depot-check.mjs` |
 | C-314 | 装备模型漏面：只做通用修法和查漏工具，不再逐件建模（用户 12-30 停了我方单位建模），剩下的列清单 | `src/portal/make/{export_fine,kit}.py` 和各装备脚本、`src/portal/dossier/fine.js`、`docs/play/assets/{fine,works}/`、`src/art/make/`、`src/art/kit.js`、`tools/leak-check.mjs` |
-| C-315（排队） | 手机、平板界面换成乙「顶栏加拇指轮」（用户 12-30 选定）；等 C-311、C-312 交了再派 | 见 C-307 报告第四节 |
+| C-315 | 手机、平板界面接入乙「顶栏加拇指轮」（16:00 起） | `docs/play/index.html`、`src/game/{ui-frame,callin,hud,cards,input,text,teach,trial-ui}.js`、`tools/{hud,call,teach,takeover}-check.mjs` 等 |
 | C-316 | 三个联邦的武器差异（亚洲打尸群、美洲攻坚、欧洲支援）和装备页，规格单 `specs/human-units/federations-v1.md` | 先：`src/shared/{federations(新),strike,sight}.js`、`src/sim/{weapons,units,crates,beasts,support}.js`、`src/portal/dossier/{numbers,text,main}.js`、`dossier.css`；C-311、C-312 交了再动 `constants`、`sim`、`supply`、`bots`、`protocol` 和 `src/game/` |
 | C-313 | 去掉背景嗡嗡声；载具换真实录音 | `src/audio/`、`src/game/{audio,cues}.js`、`assets/samples/`、`assets/params/sound.*`、`tools/make-samples.py`、`audio-check.mjs` |
 
