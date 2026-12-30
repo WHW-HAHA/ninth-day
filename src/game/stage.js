@@ -24,7 +24,8 @@ export function createStage(tierName) {
   let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); } catch (e) { dispatchEvent(new Event('nocard')); throw e; }      // gl-lost.js has the page for it
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.domElement.id = 'view'; document.body.prepend(renderer.domElement); renderer.info.autoReset = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 20, 900); camera.layers.enable(1);
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: T.aa })); composer.addPass(new RenderPass(scene, camera));
+  // the stencil is for the glass houses (glass-pass.js). Depth and stencil are only read while the city itself is drawn, so they are not copied out of the samples: slow with D3D, wasted bandwidth on a tablet (TECH-122)
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: T.aa, stencilBuffer: true, resolveDepthBuffer: false })); composer.addPass(new RenderPass(scene, camera));
   const bl = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.6, 1.15), full = bl.setSize.bind(bl); bl.setSize = (w, h) => full(w / 2, h / 2); bl.enabled = T.bloom; composer.addPass(bl);
   const look = { ex: { value: 1.5 }, vg: { value: 0.85 }, hurt: { value: 0 }, day: { value: 0 }, sat: { value: 0.92 }, tDiffuse: { value: null } };
   const last = new ShaderPass(new THREE.ShaderMaterial({ uniforms: look, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',

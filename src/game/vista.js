@@ -59,7 +59,7 @@ const FOOT = TOKYO ? DAY ? 0.65 : 0.82 : 0.55, SINK = TOKYO ? 1.12 : 1, QUARTER 
 /** A night that was held ends in a grey morning in which our lamps are still burning (ART-088): how much of the night's light is left on the ground (KEPT) and in the panes and strips themselves (PANES: Tokyo has few of them and more haze before them, so there they burn on brighter, or the daylight swallows them), and how strong the beam of the tower stands in the air. */
 const KEPT = 0.6, PANES = TOKYO ? 1.7 : 0.6, RAY = 3.6;
 /** What nobody can make out from up there: tracks, stains, rings on the ground, the rain round one unit, by day the beams of the tower. They are left out while the camera stands still at the top: the height shows more houses than the street does, and the tablet has a fixed number of draws. */
-const SMALL = new Set(['ghosts', 'marks', 'depots', 'gore', 'weather', ...(DAY || LIGHT ? ['beams'] : []), ...(LIGHT ? ['crowd'] : [])]);
+const SMALL = new Set(['marks', 'depots', 'gore', 'weather', ...(DAY || LIGHT ? ['beams'] : []), ...(LIGHT ? ['crowd'] : [])]);
 /** By day and on the morning after, what is seen of them before the wall is the dark ground (ART-172, 173): the bodies themselves are pale strokes in that light. */
 const GONE = TOKYO;
 /** The camera looks over the whole city: units, gates and gear further off than this many metres are a few pixels, and they cost as many draws as all the houses. */

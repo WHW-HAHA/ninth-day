@@ -17,7 +17,7 @@ import { matterOf } from './matter.js';
 import { Solid } from './solid.js';
 import { SHAPES, PANELS, ROCKS, NOISE, pieceGeometry, leanGeometry, litterGeometry, leanLitter, roomGeometry, plainRooms, innerRooms, brokenEdge } from './shapes.js';
 import { createSkins, pieceShadow, HU } from './skins.js';
-import { U, patchCity, patchGhosts, setBay, setupCut, shadowMaterial, whoAt, WHOLE } from './cut.js';
+import { U, patchCity, setBay, setupCut, shadowMaterial, whoAt, WHOLE } from './cut.js';
 
 /** act: pieces moving at once. still: pieces that lie about. room: draw the small parts of rooms. litter: draw the small stones. puff: share of the dust. threads: heaps that smoke at once. */
 export const RUIN_TIERS = { high: { act: 400, still: 2400, fine: true, puff: 1, threads: 5 }, mid: { act: 260, still: 1400, fine: true, puff: 0.7, threads: 4 }, pad: { act: 150, still: 600, fine: false, puff: 0.42, threads: 3 }, low: { act: 90, still: 300, fine: false, puff: 0.3, threads: 1 } };
@@ -30,7 +30,7 @@ const DR = DAY ? [0.40, 0.395, 0.39] : [0.205, 0.215, 0.225];
 /** Call it when the city stands and before it is drawn for the first time (it reads the wall colours, which the city gives away with the first picture). onMoved(now): the fixed shadows are out of date; now: something is letting go this moment, and would hang in its own old shadow. */
 export function createRuinView({ scene, renderer, fx, tier = 'high', onMoved = () => {} }) {
   let T = RUIN_TIERS[tier] ?? RUIN_TIERS.low; const R = rng(8081), { wallColour, roofColour } = (setupCut(P), readColours(scene)); patchCity(DAY);
-  const depth = shadowMaterial(), cuttable = new Set(Object.keys(M).filter(k => !WHOLE.has(k) && k !== 'glow').map(k => M[k])); scene.traverse(o => { if (o.isMesh && cuttable.has(o.material) && !o.isInstancedMesh && !o.isSkinnedMesh) o.customDepthMaterial = depth; if (o.name === 'ghosts') patchGhosts(o); });
+  const depth = shadowMaterial(), cuttable = new Set(Object.keys(M).filter(k => !WHOLE.has(k) && k !== 'glow').map(k => M[k])); scene.traverse(o => { if (o.isMesh && cuttable.has(o.material) && !o.isInstancedMesh && !o.isSkinnedMesh) o.customDepthMaterial = depth; });
   const skins = createSkins(), add = (g, m, name) => { const o = new THREE.Mesh(g, m); o.name = 'ruin-' + name; o.frustumCulled = false; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); return o; };
   const inst = (g, cap, names, sizes) => { const n = sizes.reduce((a, b) => a + b), a = new Float32Array(cap * n), b = new THREE.InstancedInterleavedBuffer(a, n); b.setUsage(THREE.DynamicDrawUsage); let o = 0; names.forEach((k, i) => { g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, sizes[i], o)); o += sizes[i]; }); return { a, b, n, g, count: 0 }; };
   const send = (s, from, to) => { if (to <= from) return; let a = from * s.n, z = to * s.n; for (const r of s.b.updateRanges) { a = min(a, r.start); z = max(z, r.start + r.count); } s.b.clearUpdateRanges(); s.b.addUpdateRange(a, z - a); s.b.needsUpdate = true; };

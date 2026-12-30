@@ -20,12 +20,14 @@ float hv(vec2 i){vec2 h=heapAt(i);return h.r-(1.-smoothstep(.2,1.5,h.g))*hn(i)*.
 /** surface() for geometry that works out its own place: decl and pos (a GLSL function vec3 place()) go into the vertex shader; own: also computes nrm, otherwise every triangle is flat. */
 function own(opts, key, decl, frag, color, { xray = false, smooth = false, rough = '', shade = null } = {}) {
   const m = shade ? new THREE.MeshStandardMaterial({ ...opts, flatShading: !smooth }) : surface(new THREE.MeshStandardMaterial({ ...opts, flatShading: !smooth }), { color, rough }, { xray }), first = shade ?? m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => { first(sh, r); Object.assign(sh.uniforms, HU); edit(sh, decl, smooth); let f = sh.fragmentShader; f = f.replace('#include <common>', '#include <common>\n' + frag);
+  m.onBeforeCompile = (sh, r) => { first(sh, r); Object.assign(sh.uniforms, HU); edit(sh, decl, smooth); if (xray) sh.vertexShader = gone(sh.vertexShader); let f = sh.fragmentShader; f = f.replace('#include <common>', '#include <common>\n' + frag);
     if (smooth) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize((viewMatrix*vec4(vWN,0.)).xyz);').replace('varying vec3 vWN;', 'varying vec3 vWS;vec3 vWN;').replace('#include <clipping_planes_fragment>', 'vWN=normalize(vWS);\n#include <clipping_planes_fragment>');
     else f = f.replace('varying vec3 vWN;', 'vec3 vWN;').replace('#include <clipping_planes_fragment>', 'vWN=normalize(cross(dFdx(vWP),dFdy(vWP)));\n#include <clipping_planes_fragment>');
     sh.fragmentShader = shade ? color(f) : f; };
   m.customProgramCacheKey = () => 'ruin-' + key + DAY; m.name = 'ruin-' + key; return m;
 }
+/** The rooms behind the broken walls of a house that is glass now (game/glass-pass.js): out of the picture with the house. */
+const gone = v => v.replace('#include <common>', '#include <common>\nuniform vec4 uPaneA[2],uPaneB[2];').replace('#include <project_vertex>', '#include <project_vertex>\nfor(int i=0;i<2;i++)if(uPaneB[i].z>0.){vec2 pd=vWP.xz-uPaneA[i].xy;vec4 pf=uPaneA[i];if(abs(pd.x*pf.w-pd.y*pf.z)<uPaneB[i].x+1.6&&abs(pd.x*pf.z+pd.y*pf.w)<uPaneB[i].y+1.6)gl_Position=vec4(2.,2.,2.,1.);}');
 function edit(sh, decl, smooth) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + decl + (smooth ? '\nvarying vec3 vWS;' : '')).replace('#include <begin_vertex>', 'vec3 transformed=place();').replace('vec4 wq=vec4(position,1.);', 'vec4 wq=vec4(transformed,1.);');
   if (smooth) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=nrm();').replace('vWN=wn;', 'vWN=wn;vWS=nrm();');

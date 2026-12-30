@@ -14,6 +14,7 @@ function free() { this.array = null; }
  * Until stage.keep() has settled them the tiles are empty and the far mesh stands for all, also in the shadows: whoever reads the triangles (props.js, src/ruin) finds each of them once.
  */
 export function shared(scene, mat, attrs, pieces, least = 0.5) {
+  attrs.aH ??= new THREE.BufferAttribute(new Uint16Array(attrs.position.count), 1);      // whose house a corner is (glass-pass.js)
   const P = attrs.position, big = []; for (let i = 0; i < P.count; i += 3) if (area(P, i, i + 1, i + 2) >= least) big.push(i, i + 1, i + 2);
   const whole = (g => { for (const k in attrs) g.setAttribute(k, attrs[k]); return g; }), g = whole(new THREE.BufferGeometry()); g.computeBoundingSphere(); let ready = false;
   const put = (m, shade) => { m.castShadow = shade; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); return m; };

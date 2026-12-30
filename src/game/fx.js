@@ -3,7 +3,7 @@
 // What is drawn: particles 1 call, tracers 1, smoke trails 1, marks on the ground 1 (marks.js), guides 1 (guides.js); the units' own spray is one more (unit-fx.js).
 import * as THREE from 'three';
 import { rng } from '../builder.js';
-import { G, VOL, look, ghosts } from './look.js';
+import { G, VOL, look } from './look.js';
 import { DAY, DU, BEAM } from './day.js';
 import { layout as L } from '../shared/layout.js';
 import { AIR, NIGHT, airUniforms, tickAir } from './airlight.js';
@@ -174,7 +174,7 @@ export function createFx(scene, { dust = 1 } = {}) {
       vec3 D=normalize(vec3(d.x,-.13,d.y)),X=vec3(d.y,0.,-d.x),Y=cross(D,X);t=-position.y/${LEN}.;w=(modelMatrix*vec4(D*-position.y+X*position.x+Y*position.z,1.)).xyz;n=(viewMatrix*vec4(D*-normal.y+X*normal.x+Y*normal.z,0.)).xyz;vec4 q=viewMatrix*vec4(w,1.);v=-q.xyz;gl_Position=projectionMatrix*q;}`,
     fragmentShader: `varying float t,s;varying vec3 n,v,w;uniform vec3 c,uMe;uniform float k;uniform sampler2D tDust;uniform vec4 uDBox;void main(){float e=abs(dot(normalize(n),normalize(v)));float a=k*s*pow(clamp(e,0.,1.),4.)*pow(clamp(1.-t,0.,1.),1.4)*smoothstep(0.,.03,t);
       a*=smoothstep(70.,175.,length(v))*mix(.12,1.,smoothstep(1.4,4.2,distance(gl_FragCoord.xy,uMe.xy)/max(uMe.z,.001)));${DAY ? 'a*=mix(.34,1.,texture2D(tDust,(w.xz-uDBox.xy)*uDBox.zw).r);' : ''}gl_FragColor=vec4(c*a,1.);}` }));
-  beams.layers.set(1); beams.frustumCulled = false; beams.renderOrder = 5; beams.name = 'beams'; scene.add(beams, ghosts(L.buildings));
+  beams.layers.set(1); beams.frustumCulled = false; beams.renderOrder = 5; beams.name = 'beams'; scene.add(beams);
   const ray = [{ a: 0, k: 0, on: false }, { a: 0, k: 0, on: false }], GROUND = DAY ? 3.4 : 2.1;
   /** The rays as the match has them now: two of { a: bearing, k: 0..1 }. The match speaks ten times a second; here they glide. strength: how much of the lamp is left. air: how much of that hangs in the air. */
   function aimBeams(list, strength, dt, air = 1) {

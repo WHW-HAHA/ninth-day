@@ -1,4 +1,4 @@
-// 末街 · 公约军改装套件（STYLE.md §7）：三个军械体系的车辆、直升机、步兵共用的小件。都往 Kit 的「当前骨头」上加形状，颜色只用颜色表。
+// 第九日 · 公约军改装套件（STYLE.md §7）：三个军械体系的车辆、直升机、步兵共用的小件。都往 Kit 的「当前骨头」上加形状，颜色只用颜色表。
 // 大字是字形轮廓切成的三角形，和车身同一张网格、同一个材质：受灯光影响、不多一次绘制、不要贴图。以后要换成标记图集，只改 mark() 一处。
 // 用法见 owl-arsenal.js、wick-arsenal.js。加新的小件写在这里，接口保持「k 在前，位置其次，可选项最后」。
 import * as THREE from 'three';
@@ -231,11 +231,11 @@ export function tracks(k, D, { p, lite }) {
   }
   return k;
 }
-/** 一只大车轮，自带一根骨头 name（挂在 root 上）。x 是胎的正中（左负右正），y 轴高，r 半径，w 胎宽（不小于直径的 45%，外侧面和车身齐平或更靠外）。o.rim 轮盘色，o.hub 轮毂色（远档不画），o.n 边数（默认近 8、远 6），o.lite。 */
+/** 一只大车轮，自带一根骨头 name（挂在 root 上）。x 是胎的正中（左负右正），y 轴高，r 半径，w 胎宽（不小于直径的 45%，外侧面和车身齐平或更靠外）。o.rim 轮盘色，o.hub 轮毂色（远档不画），o.hubR 轮毂占轮径几成（默认 0.4），o.hubN 轮毂边数（默认 5），o.n 边数（默认近 8、远 6），o.lite。 */
 export function wheel(k, name, x, y, z, r, w, o = {}) {
   const s = Math.sign(x), a = Math.abs(x), n = o.n ?? (o.lite ? 6 : 8);
   k.bone(name, 'root', x, y, z); k.push(s * (a - w / 2), y, z, 0, 0, -s * Math.PI / 2).lathe('rubber', [C.rubber, C.rubber], o.lite ? [[r, 0], [r, w]] : [[r, 0], [r, w - 0.08], [r * 0.86, w]], n).pop();
-  disc(k, 'dark', o.rim, s * (a + w / 2), y, z, o.lite ? r : r * 0.86, n, 'x', s, 0); if (!o.lite && o.hub) disc(k, 'dark', o.hub, s * (a + w / 2 + 0.012), y, z, r * 0.4, 5, 'x', s); return k;
+  disc(k, 'dark', o.rim, s * (a + w / 2), y, z, o.lite ? r : r * 0.86, n, 'x', s, 0); if (!o.lite && o.hub) disc(k, 'dark', o.hub, s * (a + w / 2 + 0.012), y, z, r * (o.hubR ?? 0.4), o.hubN ?? 5, 'x', s); return k;
 }
 /**
  * 一道厚侧裙。s：-1 左、1 右；x 外侧面离中线多远；y0–y1 上下沿；z0–z1 后前两头；t 厚（不小于 0.29，缩放后约 0.25 米）。col = [顶面, 棱, 立面]。

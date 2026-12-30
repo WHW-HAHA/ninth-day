@@ -444,6 +444,10 @@ sim.drainEvents()                      // 本步产生的事件数组
 - **选地点时的指针**归 `input.grab`：有人设了它，左键和手指就不再开火、不再拖镜头；右键、Esc 调 `grab.stop()`。
 - **平衡工具**：`tools/balance.mjs … --quiet` 关掉电脑队友的支援，`--foot` 一样都不许叫。
 
+### 8.18 淡玻璃（C-212、C-221，只在画面这边）
+
+**淡玻璃（`src/game/glass-pass.js`）。** 三件分开：`createHider(list)` 判断谁挡住谁（数值在 `HIDE`），`createFade()` 管淡入淡出，`createGlass()` 画玻璃；`createSeeThrough()` 把它们接起来，`.on` 是开关，页面上是 `window.__see()`。载入时 `gather()` 给城市合批的每个顶点写楼号 `aH`，并留一份每栋楼的三角形；`uPane` 是现在变成玻璃的两个楼号，顶点着色器把这两栋挪出画面，`M.pane` 再把它们各画一次。玻璃靠模板缓冲每个像素只画一遍，所以渲染目标要开 `stencilBuffer`，三角形的前后顺序由 `slices.js` 分帧排（`createSlices({ make, done }).frame(key, 毫秒)`，`make` 给一个生成器，每小步 `yield` 一次）；没排好时按远近画，排好后用 `MIX` 秒叠过去。每栋玻璃占模板的两位。渲染目标关了 `resolveDepthBuffer`：以后若有后处理要读深度，得重新打开。新的楼面材质要走 `surface()` 并登记进 `KIND`，否则那部分不会变淡。同一个面的两个三角形必须归同一栋楼，不然会拉出尖刺；改楼的几何后跑 `node tools/glass-check.mjs`。
+
 ## 9. 门户（C-076、C-082，`src/portal/`）
 
 世界和规则在 `EXPANSION.md` §3、§9、§10，文案在 `WORLD.md`，样子和文案的规则在 `.claude/skills/ls-portal/SKILL.md`。页面是 `docs/play/portal.html` + `portal.js` + `portal.css`，双击可开，不发任何网络请求。
