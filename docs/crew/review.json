@@ -43,21 +43,25 @@
   },
   {
     "id": "armour3",
-    "title": "坦克、火箭车、步兵车（Blender 精细版）",
-    "what": "三辆照你喜欢的那辆坦克做成一家：低矮宽大、大块厚板、军绿配白色斜条和编号。",
+    "title": "坦克、火箭车、步兵车、吉普、直升机（Blender 精细版）",
+    "what": "五件照你喜欢的那辆坦克做成一家：低矮宽大、大块厚板、军绿配白色编号。",
     "pics": [
       {
-        "f": "docs/play/draft/blender/trio-v2.jpg",
-        "cap": "上排黄昏，下排夜。左坦克，中连枷，右牧犬"
+        "f": "docs/play/draft/blender/armour-five-v2.jpg",
+        "cap": "上排黄昏，下排夜。从左：坦克、连枷、牧犬、驮马、游隼"
       },
       {
-        "f": "docs/play/draft/blender/mule-v3-vs-anvil.jpg",
-        "cap": "吉普「驮马」（右）和坦克（左）"
+        "f": "docs/play/draft/blender/owl-v7-compare-v5.jpg",
+        "cap": "直升机「游隼」：左改前，右改后。机头那条发光带没了"
+      },
+      {
+        "f": "docs/play/draft/blender/herd-v3-compare-v2.jpg",
+        "cap": "步兵车「牧犬」改前改后，看车头那块黑板的宽度"
       }
     ],
-    "state": "美术评审通过；步兵车和吉普的车灯、车首板还在换",
-    "note": "夜里轮子偏暗，看不太清。直升机和战机还在改。",
-    "pend": "",
+    "state": "刚按评审意见改完，还差一次美术评审",
+    "note": "步兵车车头的黑板和车一样宽，挡住了履带前端。我建议改窄、露出履带；不同意就写一句「保持全宽」。",
+    "pend": "90",
     "model": true
   },
   {

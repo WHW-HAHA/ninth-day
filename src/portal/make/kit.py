@@ -4,6 +4,8 @@
 # 用法：模型文件写 build(k)，k 是 Kit。先 k.part('turret', 轴心)，再往里加零件。样例见 anvil.py。
 #   plate 一块厚板（可以切缝）  wedge 楔形块（给一堆点，取凸包）  prism 直柱  box 方块  lathe 车削件  pipe 管线  clamps 卡箍
 #   bolts 螺栓排  hatch 圆舱门  grille 百叶  groove 在做好的件上铣一条槽  stripes 斜条  band 横带  number 大编号
+#   通用件（C-185）：case 厚板包着的箱子  wheel 车轮  leg 液压支腿  strut 液压撑杆  beacon 警戒灯  headlamp 车灯；（C-202）track 一条宽履带  clay 白模；slash 45 度白斜条  stain 使用痕迹  thin 把游戏里放大的炮收细
+#   （C-207，美术评审 ART-730、731）lamps 前灯组（两格小灯，所有车和飞机共用，每车最多两组）  ram 深色车首件（铲、保险杠）  wheel(shoulder=True) 顺着胎肩的花纹
 # 颜色只写在 MAT 一处：能从 ART.md 取的取 ART.md，军绿 ART.md 没给色值，取 src/art/tokens.js（由 blender.mjs 读出来传进来，不抄数字）。
 # 编号的漏板字形也从 src/art/make/arsenal-kit.js 传进来，和游戏里是同一套。
 #
@@ -36,16 +38,20 @@ MAT = {
     'grey':      ('#4d474c', .55, .0, 'paint', 'ART 4.2 巨闸，亮端'),
     'greyDark':  ('#2d323d', .55, .0, 'paint', 'ART 4.2 巨闸，暗端'),
     'iron':      ('#2d323d', .6, .0, 'paint', '同 greyDark，但不蒙浮土：铲这类自己另做磨痕的件，两种痕迹不叠在一起'),
-    'mark':      ('liveryWhite', .8, .0, 'decal', 'ART 8 载具的条和编号：哑光的暖白漆；tokens.liveryWhite'),
+    'mark':      ('rigWhite', .8, .0, 'decal', 'ART 8 载具的条和编号：哑光的白漆；tokens.rigWhite（和游戏里的车一样，比 liveryWhite 暗两档；C-185，ART-445）'),
+    'line':      ('liveryWhite', .8, .0, 'decal', '路面的白线；tokens.liveryWhite。车上的白漆不用它'),
     'wall':      ('armorPaleD', .85, .0, 'paint', 'ART 4.1 米白；tokens.armorPaleD（装甲墙的米白）。暖色交给光，不写进固有色'),
+    'wallSun':   ('armorPaleN', .85, .0, 'paint', '斜对着太阳的装甲墙：米白暗一档；tokens.armorPaleN。展示台的墙转向太阳后吃光多 1.8 倍，用它受光面才不比车亮（C-185）'),
     'wallTop':   ('b8ArmorTopK', .85, .0, 'paint', 'tokens.b8ArmorTopK 墙顶走道、压顶'),
     'orange':    ('#ee6204', .7, .0, 'decal', 'ART 4.2 工业橙，只上墙不上车'),
+    'orangeSun': ('#a94402', .95, .0, 'decal', '斜对着太阳的装甲墙上的工业橙：暗一档（和 wallSun 同理，吃光多 1.8 倍；C-202，ART-650）。只给展示台的墙用'),
     'shanghai':  ('#833e40', .75, .0, 'decal', 'ART 4.2 上海暗红漆，只上墙不上车'),
     'road':      ('#515464', .85, .0, 'road', 'ART 4.2 路面'),
     'gun':       ('gunmetal', .42, .55, 'metal', 'ART 4.1 深灰黑；tokens.gunmetal'),
     'steel':     ('steel', .38, .8, 'metal', 'tokens.steel 裸钢'),
     'bare':      ('#b4b8b7', .42, .55, 'plain', '磨出来的金属色：铲的下沿这类天天蹭地的边（金属度不拉满，不然只映出暗的天）'),
     'soot':      ('#0b0a09', .95, .0, 'plain', '排气口的烟黑'),
+    'dust':      ('#8e897d', .95, .0, 'plain', '浮土的颜色（同下面的 DUST）：车首件下沿蹭上的一道灰（ram()），只当 stain 用'),
     'rubber':    ('rubber', .82, .0, 'plain', 'tokens.rubber'),
     'pitch':     ('pitch', .9, .0, 'plain', 'tokens.pitch 孔洞'),
     'canvas':    ('canvas', .95, .0, 'plain', 'tokens.canvas 帆布'),
@@ -64,10 +70,18 @@ FINE = {
     'bolt': .5,             # 螺栓、铆钉头的直径和高度 × 这个数；数量在模型里减到三分之一，只留板角
     'edge': .012,           # 材质里棱边磨亮的宽度（米）
     'dust': (.3, .68),      # 浮土：离地这么高（米）以下全蒙上，往上到第二个数淡掉。取车体下三分之一
-    'dust_k': .78,          # 浮土最浓处盖住几成
+    'dust_k': .5,           # 浮土最浓处盖住几成（C-185，ART-444：0.78 时轮子像陶土）
+    # 厚重感的比例（规格单 docs/design/ninth-day/specs/human-units/armour-v1.md 第 1.2 节「精细版」一列；C-185）。case()、wheel() 的默认值从这里取
+    'plate': .2,            # 主装甲看得见的板边最薄多少（米，0.20 到 0.65）；不出现 0.08 以下的薄片
+    'skirt': .25,           # 侧裙最薄多少（米）
+    'wheel': .5,            # 车轮直径 ÷ 驾驶室顶高，至少（美术评审 12-30 定 50%）；k.wheel_r(车顶高) 给出最小半径
+    'tyre': .45,            # 胎宽 ÷ 车轮直径，至少；胎的外侧面和车身侧面齐平或更靠外
+    'small': 40,            # 最长边不到 0.5 米的小件最多几个（螺栓、扶手、天线不算）；螺栓只在板角
 }
 DUST = '#8e897d'                                                                           # 浅灰的土
 DUSTY = ('green', 'greenDark', 'grey', 'greyDark', 'gun', 'steel', 'rubber')               # 会蒙土的材质：车身、履带、轮子
+LAMP_MAX = (.32, .095)                                                                     # 一组前灯的发光面最大多少（宽, 高）：铁砧 v5 那一组（ART-730）。lamps() 超了就报错
+DUST_PART = {'rubber': .28, 'gun': .8}                                                    # 这几种材质的浮土再乘一个数：轮缘留深色橡胶，履带（gun）比轮子暗一档（ART-444）
 
 
 def P(p):
@@ -481,6 +495,193 @@ class Kit:
                 uv.data[i].uv = (q.dot(ax[0]), q.dot(ax[1]) if len(ax) > 1 else 0)
         return obj
 
+    # ---------- 车上的通用件（C-185：轮式车、发射车、运输车直接调用；要厚重就用它们的默认粗细，不要改细） ----------
+    def case(self, lo, hi, t=None, mat='green', core='greenDark', inset=None, cuts=None, bevel=.035, name='case'):
+        """厚板包着的箱子（发射箱、弹药箱、车厢）：lo、hi 是两个对角 (x, y, z)，t 板厚。上下左右各一整块厚板，前后两头不封，面板缩进去 inset，板的端头露在箱口，看得见板厚。
+        cuts：{'u' | 'l' | 'r': [板缝…]}。返回 {'u', 'd', 'l', 'r': [Panel…]}，交给 number / slash / band 刷漆。"""
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        t = t or self.fine['plate']                              # 板厚默认取 FINE['plate']
+        inset = inset or t
+        cuts, mid = cuts or {}, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+        self.box(mid, (x1 - x0 - t, y1 - y0 - t, z1 - z0 - 2 * inset), core, 0, name=name + '.core')
+        F = {'u': ([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], (0, -t, 0)), 'd': ([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0, t, 0)),
+             'l': ([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], (t, 0, 0)), 'r': ([(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)], (-t, 0, 0))}
+        out = {f: self.plate(q, d, core if f == 'd' else mat, bevel, cuts.get(f, ()), .028, core, name=f'{name}.{f}') for f, (q, d) in F.items()}
+        for z, sg in ((z1, -1), (z0, 1)):
+            self.box((mid[0], mid[1], z + sg * inset), (x1 - x0 - 2 * t + .02, y1 - y0 - 2 * t + .02, .04), 'greyDark', 0, name=name + '.face')
+        return out
+
+    def wheel_r(self, roof):
+        """车轮最小半径：roof 是车顶高（缩放前）。直径不小于车顶高的 FINE['wheel']。"""
+        return roof * self.fine['wheel'] / 2
+
+    def wheel(self, at, s, r=.68, w=None, mat='greyDark', nuts=8, lugs=20, shoulder=False):
+        """一只车轮：at 是轮胎朝外那一面的圆心（放在和车身侧面齐平或更靠外），s 朝外的方向（-1 左、1 右），r 半径（不小于 wheel_r(车顶高)），w 胎宽（默认 直径 × FINE['tyre']）。
+        C-202（ART-651，原来像轿车轮）：轮辋直径是轮径的 54%（不超过 55%），胎壁厚；轮辋用深灰（比车身侧面暗一档以上）；胎肩一圈 lugs 块花纹；轮心 nuts 颗螺栓（默认 8）。
+        胎肩是斜的，中间一道沟；轮毂是凹进去的一只盘。导出 glb 时（flat）只留朝外那一圈花纹。
+        shoulder=True（C-207，从 mule.py 的 lugs() 并进来）：花纹块顺着斜的胎肩贴下来，只高出胎面 2 厘米，近看不像拖拉机轮；轴高要比 r 多 0.02 才刚好踩地。默认 False 是原来的平方块，铁砧、连枷不变。"""
+        w = w or 2 * r * self.fine['tyre']
+        o, ax = V(at), Vector((s, 0, 0))
+        self.lathe(o, -ax, [(r * .52, .02), (r - .08, 0), (r, .06), (r, w * .44), (r - .035, w * .46), (r - .035, w * .54), (r, w * .56), (r, w - .06), (r - .08, w), (r * .52, w)], 'rubber', 40, name='tyre', open_=True)
+        self.lathe(o, -ax, [(r * .54, -.004), (r * .54, .03), (r * .47, .06), (r * .42, .11), (r * .24, .11), (r * .22, .02), (0, .02)], mat, 36, name='rim', open_=True)
+        self.lathe(o, -ax, [(r * .2, -.03), (r * .2, .1)], 'gun', 20, name='hub')
+        if nuts:
+            self.bolts([o - ax * .112 + Vector((0, math.sin(a), math.cos(a))) * r * .33 for a in (j / nuts * math.tau + .3 for j in range(nuts))], ax, .04, .03)
+        if lugs and shoulder:
+            g = math.tau * r / lugs * .3
+            one = self.wedge([(-s * d, q, z) for z in (-g, g) for d, q in ((.012, r - .1), (.012, r - .055), (.062, r + .02), (w * .4, r + .02), (w * .4, r - .03))], 'rubber', 0, 'lug')
+            turn = lambda i: Matrix.Rotation(i / lugs * math.tau, 4, 'X')
+            ms = [Matrix.Translation(o) @ turn(i) for i in range(lugs)]
+            if not self.flat:                                    # 里侧那一圈错开半格；glb 里省掉
+                ms += [Matrix.Translation(o - ax * w) @ turn(i + .5) @ Matrix.Rotation(math.pi, 4, 'Y') for i in range(lugs)]
+            self.copies(one, ms, 'lugs')
+        elif lugs:
+            hx, g = w * .15, math.tau * r / lugs * .28
+            lug = self.prism([(-hx, -.03, -g), (-hx, -.03, g), (-hx, .028, g * .8), (-hx, .028, -g * .8)], (2 * hx, 0, 0), 'rubber', 0, 'lug')
+            rows = ((w * .16, 0),) if self.flat else ((w * .16, 0), (w * .84, .5))
+            self.copies(lug, [Matrix.Translation(o - ax * d) @ Matrix.Rotation((i + ph) / lugs * math.tau, 4, 'X') @ Matrix.Translation((0, r - .004, 0)) for d, ph in rows for i in range(lugs)], 'lugs')
+
+    def leg(self, at, case=(.52, .46, .44), rod=.14, foot=(.8, .16, .7)):
+        """液压支腿：at 是外筒顶面的正中，脚板踩在地面（y = 0）。外筒是方的厚箱，活塞杆粗短。车尾、车腰要撑地的都用它。"""
+        x, y, z = at
+        self.box((x, y - case[1] / 2, z), case, 'greyDark', .03, name='leg.case')
+        self.lathe((x, y - case[1] + .02, z), (0, -1, 0), [(rod, 0), (rod, y - case[1] - foot[1] + .03)], 'steel', 24, name='leg.rod')
+        self.box((x, foot[1] / 2, z), foot, 'gun', .025, name='leg.foot')
+
+    def strut(self, a, b, r=.2):
+        """液压撑杆：a 缸底，b 杆头。缸筒占六成长，活塞杆是缸筒的六成粗，两头各一只横着的耳座。顶起发射箱、铲、吊臂的都用它，不用细杆。"""
+        a, b = V(a), V(b)
+        self.pipe([a, a.lerp(b, .62)], r, 'greyDark', 0, 20, 'strut')
+        self.pipe([a.lerp(b, .55), b], r * .6, 'steel', 0, 16, 'strut.rod')
+        for q in (a, b):
+            self.lathe(q - Vector((r * 1.1, 0, 0)), (1, 0, 0), [(r * 1.25, 0), (r * 1.25, r * 2.2)], 'gun', 20, name='strut.eye')
+
+    def beacon(self, at, s=1.0):
+        """琥珀警戒灯：at 是底座底面的正中，s 大小。矮墩的座、一截灯、一只帽，没有细护栅。"""
+        c = V(at)
+        self.box(c + Vector((0, .11 * s, 0)), (.4 * s, .22 * s, .4 * s), 'greyDark', .02, name='beacon.base')
+        self.lathe(c + Vector((0, .22 * s, 0)), (0, 1, 0), [(.13 * s, 0), (.13 * s, .14 * s), (0, .14 * s)], 'amber', 24, name='beacon')
+        self.lathe(c + Vector((0, .36 * s, 0)), (0, 1, 0), [(.2 * s, 0), (.2 * s, .06 * s), (.1 * s, .12 * s), (0, .12 * s)], 'gun', 24, name='beacon.cap')
+
+    def headlamp(self, at, size=(.32, .1), aim=(0, -.2, 1)):
+        """车灯：at 是灯面的正中，朝 +z，埋在一只深色的灯井里；同时登记给灯光台（车灯照地）。"""
+        x, y, z = at
+        self.box((x, y, z - .06), (size[0] + .1, size[1] + .08, .12), 'pitch', .01, name='lamp.well')
+        self.box((x, y, z), (size[0], size[1], .03), 'lamp', .006, name='lamp')
+        self.anchors.setdefault('headlights', []).append(((x, y, z + .08), aim))
+
+    def lamps(self, at, cell=(.11, .07), gap=.035, aim=(0, -.2, 1), pitch=0, box=None, name='lamps'):
+        """前灯组（C-207，美术评审 ART-730）：所有车和飞机的前灯都用它，不再各画各的（原来的 headlamp 是一整块发光面，三辆车都因此有一张「脸」）。
+        样子照铁砧 v5：两格并排的小灯埋在一只深色灯井里，中间和两边各一道竖栅。at 是灯面的正中，朝 +z；cell 每格的宽和高，gap 两格之间；pitch 灯面抬头多少弧度（同 box() 的 pitch，铁砧是 -.2）；
+        box：给一种材质名就加一只灯壳和一道短檐（装在平板前面时用），不给就只有灯井（埋在板边里时用）。同时登记给灯光台（车灯照地）。
+        规矩写死在这里，违反就报错：一组的发光面不大于铁砧那一组（LAMP_MAX）；每辆车最多两组；车鼻、机头正中（|x| < 0.3）不放灯。"""
+        w, h = cell
+        W = 2 * w + gap
+        if W > LAMP_MAX[0] + 1e-6 or h > LAMP_MAX[1] + 1e-6:
+            raise ValueError(f'前灯 {W:.2f} × {h:.2f} 比铁砧那一组（{LAMP_MAX[0]} × {LAMP_MAX[1]}）大（ART-730）')
+        if abs(at[0]) < .3:
+            raise ValueError('车鼻、机头正中不放灯（ART-730）')
+        self.lamp_sets = getattr(self, 'lamp_sets', 0) + 1
+        if self.lamp_sets > 2:
+            raise ValueError('每辆车最多两组前灯（ART-730）')
+        m = Matrix.Translation(at) @ Matrix.Rotation(pitch, 4, 'X')
+        slab = lambda x0, x1, y0, y1, z0, z1, mat, b, nm: self.wedge([m @ Vector((x, y, z)) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], mat, b, nm)
+        if box:
+            slab(-W / 2 - .09, W / 2 + .09, -h / 2 - .08, h / 2 + .08, -.22, -.012, box, .02, name + '.box')
+            slab(-W / 2 - .09, W / 2 + .09, h / 2 + .045, h / 2 + .08, -.22, .06, box, .012, name + '.brow')
+        slab(-W / 2 - .045, W / 2 + .045, -h / 2 - .04, h / 2 + .04, -.07, -.01, 'pitch', .008, name + '.well')
+        for q in (-1, 1):
+            c = q * (w + gap) / 2
+            slab(c - w / 2, c + w / 2, -h / 2, h / 2, -.03, .008, 'lamp', .005, name)
+        for x in (-W / 2 - .022, 0, W / 2 + .022):
+            slab(x - .012, x + .012, -h / 2 - .05, h / 2 + .05, -.005, .026, 'gun', 0, name + '.bar')
+        self.anchors.setdefault('headlights', []).append(((at[0], at[1], at[2] + .08), aim))
+
+    def ram(self, x0, x1, y0, y1, z, t=.34, segs=4, lean=0.0, sweep=0.0, flat=None, mat='iron', body=None, edge='dust', fade=.2, name='ram'):
+        """深色车首件（C-207，美术评审 ART-731）：铁砧的铲、驮马和连枷的保险杠、牧犬的铲板是同一个母题，新车一律用它。
+        一道近黑的厚梁：x0 到 x1 是宽，y0 到 y1 是高，z 是正面上沿在哪；t 板厚（从上面看得见的那道板边，不小于 0.30）；segs 正面竖着切成几段（3 到 5）；
+        lean 下沿比上沿多往前伸多少（铲）；sweep 两头往后收多少，flat 中间平的一段多宽（保险杠：中间平、两边往后收；sweep 不是 0 时两头各算一段）。
+        body：车体宽，给了就查「宽度不小于车体」。edge：下沿蹭上的一道灰（材质名，'dust' 浮土色、'bare' 磨出的金属色、None 不要），fade 这道灰有多高；它不进 glb（同 stain）。
+        返回正面的面板。撑在车体上的臂由各车自己加。"""
+        if t < .3 - 1e-6:
+            raise ValueError(f'车首件板厚 {t} 不到 0.30（ART-731）')
+        if not 3 <= segs <= 5:
+            raise ValueError('车首件分 3 到 5 段（ART-731）')
+        if body is not None and x1 - x0 < body - 1e-6:
+            raise ValueError(f'车首件宽 {x1 - x0:.2f} 小于车体 {body}（ART-731）')
+        if sweep:
+            f = (flat if flat is not None else (x1 - x0) * .55) / 2
+            c = (x0 + x1) / 2
+            runs = [(x0, c - f, z - sweep, z, 1), (c - f, c + f, z, z, segs - 2), (c + f, x1, z, z - sweep, 1)]
+        else:
+            runs = [(x0, x1, z, z, segs)]
+        out = []
+        for xa, xb, za, zb, n in runs:
+            a, b, c, d = Vector((xa, y1, za)), Vector((xb, y1, zb)), Vector((xb, y0, zb + lean)), Vector((xa, y0, za + lean))
+            e, up = (b - a).normalized(), (a - d).normalized()
+            nrm = e.cross(up)
+            face = self.plate([a, b, c, d], tuple(-nrm * t), mat, .05, [(a.lerp(b, i / n), d.lerp(c, i / n)) for i in range(1, n)], .03, 'pitch', .1, name)
+            if edge:
+                self.stain(face, d.lerp(c, .5), e, up, ((c - d).length + .2, 2 * fade + .2), d, [up * fade], edge, .7, .35, name + '.dust')
+            out += face
+        return out
+
+    def track(self, x, s, run, w=.9, pitch=.215, wheel='greenDark', top=None):
+        """一条露在外面的宽履带（C-202，照 anvil.py 的 track() 做成通用的；履带车都用它）：x 履带中线，s 朝外的方向（-1、1），run = [(z, 轴高, 半径, 是不是主动轮或诱导轮)…]，w 履带宽
+        （规格单：不小于 0.85，且不小于车体宽的两成），pitch 履带板的节距。轮子外缘绷出一圈路线，等距放履带板；负重轮是凹进去的盘，带一圈胶。top：履带上沿不许高过它（米），高了报错，免得穿进车体。
+        导出 glb 时（flat）省掉胶块、轮子边数减半。返回履带的最高点。"""
+        pts = [Vector((z + math.cos(a) * (r + .06), y + math.sin(a) * (r + .06))) for z, y, r, *_ in run for a in (i / 40 * math.tau for i in range(40))]
+        pts.sort(key=lambda p: (p.x, p.y))                       # 凸包：绷直的一圈
+        def chain(ps):
+            h = []
+            for p in ps:
+                while len(h) > 1 and (h[-1] - h[-2]).cross(p - h[-2]) <= 1e-9:
+                    h.pop()
+                h.append(p)
+            return h[:-1]
+        loop = chain(pts) + chain(pts[::-1])
+        high = max(p.y for p in loop) + .09
+        if top is not None and high > top + 1e-6:
+            raise ValueError(f'履带上沿 {high:.2f} 高过 {top}，会穿进车体')
+        table, t = [], 0
+        for a, b in zip(loop, loop[1:] + loop[:1]):
+            table.append((a, b, (b - a).length, t))
+            t += (b - a).length
+        at = lambda d: next((a.lerp(b, (d - t0) / l) for a, b, l, t0 in table if t0 <= d <= t0 + l + 1e-6), loop[0])
+        n, ms = round(t / pitch), []
+        for i in range(n):
+            d = i / n * t
+            c, e = at(d), at((d + .06) % t) - at((d - .06) % t)
+            ms.append(Matrix.Translation((x, c.y, c.x)) @ Matrix.Rotation(-math.atan2(e.y, e.x), 4, 'X'))
+        hw, g = w / 2, pitch * .44
+        shoe = self.prism([(-hw, -.03, -g), (-hw, -.03, g), (-hw, .03, g - .01), (-hw, .03, -g + .01)], (w, 0, 0), 'gun', .008 if not self.flat else 0, 'shoe')
+        self.copies(shoe, ms, 'track')
+        if not self.flat:
+            pads = self.prism([(-hw * .88, -.06, -.045), (-hw * .88, -.06, .045), (-hw * .88, -.02, .065), (-hw * .88, -.02, -.065)], (w * .88, 0, 0), 'rubber', 0, 'pad')
+            self.copies(pads, ms, 'pads')
+        seg = 36 if not self.flat else 18
+        for z, y, r, *big in run:
+            big = bool(big and big[0])
+            self.lathe((x - s * w * .36, y, z), (s, 0, 0), [(r, 0), (r, w * .74), (r * .86, w * .76), (r * .8, w * .66), (r * .42, w * .62), (r * .38, w * .78), (r * .22, w * .82), (0, w * .82)], 'gun' if big else wheel, seg, name='wheel')
+            if not big:
+                self.lathe((x - s * w * .37, y, z), (s, 0, 0), [(r + .02, 0), (r + .02, w * .72)], 'rubber', seg, name='tyre')
+        return high
+
+    def clay(self, hex_='#b4b1a9'):
+        """白模（C-202；规格单第 9 节第 10 条「做细节前先交白模」）：build 完以后调，所有零件换成同一种浅灰哑光漆，白漆薄片和使用痕迹不渲染。只用来看大形和轻重，不出正式图。"""
+        m = bpy.data.materials.new('clay')
+        if not m.node_tree:
+            m.use_nodes = True
+        b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        b.inputs['Base Color'].default_value, b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = linear(hex_), .9, 0
+        for o in self.objs:
+            names = [q.name.split('.')[0] for q in o.data.materials if q]
+            if any(q in MAT and MAT[q][3] == 'decal' for q in names) or any('.fade' in q.name for q in o.data.materials if q):
+                o.hide_render = True
+                continue
+            o.data.materials.clear()
+            o.data.materials.append(m)
+
     # ---------- 收尾 ----------
     def copies(self, src, mats, name='copies'):
         """把一个零件的网格按一组矩阵（整车的游戏坐标，零件要做在原点）复制成一个物体，原件删掉。"""
@@ -592,7 +793,7 @@ def make_material(name, hex_, flat, fine=FINE):
         edge = remap(dt.outputs['Value'], .985, .86)
         lite = tuple(min(1, c * 1.9 + .025) for c in col[:3]) + (1.0,)
         base = mix(mul(edge, .6), base, lite)                                              # 棱边磨亮一档：很窄的一道线，均匀的。不撒随机掉漆点（坑 15）
-    if kind == 'decal' and name not in ('mark',):
+    if kind == 'decal' and name not in ('mark', 'line'):
         ao = remap(noise(7, 6), .68, .72, 0, .75)                                         # 墙上的漆只掉几小点；车上的白漆不掉
         tr = N('ShaderNodeBsdfTransparent')
         ms = N('ShaderNodeMixShader')
@@ -610,7 +811,7 @@ def make_material(name, hex_, flat, fine=FINE):
         L(ge2.outputs['Position'], sp.inputs[0])
         lo, hi = fine['dust']
         d = remap(math_('ADD', sp.outputs['Z'], remap(noise(2.6, 4), .25, .75, -.09, .09)), hi, lo)
-        d = mul(mul(d, remap(noise(11, 3), .2, .8, .72, 1.0)), fine['dust_k'])
+        d = mul(mul(d, remap(noise(11, 3), .2, .8, .72, 1.0)), fine['dust_k'] * DUST_PART.get(name, 1))
         base = mix(d, base, linear(DUST))
         rgh = mix(d, rgh if rgh is not None else (rough,) * 3 + (1.0,), (.95, .95, .95, 1.0))
         if metal:
