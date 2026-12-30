@@ -1,5 +1,122 @@
 [
   {
+    "id": "family-c284",
+    "title": "三个联邦的全家福：选一种排法",
+    "what": "低清小样，先定怎么摆。甲：低机位一字排开，坦克当主角。乙：车队从闸口拐出来，小队站在灯圈里，直升机从墙顶掠过。欧洲摆了两种，亚洲和美洲各出了一张乙。",
+    "pics": [
+      {
+        "f": "docs/play/draft/family/c284_v1_eu_a_1600.jpg",
+        "cap": "甲 列阵"
+      },
+      {
+        "f": "docs/play/draft/family/c284_v1_eu_b_1600.jpg",
+        "cap": "乙 出击"
+      },
+      {
+        "f": "docs/play/draft/family/c284_v1_three_b.jpg",
+        "cap": "乙：三家放在一起"
+      },
+      {
+        "f": "docs/play/draft/family/c284_v1_phone_b.jpg",
+        "cap": "乙：手机上裁出来的样子"
+      }
+    ],
+    "choices": [
+      "甲 列阵",
+      "乙 出击（推荐）"
+    ],
+    "state": "推荐乙：有前后层次，像出发的一刻；左边和下边留得出放文字的地方。精细渲染时会给闸口刷上编号，把直升机降一点，不让旋翼碰到画面上沿。",
+    "note": "美洲坦克的炮塔和亚洲两辆的细节做完后，再渲正式版。",
+    "pend": "133",
+    "model": false
+  },
+  {
+    "id": "alarm-c272",
+    "title": "游戏里的作战室警报",
+    "what": "你选的最透的那档，做进游戏了。第一波、最后一波、首领现身、中枢告急、失守会出全屏大警报，约 1.5 秒后收成顶上一条；其他事只出一条。教学关没有大警报。",
+    "pics": [
+      {
+        "f": "docs/play/draft/alarm/c272_wave.mp4",
+        "cap": "录像：来袭，再收成一条"
+      },
+      {
+        "f": "docs/play/draft/alarm/c272_gate.mp4",
+        "cap": "录像：告急到失守"
+      },
+      {
+        "f": "docs/play/draft/alarm/c272_wave-night.jpg",
+        "cap": "来袭，夜"
+      },
+      {
+        "f": "docs/play/draft/alarm/c272_wave-day.jpg",
+        "cap": "来袭，昼"
+      },
+      {
+        "f": "docs/play/draft/alarm/c272_boss.jpg",
+        "cap": "首领现身"
+      },
+      {
+        "f": "docs/play/draft/alarm/c272_lost.jpg",
+        "cap": "失守"
+      },
+      {
+        "f": "docs/play/draft/alarm/c272_pad.jpg",
+        "cap": "iPad"
+      },
+      {
+        "f": "docs/play/draft/alarm/c272_phone.jpg",
+        "cap": "手机"
+      }
+    ],
+    "state": "推荐同意。小队和街一直看得见；但小队正好在闸口时，红板会盖住路障外的尸潮约 1.5 秒。嫌挡就点「方向对再改一版」，我把红板再压扁、往上提。",
+    "note": "声音我听不见，等更新测试版后你听一下吵不吵。",
+    "pend": "132",
+    "model": false
+  },
+  {
+    "id": "page-c283",
+    "title": "主页军械页：欧洲三辆、美洲四件",
+    "what": "你同意过的精细模型都接进军械页了：欧洲坦克、火箭车、吉普，美洲步兵车、火箭车、吉普、直升机。介绍文字也按新模型改了。欧洲坦克的引线现在写「外挂装甲」，图是改字之前拍的。",
+    "pics": [
+      {
+        "f": "docs/play/draft/portal-fine/c283_tank_eu_1920.jpg",
+        "cap": "欧洲坦克"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c283_rain_eu_1920.jpg",
+        "cap": "欧洲火箭车"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c283_mule_eu_1920.jpg",
+        "cap": "欧洲吉普"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c283_herd_us_1920.jpg",
+        "cap": "美洲步兵车"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c283_rain_us_1920.jpg",
+        "cap": "美洲火箭车"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c283_mule_us_1920.jpg",
+        "cap": "美洲吉普"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c283_owl_us_1920.jpg",
+        "cap": "美洲直升机"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c283_all_pad.jpg",
+        "cap": "iPad 尺寸，七件拼图"
+      }
+    ],
+    "state": "推荐同意。选到哪件才下载哪件，主页打开速度不变；真 iPad 上还没量过。",
+    "note": "底部按钮上的小剪影还是旧外形，等游戏里的模型都换完一起更新。",
+    "pend": "131",
+    "model": false
+  },
+  {
     "id": "us-turret6",
     "title": "美洲坦克的炮塔：三个小样，选一个",
     "what": "照你说的：留原版的风格，平顶、直边、厚盾、一排装甲箱；大小在原版和上一版中间，侧面立高约是原版的两倍。只是没上细节的白模，选定后再精做。",
@@ -25,7 +142,8 @@
     "state": "推荐甲，它就是原版收小加高，最不会跑偏。原版炮塔占车身 84%，三个小样都是 57% 左右，上一版是 42%。",
     "note": "",
     "pend": "129",
-    "model": true
+    "model": true,
+    "reply": "收到：用丙的前低后高，但整个炮塔再压薄，两块前装甲削薄、和炮塔连成一体，不要像两个肿块。改好再放上来给你看。"
   },
   {
     "id": "cn-detail-282",
@@ -60,7 +178,8 @@
     "state": "推荐同意。火箭车变化明显；坦克是在你喜欢的那辆上轻轻加了一层，远看差别不大。",
     "note": "同意后等步兵车和吉普交了，四辆一起换进军械页。",
     "pend": "130",
-    "model": true
+    "model": true,
+    "reply": "收到，同意。等亚洲步兵车和吉普的细节交了，四辆一起换进军械页。"
   },
   {
     "id": "eu-game-279",
@@ -84,7 +203,7 @@
     "note": "",
     "pend": "126",
     "model": false,
-    "reply": "收到，照展示页调。已经换好：游戏里的漆从偏蓝变成和展示页一样的冷灰，车和士兵一起换。",
+    "reply": "收到，同意。游戏里的欧洲就用这个冷灰，火箭车和吉普正在换造型。",
     "since": "2026-12-30T11:25:50.000Z"
   },
   {
