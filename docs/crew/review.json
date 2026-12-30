@@ -1,5 +1,32 @@
 [
   {
+    "id": "runner-fine",
+    "title": "奔袭者 · 主页精细版",
+    "what": "照你选的甲「扑」精做：头压低夹在两肩之间，一只爪探到最前，一只举在头边；手指一节一节分得清，头发往后飘，嘴张开。\n第一版太暗，看不清脸和手，我退回去重打了光。",
+    "pics": [
+      {
+        "f": "docs/play/draft/horde/c254_runner_front_v3-night-bg-1920.webp",
+        "cap": "迎面"
+      },
+      {
+        "f": "docs/play/draft/horde/c254_runner_3q_v3-night-bg-1920.webp",
+        "cap": "侧前方"
+      },
+      {
+        "f": "docs/play/draft/horde/c254_runner_crowd_v3-night-bg-1920.webp",
+        "cap": "和三只普通丧尸在一起"
+      },
+      {
+        "f": "docs/play/draft/horde/c254_gray_c248a-vs-c254_3views_v2.jpg",
+        "cap": "左：你选的白模；右：精做后，没上色"
+      }
+    ],
+    "state": "精细版，还没接进主页，游戏里也没换",
+    "note": "推荐同意，主页用迎面那张：最凶，也最清楚。弱点是侧前方那张腿被压短了，扑的劲头不如迎面。你同意后，我照它做游戏里的简化版。",
+    "pend": "113",
+    "model": true
+  },
+  {
     "id": "works-line1",
     "title": "武器装配产线，第一张图",
     "what": "全部用 Blender 搭的亚洲坦克总装线，零件都是从你喜欢的那辆坦克上拆下来的。\n五个工位：空车体 → 装轮子和动力 → 大机械臂吊炮塔 → 挂装甲 → 喷编号、亮灯下线。后面是零件传送带，墙上是吊轨。\n进度和页面对得上：造到几成，线上就停在第几个工位。",

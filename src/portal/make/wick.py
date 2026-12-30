@@ -151,7 +151,7 @@ class Limb:
         return [p + X * x * m + F * z * m for x, z in oval(w, f, b, n, e) for m in (q(),)]
 
     def skin(self, k, rows, folds, mat, name, seed=0, n=28, step=.0085, e=2.3):
-        """一层布：rows [(u, 半宽, 前, 后)…] 是没有褶的外形，folds(u, s, a, N, 弯) 给出每一点鼓出多少米。s 沿骨头多少米；a 绕一圈的角度，sin 大于 0 是肘、膝鼓出的那一面；N 一个慢变的噪点；弯 0 直 1 直角。"""
+        """一层布：rows [(u, 半宽, 前, 后)…] 是没有褶的外形，folds(u, s, a, N, 弯) 给出每一点鼓出多少米。s 沿骨头多少米；a 绕一圈的角度，sin 大于 0 是肘、膝鼓出的那一面；N 一个慢变的噪点；弯从 0（伸直）到 1（折成直角）。"""
         u0, u1 = rows[0][0], rows[-1][0]
         far = lambda u: u * self.l1 if u <= 1 else self.l1 + (u - 1) * self.l2
         m = max(6, round((far(u1) - far(u0)) / step))
