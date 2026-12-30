@@ -297,6 +297,7 @@ export function livery(k, no, col, L, lite) {
  * o：bore 炮管外半径（缩放后），white 白漆颜色，track [内沿, 外沿]（缩放后），limit 改上下限，例如吉普 { flat: 0.7, stout: 0.5 }。
  * 颜色三档（ART-811、812）：俯视看到的履带、甲板顶、炮塔顶要由暗到亮，每档至少差 L.step 级；wheel 写负重轮的颜色，就查它比侧裙立面暗一档。级 = 模型底色的 0 到 255，没算光。
  * 炮塔（规格单 9.9）：limit.head [最小, 最大] 炮塔宽 ÷ 车体宽，limit.reach [最小, 最大] 炮口伸出车体前沿几米；limit.pod：炮塔侧面离中线这么远以外的挂件（牧犬的导弹箱）不算进炮塔宽。车体前沿 = 首上甲板外侧两角，不算船艏；不写就只量不查。
+ * o.apart：这几根骨头上的东西和天线不算主体（吉普只量到车顶，写 ['turret']）；省略 = 都算。
  * 主体 = 炮、旋翼以外的部件里，最长边不小于 0.8 米的块（天线、灯、箱子这类小件不算）；小件 = 车轮、负重轮、履带板、漆和灯以外最长边 0.12 到 0.8 米的块。俯视用 4 厘米的格子从正上方看一遍。
  */
 export function heavy(k, o = {}) {
@@ -305,7 +306,7 @@ export function heavy(k, o = {}) {
   for (let t = 0; t < n; t++) { const b = name[A.i[t * 12]], q = { t, b, gun: /^(gun|barrel)/.test(b), roll: /^(link|wheel|rotor)/.test(b), paint: isWhite(t * 3), glow: A.s[t * 12 + 3] > 0 }; T.push(q); up.set(t, t); if (!q.paint && !q.glow) for (let j = 0; j < 3; j++) { const h = b + key(t * 3 + j); if (own.has(h)) up.set(find(t), find(own.get(h))); else own.set(h, t); } }
   const G = new Map(); for (const q of T) { const r = find(q.t); let g = G.get(r); if (!g) G.set(r, g = { q, lo: [9e9, 9e9, 9e9], hi: [-9e9, -9e9, -9e9] }); for (let v = q.t * 9; v < q.t * 9 + 9; v++) { const j = v % 3; g.lo[j] = Math.min(g.lo[j], P[v]); g.hi[j] = Math.max(g.hi[j], P[v]); } }
   const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; let small = 0, wide = 0;
-  for (const g of G.values()) { if (g.q.gun || g.q.paint || g.q.glow || g.q.roll) continue; const L = Math.max(...g.hi.map((v, j) => v - g.lo[j])); if (L < 0.8) { if (L > 0.12 && g.q.b !== 'root') small++; continue; } for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], g.lo[j]); hi[j] = Math.max(hi[j], g.hi[j]); } if (!/turret|launcher|box/.test(g.q.b)) wide = Math.max(wide, g.hi[0], -g.lo[0]); }
+  for (const g of G.values()) { if (g.q.gun || g.q.paint || g.q.glow || g.q.roll) continue; const L = Math.max(...g.hi.map((v, j) => v - g.lo[j])); if (L < 0.8) { if (L > 0.12 && g.q.b !== 'root') small++; continue; } if (o.apart && (o.apart.includes(g.q.b) || Math.max(g.hi[0] - g.lo[0], g.hi[2] - g.lo[2]) < 0.12)) continue; for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], g.lo[j]); hi[j] = Math.max(hi[j], g.hi[j]); } if (!/turret|launcher|box/.test(g.q.b)) wide = Math.max(wide, g.hi[0], -g.lo[0]); }
   const S = 0.04, w = Math.ceil((hi[0] - lo[0] + 1) / S), d = Math.ceil((hi[2] - lo[2] + 1) / S), Y = new Float32Array(w * d).fill(-1), W = new Uint8Array(w * d), B = new Int32Array(w * d).fill(-1), X0 = lo[0] - 0.5, Z0 = lo[2] - 0.5;
   for (const q of T) { if (q.gun) continue; const v = q.t * 9, [ax, ay, az, bx, by, bz, cx, cy, cz] = P.slice(v, v + 9), D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(D) < 1e-7) continue;
     for (let i = Math.max(0, Math.floor((Math.min(ax, bx, cx) - X0) / S)); i <= Math.min(w - 1, (Math.max(ax, bx, cx) - X0) / S); i++) for (let j = Math.max(0, Math.floor((Math.min(az, bz, cz) - Z0) / S)); j <= Math.min(d - 1, (Math.max(az, bz, cz) - Z0) / S); j++) {

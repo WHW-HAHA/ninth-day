@@ -7,6 +7,7 @@
 //   --show file           plays nothing, prints the table of such a file
 //   --max 0.001           exit code 1 when any line of the table has more than this share of its samples deeper than 0.5 m
 //   --who anvil,herd      only these lines count for --max: kinds, or ours, cars, foes
+//   --sys cn              every car is measured with the outline of this arsenal (cn, us, ru). Left out, each player has his own one, by seat: some models are then never measured at all (C-225). The match itself is the same
 //   --sizes               plays nothing: measures the baked models again and compares them with BOX below (exit code 1 when one is off by more than 5 cm). After a model has changed
 //   --minutes 4.5         starts no further match after that long; exit code 3 when some are missing: the same command with --seeds for the rest
 //
@@ -40,7 +41,7 @@ const BOX = {
   'unit.rain.cn': [[-1.85, 1.85, -3.68, 5.05, 0]],
   'unit.rain.us': [[-1.93, 1.93, -3.83, 4.93, 0]],
   'unit.rain.ru': [[-1.94, 1.94, -3.83, 5.67, 0]],
-  'unit.mule.cn': [[-1.35, 1.35, -2.88, 2.95, 0]],
+  'unit.mule.cn': [[-1.5, 1.5, -2.87, 2.96, 0]],
   'unit.mule.us': [[-1.35, 1.35, -2.88, 2.95, 0]],
   'unit.mule.ru': [[-1.35, 1.35, -2.88, 2.95, 0]],
   'unit.owl.cn': [[-1.18, 1.16, -8.32, 6, -1.33], [-3.14, 3.14, -1.5, 1.96, -1.22]],
@@ -122,14 +123,14 @@ function play(city, seed, waves) {
   while (s.phase !== 'dawn' && s.phase !== 'lost' && s.tick < 14000 && !(waves && (s.wave > waves || (s.wave === waves && s.phase === 'lull')))) {
     sim.step(); for (const e of sim.drainEvents()) if (e.t === 'kind') { born[e.slot] = s.tick; last.delete('p' + e.slot); }
     if (s.tick % EVERY === 0) {
-      for (const p of s.players) { if (p.down) { last.delete('p' + p.slot); continue; } const id = 'p' + p.slot, landed = s.tick - born[p.slot] <= LAND; if (p.kind !== 'wick') { look(p.kind, id, p.x, p.z, p.ry, p.y, boxes(p.kind, p.arsenal), true, landed); continue; } const o = last.get(id); look('wick', id, p.x, p.z, o && hypot(p.x - o.x, p.z - o.z) > 0.4 ? p.ry : p.aim, 0, men, true, landed); }       // on the march the squad faces the way it goes, else the way it aims (unit-anim.js)
+      for (const p of s.players) { if (p.down) { last.delete('p' + p.slot); continue; } const id = 'p' + p.slot, landed = s.tick - born[p.slot] <= LAND; if (p.kind !== 'wick') { look(p.kind, id, p.x, p.z, p.ry, p.y, boxes(p.kind, opt.sys ?? p.arsenal), true, landed); continue; } const o = last.get(id); look('wick', id, p.x, p.z, o && hypot(p.x - o.x, p.z - o.z) > 0.4 ? p.ry : p.aim, 0, men, true, landed); }       // on the march the squad faces the way it goes, else the way it aims (unit-anim.js)
       for (const f of s.foes) { const id = modelOf[f.type]?.(L.id); if (id && f.hp > 0) look(id.slice(4), 'f' + f.id, f.x, f.z, f.ry, 0, BOX[id], false, false); }
     }
     if (s.tick % SWARM === 0) crowd();
   }
   for (const r of Object.values(rows)) for (const o of r.worst) for (const k of ['deep', 't', 'x', 'z', 'ry']) o[k] = round(o[k] * 100) / 100;
   for (const q of Object.values(stuck)) { q.secs = round(q.secs); q.all = round(q.all); } for (const k in swarm) swarm[k] = round(swarm[k] * 10) / 10;
-  return { rules: RULES, waves, end: s.phase, wave: s.wave, secs: round(s.time), took: round((performance.now() - t0) / 100) / 10, rows, swarm, stuck };
+  return { rules: RULES, ...(opt.sys && { sys: opt.sys }), waves, end: s.phase, wave: s.wave, secs: round(s.time), took: round((performance.now() - t0) / 100) / 10, rows, swarm, stuck };
 }
 /** One word for the rules a match was played with: files of matches under different ones are told apart. */
 const RULES = (() => { const h = createHash('md5'); for (const d of ['src/sim/', 'src/shared/', 'src/shared/city/', 'src/ruin/']) for (const f of readdirSync(at(d)).filter(f => f.endsWith('.js')).sort()) h.update(readFileSync(at(d + f))); return h.digest('hex').slice(0, 8); })();
@@ -148,12 +149,13 @@ function report(maps, limit, who) {
   console.log('\n尸群（每 5 秒一次，按身体数）和狗'); for (const id of MAP_IDS.filter(id => maps[id])) { const q = Object.values(maps[id]).reduce((a, m) => { for (const k in m.swarm) a[k] = (a[k] ?? 0) + m.swarm[k]; return a; }, {}); console.log(`  ${id}: 站在实心格子里 ${pct(q.solid, q.bodies)}；街道格子被楼占去一角、平摊开会落在楼里的 ${pct(q.edge, q.bodies)}；狗的中心在楼里 ${q.dogs ? pct(q.dogsIn, q.dogs) : '（没有狗）'}`); }
   console.log('\n电脑车辆想走却 5 秒没动（1 米以内）'); for (const id of MAP_IDS.filter(id => maps[id])) { const l = Object.values(maps[id]), t = CARS.map(k => l.reduce((a, m) => { const q = m.stuck[k]; if (q) { a.n += q.n; a.secs += q.secs; a.all += q.all; } return a; }, { k, n: 0, secs: 0, all: 0 })).filter(a => a.all), n = t.reduce((a, o) => a + o.n, 0); console.log(`  ${id}: 每局 ${(n / l.length).toFixed(1)} 次；${t.map(a => `${NAME[a.k]} ${a.n} 次、共 ${a.secs} 秒，占它在场时间 ${pct(a.secs, a.all)}`).join('；')}`); }
   console.log(''); for (const id of MAP_IDS.filter(id => maps[id])) { const e = Object.entries(maps[id]); console.log(`${id}: ${e.length} 局，种子 ${e.map(([s, m]) => `${s}(${m.end === 'dawn' ? '赢' : m.end === 'lost' ? '输' : '到'}·第${m.wave}波)`).join(' ')}`); }
-  const rules = new Set(Object.values(maps).flatMap(m => Object.values(m).map(o => o.rules))); if (rules.size > 1) console.log(`注意：这些局不是用同一版规则打的（${[...rules].join('、')}）`); if (limit !== null) console.log(bad.length ? `没过 --max ${limit}：${bad.join('；')}` : `过了 --max ${limit}`); return bad.length;
+  const rules = new Set(Object.values(maps).flatMap(m => Object.values(m).map(o => o.rules))); if (rules.size > 1) console.log(`注意：这些局不是用同一版规则打的（${[...rules].join('、')}）`); const sys = new Set(Object.values(maps).flatMap(m => Object.values(m).map(o => o.sys ?? '各人自己的'))); if (sys.size > 1 || !sys.has('各人自己的')) console.log(`${sys.size > 1 ? '注意：这些局的车不是用同一套型号的外廓量的' : '所有车都按这一型的外廓量'}（${[...sys].join('、')}）`); if (limit !== null) console.log(bad.length ? `没过 --max ${limit}：${bad.join('；')}` : `过了 --max ${limit}`); return bad.length;
 }
 
 /* ---------------- command line ---------------- */
 const wrong = why => { console.error(`clip-check: ${why}\n\n${readFileSync(new URL(import.meta.url), 'utf8').split('\nimport ')[0].replace(/^\/\/ ?/gm, '')}`); process.exit(2); }, opt = {}, argv = process.argv.slice(2);
-for (let i = 0; i < argv.length; i++) { const k = argv[i].replace(/^--/, ''); if (k === 'help') wrong('help'); if (k === 'sizes') { opt.sizes = true; continue; } if (!argv[i].startsWith('--') || !['city', 'seeds', 'waves', 'json', 'show', 'max', 'who', 'minutes'].includes(k) || argv[i + 1] === undefined) wrong(`what is ${argv[i]}`); opt[k] = argv[++i]; }
+for (let i = 0; i < argv.length; i++) { const k = argv[i].replace(/^--/, ''); if (k === 'help') wrong('help'); if (k === 'sizes') { opt.sizes = true; continue; } if (!argv[i].startsWith('--') || !['city', 'seeds', 'waves', 'json', 'show', 'max', 'who', 'minutes', 'sys'].includes(k) || argv[i + 1] === undefined) wrong(`what is ${argv[i]}`); opt[k] = argv[++i]; }
+if (opt.sys && !['cn', 'us', 'ru'].includes(opt.sys)) wrong(`--sys ${opt.sys}`);
 const number = (k, d) => { if (opt[k] === undefined) return d; const v = Number(opt[k]); if (!(v >= 0)) wrong(`--${k} needs a number`); return v; }, limit = number('max', null), waves = number('waves', 0), minutes = number('minutes', 4.5), who = opt.who?.split(',').flatMap(k => GROUP[k] ?? (NAME[k] ? [k] : wrong(`--who ${k}`))) ?? null;
 if (opt.sizes) await sizes(); if (opt.show) process.exit(report(JSON.parse(readFileSync(opt.show, 'utf8')).maps, limit, who) ? 1 : 0);
 const cities = (opt.city ?? MAP_IDS.join(',')).split(',').map(c => mapId(c) ?? wrong(`no such map: ${c}`)), m = /^(\d+)(?:-(\d+))?$/.exec(opt.seeds ?? '6') ?? wrong('--seeds 6 or --seeds 3-8'), from = m[2] ? +m[1] : 1, to = +(m[2] ?? m[1]), begun = performance.now(), mine = {}; let missing = 0;
