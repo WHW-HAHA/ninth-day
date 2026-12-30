@@ -51,6 +51,7 @@ OWN = {
 }
 OWN['anvil_us_v8'] = {'look': .1}                              # 美洲坦克（C-300）
 OWN['wick_types'] = {**OWN['wick'], 'look': .02, 'grid': .001, 'cells': {'case': .13, 'case.lid': .13}, 'less': {**OWN['wick']['less'], 'sole': .5, 'sole.heel': .5, 'round': .35, 'boot': .4}, 'calm': {'trouser', 'sleeve', 'jacket', 'skirt', 'collar', 'gaiter'}}      # 欧洲、美洲小队（C-300）：同一套造型换布料和护甲的颜色，减面照亚洲型，只有鞋和弹链再少一点；发射筒背面和裤子的漏面、箱扣周围的暗斑、布上的硬三角在这里补，亚洲型的设置不动
+OWN['runner_v3'] = {'reach': .7, 'look': .02, 'cells': {'runner': .16}, 'flesh': True, 'two': True}      # 奔袭者（C-304）。flesh：身子是一整张网格，颜色在它自己的材质里，不用零件库；two：头发、布条、撕开的衣服是不闭合的薄片，两面都要画（看不见的那一面照样会被扔掉）
 name, ident = sys.argv[sys.argv.index('--') + 1:][:2]
 if name == 'wick_types':                                         # 穿哪一家的颜色看编号：wick.ru 欧洲，wick.us 美洲
     os.environ['WICK_COAT'] = {'ru': 'eu', 'us': 'us'}[ident.split('.')[1]]
@@ -115,11 +116,43 @@ class Lean(K.Kit):
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+if own.get('flesh'):                                              # 尸潮的模型文件在 horde/，和灯光台一样靠一个 .json 参数知道自己是被引入的；不带选项，就是没有那几盏只照身子的灯
+    import tempfile
+    sys.path.insert(0, os.path.join(HERE, 'horde'))
+    with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as f:
+        f.write('{}')
+    sys.argv = ['x', '--', f.name]
 mod = __import__(name)
 meta = getattr(mod, 'META', {})
 kit = Lean(bridge, flat=True, seg=1, fine=meta.get('fine'))
 mod.build(kit)
 kit.fine = {**kit.fine, **own.get('fine', {})}
+tall = None
+if own.get('flesh'):
+    os.remove(f.name)
+    for q, c in mod.h.COL.items():                               # 颜色从模型文件来（线性值），没有高光、浮土、磨亮
+        K.MAT['z.' + q] = ('#' + ''.join(f'{round(255 * (12.92 * v if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055)):02x}' for v in c), 1., 0., 'plain', 'horde.py 的 COL')
+    for o in list(kit.objs):                                     # 一种材质拆成一件，下面的步骤就和车一样
+        kit.objs.remove(o)
+        for i, m in enumerate(o.data.materials):
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.delete(bm, geom=[t for t in bm.faces if t.material_index != i], context='FACES')
+            for t in bm.faces:
+                t.material_index, t.smooth = 0, False
+            me = bpy.data.meshes.new(o.name)
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(m)
+            kit.mats['z.' + m.name] = m
+            q = bpy.data.objects.new(o.name, me)
+            q.parent, q.location, q.rotation_euler = o.parent, o.location, o.rotation_euler
+            kit.col.objects.link(q)
+            kit.objs.append(q)
+    limb = {s: dict(th=(0, 0), sk=(0, 0), flex=0.) for s in (-1, 1)}       # 身高：同一副骨头站直了从脚底量到头顶。扑着的时候只到这个数的八成多，不能当身高
+    mod.build3('tall', {**mod.FIG3, 'lean': 0., 'hunch': 0., 'yaw': 0., 'air': 0., 'head': (0., 0., 0.), 'neck': (0., 1.), 'legs': limb})
+    tall = mod.MEAS['tall']['head_top_z']
+    print('[export] 站直', tall, '米；扑着', mod.MEAS['runner'])
 for q in kit.mats:                                               # 模型自己做的灯（wick.py 的 w.amber）：按同名的通用灯记
     if q not in K.MAT:
         K.MAT[q], K.GLOW[q] = K.MAT[q.split('.')[-1]], K.GLOW[q.split('.')[-1]]
@@ -157,6 +190,10 @@ for o in kit.objs:
     n = cn.reshape(-1, 3)[li] @ np.linalg.inv(M[:3, :3]) @ swap.T
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
     p, n = p.reshape(-1, 3, 3), n.reshape(-1, 3, 3)
+    if own.get('two'):
+        p, n = np.concatenate([p, p[:, [0, 2, 1]]]), np.concatenate([n, -n[:, [0, 2, 1]]])
+        nt *= 2
+        mi = np.concatenate([mi, mi])
     if 'stain' in o:
         mat, rag, soft = json.loads(o['stain'])
         uv = np.empty(len(me.loops) * 2, np.float32)
@@ -341,6 +378,8 @@ mats = [{'name': k, 'c': [round(v, 5) for v in K.linear(hexes[k])[:3]], 'r': K.M
 head = {'grid': GRID, 'verts': len(V), 'tris': len(idx) // 3, 'mats': mats, 'dust': {'c': [round(v, 5) for v in K.linear(K.DUST)[:3]], 'at': list(kit.fine['dust'])}, 'mid': [round(x, 4), round(z, 4)], 'hull': hull, 'foot': foot, 'glow': glow, 'heads': heads,
         'parts': {k: [round(v * scale, 4) for v in piv] for k, (_, piv) in kit.parts.items()},
         'marks': [{**q, 'c': [round(v, 5) for v in K.linear(hexes[q['mat']])[:3]], 'r': K.MAT[q['mat']][1], 'm': K.MAT[q['mat']][2]} for q in marks]}
+if tall:
+    head['tall'] = tall
 hb = json.dumps(head, separators=(',', ':')).encode()
 hb += b' ' * (-len(hb) % 4)
 z_ = zlib.compressobj(9, zlib.DEFLATED, -15, 9)

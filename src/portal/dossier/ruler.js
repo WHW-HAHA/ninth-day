@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { C } from '../../art/tokens.js';
 
-const MAN = 1.8, WORDS = { zh: { hull: '车体长', gun: '含炮管', long: '长', body: '机身长', wide: '宽', high: '高', tall: '身高', rotor: '旋翼直径', man: '人', m: '米', on: '标尺', aria: '标尺，单位米' }, en: { hull: 'Hull', gun: 'With gun', long: 'Length', body: 'Fuselage', wide: 'Width', high: 'Height', tall: 'Height', rotor: 'Rotor', man: 'Man', m: 'm', on: 'Ruler', aria: 'Ruler, in metres' } };
+const MAN = 1.8, WORDS = { zh: { hull: '车体长', gun: '含炮管', long: '长', body: '机身长', wide: '宽', high: '高', tall: '身高', stood: '站直身高', rotor: '旋翼直径', man: '人', m: '米', on: '标尺', aria: '标尺，单位米' }, en: { hull: 'Hull', gun: 'With gun', long: 'Length', body: 'Fuselage', wide: 'Width', high: 'Height', tall: 'Height', stood: 'Standing', rotor: 'Rotor', man: 'Man', m: 'm', on: 'Ruler', aria: 'Ruler, in metres' } };
 export const RULER_CSS = `
 .sizes { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; } .sizes svg { position: absolute; inset: 0; width: 100%; height: 100%; } .sizes path { fill: none; stroke: var(--bone); stroke-width: 1; opacity: .8; } .sizes path.thin { opacity: .34; }
 .sizes div { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: 4px; padding: 0 5px; white-space: nowrap; background: rgb(4 6 8 / .72); color: var(--soft); font: 12px/1.5 var(--sans); } .sizes b { font: 700 18px/1.25 var(--cond); font-variant-numeric: tabular-nums; color: var(--bone); } .sizes .man { color: var(--dim); } .sizes .man b { font-size: 14px; color: var(--soft); }
@@ -37,6 +37,7 @@ export function measure(model, id) {
     if (m >= 0) { const S = u.body.geometry.attributes.aS, k = u.body.matrix, men = Object.keys(u.parts).filter(k => /^m\d/.test(k)).map(at), g = u.body.geometry.attributes.position; for (const o of men) { let n = 0, x = 0, z = 0; for (let i = 0; i < S.count; i++) if (Math.round(S.getX(i)) === m) { v.fromBufferAttribute(g, i).applyMatrix4(k); if (Math.hypot(v.x - o.x, v.z - o.z) < .55) { n++; x += v.x; z += v.z; } } if (n) y = Math.max(y, reach(all.P, 1, (a, b, c) => Math.hypot(a - x / n, c - z / n) < .13)[1]); } }       // the top of the helmet, over the face; not the pack, the rifle or the aerial behind it
     return { x: reach(all.P, 0), z: reach(all.P, 2), y: y || crown(all, .004), man: true };
   }
+  if (u.tall) { const own = corners(u.body).P, k = u.body.scale.x, by = u.body.position; return { x: reach(own, 0).map(n => n * k + by.x), z: reach(own, 2).map(n => n * k + by.z), y: u.tall, man: true, foe: true, stood: true }; }      // one that lunges: how tall it is standing up, which export_fine.py measured on the same bones; the staff and the man stand by it, not by the crowd
   const all = corners(model), P = all.P; if (!u.hull && !/^(anvil|rain|herd|mule)$/.test(kind)) { const Y = reach(P, 1); return { x: reach(P, 0), z: reach(P, 2), y: Y[1] - Math.max(0, Y[0]), man: !/^(boss|dog|charger|siege)$/.test(kind), foe: true }; }
   const z = reach(P, 2), hull = reach(P, 2, x => Math.abs(x) > .4)[1]; return { x: reach(P, 0), z, hull: z[1] - hull > .15 ? hull : null, y: crown(all, .03) };
 }
@@ -61,7 +62,7 @@ export function createRuler(turn, on) {
     const { X, Z, y, hull, rotor, man, foe } = M, s = M.s, out = []; if (!man && !foe) for (const [side, x, n] of [[1, X[1], 1], [2, X[0], -1]]) {
       const run = (key, z0, z1, gap) => out.push({ key, side, m: z1 - Z[0], a: [x, 0, z0], b: [x, 0, z1], n: [n, 0, 0], gap: gap * s }); if (hull) { run('hull', Z[0], hull, .45); run('gun', Z[0], Z[1], 1.05); } else run(rotor ? 'body' : 'long', Z[0], Z[1], .45); }
     if (!man && !foe) for (const [side, z, n] of [[3, hull ?? Z[1], 1], [4, Z[0], -1]]) out.push({ key: 'wide', side, m: X[1] - X[0], a: [X[0], 0, z], b: [X[1], 0, z], n: [0, 0, n], gap: .45 * s });
-    for (const side of [1, 2]) out.push({ key: man ? 'tall' : 'high', side, m: y, a: [M.post[side - 1], 0, M.pz], b: [M.post[side - 1], y, M.pz], up: true });
+    for (const side of [1, 2]) out.push({ key: M.stood ? 'stood' : man ? 'tall' : 'high', side, m: y, a: [M.post[side - 1], 0, M.pz], b: [M.post[side - 1], y, M.pz], up: true });
     if (rotor) out.push({ key: 'rotor', side: 0, m: rotor[3] * 2, disc: rotor }); return out;
   }
   function build() {
@@ -85,7 +86,7 @@ export function createRuler(turn, on) {
     /** off: how far the model was moved to stand in the middle (stage.js, centre). Not measured: a model in the air, there for a moment until the fine one has come, and the game's own squad, whose men are made larger than life so that they can be seen from above. */
     dress(model, id, off, spec) {
       if (spec.fly || /^wick/.test(id) && !model.userData.fine) { M = null; write(); return; } const key = id + !!model.userData.fine; let q = known.get(key); if (!q) known.set(key, q = measure(model, id)); if (!q) { M = null; write(); return; }
-      const X = q.x.map(n => n + off[0]), Z = q.z.map(n => n + off[1]), s = Math.min(3, Math.max(.6, spec.r / 5.2)), crowd = q.man || q.foe, out = q.rotor ? .2 : crowd ? .1 + .1 * s : .35 * s, pz = /^(walker|dog)/.test(id) ? Z[1] - .2 : crowd ? (Z[0] + Z[1]) / 2 - (Z[1] - Z[0]) * .3 : Z[0] - .3, x = [X[1] + out, X[0] - out], more = .42 + .1 * s; M = { ...q, X, Z, s, hull: q.hull && q.hull + off[1], rotor: q.rotor && [q.rotor[0] + off[0], q.rotor[1], q.rotor[2] + off[1], q.rotor[3]], pz, lim: spec.r - .3 - .1 * s, post: x, stand: [x[0] + more, x[1] - more] }; build(); write();
+      const X = q.x.map(n => n + off[0]), Z = q.z.map(n => n + off[1]), s = Math.min(3, Math.max(.6, spec.r / 5.2)), crowd = q.man || q.foe, out = q.rotor ? .2 : crowd ? .1 + .1 * s : .35 * s, pz = q.stood ? Z[0] + .2 : /^(walker|dog)/.test(id) ? Z[1] - .2 : crowd ? (Z[0] + Z[1]) / 2 - (Z[1] - Z[0]) * .3 : Z[0] - .3, x = [X[1] + out, X[0] - out], more = .42 + .1 * s; M = { ...q, X, Z, s, hull: q.hull && q.hull + off[1], rotor: q.rotor && [q.rotor[0] + off[0], q.rotor[1], q.rotor[2] + off[1], q.rotor[3]], pz, lim: spec.r - .3 - .1 * s, post: x, stand: [x[0] + more, x[1] - more] }; build(); write();
     },
     /** Before a frame: which sides are the near ones. */
     aim(yaw, box, ppm) { if (!M) return; slide = push = 0; { const c = Math.cos(yaw), q = Math.sin(yaw), x = M.stand[-q >= 0 ? 0 : 1], far = x * c + M.pz * q, away = box.h / 2 / Math.tan(13 * Math.PI / 180) / ppm, edge = box.half / ppm * (1 - (M.pz * c - x * q) / away) - .5, lim = Math.min(M.lim, edge); if (Math.abs(far) > lim && Math.abs(q) > .15) slide = Math.min(M.pz < 0 ? -M.pz : 0, Math.max(0, (Math.sign(far) * lim - x * c) / q - M.pz)); const rest = far + slide * q; push = Math.sign(rest) * Math.min(0, edge - Math.abs(rest)); } U.uS.value.set(slide, push);       // seen from the side, the man and the staff come a step along the machine, or they would stand among the words

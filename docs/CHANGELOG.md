@@ -85,6 +85,16 @@
 
 ## 记录
 
+### C-304 档案收录里的奔袭者换成精细模型，这一件改用「夜」展示台
+- 时间：2026-12-30　谁做的：Opus agent　状态：待用户看图
+- 加了：`walker.js`（39 KB，打开档案收录才下载），只替换最前面那只奔袭者，其余 33 只行尸仍是游戏模型；标尺写「站直身高 1.90 米」；`portal-check` 的 `close` 段加奔袭者检查
+- 改了：这一件的光从冷光房间换成「夜」；奔袭者带三盏只照自己的冷灯（数值照 C-254 v3）；行尸在夜景里反光减半
+- 文件：`src/portal/make/export_fine.py`、`src/portal/dossier/`（fine、models、stage、ruler、night）、`docs/play/assets/fine/walker.js`、`tools/portal-check.mjs`
+- 怎么确认的：portal-check 除 works 外全部段通过；`wick.cn` 重导逐字节相同；首屏 250.3 KB 没变；每帧 10 次绘制
+- 没确认的：真 iPad、帧时间、Safari、慢网络；不放大时奔袭者偏小，身后站几只待用户定
+- 图：`docs/play/draft/portal-fine/c304_v1_*`
+- 提交：
+
 ### C-303 产线跟着坦克的模型走：线上就是主页那辆，改了模型一条命令更新
 - 时间：2026-12-30 13:50　谁做的：Opus agent　状态：主会话验收，待用户审
 - 改了：产线上的坦克从 v5 换成主页的 anvil_cn_v6，463 个零件都归到工位，新小件跟着各自的大件装。

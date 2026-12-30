@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { NOISE_LITE } from '../../lite.js';
-import { N3 } from './stand-ins.js';
+import { N3 } from './stand-ins.js'; import { toward } from './night.js';
 
-/** The exhibits that have one. To add a car: export it, add its id here. The value goes over what models.js says of the same exhibit (r, h, y, marks), where the fine one differs from the game's. A mark with no part ('') is measured from the middle of the machine on the ground, as it stands there: a part that rests at an angle (the raised box of 连枷) does not turn its marks along. fill: how much stronger the weak blue light from the front is (night.js). was: where the same words belong on the game's own model, which stands there until this one has come, when they are not the places models.js gives. */
+/** The exhibits that have one. To add a car: export it, add its id here. The value goes over what models.js says of the same exhibit (r, h, y, marks), where the fine one differs from the game's. A mark with no part ('') is measured from the middle of the machine on the ground, as it stands there: a part that rests at an angle (the raised box of 连枷) does not turn its marks along. fill: how much stronger the weak blue light from the front is (night.js). at: where it stands among its mates (x, z). lit: lamps that shine on this one alone [colour, strength, degrees to the left of the eye, degrees up], those of its approved picture (runner_v3.py, key and edge): a body this black shows no shape by the light of the street. was: where the same words belong on the game's own model, which stands there until this one has come, when they are not the places models.js gives. */
 export const FINE = {
   'anvil.cn': { marks: [['turret', -0.1, 0.92, -1.2, 1, 0.06, 1], ['turret', 1.2, 0.5, 1.5, -1, 0.2], ['hull', 1.0, 0.45, 4.05, -1, 0.84]] },
   'rain.cn': { marks: [['', 1.1, 4.32, -.55, 1, .02, 1], ['', .5, 2.36, 2.8, -1, .3], ['', 1.33, .75, .45, 1, .78]] },
@@ -25,6 +25,7 @@ export const FINE = {
   'wick.ru': { r: 2.5, h: 3, y: 1.2, yaw: -44, marks: [['', -3.25, .84, 4.85, -1, .72], ['drone', 0, .06, 0, 1, 0, 1], ['', -4.07, 1.76, 3.32, -1, .08, 1]] },
   'wick.us': { r: 2.5, h: 3, y: 1.2, yaw: -44, marks: [['', -3.25, .84, 4.85, -1, .72], ['drone', 0, .06, 0, 1, 0, 1], ['', -4.07, 1.76, 3.32, -1, .08, 1]] },
   'anvil.us': { marks: [['', 1.2, 2.36, -2.6, 1, .06, 1], ['', 2.17, 1.9, -.9, 1, .56], ['hull', .02, .19, 3.52, -1, .84]] },
+  'walker': { at: [.4, 4.2], lit: [['#aec8ed', 6, 35, 25], ['#bcd7ff', 20, 150, 35], ['#bcd7ff', 16, -135, 30]], marks: [['', .4, 1.3, 4.7, -1, .3, 1], ['', 1.7, 1.55, .5, 1, .02, 1]] },      // only the one that runs: the others of the crowd are the game's own (models.js, mates)
 };
 const FORMAT = 1, asked = new Map(), kept = new Map(), vec = a => new THREE.Vector3(...a);
 /** One script tag per model; resolves true when it can be shown. A failure is asked for again the next time, and never stands in the way of anything. */
@@ -43,20 +44,20 @@ function open(id) {
 }
 
 /** The paint: colour, roughness and metal by the number of the material, a lighter line along bevelled edges, dust near the ground, less light where the sky is hidden. The same numbers as the Blender materials (kit.py). */
-function paint(head) {
-  const M = head.mats, u = { uC: { value: M.map(m => vec(m.c)) }, uQ: { value: M.map(m => new THREE.Vector4(m.r, m.m, m.dust, m.glow)) }, uE: { value: M.map(m => m.edge) }, uDust: { value: vec(head.dust.c) }, uAt: { value: new THREE.Vector2(...head.dust.at) }, tN3: { value: N3 } };
+function paint(head, lit = []) {
+  const M = head.mats, u = { uC: { value: M.map(m => vec(m.c)) }, uQ: { value: M.map(m => new THREE.Vector4(m.r, m.m, m.dust, m.glow)) }, uE: { value: M.map(m => m.edge) }, uDust: { value: vec(head.dust.c) }, uAt: { value: new THREE.Vector2(...head.dust.at) }, tN3: { value: N3 }, uLit: { value: lit.map(([c, k]) => new THREE.Color(c).multiplyScalar(k)) }, uTo: { value: lit.map(([, , a, e]) => toward(a, e)) } };
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 }); m.shadowSide = THREE.FrontSide;      // the back faces are not in the file: the front ones cast the shadow
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aS;uniform vec3 uC[${M.length}];uniform vec4 uQ[${M.length}];uniform float uE[${M.length}];varying vec3 vC,vP;varying vec4 vQ;varying float vS;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nint k=int(aS.x+.5);vC=mix(uC[k],min(uC[k]*1.9+.025,1.),aS.y/255.*uE[k]*.6);vQ=uQ[k];vS=aS.z/255.;vP=position*${head.grid.toFixed(6)};`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDust;uniform vec2 uAt;varying vec3 vC,vP;varying vec4 vQ;varying float vS;' + NOISE_LITE)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDust;uniform vec2 uAt;varying vec3 vC,vP;varying vec4 vQ;varying float vS;' + (lit.length ? `uniform vec3 uLit[${lit.length}],uTo[${lit.length}];` : '') + NOISE_LITE)
       .replace('#include <color_fragment>', 'float dust=clamp((uAt.y-vP.y-(fbm(vP*5.)-.5)*.3)/(uAt.y-uAt.x),0.,1.)*mix(.72,1.,vn(vP*11.))*vQ.z;diffuseColor.rgb=mix(vC*(.97+.06*vn(vP*1.7)),uDust,dust);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(vQ.x,.95,dust);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vQ.y*(1.-dust);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vQ.w>10.?vC*4.:vQ.w>0.?vec3(.62,.15,.05):vec3(0.);')
-      .replace('#include <aomap_fragment>', 'float sky=vS*vS;reflectedLight.indirectDiffuse*=sky;reflectedLight.indirectSpecular*=sky;reflectedLight.directDiffuse*=mix(.22,1.,vS);reflectedLight.directSpecular*=vS;');
+      .replace('#include <aomap_fragment>', (lit.length ? `for(int i=0;i<${lit.length};i++)reflectedLight.directDiffuse+=uLit[i]*max(dot(normal,(viewMatrix*vec4(uTo[i],0.)).xyz),0.)*BRDF_Lambert(material.diffuseColor);` : '') + 'float sky=vS*vS;reflectedLight.indirectDiffuse*=sky;reflectedLight.indirectSpecular*=sky;reflectedLight.directDiffuse*=mix(.22,1.,vS);reflectedLight.directSpecular*=vS;');
   };
-  m.customProgramCacheKey = () => 'fine' + M.length + head.grid; return m;
+  m.customProgramCacheKey = () => 'fine' + M.length + head.grid + (lit.length || ''); return m;
 }
 /** Soot and the bare edge of the blade: a few flat pieces just above the plates that fade out, torn at the rim. */
 function stain(q) {
@@ -71,8 +72,8 @@ function stain(q) {
 export function fine(id) {
   const K = kept.get(id), { head, P, N, S, I } = K, G = new THREE.Group(), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P, 4)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aS', new THREE.BufferAttribute(S, 4)); g.setIndex(new THREE.BufferAttribute(I, 1));
-  const body = new THREE.Mesh(g, K.paint ??= paint(head)), extra = head.marks.map((q, i) => { const o = stain(q); (K.stains ??= [])[i] ? o.material = K.stains[i] : K.stains[i] = o.material; return o; });      // the paints are kept: a shader is made once, not every time somebody comes back to this exhibit
+  const body = new THREE.Mesh(g, K.paint ??= paint(head, FINE[id].lit)), extra = head.marks.map((q, i) => { const o = stain(q); (K.stains ??= [])[i] ? o.material = K.stains[i] : K.stains[i] = o.material; return o; });      // the paints are kept: a shader is made once, not every time somebody comes back to this exhibit
   body.scale.setScalar(head.grid); body.frustumCulled = false; body.castShadow = body.receiveShadow = true;
   const parts = Object.fromEntries(Object.entries(head.parts).map(([k, at]) => { const o = new THREE.Object3D(); o.position.set(...at); G.add(o); return [k, o]; }));
-  G.add(body, ...extra); G.userData = { body, extra, parts, mats: head.mats.map(m => m.name), tris: head.tris, mid: head.mid, hull: head.hull, foot: head.foot, heads: head.heads, lamps: head.glow.map(q => ({ ...q, c: head.mats.find(m => m.name === q.mat).c })), drop: () => { for (const o of [body, ...extra]) o.geometry.dispose(); } }; return G;
+  G.add(body, ...extra); G.userData = { body, extra, parts, mats: head.mats.map(m => m.name), tris: head.tris, tall: head.tall, mid: head.mid, hull: head.hull, foot: head.foot, heads: head.heads, lamps: head.glow.map(q => ({ ...q, c: head.mats.find(m => m.name === q.mat).c })), drop: () => { for (const o of [body, ...extra]) o.geometry.dispose(); } }; return G;
 }

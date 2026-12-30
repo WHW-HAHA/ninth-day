@@ -9,7 +9,7 @@ const RAD = Math.PI / 180, WALL = { tilt: 13.5, h: 4.8, far: 16, turn: 24, bars:
 /** Standard view transform, exposure +0.35 stops. */
 export const EXPOSURE = 2 ** .35;
 /** From the middle toward a light: a degrees to the left of the camera, e degrees up. */
-const toward = (a, e) => new THREE.Vector3(-Math.sin(a * RAD) * Math.cos(e * RAD), Math.sin(e * RAD), Math.cos(a * RAD) * Math.cos(e * RAD));
+export const toward = (a, e) => new THREE.Vector3(-Math.sin(a * RAD) * Math.cos(e * RAD), Math.sin(e * RAD), Math.cos(a * RAD) * Math.cos(e * RAD));
 
 /** Everything that stands there, in one mesh: aK says what a corner belongs to: 0 the face of the wall, 1 plain concrete, 2 railings, 3 the road, 4 the sky. */
 function shapes() {

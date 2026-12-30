@@ -10,6 +10,8 @@ const LOOK = {                                                       // two room
   arsenal: { night: true, env: [[.42, .6, .8], .22], floor: ['#5f584f', '#c8b49a'], line: C.lamp, ex: EXPOSURE },
   foes: { hemi: ['#b4c0cc', '#1a1d20', .8], key: ['#dbe9ff', 3.4, [-2.5, 12, 4]], rim: ['#b8341a', 1.6, [7, 3, -7]], fill: ['#c4d0dc', 1.4, [-5, 2.5, 9]], env: [[.85, .92, 1], .45], floor: ['#3b3f43', '#a9b6c2'], line: C.cold, ex: 1.08 },
 };
+/** What the game's own horde gives back of the street's light: it stays darker than the ground it stands on (nd-creatures, 8). */
+const HORDE = .5;
 /** A colour as the picture shows it, for the shaders that write straight to the canvas. */
 const raw = hex => new THREE.Color(hex).convertLinearToSRGB();
 /** A room of two long lamps for metal to reflect: 128 × 64, made here, blurred by the renderer once. */
@@ -71,11 +73,16 @@ export function createStage(canvas, hooks) {
   const lens = createLens(canvas, { wake: () => wake(), moved() { place(); dirty = true; wake(); }, hold() { stopTurn(); drag = null; speed = 0; }, settle: () => stopTurn(), turning: () => turning, live: () => on, rest: () => [spec.yaw * RAD, eye(spec)], pose(y, p) { if (y === undefined) return [yaw, pitch]; yaw = y; pitch = p; } }, () => still), ruler = createRuler(turn, { wake() { dirty = true; wake(); } });
 
   function clear() { if (!model) return; turn.remove(model); const u = model.userData; u.dark?.forEach(m => m.dispose()); hull = []; wide = 0; if (u.drop) u.drop(); else model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); } }); model = null; spots = []; }
+  /** The fine model; with it whoever has none, as the game has them (models.js, mates): then centre() measures the whole company. */
+  function made(id) {
+    const G = fine(id), S = MODELS[id], u = G.userData; if (!S.mates) return G; const [x, z] = FINE[id].at, m = S.mates(), more = m.userData.body, drop = u.drop; for (const o of G.children) { o.position.x += x; o.position.z += z; } G.add(more);
+    Object.assign(u, { more, hull: null, drop() { drop(); m.userData.drop(); } }); return G;
+  }
   /** id: a key of MODELS. side: 'arsenal' | 'foes'. dark: only its outline. Returns false when its file is not there yet. */
   function show(id, side, dark, few) {
     const sign = [id, side, dark].join(), best = !dark && !few && primed.has(id); if (sign === now && best === !!model?.userData.fine) { dirty = true; wake(); return true; } const S = few && MODELS[id].few ? { ...MODELS[id], ...MODELS[id].few, marks: [] } : best ? { ...MODELS[id], ...FINE[id] } : FINE[id]?.was ? { ...MODELS[id], marks: FINE[id].was } : MODELS[id]; if (!best && !S.files.every(unpack)) return false;
-    const same = sign === now && { yaw, pitch, t, speed, turning }; clear(); now = sign; spec = S; model = best ? warmed.get(id) ?? fine(id) : S.make(); warmed.delete(id); const u = model.userData; u.fine = best;      // same: the fine one takes the place of the game's own, in the middle of whatever it was doing
-    if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = black; if (S.slab && !few) { const hush = S.hush ? u.body.skeleton.bones.findIndex(b => b.name === S.hush) : -1; u.dark = [outline(u.body.geometry, hush)]; u.body.material = u.dark[0]; } if (u.fx) u.fx.visible = false; } if (!few) centre();
+    const same = sign === now && { yaw, pitch, t, speed, turning }; clear(); now = sign; spec = S; model = best ? warmed.get(id) ?? made(id) : S.make(); warmed.delete(id); const u = model.userData; u.fine = best;      // same: the fine one takes the place of the game's own, in the middle of whatever it was doing
+    if (S.fly) { model.position.y = S.fly; u.setAltitude?.(S.fly - .05); } if (dark) { u.body.material = black; if (S.slab && !few) { const hush = S.hush ? u.body.skeleton.bones.findIndex(b => b.name === S.hush) : -1; u.dark = [outline(u.body.geometry, hush)]; u.body.material = u.dark[0]; } if (u.fx) u.fx.visible = false; } if (S.night && !dark) (u.more ?? u.body).material.color.setScalar(HORDE); if (!few) centre();
     spots = S.marks.map(([bone, x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (u.parts?.[bone] ?? model).add(o); return o; }); turn.add(model); light(side, dark); yaw = S.yaw * RAD; pitch = eye(S); t = 0; speed = 0; turning = !still; if (same) ({ yaw, pitch, t, speed, turning } = same); else lens.home(true); dark || few ? ruler.strip() : ruler.dress(model, id, off, S); dirty = true; place(); wake(); return true;
   }
   /** The height of the eye at rest: low in our street, so that the wall stands behind the machine. */
@@ -90,8 +97,8 @@ export function createStage(canvas, hooks) {
   /** Nothing to show: the floor alone. */
   function hide(side) { clear(); lens.home(true); ruler.strip(); now = [null, side].join(); spec = BARE; light(side, false); pitch = eye(BARE); turning = false; speed = 0; dirty = true; place(); wake(); }
   function light(side, dark) {
-    const L = LOOK[side], S = spec, dim = S.dim ?? [], street = !!L.night && !dark; flat = !!dark; for (const o of [hemi, key, rim, fill, ground]) o.visible = !street; night.show(street); gl.toneMapping = street ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping; back.visible = side === 'foes' && !dark; rear.visible = flat;
-    if (street) { night.size(S.r, S.y, S.fill); night.dress(model?.userData ?? { foot: [0, 0, 0, 0] }, off, S.r); scene.environment = envs[side] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; return; }
+    const S = spec, set = S.night && !dark ? 'arsenal' : side, L = LOOK[set], dim = S.dim ?? [], street = !!L.night && !dark; flat = !!dark; for (const o of [hemi, key, rim, fill, ground]) o.visible = !street; night.show(street); gl.toneMapping = street ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping; back.visible = side === 'foes' && !dark && !street; rear.visible = flat;
+    if (street) { night.size(S.r, S.y, S.fill); night.dress(S.mates ? { foot: [0, 0, -1, -1] } : model?.userData ?? { foot: [0, 0, 0, 0] }, off, S.r); scene.environment = envs[set] ??= room(L.env[0]); scene.environmentIntensity = L.env[1]; gl.toneMappingExposure = L.ex; return; }
     if (L.night) return;                                                     // an outline of ours (shapes.mjs): black needs no light
     hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * (dim[3] ?? 1); const R = S.r; for (const [i, [l, q]] of [[key, L.key], [rim, L.rim], [fill, L.fill]].entries()) { l.color.set(q[0]); l.intensity = q[1] * (dim[i] ?? 1); l.position.set(...q[2]).multiplyScalar(R / 4); l.position.y += S.y; l.target.position.set(0, S.y, 0); }
     const c = key.shadow.camera, e = Math.max(R, S.h, wide) * 1.15; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: .1, far: R * 7 }); c.updateProjectionMatrix();
@@ -129,14 +136,14 @@ export function createStage(canvas, hooks) {
   return {
     show, hide, layout, lens, ruler,
     /** Gets the fine model ready while the picture stays as it is: the street first, if nothing of this room is there yet, then its shaders, which the browser may build beside the page. */
-    async warm(id, side) { if (now?.split(',')[1] !== side) hide(side); if (primed.has(id)) return; const G = warmed.get(id) ?? fine(id); warmed.set(id, G); await gl.compileAsync(G, cam, scene); primed.add(id); }, primed: id => primed.has(id), start() { on = true; dirty = true; wake(); }, stop() { on = false; cancelAnimationFrame(raf); raf = 0; last = 0; },
+    async warm(id, side) { if (now?.split(',')[1] !== side) hide(side); if (primed.has(id)) return; const G = warmed.get(id) ?? made(id); warmed.set(id, G); await gl.compileAsync(G, cam, scene); primed.add(id); }, primed: id => primed.has(id), start() { on = true; dirty = true; wake(); }, stop() { on = false; cancelAnimationFrame(raf); raf = 0; last = 0; },
     /** For pictures and tests: rest where the model comes to rest, or at a yaw and pitch in degrees. */
     rest(y, p) { stopTurn(); speed = 0; lens.home(true); if (spec) { yaw = (y ?? spec.yaw) * RAD; pitch = p === undefined ? eye(spec) : p * RAD; place(); } dirty = true; if (on && spec && box) draw(); }, spin() { t = 0; turning = true; wake(); },
     /** The outline of a model as a small picture, for the row of buttons (shapes.mjs). */
     mask(id, side, w, h, y, p) { show(id, side, true, true); const S = spec, px = Math.min((w - 2) / (2 * S.r), (h - 2) / S.h); turning = false; box = { w, h, fx: w / 2, fy: h / 2, fw: w, fh: h, half: w / 2 }; gl.setPixelRatio(1); gl.setSize(w, h, false); night.show(false); ground.visible = back.visible = rear.visible = false; model.userData.drone?.scale.setScalar(.001); yaw = y * RAD; pitch = p * RAD; place(); draw(); ground.visible = true; return canvas; },
     /** For tests: the outline painted white, to find its edge in a picture; or gone (null), to see what is behind it. */
     paint(on) { const u = model.userData; turn.visible = on !== null; night.glow.visible = ruler.mesh.visible = false; night.beams(on === false);      // a white line on the road in the beam of a headlamp is as white as the painted body
-      for (const o of u.extra ?? []) o.visible = !on; u.body.material = on ? white : u.dark?.[0] ?? black; draw(); },
+      for (const o of u.extra ?? []) o.visible = !on; u.body.material = on ? white : u.dark?.[0] ?? black; if (u.more) u.more.material = u.body.material; draw(); },
     info: () => ({ model: now, fine: !!model?.userData.fine, frames, moving: !!raf, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, w: canvas.width, h: canvas.height, yaw: turn.rotation.y / RAD, pitch: pitch / RAD, zoom: lens.z, sizes: ruler.sizes }),
     /** For whoever places a leader line: the part of the model at a point of the canvas, and the place on it. */
     probe(x, y) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / box.w * 2 - 1, 1 - y / box.h * 2), cam); const m = model.userData.body, h = r.intersectObject(m, false)[0]; if (!h) return null; const g = m.geometry.attributes, p = h.point.clone(); if (!g.skinIndex) return { bone: '', at: model.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; const b = m.skeleton.bones[g.skinIndex.getX(h.face.a)]; return { bone: b.name, at: b.worldToLocal(p).toArray().map(n => +n.toFixed(2)) }; },
