@@ -12,6 +12,9 @@ export const FINE = {
   'herd.cn': { marks: [['turret', -1.3, .7, .4, -1, .06, 1], ['gun', 0, .02, 2.2, -1, .3], ['', 2.02, 1.0, .5, 1, .84]] },
   'mule.cn': { marks: [['gun', 0, 0, 1.2, -1, .12, 1], ['crate1', .2, .55, 0, 1, .06, 1], ['', 1.3, .95, .3, 1, .8]] },
   'owl.cn': { fly: 0, r: 6, h: 4.6, y: 1.9, fill: 2.4, marks: [['', 2.4, 1.64, 0, 1, .7], ['', .9, 1.75, -6.1, 1, .04, 1], ['', 0, .62, 5.4, -1, .8]] },      // it stands on its wheels, as in its picture: on the ground the blades and their shadow are whole
+  'owl.ru': { fly: 0, r: 6.6, h: 5.4, y: 2.2, fill: 2.4, marks: [['rotorR', .2, .2, .2, -1, .04, 1], ['', 3.48, 1.42, -.6, 1, .66], ['', 1.1, 1, 3.6, -1, .8]] },
+  'herd.ru': { marks: [['turret', -1.5, .82, -.9, -1, .06, 1], ['gun', 0, .02, 3.4, -1, .3], ['', 2.05, 1, .4, 1, .84]] },
+  'wick.cn': { r: 2.5, h: 3, y: 1.2, yaw: -44, marks: [['', -3.25, .84, 4.85, -1, .72], ['drone', 0, .06, 0, 1, 0, 1], ['', -4.07, 1.76, 3.32, -1, .08, 1]] },      // the four stand off the middle of their file: these places are measured from its own zero
 };
 const FORMAT = 1, asked = new Map(), kept = new Map(), vec = a => new THREE.Vector3(...a);
 /** One script tag per model; resolves true when it can be shown. A failure is asked for again the next time, and never stands in the way of anything. */

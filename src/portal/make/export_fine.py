@@ -37,7 +37,18 @@ REACH = 1.6                     # 多远以内的东西算遮挡（米）
 RAYS = 72
 TINY = {'skirt.lip', 'shoe', 'pad', 'clip', 'lamp.bar', 'eye', 'rail', 'port', 'bolt', 'bolts'}      # 这些件不倒角：倒角不到 3 毫米，屏幕上不到一个像素；裙板的上唇和裙板齐平，倒角会变成一条虚线
 
+# 个别模型要的不一样，写在这里（C-275）。reach：代替 REACH；cells：{件名: 代替 CELL}，又长又匀的件（桨叶、筒）不用切那么密；less：{件名: 留下几成三角形}，布的褶子这类放样出来的密网用；tiny：另外哪些件不倒角；bolts：螺栓头不做第二道棱（2 到 3 个像素大，看不出）；fine：模型自己给材质的浮土参数（模型文件的 META 里没写的）
+OWN = {
+    'owl_eu': {'bolts': True, 'cells': {'blade': 1.2, 'blade.edge': 1.2, 'tube': 1, 'nacelle': .8, 'nacelle.core': 1.2, 'pod': .8}},
+    'wick': {'reach': .7, 'cells': {'case': .2, 'case.lid': .2}, 'tiny': {'link', 'finger', 'palm', 'knuckle', 'pouch.flap', 'belt.tab', 'latch', 'case.buckle', 'roll.buckle', 'board.rib', 'mag.foot', 'slot', 'sole', 'sole.heel', 'elbow', 'belt.flap', 'yoke', 'mag.rib'},
+             'less': {'trouser': .17, 'sleeve': .17, 'jacket': .2, 'skirt': .25, 'collar': .35, 'gaiter': .4, 'number': .35, 'helmet': .6, 'helmet.rim': .5, 'helmet.band': .5, 'round': .5, 'duct': .5, 'knee.strap': .4, 'elbow.strap': .4, 'shoulder.strap': .4, 'boot.strap': .4, 'cuff.strap': .4,
+                      'boot.shaft': .4, 'cuff': .4, 'boot': .55, 'boot.toe': .4, 'canteen': .4, 'canteen.strap': .4, 'vest': .6, 'drum': .6, 'drum.lid': .6, 'belt': .4, 'roll.edge': .4, 'helm.lamp.ring': .5, 'pack.strap': .6},
+             'fine': {'dust': (.03, .36), 'dust_k': .2}},      # 人比车小，遮挡只看近处；布褶、带子、靴子、弹链减面，脸、枪、背具的大形不动；浮土同 wick.py 的 skins()
+}
 name, ident = sys.argv[sys.argv.index('--') + 1:][:2]
+own = OWN.get(name, {})
+REACH, LESS, CELLS = own.get('reach', REACH), own.get('less', {}), own.get('cells', {})
+TINY |= own.get('tiny', set())
 T0 = time.time()
 
 # ---------- 颜色和漏板数字：从游戏源码里读，不抄 ----------
@@ -63,7 +74,24 @@ class Lean(K.Kit):
             if m.type == 'BEVEL':
                 o.data.materials.append(o.data.materials[0])
                 m.material = 1
+        if name in LESS:
+            m = o.modifiers.new('less', 'DECIMATE')
+            m.ratio = LESS[name]
         return o
+
+    def bolts(self, pts, n, r=.032, h=.022, mat='steel'):
+        if not own.get('bolts'):
+            return super().bolts(pts, n, r, h, mat)
+        n, r, h = K.V(n).normalized(), r * self.fine['bolt'], h * self.fine['bolt']
+        u = n.orthogonal().normalized()
+        w = n.cross(u)
+        bm = bmesh.new()
+        for p in pts:
+            a, c = ([bm.verts.new(K.V(p) + n * hh + (u * math.cos(t) + w * math.sin(t)) * rr) for t in (i / 6 * math.tau for i in range(6))] for rr, hh in ((r, -.004), (r * .87, h)))
+            for i in range(6):
+                bm.faces.new((a[i], a[(i + 1) % 6], c[(i + 1) % 6], c[i]))
+            bm.faces.new(c)
+        return self._obj('bolts', bm, mat)
 
     def stain(self, *a, **k):
         self.flat, was = False, self.flat
@@ -82,6 +110,10 @@ mod = __import__(name)
 meta = getattr(mod, 'META', {})
 kit = Lean(bridge, flat=True, seg=1, fine=meta.get('fine'))
 mod.build(kit)
+kit.fine = {**kit.fine, **own.get('fine', {})}
+for q in kit.mats:                                               # 模型自己做的灯（wick.py 的 w.amber）：按同名的通用灯记
+    if q not in K.MAT:
+        K.MAT[q], K.GLOW[q] = K.MAT[q.split('.')[-1]], K.GLOW[q.split('.')[-1]]
 scale = meta.get('scale', 1)
 kit.root.scale = (scale,) * 3
 for part, rot in meta.get('rest', {}).items():
@@ -125,12 +157,13 @@ for o in kit.objs:
     mat = next(k for k, m in kit.mats.items() if m == o.data.materials[0])
     if mat not in names:
         names.append(mat)
-    A['p'].append(p), A['n'].append(n), A['m'].append(np.full(nt, names.index(mat))), A['e'].append(np.minimum(mi, 1))
+    A['p'].append(p), A['n'].append(n), A['m'].append(np.full(nt, names.index(mat)))
     if mat in K.GLOW:
         q = p.reshape(-1, 3)
         glow.append({'mat': mat, 'at': ((q.min(0) + q.max(0)) / 2).round(3).tolist(), 'size': round(float((q.max(0) - q.min(0)).max()), 3)})
     key = o.name.split('.0')[0]
     spent[key] = spent.get(key, 0) + nt
+    A['e'].append(np.minimum(mi, 1) + 2 * list(spent).index(key))      # 零位是倒角，上面是哪一件：最后报每件用了多少
 p, n, m, e = (np.concatenate(A[k]) for k in 'pnme')
 ok = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) > 1e-8
 p, n, m, e = p[ok], n[ok], m[ok], e[ok]
@@ -158,10 +191,13 @@ def seen(P, N):
 
 
 # ---------- 大面切小：只看边长，两边的三角形对同一条边做一样的决定，不会裂 ----------
+limit = np.array([CELLS.get(k, CELL) for k in spent])
+
+
 def split(p, n, m, e):
     for _ in range(8):
         L = np.stack([np.linalg.norm(p[:, (i + 1) % 3] - p[:, i], axis=1) for i in range(3)], 1)
-        far = L.max(1) > CELL
+        far = L.max(1) > limit[e >> 1]
         if not far.any():
             break
         P, N, MM, E = [p[~far]], [n[~far]], [m[~far]], [e[~far]]
@@ -187,6 +223,11 @@ keep = np.array([seen(p[i], n[i]) for i in range(len(p))])       # 切小以后�
 p, n, m, e = p[keep], n[keep], m[keep], e[keep]
 print(f'[export] 切小、再挑一遍后 {len(p)}，{time.time() - T0:.1f} 秒')
 
+cost = np.bincount(e >> 1, minlength=len(spent))
+print('[export] 最后最多的：', sorted(zip(spent, cost.tolist()), key=lambda q: -q[1])[:24])
+owner = np.repeat(e >> 1, 3)
+e = e & 1
+
 # ---------- 合并相同的角，算遮挡 ----------
 qp = np.round(p.reshape(-1, 3) / GRID).astype(np.int32)
 N = n.reshape(-1, 3)
@@ -208,6 +249,8 @@ rank = np.argsort(first)                                          # 按第一次
 new = np.empty(len(first), np.int64)
 new[rank] = np.arange(len(first))
 idx, first = new[idx], first[rank]
+dots = np.bincount(owner[first], minlength=len(spent))
+print('[export] 点最多的：', sorted(zip(spent, dots.tolist()), key=lambda q: -q[1])[:24])
 V, NV, MV, EV = p.reshape(-1, 3)[first], N[first], np.repeat(m, 3)[first], np.repeat(e, 3)[first]
 mid = np.zeros_like(V)
 np.add.at(mid, idx, np.repeat(p.mean(1), 3, 0))

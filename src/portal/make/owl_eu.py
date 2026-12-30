@@ -271,8 +271,8 @@ def wings(k):
         for i in range(19):                                                      # 筒口：中间一根、里圈六根、外圈十二根
             rr, a = (0, 0) if not i else (.098, i / 6 * math.tau) if i < 7 else (.19, (i - 7) / 12 * math.tau)
             e = q(2.215) + Vector((math.cos(a) * rr, math.sin(a) * rr, 0))
-            k.lathe(e, (0, 0, 1), [(.04, 0), (.04, .022), (.031, .022), (.031, .008)], 'steel', 12, name='rocket.tube', open_=True)
-            k.lathe(e, (0, 0, 1), [(.032, 0), (.032, .01), (0, .011)], 'pitch', 10, name='rocket.hole')
+            k.lathe(e, (0, 0, 1), [(.04, 0), (.04, .022), (.031, .022), (.031, .008)][:3 if k.flat else 4], 'steel', 12, name='rocket.tube', open_=True)      # flat：网页上一个筒口只有几个像素，省掉孔壁，孔底只留一片
+            k.lathe(e, (0, 0, 1), [(.032, .01), (0, .011)] if k.flat else [(.032, 0), (.032, .01), (0, .011)], 'pitch', 10, name='rocket.hole', open_=k.flat)
         for z in (.34, 1.5):
             k.lathe(q(z), (0, 0, 1), [(.32, 0), (.332, .008), (.332, .06), (.32, .068)], 'gun', 32, name='pod.strap')
         # 外侧挂架：两排三根的导弹筒

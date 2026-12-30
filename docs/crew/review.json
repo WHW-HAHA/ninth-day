@@ -1,5 +1,35 @@
 [
   {
+    "id": "page-c275",
+    "title": "主页军械页：亚洲小队、欧洲步兵车、欧洲直升机",
+    "what": "三件精细模型接进网页了，这是页面实际的样子。造型你都同意过，这次看放在页面里对不对。",
+    "pics": [
+      {
+        "f": "docs/play/draft/portal-fine/c275_squad_cn_1920.jpg",
+        "cap": "亚洲步兵小队"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c275_herd_eu_1920.jpg",
+        "cap": "欧洲步兵车"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c275_owl_eu_1920.jpg",
+        "cap": "欧洲直升机（机号 731 会换掉）"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c275_squad_cn_pad.jpg",
+        "cap": "小队，平板尺寸"
+      },
+      {
+        "f": "docs/play/draft/portal-fine/c275_squad_cn_phone.jpg",
+        "cap": "小队，手机竖屏"
+      }
+    ],
+    "state": "已进开发版，等你看",
+    "note": "推荐同意。选到哪件才下载哪件，主页打开速度没变。小队那挺机枪是三根管，页面文字从「六管机枪」改成了「转管机枪」。欧洲三辆和美洲四件正在接。",
+    "pend": "124"
+  },
+  {
     "id": "us-turret5",
     "title": "美洲坦克的新炮塔：甲还是乙",
     "what": "炮塔缩短、收窄、立高：原来占车身 84%，现在约 40%，也不再是一整块长方形。车体没动。这是没有细节的白模，只看形状。",

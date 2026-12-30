@@ -17,7 +17,7 @@ const zh = {
   line: { anvil: '堵住路口。一炮打穿一条街。', owl: '哪里危急，飞去哪里。', rain: '停在后方，把远处的尸潮削薄。', wick: '四个人。修路障，点灯，叫来重装备。', herd: '把步兵送上街。', mule: '跑得最快的那一辆。' },
   does: {
     anvil: u => ['霰弹', `正前方 ${u.ability.range} 米扫出一扇弹丸，最前面 ${u.ability.rows} 排倒下。带 ${u.charges} 次。`], rain: u => ['齐射', `箱里剩下的火箭一口气打光，落点散开到 ${u.ability.wide} 倍宽。`],
-    wick: u => ['全队火力', `六管机枪架起来连射 ${u.ability.time} 秒，发射筒和无人机一起上。带 ${u.charges} 次。`], owl: u => ['火箭巢', `${u.ability.count} 发火箭依次砸向同一处，最远 ${u.ability.range} 米。带 ${u.charges} 次。`],
+    wick: u => ['全队火力', `转管机枪架起来连射 ${u.ability.time} 秒，发射筒和无人机一起上。带 ${u.charges} 次。`], owl: u => ['火箭巢', `${u.ability.count} 发火箭依次砸向同一处，最远 ${u.ability.range} 米。带 ${u.charges} 次。`],
     herd: u => ['导弹', `追着你指的大家伙飞，最远 ${u.ability.range} 米。带 ${u.charges} 次。`], mule: u => ['弹药箱', `卸下一只箱子，留 ${u.crate.last} 秒，够 ${u.crate.portions} 支打空的小队补满。带 ${u.charges} 只。`],
   },
   weak: { anvil: u => `一发要装 ${u.period} 秒，转身也慢。`, rain: u => `${u.least} 米以内是空档，要有人替它看着脚下。`, wick: () => '重装备打光弹药就开走，人还在，又是一支小队。', owl: () => '皮薄。不能修路障，也不能点灯。', herd: u => `一匣 ${u.mag} 发，换一次 ${u.change} 秒。离它 ${u.guard.r} 米以内的小队，少挨 ${Math.round((1 - u.guard.k) * 100)}% 的伤害。`, mule: () => '皮薄，机枪打不动大家伙。' },
@@ -25,7 +25,7 @@ const zh = {
     'anvil.cn': ['无人炮塔', '可换刃甲', '船艏铲'], 'anvil.us': ['泄压弹舱', '导弹箱架', '直推铲'], 'anvil.ru': ['反无人机顶笼', '长身管主炮', '分离铲'],
     'rain.cn': ['四联发射箱', '装甲驾驶室', '弹药舱段'], 'rain.us': ['六管方箱', '吊装梁', '观察缝'], 'rain.ru': ['三十二管', '车顶钢笼', '横放油桶'],
     'owl.cn': ['后掠短翼', '涵道尾桨', '机头炮'], 'owl.us': ['桅顶雷达', '方形弹巢', '机头炮'], 'owl.ru': ['上下双旋翼', '翼尖长筒', '侧置机炮'],
-    'wick.cn': ['六管机枪', '无人机', '发射筒'], 'wick.us': ['六管机枪', '无人机', '发射筒'], 'wick.ru': ['六管机枪', '无人机', '发射筒'],
+    'wick.cn': ['转管机枪', '无人机', '发射筒'], 'wick.us': ['六管机枪', '无人机', '发射筒'], 'wick.ru': ['六管机枪', '无人机', '发射筒'],
     ...Object.fromEntries(['cn', 'us', 'ru'].flatMap(s => [[`herd.${s}`, ['导弹箱', '机炮', '侧甲']], [`mule.${s}`, ['车顶机枪', '弹药箱', s === 'cn' ? '侧甲' : '备胎']]])),
     walker: ['奔袭者', '行尸'], brute: ['砸路障的前臂', '厚皮'], spitter: ['酸囊', '喷口'], boss: ['胸口炉膛', '拔走的路灯'], 'dog.shanghai': ['黑板', '断尾'], 'dog.tokyo': ['黑板', '断尾'],
     'charger.shanghai': ['三块黑板', '额前撞板'], 'charger.tokyo': ['三块黑板', '獠牙'], 'siege.shanghai': ['背上方碑', '补上的牙'], 'siege.tokyo': ['肩上方碑', '方柱前肢'],
@@ -34,7 +34,7 @@ const zh = {
     'anvil.cn': '上海总装。140 毫米炮，炮塔里没有人，乘员都坐在车体里。', 'anvil.us': '纽约总装。弹药全在车尾，被打中时朝外泄压。', 'anvil.ru': '莫斯科总装。152 毫米炮，头上焊一座钢笼，挡天上来的。',
     'rain.cn': '四轴八轮，两只四联箱，驾驶室也包了装甲。', 'rain.us': '一口六管方箱，打空了自己吊装，不等吊车。', 'rain.ru': '三十二根粗管，两道铁箍。车顶焊了钢笼。',
     'owl.cn': '尾桨收进一只大环里，贴着楼飞也不怕刮。', 'owl.us': '旋翼顶上一只雷达鼓。不联网，看到的只送给自己这一架。', 'owl.ru': '两层旋翼，没有尾桨，窄街里也转得开。',
-    'wick.cn': '机枪手背一挺六管机枪。无人机拖着光纤飞，离小队不出 30 米。', 'wick.us': '机枪手背一挺六管机枪。每支步枪下面都挂一盏灯。', 'wick.ru': '机枪手背一挺六管机枪。命令靠哨子和信号灯。',
+    'wick.cn': '机枪手背一挺转管机枪。无人机拖着光纤飞，离小队不出 30 米。', 'wick.us': '机枪手背一挺六管机枪。每支步枪下面都挂一盏灯。', 'wick.ru': '机枪手背一挺六管机枪。命令靠哨子和信号灯。',
   },
 
   no: (n, all) => `${n} / ${all}`, kinds: { infected: '转录体', weapon: '抄坏的', fused: '试笔', mutant: '初稿', machine: '战争机器', chief: '来历不明' }, unseen: '未证实', pickKind: '敌人的六个类别', blank: '未收录', blankLine: '还没有人带回它的样子。', unknown: '未知',
@@ -70,7 +70,7 @@ const en = {
   line: { anvil: 'Plugs the street. One shell goes the length of a block.', owl: 'Goes where it burns.', rain: 'Stands well back and thins them far out.', wick: 'Four soldiers. They repair, relight and call in the heavy units.', herd: 'Brings the infantry in.', mule: 'The fastest thing on wheels.' },
   does: {
     anvil: u => ['Canister', `A fan of shot ${u.ability.range} m to the front. The first ${u.ability.rows} rows go down. ${u.charges} charges.`], rain: u => ['Salvo', `Every rocket left in the pod at once, spread ${u.ability.wide} times as wide.`],
-    wick: u => ['Squad Fire', `The six-barrel gun fires for ${u.ability.time} seconds, with the launcher and the drone. ${u.charges} charges.`], owl: u => ['Rocket Pods', `${u.ability.count} rockets, one after another, into one place up to ${u.ability.range} m away. ${u.charges} charges.`],
+    wick: u => ['Squad Fire', `The rotary gun fires for ${u.ability.time} seconds, with the launcher and the drone. ${u.charges} charges.`], owl: u => ['Rocket Pods', `${u.ability.count} rockets, one after another, into one place up to ${u.ability.range} m away. ${u.charges} charges.`],
     herd: u => ['Missile', `It follows the big one you point at, up to ${u.ability.range} m. ${u.charges} charges.`], mule: u => ['Ammunition Crate', `Sets down a crate that stays ${u.crate.last} seconds and refills ${u.crate.portions} empty squads. ${u.charges} crates.`],
   },
   weak: { anvil: u => `${u.period} seconds to load, and slow to turn.`, rain: u => `Nothing it can do within ${u.least} m. Somebody has to watch its feet.`, wick: () => 'A heavy unit leaves when it runs dry. Its crew stays, a squad again.', owl: () => 'Thin skin. Cannot repair or relight.', herd: u => `${u.mag} rounds a magazine, ${u.change} seconds to change it. Squads within ${u.guard.r} m of it take ${Math.round((1 - u.guard.k) * 100)}% less damage.`, mule: () => 'Thin skin, and its gun is too light for the big ones.' },
@@ -78,7 +78,7 @@ const en = {
     'anvil.cn': ['Unmanned turret', 'Blade armour', 'Bow plough'], 'anvil.us': ['Blow-out magazine', 'Missile racks', 'Straight blade'], 'anvil.ru': ['Drone cage', 'Long gun', 'Split ploughs'],
     'rain.cn': ['Four-round pods', 'Armoured cab', 'Magazine section'], 'rain.us': ['Six-tube pod', 'Loading beams', 'Vision slit'], 'rain.ru': ['Thirty-two tubes', 'Roof cage', 'Fuel drums'],
     'owl.cn': ['Swept stub wing', 'Ducted tail rotor', 'Nose gun'], 'owl.us': ['Mast radar', 'Square pods', 'Nose gun'], 'owl.ru': ['Two rotors', 'Wingtip tubes', 'Side gun'],
-    'wick.cn': ['Six-barrel gun', 'Drone', 'Launcher'], 'wick.us': ['Six-barrel gun', 'Drone', 'Launcher'], 'wick.ru': ['Six-barrel gun', 'Drone', 'Launcher'],
+    'wick.cn': ['Rotary gun', 'Drone', 'Launcher'], 'wick.us': ['Six-barrel gun', 'Drone', 'Launcher'], 'wick.ru': ['Six-barrel gun', 'Drone', 'Launcher'],
     ...Object.fromEntries(['cn', 'us', 'ru'].flatMap(s => [[`herd.${s}`, ['Missile box', 'Autocannon', 'Side armour']], [`mule.${s}`, ['Roof gun', 'Ammunition crates', s === 'cn' ? 'Side armour' : 'Spare wheel']]])),
     walker: ['Runner', 'Walker'], brute: ['Forearms', 'Thick hide'], spitter: ['Acid sac', 'Spout'], boss: ['Furnace', 'Street lamps it took'], 'dog.shanghai': ['Black slab', 'Cut tail'], 'dog.tokyo': ['Black slab', 'Cut tail'],
     'charger.shanghai': ['Three slabs', 'Ram plate'], 'charger.tokyo': ['Three slabs', 'Tusks'], 'siege.shanghai': ['Stele', 'Replaced tusk'], 'siege.tokyo': ['Stele', 'Square forelimb'],
@@ -87,7 +87,7 @@ const en = {
     'anvil.cn': 'Assembled in Shanghai. 140 mm gun, nobody in the turret. The crew sits in the hull.', 'anvil.us': 'Assembled in New York. All ammunition in the tail, vented outward when it is hit.', 'anvil.ru': 'Assembled in Moscow. 152 mm gun under a welded cage, against what comes from above.',
     'rain.cn': 'Eight wheels, two four-round pods, armour round the cab.', 'rain.us': 'One six-tube pod. It lifts its own reloads and waits for no crane.', 'rain.ru': 'Thirty-two wide tubes, two iron hoops, a cage welded to the roof.',
     'owl.cn': 'The tail rotor sits inside a ring, so it can fly close to walls.', 'owl.us': 'A radar drum above the rotor. It is on no network. What it sees goes to this one machine.', 'owl.ru': 'Two rotors and no tail rotor. It can turn in a narrow street.',
-    'wick.cn': 'The gunner carries a six-barrel gun. The drone trails a fibre and stays within 30 m.', 'wick.us': 'The gunner carries a six-barrel gun. A lamp hangs under every rifle.', 'wick.ru': 'The gunner carries a six-barrel gun. Orders go by whistle and signal lamp.',
+    'wick.cn': 'The gunner carries a rotary gun. The drone trails a fibre and stays within 30 m.', 'wick.us': 'The gunner carries a six-barrel gun. A lamp hangs under every rifle.', 'wick.ru': 'The gunner carries a six-barrel gun. Orders go by whistle and signal lamp.',
   },
 
   no: (n, all) => `${n} / ${all}`, kinds: { infected: 'The Transcribed', weapon: 'Miscopies', fused: 'Sketches', mutant: 'The Drafts', machine: 'War machines', chief: 'Unplaced' }, unseen: 'Unconfirmed', pickKind: 'The six classes of the enemy', blank: 'Not on File', blankLine: 'Nobody has brought back a picture.', unknown: 'Unknown',
