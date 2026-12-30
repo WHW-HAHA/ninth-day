@@ -95,13 +95,13 @@
 - 提交：
 
 ### C-323 第一批九个技能的画面、瞄准预告、架车动画
-- 时间：2026-12-30 18:15　谁做的：Opus agent　状态：两处返工中（预告圈太乱、重型单弹出膛位置），总开关仍关着
+- 时间：2026-12-30 18:15　谁做的：Opus agent　状态：待验收（等用户看），总开关仍关着
 - 加了：坦克、火箭车、小队各三个技能的发射、命中、收尾画面；架车放腿、下沉、后坐；检查工具 skill-fx-check
-- 改了：预告圈改用玩家指的地方，和落点一致（原来高爆弹差 14.8 米）；技能键「没弹」改用 `skillLoaded(p)`
+- 改了：预告圈改用玩家指的地方，和落点一致（原来高爆弹差 14.8 米）；技能键「没弹」改用 `skillLoaded(p)`；技能预告出现时主炮瞄准圈调到 14%；拦阻预告改成一条外轮廓加四个小落点；重型单弹从发射箱口沿仰角出膛
 - 文件：src/game/{fx-skills,arms,aim,fx,fx-level,horde,cues,unit-anim,main,beasts,kill-pop}.js、tools/skill-fx-check.mjs、ls-fx-audio 第 10 条
 - 怎么确认的：skill-fx-check 昼夜各九个全过；绘制最多 82 次、三角形最多 9 万，都不高于旧齐射太多
 - 没确认的：帧时间、iPad 尺寸、四辆火箭车同时放、Safari、联网、lab-check、sim-test；放腿动作还没有真部件可看
-- 图：docs/play/draft/skills/skills-night-v1.jpg、brace-v1.jpg，录像 skills-v1.mp4
+- 图：docs/play/draft/skills/skills-aim-fire-hit-v1.jpg、skills-night-v2.jpg、brace-v2.jpg，录像 skills-v1.mp4
 - 提交：
 
 ### C-326 登录页换成三家新定位；查清联邦开关打开后不过的 22 项
