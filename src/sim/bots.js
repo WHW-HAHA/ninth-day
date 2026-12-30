@@ -26,16 +26,18 @@ export function createBots(S, skills) {
   const midOf = G.map((g, i) => L.lanes ? L.lanes[i][10] : L.MID.reduce((a, m) => (Math.hypot(m[0] - g.x, m[1] - g.z) < Math.hypot(a[0] - g.x, a[1] - g.z) ? m : a)));
   const disc = []; for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) { const d = Math.hypot(i, j) * 4; if (d <= 120) disc.push([i, j, d]); } disc.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]); const DI = Int8Array.from(disc, o => o[0]), DJ = Int8Array.from(disc, o => o[1]), DD = Float64Array.from(disc, o => o[2]);       // the same as three plain lists: every unit goes through them several times a second
   const fresh = () => ({ task: { type: 'gate', i: 0 }, nextT: 0, cmd: { mx: 0, mz: 0, ax: 0, az: 0, ability: false, run: false, ping: 0, pick: 0 }, tx: 0, tz: 0, rx: 0, rz: 0, tn: 0, hand: null, look: true, back: false, there: false, post: 0, want: '', wantT: 0, dryT: 0 });
-  const brain = state.players.map(p => { const b = fresh(); b.task.i = b.post = p.gate; b.nextT = Math.floor(rand() * 20); return b; });
+  const brain = state.players.map(p => { const b = fresh(); b.task.i = b.post = p.gate; b.nextT = Math.floor(rand() * 20); b.gate = b.zone = -1; return b; });       // gate, zone: where it is counted in intel.hands and intel.zhands
   const sector = Int8Array.from({ length: Q * Q }, (_, q) => { let g = -1, m = 75; G.forEach((o, i) => { const d = Math.hypot(o.x - (q % Q * 16 - half), o.z - ((q / Q | 0) * 16 - half)); if (d < m) { m = d; g = i; } }); return g; });       // the gate a patch of ground belongs to
   const { walkers: W, runners: R } = field, gauss = () => (rand() + rand() + rand() - 1.5) * 1.15;
+
+  /** Count this one where its orders send it now, and no longer where they sent it before: at once, for whoever decides next has to know. Two at one gate would otherwise both leave it to the other, meet at the next one and never settle (C-329). */
+  function enlist(b, off = false) { if (b.gate >= 0) intel.hands[b.gate]--; if (b.zone >= 0) intel.zhands[b.zone]--; const { type, i } = b.task; b.gate = type === 'gate' && !off ? i : -1; b.zone = type === 'hold' && !off ? i : -1; if (b.gate >= 0) intel.hands[i]++; if (b.zone >= 0) intel.zhands[i]++; }
 
   function look() {
     coarse.fill(0); const { walkers: W, runners: R } = field;
     for (const c of field.route.order) { const n = W[c] + R[c]; if (n > 0.2) coarse[(((c / N) | 0) >> 2) * Q + ((c % N) >> 2)] += n; } const sea = S.sea.on ? S.sea.coarse : null; if (sea) for (let k = 0; k < Q * Q; k++) coarse[k] += sea[k];       // the sea outside the wall as well
-    intel.zhands.fill(0); for (const p of state.players) if (!p.down && p.bot && brain[p.slot].task.type === 'hold') intel.zhands[brain[p.slot].task.i]++;
     intel.away.fill(0); for (const p of state.players) if (!p.down && p.bot && ['supply', 'call'].includes(brain[p.slot].task.type)) intel.away[brain[p.slot].post]++;
-    intel.hands.fill(0); for (const p of state.players) if (!p.down) { const t = brain[p.slot].task; const i = p.bot ? (t.type === 'gate' ? t.i : -1) : G.findIndex(g => Math.hypot(g.x - p.x, g.z - p.z) < 60); if (i >= 0) intel.hands[i]++; }
+    intel.hands.fill(0); intel.zhands.fill(0); for (const p of state.players) { const b = brain[p.slot]; b.gate = b.zone = -1; if (p.bot) enlist(b, p.down); else if (!p.down) { const i = G.findIndex(g => Math.hypot(g.x - p.x, g.z - p.z) < 60); if (i >= 0) intel.hands[i]++; } }
     G.forEach((g, i) => {
       const at = f => field.count(...behind(L, i, -f), 14); intel.out[i] = at(14) + at(40) * 0.6; intel.inn[i] = at(-16) + at(-46) + (state.gates[i].broken ? field.count(midOf[i][0], midOf[i][1], 26) * 0.7 : 0);
       let foes = 0; for (const f of state.foes) if (Math.hypot(f.x - g.x, f.z - g.z) < 70) foes += chief(f.type) ? 150 : FOES[f.type].soft ? 3 : 25;
@@ -102,7 +104,7 @@ export function createBots(S, skills) {
     { const i = reclaim(p, b); if (i >= 0) { b.task = { type: 'seal', i }; return; } }
     let best = -1e9, pick = p.gate; const speed = U.speed / 8;
     for (let i = 0; i < G.length; i++) {
-      const g = G[i], d = Math.hypot(p.x - g.x, p.z - g.z), here = b.task.type === 'gate' && b.task.i === i, hands = intel.hands[i] - (here ? 1 : 0);
+      const g = G[i], d = Math.hypot(p.x - g.x, p.z - g.z), here = b.task.type === 'gate' && b.task.i === i, hands = intel.hands[i] - (b.gate === i ? 1 : 0);
       let v = intel.need[i] / (1 + hands * 0.8) - d * 0.2 / speed + (here ? 24 : 0) + (i === p.gate ? 42 - (skill - 0.5) * 56 : 0) + gauss() * 12; for (const s of sos) if (s.gate === i) v += 40;
       if (hands < 1 && i === p.gate) v += 25;
       if (v > best) { best = v; pick = i; }
@@ -110,7 +112,7 @@ export function createBots(S, skills) {
     // Inside the line the fight is over the lamps: a lit block with a crowd in it needs guns, and between waves so does a dark one that can be won back.
     const lull = S.calm; let hold = -1;
     for (let k = 0; k < L.zones.length; k++) {
-      const z = state.zones[k], o = L.zones[k]; if (o.ring === 2 || z.crowd < 20 || (z.dark && !lull && z.crowd > 120) || (z.dark && z.crowd > 260)) continue; const here = b.task.type === 'hold' && b.task.i === k, hands = intel.zhands[k] - (here ? 1 : 0);
+      const z = state.zones[k], o = L.zones[k]; if (o.ring === 2 || z.crowd < 20 || (z.dark && !lull && z.crowd > 120) || (z.dark && z.crowd > 260)) continue; const here = b.task.type === 'hold' && b.task.i === k, hands = intel.zhands[k] - (b.zone === k ? 1 : 0);
       const v = (z.dark ? (lull ? 140 : 45) : 75) * Math.min(1.6, 0.5 + z.crowd / ZONE.crowd) / (1 + hands * 0.7) - Math.hypot(p.x - o.relay[0], p.z - o.relay[1]) * 0.25 / speed + (here ? 20 : 0) + gauss() * 10; if (v > best) { best = v; hold = k; }
     }
     // A dark block nearby that has gone quiet: go and put the lights back on.
@@ -147,7 +149,7 @@ export function createBots(S, skills) {
   /** Flyers in a city with towers: is the straight line open sky; and if it is not, the way round: { dx, dz }. */
   const overhead = (p, x, z) => { const d = Math.hypot(x - p.x, z - p.z), n = Math.ceil(d / 4); for (let k = 1; k <= n; k++) if (!L.airFree(p.x + (x - p.x) * k / n, p.z + (z - p.z) * k / n, UNITS.owl.sky[0] + 0.2)) return false; return true; };
   function round(p, x, z) {
-    const X = Math.round(x / 16) * 16, Z = Math.round(z / 16) * 16, D = airField(L, X, Z), c = L.cellOf(p.x, p.z); if (!D || c < 0) return [x - p.x, z - p.z]; let at = c; for (let k = 0; k < 6; k++) { let best = D[at], t = -1; for (const [u, v] of STEPS) { const q = at + v * N + u; if (D[q] < best) { best = D[q]; t = q; } } if (t < 0) break; at = t; if (k > 1 && !overhead(p, L.cellX(at), L.cellZ(at))) break; }
+    const X = Math.round(x / 16) * 16, Z = Math.round(z / 16) * 16, D = airField(L, X, Z), c = L.cellOf(p.x, p.z); if (!D || c < 0) return [x - p.x, z - p.z]; if (!D[c]) return [0, 0]; let at = c; for (let k = 0; k < 6; k++) { let best = D[at], t = -1; for (const [u, v] of STEPS) { const q = at + v * N + u; if (D[q] < best) { best = D[q]; t = q; } } if (t < 0) break; at = t; if (k > 1 && !overhead(p, L.cellX(at), L.cellZ(at))) break; }
     const dx = L.cellX(at) - p.x, dz = L.cellZ(at) - p.z, l = Math.hypot(dx, dz) || 1; return [dx / l * 20, dz / l * 20];
   }
   function steer(p, b, cmd) {
@@ -161,7 +163,7 @@ export function createBots(S, skills) {
     } else {
       const s = state.foes.find(f => f.type === 'spitter' && Math.hypot(f.x - p.x, f.z - p.z) < 26); if (p.hp / p.maxHp < 0.35) b.back = true; else if (p.hp / p.maxHp > 0.8) b.back = false;
       if (b.back) { x = L.depots[L.airbase].x; z = L.depots[L.airbase].z; } else if (s && skill > 0.7) { x = p.x * 2 - s.x; z = p.z * 2 - s.z; }
-      let dx = x - p.x, dz = z - p.z; const d = Math.hypot(dx, dz); if (L.airFree && d > 3 && !overhead(p, x, z)) [dx, dz] = round(p, x, z); cmd.run = hurry(d); if (d > (supply ? 5 : 3)) { const q = Math.min(1, d / 10) / Math.hypot(dx, dz); cmd.mx = dx * q; cmd.mz = dz * q; } return;
+      let dx = x - p.x, dz = z - p.z; const d = Math.hypot(dx, dz); if (L.airFree && d > 3 && !overhead(p, x, z)) [dx, dz] = round(p, x, z); cmd.run = hurry(d); if (d > (supply ? 5 : 3) && (dx || dz)) { const q = Math.min(1, d / 10) / Math.hypot(dx, dz); cmd.mx = dx * q; cmd.mz = dz * q; } return;
     }
     if ((L.free || CARS.includes(p.kind)) && !L.unitFree(x, z, UNITS[p.kind].r)) { if (b.offX !== x || b.offZ !== z) { b.offX = x; b.offZ = z; b.near = landing(L, x, z, UNITS[p.kind].r); } [x, z] = b.near; }       // a post among crooked houses may lie in one of them, and one beside the middle of a narrow road in the houses along it
     const { hull } = UNITS[p.kind], wall = (X, Z) => nosed(L, p.kind, p.x, p.z, X, Z);
@@ -274,7 +276,7 @@ export function createBots(S, skills) {
       if (b.task.type === 'call') { if (p.kind !== 'wick') { b.task = { type: 'gate', i: b.post }; b.want = ''; b.nextT = S.tick; } else if (!p.call && b.want && !callable(state, L, p, b.want)) S.kinds.ask(p.slot, b.want); else if (!p.call && !shop(p, b)) { b.task = { type: 'gate', i: b.post }; b.nextT = S.tick; } }
       b.dryT = p.kind !== 'wick' && p.ammo < 1 && !(p.reload > 0) ? b.dryT + 1 : 0; if (b.dryT > 150) { b.dryT = 0; S.kinds.ask(p.slot, 'wick'); }       // a last canister nobody comes near enough for
       if (b.task.type === 'crate' && (isFull(p) || !state.crates.some(o => o.id === b.task.i))) { b.task = { type: 'gate', i: b.post }; b.nextT = S.tick; }       // served, or nothing left of it
-      if (S.tick >= b.nextT) { decide(p, b); b.nextT = S.tick + Math.round((1 + (1.2 - skill) * 3) * (0.8 + rand() * 0.4) / DT); }
+      if (S.tick >= b.nextT) { decide(p, b); enlist(b); b.nextT = S.tick + Math.round((1 + (1.2 - skill) * 3) * (0.8 + rand() * 0.4) / DT); }
       if ((S.tick + p.slot) % 3 === 0) { steer(p, b, c); if (L.free) loosen(p, b, c); }
       { const f = S.support.flee(p); if (f) { c.mx = f[0]; c.mz = f[1]; c.run = true; } }       // bombs or shells are about to come down here
       if ((S.tick + p.slot * 3) % Math.round(mix(BOTS.think)) === 0) target(p, b);
